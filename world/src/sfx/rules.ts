@@ -1,4 +1,5 @@
 import type { DayPart } from "../protocol/DayPart";
+import { BUFFET_LINES, buffetCues, orderOfPark } from "../anim/kits/park/buffet-plan";
 
 export type When = "enter" | "loop" | "exit";
 
@@ -217,7 +218,20 @@ const deskSit = once("chair-sit", "enter", 1.9, 0.3);
 const toolOut = once("cup-set", "enter", 1.3, 0.16);
 const toolBack = once("cup-set", "exit", 2.7, 0.16);
 
+// The park buffet's picnic and thermos (anim/kits/park/buffet-plan.ts buffetCues): the basket's creak or the flask
+// taken off the counter, the house meal's cutlery and chewing or the sips and the re-pours on the bench, the meal and
+// the cup put away; the robot's work and the moments that move with the way's length are the buffet's layer
+// (anim/kits/park/buffet-sound.ts).
+function buffetMoveCues(id: string): Cue[] {
+  const o = orderOfPark(id)!;
+  const c = buffetCues(o);
+  return [...c.enter.map((x) => once(x.sound, "enter", x.at, x.gain)), ...c.loop.at.map((x) => beats(x.sound, c.loop.len, [x.at], x.gain)), ...c.exit.map((x) => once(x.sound, "exit", x.at, x.gain))];
+}
+
+export const BUFFET_CUES: Record<string, Cue[]> = Object.fromEntries(BUFFET_LINES.map((l) => [l.id, buffetMoveCues(l.id)]));
+
 export const MOVE_CUES: Record<string, Cue[]> = {
+  ...BUFFET_CUES,
   stretch: [once("cloth", "enter", 0.3, 0.25)],
   "sit_brief.bench": [sitHard, rise],
   "sit_brief.sofa": [sitSoft, rise],

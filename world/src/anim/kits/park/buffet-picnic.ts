@@ -11,7 +11,7 @@ import { add3, body, clamp01, easedWalk, lerp3, pathOf, standing } from "../kit"
 import { pivot, sm } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase } from "../types";
 import { PICNIC, PICNIC_STEPS, KIOSK, legsOf, paceOf, picnicMove, timesOf, type BuffetOrder } from "./buffet-plan";
-import { CARRY, angleGap, carriedOf, carrying, cutFrame, homeStages, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
+import { CARRY, CUT_BLEND, angleGap, at as stageAt, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
 import { GROUND, PICNIC_AT, SIT, blanketEdge, edgeHands, groundSit, kneelAt, placeOf, sheetHeld, sitOnGround, type Place } from "./buffet-ground";
 import { baseFromHandle, basketHeld, buckleOf, bundleHeld, bundleOn, dishIn, handleOf, lidEdge, rel, type BasketState } from "./buffet-kiosk";
 import { LID_OPEN, mealHeld, toolsInBasket } from "./buffet-robot";
@@ -276,7 +276,7 @@ function placeStages(m: Meal, ctx: Ctx, pause: number): Stage[] {
       dur: pause,
       frame: (u) => {
         const f = groundSit(g.seat, south, u, SIT.lean);
-        lookRound(f, u);
+        lookRound(f, u, quiet(u, pause));
         f.held = rel(scene(g, OPEN, 0, [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
         return f;
       },
@@ -420,10 +420,16 @@ function turnInWalk(f: Frame, from: number, to: number, q: number): Frame {
   return f;
 }
 
-function lookRound(f: Frame, t: number): void {
+function lookRound(f: Frame, t: number, w = 1): void {
   const sway = Math.sin((t / 9) * Math.PI * 2) * 0.6;
   const p = body({ ...f, heading: f.heading + sway }, [0, 1.0, 3]);
-  f.look = { p, w: 0.45 };
+  f.look = { p, w: 0.45 * w };
+}
+
+// The look round the park fades in and out over a quiet pause of any length.
+function quiet(u: number, pause: number): number {
+  const e = Math.min(1, pause / 2);
+  return e <= 0 ? 0 : sm(u, 0, e) * (1 - sm(u, pause - e, pause));
 }
 
 // Linear progress through a span (arcOver eases each of its own legs).
@@ -521,8 +527,8 @@ function packStages(m: Meal, ctx: Ctx, pause: number, from: Info): Stage[] {
     {
       dur: pause,
       frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean * (1 - sm(u, 0, 1)));
-        lookRound(f, u);
+        const f = groundSit(g.seat, south, u, SIT.lean);
+        lookRound(f, u, quiet(u, pause));
         f.held = rel(scene(g, null, 0, packed(OPEN)), f.heading);
         return f;
       },
@@ -530,7 +536,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, from: Info): Stage[] {
     {
       dur: X.rise,
       frame: (u) => {
-        const f = sitOnGround(onBlanket(at(g.seatStand, south, u), 1), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, 0);
+        const f = sitOnGround(onBlanket(at(g.seatStand, south, u), 1), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, SIT.lean);
         f.held = rel(scene(g, null, 0, packed(OPEN)), f.heading);
         return f;
       },
@@ -686,11 +692,62 @@ export function picnicFrame(m: Meal) {
       if (t < T.leave + trip.own) return wayFrame(ctx, c, t - T.leave, false, towards(g.stand, g.kneel));
       return patched(g, playStages(placeStages(m, ctx, pauseOf(T, trip.own)), t - T.leave - trip.own));
     }
-    if (info.cut) return patched(g, cutFrame(ctx, t, T.exit, info));
+    // A cut in the enter packs up from wherever it caught the engram and walks back (a walk-out move); a cut in the
+    // loop is the ordinary exit.
+    if (info.cut && info.stopped?.phase === "enter") return patched(g, walkOutFrame(ctx, T, c, info, t, picnicCut(m, ctx, info)));
     const pack = T.pack + pauseOf(T, trip.own);
     if (t < pack) return patched(g, playStages(packStages(m, ctx, pauseOf(T, trip.own), info), t));
     if (t < pack + trip.own) return wayFrame(ctx, c, t - pack, true, wayEndHeading(ctx, true));
     return playStages(homeStages(ctx, c, wayEndHeading(ctx, true)), t - pack - trip.own);
+  };
+}
+
+// Cut at the place `into` seconds after its beats began: carry on from the pack-up beat that undoes what was under way.
+export function picnicCut(m: Meal, ctx: Ctx, info: Info): PlaceCut {
+  return (into, cutFrame) => {
+    const T = timesOf({ kind: "picnic", meal: m }, ctx.walk);
+    const pause = pauseOf(T, tripOf(ctx).own);
+    const E = PICNIC_STEPS.enter;
+    const names = Object.keys(E);
+    const durs = Object.values(E);
+    // Which enter beat, and how far into it (the pause after sitting counts as sitting).
+    let t = into;
+    let stage = names[names.length - 1];
+    let u = 0;
+    for (let i = 0; i < names.length; i++) {
+      const d = durs[i] + (names[i] === "sit" ? pause : 0);
+      if (t < d) {
+        stage = names[i];
+        u = Math.min(t, durs[i]) / durs[i];
+        break;
+      }
+      t -= d;
+    }
+    const X = PICNIC_STEPS.exit;
+    const xn = Object.keys(X);
+    const xd = Object.values(X);
+    const pack = packStages(m, ctx, 0, info);
+    const names2 = [...xn.slice(0, 4), "pause", ...xn.slice(4)];
+    const durs2 = [...xd.slice(0, 4), 0, ...xd.slice(4)];
+    const at2 = (name: string, k = 0) => stageAt(names2, durs2, name, durs2[names2.indexOf(name)] * k);
+    const start: Record<string, number> = {
+      toBasket: at2("toStand", 1) - 1e-3,
+      set: at2("take"),
+      unstrap: at2("strap", 0.45),
+      lift: at2("strap"),
+      toSpread: u < 0.5 ? at2("strap") : at2("toStrap"),
+      unfold: at2("fold", 1 - u),
+      lay: at2("lift", 0.4),
+      toSeat: at2("toFold"),
+      sit: at2("rise"),
+      open: at2("close"),
+      dish: at2("dish"),
+      tools: at2("tools"),
+      settle: at2("down"),
+    };
+    const rest = from(pack, start[stage]);
+    const target = rest[0].frame(0);
+    return [{ dur: CUT_BLEND, frame: (k) => blendInto(cutFrame, target, sm(k, 0, CUT_BLEND)) }, ...rest];
   };
 }
 
@@ -719,6 +776,7 @@ export function picnicMoveDef(m: Meal): MoveDef {
     },
     facing: "free",
     exitBlend: EXIT_BLEND,
+    walkOut: true,
     startAt: (s) => {
       const k = nearestOf(KIOSK, s.stand);
       return { x: k.stand.x, y: k.stand.y, heading: k.look };

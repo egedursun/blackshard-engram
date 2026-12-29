@@ -15,8 +15,10 @@ import { PARK_STATES, parkTime } from "../../anim/kits/park/states";
 import { KIOSK, THERMOS_BEVERAGES, buffetMove, orderOfPark, timesOf, type BuffetOrder, type Times } from "../../anim/kits/park/buffet-plan";
 import { BUFFET_STEPS, buffetAt, stockHeld, type BuffetJob } from "../../anim/kits/park/buffet-service";
 import { kioskOf, type Kiosk } from "../../anim/kits/park/buffet-kiosk";
-import { buffetSounds, engramMoments, loopMoments, returnMoments, robotMoments, type Moment } from "../../anim/kits/park/buffet-sound";
-import { tripOf } from "../../anim/kits/park/buffet-trip";
+import { buffetSounds, engramMoments, returnMoments, robotMoments, type Moment } from "../../anim/kits/park/buffet-sound";
+import { carriedOf, cutPlan, tripOf } from "../../anim/kits/park/buffet-trip";
+import { picnicCut } from "../../anim/kits/park/buffet-picnic";
+import { thermosCut } from "../../anim/kits/park/buffet-thermos";
 import { placeOf } from "../../anim/kits/park/buffet-ground";
 import { KafeSound } from "../kafe/sound";
 import { stationItems } from "../registry";
@@ -91,8 +93,13 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
       }
       j.state = st;
       j.seen = time;
-      if (st.phase === "exit" && st.cut && j.cut === null) j.cut = time - st.t;
-      if (st.phase === "exit" && !st.cut && j.returned === null && st.t >= j.T.handed) j.returned = time - (st.t - j.T.handed);
+      if (st.phase === "exit" && j.returned === null && j.cut === null) {
+        // Cut in the enter: a walk-out cut brings the order back to the counter (setAt), unless it was never taken.
+        const enterCut = st.cut && st.stopped?.phase === "enter";
+        const setAt = enterCut ? cutSetAt(j, st) : j.T.handed;
+        if (setAt === null) j.cut = time - st.t;
+        else if (st.t >= setAt) j.returned = time - (st.t - setAt);
+      }
     }
     // A move that ended without setting its order back (a cut the layer did not see, a reload): its stock comes back.
     for (const j of jobs.values()) if (!seen.has(j.key) && j.cut === null && j.returned === null) j.cut = j.seen;
@@ -109,6 +116,16 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
     const T: Times = timesOf(order, st.walk ?? null);
     const where = { kiosk: { x: k.spot.stand.x, y: k.spot.stand.y }, place: placeOf(spot(id)).pt(0, 0) };
     return { key, item: id, order, origin, slot, T, own, cut: null, returned: null, back: null, done: false, state: st, seen: 0, where };
+  };
+
+  // When a walk-out cut sets the order back on the counter (exit time), or null if it never took it.
+  const cutSetAt = (j: BuffetJob, st: FxState): number | null => {
+    const place = spot(j.item);
+    const ctx = { move: st.move!, copy: 0, spot: place, stops: [k.spot, place, k.spot], origin: { x: 0, y: 0, heading: 0 }, robot: false, walk: st.walk ?? null };
+    const info = { cycle: st.cycle, cut: true, from: null, stopped: st.stopped };
+    const c = carriedOf(j.order);
+    const cut = j.order.kind === "picnic" ? picnicCut(j.order.meal, ctx, info) : thermosCut(j.order.drink, ctx, info);
+    return cutPlan(ctx, j.T, c, info, cut).setAt;
   };
 
   const step = (time: number) => {
@@ -152,11 +169,7 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
       const E = engramMoments(j.order, j.T, j.own);
       if (st.phase === "enter") fire(E.enter, prev, now);
       if (st.phase === "exit" && !st.cut) fire(E.exit, st.t - (now - prev), st.t);
-      if (st.phase === "loop") {
-        const lt = st.t;
-        const from = lt - (now - prev);
-        fire(loopMoments(j.order, st.cycle), from, lt);
-      }
+
     }
   };
 

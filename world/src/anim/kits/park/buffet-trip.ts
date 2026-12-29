@@ -3,6 +3,7 @@ import { PARK_PROPS } from "../../../fx/props/park";
 import type { Point } from "../../../layout";
 import { blend, type Frame, type Held } from "../../frame";
 import { walkRoute } from "../../spots";
+import { slice } from "../../path";
 import { add3, body, easedWalk, lerp3, pathOf, standing, stepBetween } from "../kit";
 import { pivot, sm } from "../salon/common";
 import type { Ctx, Info, Spot } from "../types";
@@ -275,4 +276,135 @@ export function cutFrame(ctx: Ctx, t: number, exit: number, info: Info): Frame {
   if (low) f.rootY = (f.rootY ?? 0) + CUT_LIFT * Math.sin(Math.PI * k);
   f.held = from.held;
   return f;
+}
+
+// --- the walk-out cut ------------------------------------------------------------------------------------------------
+// A buffet move is a walk-out move: cut anywhere, the engram does not drop what it holds; it puts things back from
+// wherever it is (packs up at the place, or turns round on the way), walks back to the kiosk and sets the order on the
+// counter for the robot, in the move's whole exit time (the server puts the body at the move's last stop, the kiosk's
+// stand). What is left of the exit after the counter is a quiet stand at the kiosk.
+
+// A frame moving smoothly into another: the bodies blend, and every prop present in both moves from one place to the
+// other (the rest cross-fade), so nothing appears or vanishes.
+export function blendInto(a: Frame, b: Frame, k: number): Frame {
+  const q = Math.max(0, Math.min(1, k));
+  const f = blend({ ...a, held: [] }, { ...b, held: [] }, q);
+  const rel = (h: Held, from: Frame, to: Frame): Held => ({ ...h, rot: [h.rot?.[0] ?? 0, (h.rot?.[1] ?? 0) + from.heading - to.heading, h.rot?.[2] ?? 0] });
+  const left = [...b.held];
+  const out: Held[] = [];
+  for (const h of a.held) {
+    const i = left.findIndex((x) => x.kind === h.kind);
+    const ha = rel(h, a, f);
+    if (i < 0) {
+      out.push({ ...ha, opacity: ha.opacity * (1 - q) });
+      continue;
+    }
+    const hb = rel(left.splice(i, 1)[0], b, f);
+    const at: Vec3 | undefined = ha.at && hb.at ? lerp3(ha.at, hb.at, q) : hb.at ?? ha.at;
+    const ra = ha.rot ?? [0, 0, 0];
+    const rb = hb.rot ?? [0, 0, 0];
+    out.push({ ...hb, at, rot: [ra[0] + (rb[0] - ra[0]) * q, ra[1] + angleGap(ra[1], rb[1]) * q, ra[2] + (rb[2] - ra[2]) * q], opacity: ha.opacity + (hb.opacity - ha.opacity) * q, stretch: (ha.stretch ?? 1) + ((hb.stretch ?? 1) - (ha.stretch ?? 1)) * q });
+  }
+  for (const h of left) out.push({ ...rel(h, b, f), opacity: h.opacity * q });
+  f.held = out.filter((h) => h.opacity > 0.001);
+  return f;
+}
+
+export const CUT_BLEND = 0.9;
+
+// Stages that begin `skip` seconds into a stage list.
+export function from(stages: Stage[], skip: number): Stage[] {
+  let t = skip;
+  const out: Stage[] = [];
+  for (const s of stages) {
+    if (t >= s.dur) {
+      t -= s.dur;
+      continue;
+    }
+    const u0 = t;
+    out.push({ dur: s.dur - u0, frame: (u) => s.frame(u0 + u) });
+    t = 0;
+  }
+  return out;
+}
+
+// The time into a stage list where its stage `name` (by index among `names`) starts, plus `u`.
+export function at(names: string[], durs: number[], name: string, u = 0): number {
+  let t = 0;
+  for (let i = 0; i < names.length; i++) {
+    if (names[i] === name) return t + u;
+    t += durs[i];
+  }
+  throw new Error(`no stage ${name}`);
+}
+
+// What a place does with a cut `into` seconds after its own beats began: the stages from there to its stand, ready to
+// walk back carrying the order (the first one blends in from the cut frame).
+export type PlaceCut = (into: number, cutFrame: Frame) => Stage[];
+
+export type CutPlan = { stages: Stage[]; setAt: number | null };
+
+const plans = new Map<string, CutPlan>();
+
+export function cutPlan(ctx: Ctx, T: Times, c: Carried, info: Info, place: PlaceCut): CutPlan {
+  const st = info.stopped;
+  const t0 = st?.phase === "enter" ? st.t : Infinity;
+  // The cut frame is the same for the same move, copy, pace and cut time; a plan made without it (the robot's layer
+  // only needs its timing) is kept apart.
+  const key = `${ctx.move}|${ctx.spot?.id}|${ctx.walk ?? ""}|${t0}|${info.from ? 1 : 0}`;
+  const hit = plans.get(key);
+  if (hit) return hit;
+  const trip = tripOf(ctx);
+  const look = ctx.stops[0].look;
+  const fromFrame = info.from ?? standing(trip.stand.x, trip.stand.y, look, 0);
+  const idle = (p: Point, h: number): Stage => ({ dur: 1e6, frame: (u) => standing(p.x, p.y, h, u) });
+  const toward = (target: Frame): Stage => ({ dur: CUT_BLEND, frame: (u) => blendInto(fromFrame, target, sm(u, 0, CUT_BLEND)) });
+  let stages: Stage[];
+  let setAt: number | null = null;
+  const home = homeStages(ctx, c, wayEndHeading(ctx, true));
+  const H = COUNTER.home;
+  if (t0 < T.grab) {
+    // Nothing taken yet: back to the kiosk's stand.
+    stages = [toward(standing(trip.stand.x, trip.stand.y, look, 0)), idle(trip.stand, look)];
+  } else if (t0 < T.leave) {
+    // Holding it at the counter: set it straight back down.
+    const back = from(home, H.turn + H.in);
+    stages = [toward(back[0].frame(0)), ...back, idle(trip.stand, look)];
+    setAt = CUT_BLEND + H.set * 0.7;
+  } else if (t0 < T.leave + trip.own) {
+    // On the way: turn round and walk back the part already walked.
+    const path = pathOf(trip.route);
+    const q = (t0 - T.leave) / trip.own;
+    const d = path.length * (3 * q * q - 2 * q * q * q);
+    const walked = d > 0.05 ? slice(path, 0, d).reverse() : null;
+    const head = fromFrame.heading;
+    if (!walked) stages = [toward(standing(trip.stand.x, trip.stand.y, look, 0)), ...from(home, H.turn), idle(trip.stand, look)];
+    else {
+      const p = pathOf(walked);
+      const secs = waySeconds(p.length, ctx.walk);
+      const dir = easedWalk(p, 0, 1, 0).heading;
+      const turn: Stage = { dur: CUT_BLEND, frame: (u) => carrying(pivot(standing(walked[0].x, walked[0].y, head, u), head, dir, u / CUT_BLEND), c) };
+      const walk: Stage = { dur: secs, frame: (u) => carrying(easedWalk(p, u / secs, secs, u, easedWalk(p, 1, 1, 0).heading), c) };
+      const end = easedWalk(p, 1, 1, 0).heading;
+      const homeHere = homeStages(ctx, c, end);
+      stages = [turn, walk, ...homeHere, idle(trip.stand, look)];
+      setAt = CUT_BLEND + secs + H.turn + H.in + H.set * 0.7;
+    }
+  } else {
+    // At the place: pack up from there, walk back the whole way, set it down.
+    const into = t0 - T.leave - trip.own;
+    const pack = place(into, fromFrame);
+    const packed = stagesSeconds(pack);
+    const way: Stage = { dur: trip.own, frame: (u) => wayFrame(ctx, c, u, true, wayEndHeading(ctx, true)) };
+    stages = [...pack, way, ...home, idle(trip.stand, look)];
+    setAt = packed + trip.own + H.turn + H.in + H.set * 0.7;
+  }
+  const plan = { stages, setAt };
+  plans.set(key, plan);
+  return plan;
+}
+
+// The cut exit's frame `t` seconds in.
+export function walkOutFrame(ctx: Ctx, T: Times, c: Carried, info: Info, t: number, place: PlaceCut): Frame {
+  return playStages(cutPlan(ctx, T, c, info, place).stages, t);
 }

@@ -1,7 +1,5 @@
 import { BENCH_STEPS, COUNTER, PICNIC_STEPS, ROBOT_STEPS, fillerOf, hasCutlery, robotSteps, type BuffetOrder, type Times } from "./buffet-plan";
 import { cookingOf } from "../kafe/times";
-import { EAT } from "../salon/multistop";
-import { SIP, pours } from "./buffet-thermos";
 
 // The buffet's sounds, all from the house sound set (assets/sfx.json), as moments on the move's clock: the robot's
 // work at the prep line and the counter, and the engram's handling of the basket, the blanket, the meal, the thermos
@@ -81,7 +79,9 @@ export function engramMoments(o: BuffetOrder, T: Times, own: number): { enter: M
   const C = COUNTER;
   const grab = T.grab;
   const pause = Math.max(0, T.walk - own);
-  const enter: Moment[] = [m(grab, o.kind === "picnic" ? S.lift : S.flask, "kiosk")];
+  // The counter's pick-up, the loop and the start of the exit are the house's sound rules (sfx/rules.ts BUFFET_CUES).
+  void grab;
+  const enter: Moment[] = [];
   const exit: Moment[] = [];
   const place = T.leave + own;
   const handed = T.handed;
@@ -104,8 +104,7 @@ export function engramMoments(o: BuffetOrder, T: Times, own: number): { enter: M
       at += v;
       if (k === "close") at += pause;
     }
-    if (hasCutlery(o.meal)) exit.push(m(xs.tools + X.tools * 0.85, S.cutlery, "place"));
-    exit.push(m(xs.dish + X.dish * 0.85, S.dish, "place"), m(xs.close + X.close * 0.8, S.lift, "place"), m(xs.lift + X.lift * 0.6, S.shake, "place"), m(xs.fold + X.fold * 0.7, S.land, "place"), m(xs.strap + X.strap * 0.75, S.buckle, "place"), m(xs.take + X.take * 0.4, S.lift, "place"));
+    exit.push(m(xs.lift + X.lift * 0.6, S.shake, "place"), m(xs.fold + X.fold * 0.7, S.land, "place"), m(xs.strap + X.strap * 0.75, S.buckle, "place"), m(xs.take + X.take * 0.4, S.lift, "place"));
   } else {
     const E = BENCH_STEPS.enter;
     let at = place;
@@ -117,23 +116,10 @@ export function engramMoments(o: BuffetOrder, T: Times, own: number): { enter: M
     }
     enter.push(m(st.sit + E.sit * 0.85, S.bench, "place"), m(st.set + E.set * 0.7, S.flask, "place"), m(st.unscrew + 0.35, S.open, "place"), m(st.pour + 0.75, S.pour, "place"), m(st.down + E.down * 0.75, S.flask, "place"));
     const X = BENCH_STEPS.exit;
-    exit.push(m(1.0, S.sip, "place"), m(X.drain + 1.5, S.shut, "place"), m(X.drain + X.cap + X.set + pause + 0.4, S.bench, "place"));
+    exit.push(m(X.drain + X.cap + X.set + pause + 0.4, S.bench, "place"));
   }
   exit.push(m(handed - C.home.set * 0.0, o.kind === "picnic" ? S.land : S.flask, "kiosk"));
   return { enter, exit };
-}
-
-// The engram's sounds in a loop cycle: picnic bites (a clink as the cutlery dips, chewing every other bite) and the
-// thermos's sips or pours.
-export function loopMoments(o: BuffetOrder, cycle: number): Moment[] {
-  if (o.kind === "picnic") {
-    const out: Moment[] = [];
-    if (hasCutlery(o.meal)) out.push({ at: 0.3, sound: S.clinks[cycle % S.clinks.length], gain: 0.22, where: "place" });
-    if (cycle % 2 === 0) out.push(m(EAT.bite[1] + 0.1, S.chew, "place"));
-    return out;
-  }
-  if (pours(cycle)) return [m(SIP.lift[1] - 0.2, S.flask, "place"), m(SIP.pour[0] + 0.05, S.pour, "place"), m(SIP.seat[1] - 0.2, S.flask, "place")];
-  return [m(SIP.lips[0] + 0.1, S.sip, "place")];
 }
 
 export function buffetSounds(): string[] {

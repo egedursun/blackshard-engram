@@ -12,8 +12,8 @@ import { nearestOf } from "../../spots";
 import { add3, body, standing, type Seat } from "../kit";
 import { pivot, seatedOn, sitDown, sm, standUp } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
-import { BENCH, BENCH_STEPS, KIOSK, legsOf, paceOf, thermosMove, timesOf, type BuffetOrder } from "./buffet-plan";
-import { CARRY, carriedOf, carrying, cutFrame, homeStages, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
+import { BENCH, BENCH_STEPS, KIOSK, SIP, legsOf, thermosCycle, paceOf, thermosMove, timesOf, type BuffetOrder } from "./buffet-plan";
+import { CARRY, CUT_BLEND, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
 import { THERMOS_AT, cupAtCentre, cupCentre, rel, thermosHeld } from "./buffet-kiosk";
 import { EXIT_BLEND } from "./buffet-picnic";
 
@@ -25,24 +25,7 @@ import { EXIT_BLEND } from "./buffet-picnic";
 const PP = PARK_PROPS;
 const CUP = PP.cup;
 
-export const SIP = {
-  full: 0.8,
-  drop: 0.15,
-  low: 0.35,
-  // One sip: up to the lips, drinking, down, resting (seconds into the loop's cycle).
-  up: [0.6, 1.8] as [number, number],
-  lips: [1.9, 3.5] as [number, number],
-  down: [3.6, 4.8] as [number, number],
-  // One pour: the thermos up from the seat and tipped over the cup, the level rising, back down.
-  // Seat to lap, lap to tipped, the pour, tipped back to the lap, lap to the seat.
-  lift: [0, 1.0] as [number, number],
-  out: [1.0, 1.8] as [number, number],
-  pour: [2.0, 3.8] as [number, number],
-  back: [4.0, 4.8] as [number, number],
-  seat: [4.8, 5.8] as [number, number],
-  tilt: 1.95,
-  over: 0.05,
-};
+export { SIP };
 
 export const BENCH_AT = {
   // The seat's root ahead of the bench's centre, the thermos's place on the seat to the sitter's right.
@@ -68,19 +51,7 @@ export const FLASK_GRIP: Vec3 = [0, THERMOS_AT.hold, -(PP.flask.w / 2 + 0.012)];
 // --- levels ----------------------------------------------------------------------------------------------------------
 
 // The cup's level at the start of each loop cycle, and whether that cycle pours again instead of sipping.
-function cycleOf(c: number): { level: number; pour: boolean } {
-  let level = SIP.full;
-  let period = 0;
-  const seq: { level: number; pour: boolean }[] = [];
-  for (;;) {
-    const pour = level < SIP.low;
-    seq.push({ level, pour });
-    period++;
-    level = pour ? SIP.full : level - SIP.drop;
-    if (pour) break;
-  }
-  return seq[((c % period) + period) % period];
-}
+const cycleOf = thermosCycle;
 
 export function levelAt(cycle: number, t: number): number {
   const c = cycleOf(cycle);
@@ -265,7 +236,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       frame: (u) => {
         const f = seatedOn(g.seat, u);
         const sway = Math.sin((u / 9) * Math.PI * 2) * 0.6;
-        f.look = { p: body({ ...f, heading: f.heading + sway }, [0, 1.1, 3]), w: 0.45 };
+        f.look = { p: body({ ...f, heading: f.heading + sway }, [0, 1.1, 3]), w: 0.45 * Math.min(sm(u, 0, Math.min(1, pause / 2)), 1 - sm(u, pause - Math.min(1, pause / 2), pause)) };
         f.held = closedOnSeat(f);
         return f;
       },
@@ -340,7 +311,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
   ];
 }
 
-function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info): Stage[] {
+function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info, cutLevel: number | null = null): Stage[] {
   const trip = tripOf(ctx);
   const g = geoOf(trip.place);
   const X = BENCH_STEPS.exit;
@@ -349,7 +320,7 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info): Stage[] {
   const cycle = info.cycle;
   const ct = st?.phase === "loop" ? st.t : 0;
   const c0 = cycleOf(cycle);
-  const level0 = levelAt(cycle, ct);
+  const level0 = cutLevel ?? levelAt(cycle, ct);
   const up0 = c0.pour ? 0 : sm(ct, SIP.up[0], SIP.up[1]) * (1 - sm(ct, SIP.down[0], SIP.down[1]));
   const tp0 = c0.pour ? tpAt(ct) : 0;
   const back = wayStartHeading(ctx, true);
@@ -401,7 +372,7 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info): Stage[] {
         f.hands.R = { p, w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.2, 0, 0.3] };
         f.held = rel(c.at(p, c.yaw(f.heading)), f.heading);
         const sway = Math.sin((u / 9) * Math.PI * 2) * 0.6;
-        f.look = { p: body({ ...f, heading: f.heading + sway }, [0, 1.1, 3]), w: 0.45 * (1 - sm(u, pause, pause + X.set)) };
+        f.look = { p: body({ ...f, heading: f.heading + sway }, [0, 1.1, 3]), w: 0.45 * Math.min(sm(u, 0, Math.min(1, pause / 2)), 1 - sm(u, pause - Math.min(1, pause / 2), pause)) };
         return f;
       },
     },
@@ -432,11 +403,53 @@ export function thermosFrame(b: Poured) {
       if (t < T.leave + trip.own) return wayFrame(ctx, c, t - T.leave, false, wayEndHeading(ctx, false));
       return playStages(seatedStages(b, ctx, pause), t - T.leave - trip.own);
     }
-    if (info.cut) return cutFrame(ctx, t, T.exit, info);
+    // A cut in the enter puts things back from wherever it caught the engram and walks back (a walk-out move); a cut in
+    // the loop is the ordinary exit.
+    if (info.cut && info.stopped?.phase === "enter") return walkOutFrame(ctx, T, c, info, t, thermosCut(b, ctx, info));
     const pack = T.pack + pause;
     if (t < pack) return playStages(leaveStages(b, ctx, pause, info), t);
     if (t < pack + trip.own) return wayFrame(ctx, c, t - pack, true, wayEndHeading(ctx, true));
     return playStages(homeStages(ctx, c, wayEndHeading(ctx, true)), t - pack - trip.own);
+  };
+}
+
+// Cut at the bench `into` seconds after its beats began: carry on from the leaving beat that undoes what was under way.
+export function thermosCut(b: Poured, ctx: Ctx, info: Info): PlaceCut {
+  return (into, cutFrame) => {
+    const T = timesOf({ kind: "thermos", drink: b }, ctx.walk);
+    const pause = Math.max(0, T.walk - tripOf(ctx).own);
+    const E = BENCH_STEPS.enter;
+    const names = Object.keys(E);
+    const durs = Object.values(E);
+    let t = into;
+    let stage = names[names.length - 1];
+    let u = 0;
+    for (let i = 0; i < names.length; i++) {
+      const d = durs[i] + (names[i] === "set" ? pause : 0);
+      if (t < d) {
+        stage = names[i];
+        u = Math.min(t, durs[i]);
+        break;
+      }
+      t -= d;
+    }
+    const level = stage === "pour" ? SIP.full * sm(u, 0.75, E.pour - 0.35) : SIP.full;
+    const X = BENCH_STEPS.exit;
+    const stages = leaveStages(b, ctx, 0, info, level);
+    const starts = [0, X.drain, X.drain + X.cap, X.drain + X.cap + X.set];
+    const skip: Record<string, number> = {
+      sit: u < 0.8 ? starts[3] + X.rise - 1e-3 : starts[3],
+      set: starts[2],
+      lift: starts[2],
+      unscrew: starts[1] + 0.75,
+      flip: starts[1] + 0.75,
+      pour: starts[0],
+      down: starts[0],
+      settle: starts[0],
+    };
+    const rest = from(stages, skip[stage]);
+    const target = rest[0].frame(0);
+    return [{ dur: CUT_BLEND, frame: (k) => blendInto(cutFrame, target, sm(k, 0, CUT_BLEND)) }, ...rest];
   };
 }
 
@@ -465,6 +478,7 @@ export function thermosMoveDef(b: Poured): MoveDef {
     },
     facing: "free",
     exitBlend: EXIT_BLEND,
+    walkOut: true,
     startAt: (s) => {
       const k = nearestOf(KIOSK, s.stand);
       return { x: k.stand.x, y: k.stand.y, heading: k.look };

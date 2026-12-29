@@ -225,6 +225,82 @@ export const BENCH_STEPS = {
   loop: 6.0,
 };
 
+// The thermos's sips and pours in its loop (anim/kits/park/buffet-thermos.ts plays them; the house's sound rules
+// time their sounds from them).
+export const SIP = {
+  full: 0.8,
+  drop: 0.15,
+  low: 0.35,
+  // One sip: up to the lips, drinking, down, resting (seconds into the loop's cycle).
+  up: [0.6, 1.8] as [number, number],
+  lips: [1.9, 3.5] as [number, number],
+  down: [3.6, 4.8] as [number, number],
+  // One pour: the thermos up from the seat and tipped over the cup, the level rising, back down.
+  // Seat to lap, lap to tipped, the pour, tipped back to the lap, lap to the seat.
+  lift: [0, 1.0] as [number, number],
+  out: [1.0, 1.8] as [number, number],
+  pour: [2.0, 3.8] as [number, number],
+  back: [4.0, 4.8] as [number, number],
+  seat: [4.8, 5.8] as [number, number],
+  tilt: 1.95,
+  over: 0.05,
+};
+
+// The cup's level at each loop cycle's start, and whether that cycle pours again instead of sipping: sips take it
+// down a step a cycle; below `low` the next cycle pours it full again.
+export function thermosCycle(c: number): { level: number; pour: boolean } {
+  const seq: { level: number; pour: boolean }[] = [];
+  let level = SIP.full;
+  for (;;) {
+    const pour = level < SIP.low;
+    seq.push({ level, pour });
+    level = pour ? SIP.full : level - SIP.drop;
+    if (pour) break;
+  }
+  return seq[((c % seq.length) + seq.length) % seq.length];
+}
+
+export function thermosPeriod(): number {
+  let n = 1;
+  while (!thermosCycle(n - 1).pour) n++;
+  return n;
+}
+
+// The engram's sounds that fall at the same moment whatever the place's copy and the walking pace (the kiosk end of
+// the enter, every loop cycle, the start of the exit), for the house's sound rules (sfx/rules.ts); the buffet's layer
+// plays the robot's and the rest of the engram's (anim/kits/park/buffet-sound.ts), which move with the way's length.
+export type CueAt = { at: number; sound: string; gain: number };
+export type BuffetCues = { enter: CueAt[]; exit: CueAt[]; loop: { len: number; at: CueAt[] } };
+
+// The chewing after a bite (the house meal style's chew window, MEAL.chew.at).
+export const CHEW_AT = 2.0;
+
+export function buffetCues(o: BuffetOrder): BuffetCues {
+  const T = timesOf(o);
+  if (o.kind === "picnic") {
+    const X = PICNIC_STEPS.exit;
+    const cutlery = hasCutlery(o.meal);
+    return {
+      enter: [{ at: T.grab, sound: "swing-creak", gain: 0.1 }],
+      exit: [...(cutlery ? [{ at: X.down + X.tools * 0.85, sound: "cutlery-2", gain: 0.2 }] : []), { at: X.down + X.tools + X.dish * 0.85, sound: "dish-clink", gain: 0.17 }, { at: X.down + X.tools + X.dish + X.close * 0.8, sound: "swing-creak", gain: 0.1 }],
+      loop: { len: PICNIC_STEPS.loop * 2, at: [...(cutlery ? [0.3, 0.3 + PICNIC_STEPS.loop].map((at, i) => ({ at, sound: ["cutlery-1", "cutlery-3"][i], gain: 0.22 })) : []), { at: CHEW_AT, sound: "chew-soft", gain: 0.26 }] },
+    };
+  }
+  const X = BENCH_STEPS.exit;
+  const L = BENCH_STEPS.loop;
+  const n = thermosPeriod();
+  const at: CueAt[] = [];
+  for (let c = 0; c < n; c++) {
+    if (!thermosCycle(c).pour) at.push({ at: c * L + SIP.lips[0] + 0.1, sound: "sip", gain: 0.3 });
+    else at.push({ at: c * L + SIP.lift[1] - 0.2, sound: "cup-set", gain: 0.15 }, { at: c * L + SIP.pour[0] + 0.05, sound: "pour-cup", gain: 0.28 }, { at: c * L + SIP.seat[1] - 0.2, sound: "cup-set", gain: 0.15 });
+  }
+  return {
+    enter: [{ at: T.grab, sound: "cup-set", gain: 0.15 }],
+    exit: [{ at: 1.0, sound: "sip", gain: 0.3 }, { at: X.drain + 1.5, sound: "jar-close", gain: 0.2 }],
+    loop: { len: L * n, at },
+  };
+}
+
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 
 // Whole milliseconds, so the legs the server adds up and the move's own times agree to the millisecond.

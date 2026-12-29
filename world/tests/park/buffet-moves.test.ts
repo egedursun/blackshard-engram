@@ -235,3 +235,19 @@ describe("park buffet: the blanket lies flat on the picnic place", () => {
       expect(sh.at![1] - top).toBeGreaterThanOrEqual(FLUSH - 1e-6);
     });
 });
+
+describe("park buffet: every move has its sounds", () => {
+  it("wires the house's sound rules for every picnic and thermos, within the move's phases, from the house sound set", async () => {
+    const { MOVE_CUES } = await import("../../src/sfx/rules");
+    const { SFX_CATALOGUE } = await import("../../src/sfx/catalogue");
+    const ids = new Set(SFX_CATALOGUE.sounds.map((s) => s.id));
+    for (const m of [...SERVED.map((x) => move(picnicMove(x))), ...THERMOS_BEVERAGES.map((b) => move(thermosMove(b)))]) {
+      const cues = MOVE_CUES[m.id];
+      expect(cues?.length, m.id).toBeGreaterThan(0);
+      for (const c of cues) {
+        for (const s of c.kind === "bed" ? [c.sound] : c.sounds) expect(ids.has(s), `${m.id} ${s}`).toBe(true);
+        if (c.kind === "once") expect(c.at, m.id).toBeLessThan(c.when === "enter" ? m.enter : c.when === "exit" ? m.exit : m.loop);
+      }
+    }
+  });
+});
