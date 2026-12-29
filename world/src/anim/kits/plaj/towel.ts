@@ -1,17 +1,17 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../../layout";
-import { angleLerp, sample } from "../../path";
+import { angleLerp, sample, type Path } from "../../path";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { body, clamp01, held, lerp3, seated, sitPhase, type Seat } from "../kit";
+import { body, clamp01, held, lerp3, pathOf, seated, sitPhase, type Seat } from "../kit";
 import { lying, reachTo } from "../private/util";
 import { bow, grip, pivot, sm } from "../salon/common";
 import { kneelLow, leanTo, restHand } from "./pose";
 import { dirOf } from "../spa/common";
 import type { Ctx, MoveDef, Spot, Stopped } from "../types";
-import { HANDOVER, route, stroll, tripMove, upAt, type Stages, type TripTimes } from "./trip";
+import { HANDOVER, route, stroll, tripEnter, tripMove, upAt, type Stages, type TripTimes } from "./trip";
 
 // Lying on a towel on the sand (plaj_towel): a folded towel from the towel shelf, carried in both hands, laid down
 // on the towel place and opened out by its folds, the engram lying on it, then folding it up again and putting it
@@ -81,12 +81,12 @@ function toWorldAt(origin: Vec3, yaw: number, x: number, y: number, z: number): 
 export const TOWEL_ROLL = "plaj.towel.roll";
 
 // The towel's panels as held props, in a frame at `origin` (the towel frame's origin on the sand) turned to `yaw`.
-// With the head end rolled (`roll` 0..1, the towel open), the head panel is drawn by the roll prop at that state: the
-// panel's flat rest and the roll on it.
+// The head panel is always drawn by the roll prop, flat at state 0 and rolled up to `roll` (0..1, the towel open),
+// so rolling it never swaps one prop for another.
 export function towelHeld(origin: Vec3, yaw: number, heading: number, a: Folds, roll = 0, opacity = 1): Held[] {
   return panelsAt(a).map((p, i) => {
     const place = { at: toWorldAt(origin, yaw, p.at[0], p.at[1], p.at[2]), rot: [p.turn, yaw - heading, 0] as Vec3 };
-    if (i === 0 && roll > 0) return held(TOWEL_ROLL, null, opacity, { ...place, pose: roll * ROLL_STATES });
+    if (i === 0) return held(TOWEL_ROLL, null, opacity, { ...place, pose: roll * ROLL_STATES });
     return held(TOWEL_PANEL, null, opacity, place);
   });
 }
@@ -465,10 +465,21 @@ function lieBack(s: Spot, k: number, t: number): Frame {
 // A walk between two places round the towel, k 0..1 over `secs`: a turn on the spot to the way, then the walk with its
 // own steps along the walking grid's route (round the towel and whatever stands near it), its end turning to `h1`.
 const TURN = 0.3;
+const END_TURN = 0.6;
 
 function walkAround(s: Spot, from: At, to: At, h0: number, h1: number, k: number, secs: number, t: number): Frame {
-  const way = route(from === HOME ? s.stand : ptOf(s, from), to === HOME ? s.stand : ptOf(s, to)).path;
-  const out = sample(way, 0).heading;
+  return walkWay(wayOf(s, from, to), h0, h1, k, secs, t);
+}
+
+function wayOf(s: Spot, from: At, to: At): Path {
+  return route(from === HOME ? s.stand : ptOf(s, from), to === HOME ? s.stand : ptOf(s, to)).path;
+}
+
+function walkWay(way: Path, h0: number, h1: number, k: number, secs: number, t: number): Frame {
+  // The heading the walk's first frame has: the way's, already turning to h1 when the whole walk is within the
+  // track's end turn (pathTrack turns over the last 0.6 m), so the turn on the spot ends exactly there.
+  const s0 = sample(way, 0).heading;
+  const out = way.length < END_TURN ? angleLerp(s0, h1, smooth(1 - way.length / END_TURN)) : s0;
   const turnK = TURN / secs;
   const p = way.points[0];
   if (k < turnK) return pivot(upAt(p, h0, t), h0, out, k / turnK);
@@ -549,8 +560,11 @@ const HEAD_OPEN: Folds = [0, Math.PI, 0];
 const HEAD_IN: Folds = [Math.PI, 0, 0];
 
 // A walk stage as progress k over `secs`, or played back (walked forwards the other way) for a stop.
+// Played back, the walk goes back along the very way it came (so a stop mid-walk turns back where it stands).
 function walkStage(s: Spot, from: At, to: At, h0: number, h1: number, k: number, secs: number, t: number, back: boolean): Frame {
-  return back ? walkAround(s, to, from, h1, h0, 1 - k, secs, t) : walkAround(s, from, to, h0, h1, k, secs, t);
+  if (!back) return walkAround(s, from, to, h0, h1, k, secs, t);
+  const fwd = wayOf(s, from, to);
+  return walkWay(pathOf([...fwd.points].reverse()), h1, h0, 1 - k, secs, t);
 }
 
 // The settle's frame at stage `name`, progress k; `back` plays it back for a stop at the same k (a fold put back as
@@ -715,10 +729,42 @@ function settleTowel(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
 
 // The leave (q 0..1). After a stop while settling in, the trip calls it from 1 - (where the settle got) to 1: the
 // settle played back from there.
-function leaveTowel(_ctx: Ctx, s: Spot, q: number, t: number, stopped?: Stopped | null): Frame {
+// The settle's walks: where each begins, the heading it begins with, and what is carried or lies spread meanwhile.
+const WALKS: Record<string, { from: At; h0: (s: Spot) => number; deco: (s: Spot, f: Frame) => Frame }> = {
+  approach: { from: HOME, h0: (s) => s.look, deco: (_s, f) => carrying(f) },
+  toP: { from: KM, h0: side, deco: (s, f) => laidAs(s, f, HEAD_OPEN, 0) },
+  toHead: { from: KP, h0: side, deco: (s, f) => laidAs(s, f, OPEN, 0) },
+  toStand: { from: KH, h0: along, deco: (s, f) => laidAs(s, f, OPEN, 1) },
+};
+const TURN_ROUND_WALK = 0.6;
+
+function laidAs(s: Spot, f: Frame, a: Folds, roll: number): Frame {
+  const o = towelOrigin(s);
+  f.held = towelHeld(o.origin, o.yaw, f.heading, a, roll);
+  return f;
+}
+
+function leaveTowel(ctx: Ctx, s: Spot, q: number, t: number, stopped?: Stopped | null): Frame {
   if (stopped && stopped.phase === "enter") {
     const { name, k, dur } = stageAt(SETTLE, 1 - q);
-    return settleStage(s, name, k, dur, t, true);
+    const f = settleStage(s, name, k, dur, t, true);
+    // Stopped part-way along one of the settle's walks: it turns on the spot to the way back and walks back from where
+    // it stands to where that walk began, in the time the walk had taken so far.
+    const q0 = clamp01((stopped.t - (tripEnter(TOWEL_TRIP, ctx.walk) - TOWEL_TRIP.settle)) / TOWEL_TRIP.settle);
+    const at = stageAt(SETTLE, q0);
+    const w = WALKS[name];
+    if (at.name === name && w) {
+      const stop = settleStage(s, name, at.k, dur, t, false);
+      const here = { x: stop.x, y: stop.y };
+      const way = route(here, w.from === HOME ? s.stand : ptOf(s, w.from)).path;
+      const total = at.k * dur;
+      const e = (at.k - k) * dur;
+      const turn = Math.min(TURN_ROUND_WALK, 0.4 * total);
+      const out = sample(way, 0).heading;
+      const g = e < turn ? pivot(upAt(here, stop.heading, t), stop.heading, out, e / turn) : stroll(way, (e - turn) / Math.max(1e-6, total - turn), total - turn, t, w.h0(s));
+      return w.deco(s, g);
+    }
+    return f;
   }
   const { name, k, dur } = stageAt(LEAVE, q);
   return leaveStage(s, name, k, dur, t);

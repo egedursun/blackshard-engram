@@ -1,11 +1,12 @@
 import type { Vec3 } from "../../../character/pose";
+import { rightOf } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { body, clamp01, held, lerp3 } from "../kit";
 import { grip, kneelTo, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
-import { kneelLow, kneelReach, leanTo } from "./pose";
+import { kneelReach, leanLow, leanSmooth } from "./pose";
 import { HANDOVER, tripMove, upAt, type Stages, type TripTimes } from "./trip";
 import type { Ctx, MoveDef, Spot } from "../types";
 
@@ -50,8 +51,8 @@ export const CASTLE = {
   set: [7.1, 7.8] as [number, number],
   turn: [7.8, 9.9] as [number, number],
   tap: [9.9, 11.0] as [number, number],
-  lift: [11.0, 11.9] as [number, number],
-  back: [11.9, 12.4] as [number, number],
+  lift: [11.0, 11.6] as [number, number],
+  back: [11.6, 12.4] as [number, number],
   take: [12.4, 13.0] as [number, number],
   walls: [
     [0.0, 3.2],
@@ -238,14 +239,19 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
   if (t < B.turn[1]) {
     // Lifted by its sides, turned over and set down on its place, base up.
     const q = (t - B.turn[0]) / (B.turn[1] - B.turn[0]);
-    const reachIn = sm(q, 0, 0.2);
+    // The hands close on the pail as it starts up, so they never hold it still at the sand's far reach.
+    const reachIn = sm(q, 0, 0.24);
     const lift = sm(q, 0.18, 0.36);
     const over = sm(q, 0.2, 0.75);
     const move = sm(q, 0.25, 0.9);
     const down = sm(q, 0.85, 1);
     const from = s.model(PAIL_AT.x, 0, PAIL_AT.z);
-    const x = from[0] + (spot[0] - from[0]) * move;
-    const z = from[2] + (spot[2] - from[2]) * move;
+    // Carried across, the pail comes in towards the chest on its way, so the arms stay bent.
+    const o = s.model(0, 0, 0);
+    const toward = s.model(0, 0, 1);
+    const pull = CARRY_IN * Math.sin(Math.PI * move);
+    const x = from[0] + (spot[0] - from[0]) * move + (toward[0] - o[0]) * pull;
+    const z = from[2] + (spot[2] - from[2]) * move + (toward[2] - o[2]) * pull;
     const y0 = C.castle.patch + piece.base;
     const h = 0.25 * lift * (1 - down);
     // Turned over, the pail's base is up: its origin (the base) is P.h above the place.
@@ -307,14 +313,17 @@ function buildingFrame(s: Spot, t: number, c: number): Frame {
 }
 
 // Turning a piece out of the pail (the pail picked up from beside the knees, turned over onto its place, tapped,
-// lifted off and set back) is done down on both knees, leaning out over the castle as far as the pail's place needs:
-// on one knee a hand reaches the sand only by the knee. `LOW_IN` seconds to go down onto both knees and back up.
-const LOW_IN = 0.4;
-
+// lifted off and set back) is done leaning far out over the front thigh, the hips sunk and forward, as far as the
+// pail's place needs: kneeling upright a hand reaches the sand only by the knee. The lean comes while the spade is
+// stood in the sand, before the pail is taken, and goes while the spade is taken up, after the pail is set back.
 function lowAt(t: number): number {
   const B = CASTLE;
-  return smooth(clamp01((t - B.turn[0]) / LOW_IN)) * (1 - smooth(clamp01((t - (B.back[1] - LOW_IN)) / LOW_IN)));
+  return smooth(clamp01((t - B.set[0]) / (B.set[1] - B.set[0]))) * (1 - smooth(clamp01((t - B.take[0]) / (B.take[1] - B.take[0]))));
 }
+
+// Holding the pail out over the castle the elbows stay bent: the lean keeps each shoulder this close to its hand.
+const PAIL_REACH = 0.44;
+const CARRY_IN = 0.15;
 
 function building(s: Spot, t: number, c: number): Frame {
   const f = buildingFrame(s, t, c);
@@ -322,22 +331,30 @@ function building(s: Spot, t: number, c: number): Frame {
   const piece = PIECES[Math.min(c, PIECES.length)];
   if (u <= 0 || !piece || !piece.pail) return f;
   // The body leans so the shoulders bring both hands within reach of the pail they hold.
-  // Each hand's own lean, weighted by how much it holds (so the lean never jumps as a hand lets go).
-  let pitch = 0;
-  let weight = 0;
+  // The lean the hands need: the deeper of the holding hands' own leans, eased in by how firmly they hold from the
+  // lean that keeps the pail by the knees in reach (so the lean never jumps between one grip and the next, and never
+  // stays deeper than the hands need once they hold).
+  // At rest by the knees the pail is held by its two sides, so the ready lean is the one both hands need there.
+  const root = { x: f.x, y: f.y };
+  const r = rightOf(f.heading);
+  const rest = s.model(PAIL_AT.x, C.ground + P.h / 2, PAIL_AT.z);
+  const sideOf = (k: number): Vec3 => [rest[0] + r.x * k * 0.12, rest[1], rest[2] + r.y * k * 0.12];
+  const ready = Math.max(leanSmooth(root, f.heading, sideOf(-1), -1, PAIL_REACH), leanSmooth(root, f.heading, sideOf(1), 1, PAIL_REACH));
+  let need = 0;
+  let hold = 0;
   for (const [side, sgn] of [
     ["L", -1],
     ["R", 1],
   ] as const) {
     const h = f.hands[side];
     if (!h || h.w <= 0) continue;
-    pitch += leanTo({ x: f.x, y: f.y }, f.heading, h.p, sgn) * h.w;
-    weight += h.w;
+    need = Math.max(need, leanSmooth(root, f.heading, h.p, sgn, PAIL_REACH));
+    hold = Math.max(hold, clamp01(h.w));
   }
-  pitch = weight > 0 ? pitch / weight : 0;
+  const pitch = need * hold + ready * (1 - hold);
   const g = kneelAt(s, 0, t);
   kneelReach(g, 1, 0.55 * (1 - u));
-  kneelLow(g, u, pitch);
+  leanLow(g, u, pitch);
   f.body = g.body;
   f.feet = g.feet;
   // Leaning out, the arms hang down to the pail: the elbows point out and back (a pole straight down would lie along

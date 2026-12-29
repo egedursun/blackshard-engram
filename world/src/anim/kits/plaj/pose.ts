@@ -48,6 +48,10 @@ export function stepTurn(f: Frame, h0: number, h1: number, q: number): Frame {
 // Down on both knees on the sand, the shins flat behind, leaning forward from the hips (`pitch` 0 upright on the
 // knees, about 1.5 with the hands down on the sand ahead): how one lays out a towel or works at a castle on the
 // ground. `k` 0..1 from standing, the knees going down where the feet stood.
+// How much of a going-down the feet spend lifting before they move (and settling after).
+const LIFT = 0.2;
+const STEP_UP = 0.08;
+
 export const LOW = { hips: 0.5, behind: -0.4, spread: 0.11, ankle: 0.07, back: -0.05, knee: [0, -1, 0.3] as Vec3 };
 
 // Reaching far, the hips come forward over the knees: by `far` metres at the deepest lean, from `from` pitch on.
@@ -74,12 +78,28 @@ export function kneelLow(f: Frame, k: number, pitch = 0): Frame {
     const was = planted[side];
     const from = was?.p ?? ([x, LOW.ankle, 0] as Vec3);
     const to: Vec3 = [x, LOW.ankle, LOW.behind];
-    // The knee's own way down: from where it pointed (forward standing, down already on a kneel) to the sand.
+    // The foot lifts first and is set down last, so it never slides or rolls on the sand: its place, the knee's way
+    // down and the toe's bend all change only while it is up.
+    const qh = smooth(clamp01((q - LIFT) / (1 - 2 * LIFT)));
     const k0: Vec3 = was?.knee ?? [0, 0.2, 1];
-    const knee: Vec3 = [k0[0] + (LOW.knee[0] - k0[0]) * q, k0[1] + (LOW.knee[1] - k0[1]) * q, k0[2] + (LOW.knee[2] - k0[2]) * q];
-    const toe = (was?.toe ?? 0) + (0.9 - (was?.toe ?? 0)) * q;
-    f.feet[side] = { p: [from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q + 0.05 * Math.sin(Math.PI * q), from[2] + (to[2] - from[2]) * q], knee, toe };
+    const knee: Vec3 = [k0[0] + (LOW.knee[0] - k0[0]) * qh, k0[1] + (LOW.knee[1] - k0[1]) * qh, k0[2] + (LOW.knee[2] - k0[2]) * qh];
+    const toe = (was?.toe ?? 0) + (0.9 - (was?.toe ?? 0)) * qh;
+    f.feet[side] = { p: [from[0] + (to[0] - from[0]) * qh, from[1] + (to[1] - from[1]) * qh + STEP_UP * Math.sin(Math.PI * q), from[2] + (to[2] - from[2]) * qh], knee, toe };
   }
+  return f;
+}
+
+// Leaning far out from a one-knee kneel (k 0..1 of the way, `pitch` as kneelLow's): the hips sink and come forward
+// and the back tips out over the front thigh while both feet stay where the kneel put them.
+export function leanLow(f: Frame, k: number, pitch: number): Frame {
+  const q = clamp01(k);
+  f.body = clonePose(f.body);
+  const h = f.body.hips;
+  f.body.hips = [h[0], h[1] + (LOW.hips - 0.95 - h[1]) * q, h[2] + (hipsAhead(pitch) - h[2]) * q];
+  nudge(f.body, "hips", pitch * q * 0.78);
+  nudge(f.body, "spine", pitch * q * 0.14);
+  nudge(f.body, "chest", pitch * q * 0.08);
+  nudge(f.body, "head", -pitch * q * 0.45);
   return f;
 }
 
@@ -107,7 +127,7 @@ export function restHand(root: Point, heading: number, pitch: number, side: numb
 
 export const REST = { palm: 0.03, hang: 0.5 };
 
-export function leanTo(root: Point, heading: number, target: Vec3, side = 0): number {
+export function leanTo(root: Point, heading: number, target: Vec3, side = 0, reach: number = LEAN.reach): number {
   const dist = (pitch: number) => {
     const s = shoulderAt(root, heading, pitch, side);
     return Math.hypot(target[0] - s[0], target[1] - s[1], target[2] - s[2]);
@@ -116,11 +136,29 @@ export function leanTo(root: Point, heading: number, target: Vec3, side = 0): nu
   let bestD = Infinity;
   for (let p = LEAN.least; p <= LEAN.most + 1e-9; p += LEAN.step) {
     const d = dist(p);
-    if (d <= LEAN.reach) return p;
+    if (d <= reach) return p;
     if (d < bestD) {
       bestD = d;
       best = p;
     }
   }
   return best;
+}
+
+// A lean that changes smoothly with the point it reaches for (leanTo's least lean can jump as a point rises into
+// reach at a shallower lean): from upright towards the lean that brings the shoulder closest to the point, as far
+// as the shoulder has to come closer for the arm to reach.
+export function leanSmooth(root: Point, heading: number, target: Vec3, side = 0, reach: number = LEAN.reach): number {
+  const fw = forwardOf(heading);
+  const dist = (pitch: number) => {
+    const s = shoulderAt(root, heading, pitch, side);
+    return Math.hypot(target[0] - s[0], target[1] - s[1], target[2] - s[2]);
+  };
+  const ahead = (target[0] - root.x) * fw.x + (target[2] - root.y) * fw.y - LOW.back;
+  const theta = Math.atan2(ahead, target[1] - LEAN.pelvis);
+  const closest = Math.min(LEAN.most, Math.max(LEAN.least, theta / LEAN.tilt));
+  const d0 = dist(LEAN.least);
+  if (d0 <= reach || closest <= LEAN.least) return LEAN.least;
+  const k = clamp01((d0 - reach) / Math.max(1e-6, d0 - dist(closest)));
+  return LEAN.least + (closest - LEAN.least) * k;
 }

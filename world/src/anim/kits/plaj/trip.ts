@@ -1,7 +1,7 @@
 import type { Point } from "../../../layout";
 import { blend, type Frame } from "../../frame";
 import { GAIT_IK, trapezoid, trapezoidSpeed } from "../../gait";
-import type { Path } from "../../path";
+import { angleLerp, type Path } from "../../path";
 import { sample } from "../../path";
 import { STAGE_WALK_MMS, paceOf, walkMs, type WalkSpec } from "../../paced";
 import { smooth } from "../../sequence";
@@ -117,9 +117,13 @@ export function copyIndex(s: Spot): number {
   return Math.max(0, copiesOf(s.kind).findIndex((c) => c.id === s.id));
 }
 
-// The heading a walk along `path` sets off with.
-function headingOut(path: Path): number {
-  return sample(path, 0).heading;
+// The heading a walk along `path` sets off with: the path's, already turning to `end` when the whole walk is within
+// the walk's own end turn (pathTrack turns over its last 0.6 m), so a turn on the spot before it ends exactly there.
+const END_TURN = 0.6;
+
+function headingOut(path: Path, end?: number): number {
+  const h = sample(path, 0).heading;
+  return end !== undefined && path.length < END_TURN ? angleLerp(h, end, smooth(1 - path.length / END_TURN)) : h;
 }
 
 // A walk along `path` over `seconds`, q 0..1: the screen's own walk profile, so a trip's walks move and step like the
@@ -242,7 +246,7 @@ function tripStage(trip: TripTimes, st: Stages) {
       const before = trip.slackAt === "source" ? slack : 0;
       if (t < trip.core + before) return st.wait(ctx, src, s, t - trip.core, slack, t);
       const a = trip.core + before;
-      if (t < a + trip.pivot) return st.carry(ctx, pivot(upAt(src.stand, src.look, t), src.look, headingOut(there.path), (t - a) / trip.pivot));
+      if (t < a + trip.pivot) return st.carry(ctx, pivot(upAt(src.stand, src.look, t), src.look, headingOut(there.path, s.look), (t - a) / trip.pivot));
       const b = a + trip.pivot;
       if (t < b + w) return st.carry(ctx, stroll(there.path, (t - b) / w, w, t, s.look));
       const after = slack - before;
@@ -269,7 +273,7 @@ function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t
     const way = wayAt(trip, src, s, stp, ctx.walk);
     if (way.d <= 0) return ease(st.put(ctx, src, s, Math.min(trip.put, t), t, stp));
     const here = way.path.points[0];
-    if (t < shape.turn) return ease(st.carry(ctx, pivot(upAt(here, way.heading, t), way.heading, headingOut(way.path), t / shape.turn)));
+    if (t < shape.turn) return ease(st.carry(ctx, pivot(upAt(here, way.heading, t), way.heading, headingOut(way.path, src.look), t / shape.turn)));
     const lt = t - shape.turn;
     if (lt < shape.walk) return st.carry(ctx, stroll(way.path, lt / shape.walk, shape.walk, t, src.look));
     return st.put(ctx, src, s, Math.min(trip.put, lt - shape.walk), t, stp);
@@ -291,7 +295,7 @@ function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t
     if (shape.linger > 0 && lt < 0.5) return blend(linger(ctx, s, (stp?.t ?? 0) + shape.linger, info.cycle), g, smooth(lt / 0.5));
     return ease(g);
   }
-  if (lt < shape.up) return st.carry(ctx, pivot(upAt(s.stand, s.look, t), s.look, headingOut(back.path), (lt - up) / TURN_BACK));
+  if (lt < shape.up) return st.carry(ctx, pivot(upAt(s.stand, s.look, t), s.look, headingOut(back.path, src.look), (lt - up) / TURN_BACK));
   const a = shape.linger + shape.up;
   if (t < a + shape.walk) return st.carry(ctx, stroll(back.path, (t - a) / shape.walk, shape.walk, t, src.look));
   return st.put(ctx, src, s, Math.min(trip.put, t - a - shape.walk), t, stp);
