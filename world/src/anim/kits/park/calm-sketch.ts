@@ -106,8 +106,8 @@ function padGrip(pad: Pose3): Vec3 {
 type Sheet = { a: number; o: number };
 
 function padSet(f: Frame, pad: Pose3, pencil: Pose3, cover: number, lines: number, lineAlpha = 1, sheets: Sheet[] = []): Held[] {
-  const out: Held[] = [heldAt(f, "sketchbook", pad, 1), heldAt(f, "sketch_pencil", pencil), heldAt(f, "sketch_cover", hinged(pad, cover)), { ...heldAt(f, "sketch_lines", { at: pagePoint(pad, 0, 0), q: pad.q }, lines), opacity: lineAlpha }];
-  for (const sh of sheets) if (sh.o > 0.001) out.push({ ...heldAt(f, "sketch_sheet", hinged(pad, sh.a)), opacity: sh.o });
+  const out: Held[] = [heldAt(f, "sketchbook", pad, 1), heldAt(f, "sketch_pencil", pencil), heldAt(f, "sketch_cover", hinged(pad, cover, 0.0016)), { ...heldAt(f, "sketch_lines", { at: pagePoint(pad, 0, 0), q: pad.q }, lines), opacity: lineAlpha }];
+  for (const sh of sheets) if (sh.o > 0.001) out.push({ ...heldAt(f, "sketch_sheet", hinged(pad, sh.a, 0.0002)), opacity: sh.o });
   return out;
 }
 
@@ -204,13 +204,24 @@ function pagePoint(pad: Pose3, u: number, v: number): Vec3 {
   return point(pad, [u * (SB.w - 0.03), SB.t / 2 + 0.0006, v * (SB.d - 0.03)]);
 }
 
-// The cover or a sheet turned `a` (0..PI) over the spiral: about the spiral's axis at the pad's mid-thickness.
-function hinged(pad: Pose3, a: number): Pose3 {
+// A leaf turned all the way round the spiral: it lies under the pad, as a spiral pad's cover and drawn pages do.
+const TURNED = 2 * Math.PI;
+
+// The cover or a sheet turned `a` (0..TURNED) over the spiral. The first half turn is about the spiral's axis at the
+// pad's mid-thickness, which lays the leaf flat behind the spiral at the back's level; the second half turns it about
+// the spiral's bottom edge, down and round under the pad, where it rests `under` below the back board (the cover
+// lowest, the turned sheets between it and the back), so no two leaves share a face and nothing hangs over the knees.
+function hinged(pad: Pose3, a: number, under = 0.0016): Pose3 {
   const axis = point(pad, [0, 0, -SB.d / 2]);
   const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -a);
   const q = pad.q.clone().multiply(turn);
-  const top = new THREE.Vector3(0, SB.t / 2, 0).applyQuaternion(q);
-  return { at: [axis[0] + top.x, axis[1] + top.y, axis[2] + top.z], q };
+  if (a <= Math.PI) {
+    const top = new THREE.Vector3(0, SB.t / 2, 0).applyQuaternion(q);
+    return { at: [axis[0] + top.x, axis[1] + top.y, axis[2] + top.z], q };
+  }
+  const down = SB.t / 2 + under * Math.min(1, (a - Math.PI) / Math.PI);
+  const at = point(pad, [0, -down, -SB.d / 2]);
+  return { at, q };
 }
 
 function strokeAt(t: number): { n: number; k: number; drawing: boolean } {
@@ -289,9 +300,9 @@ export function drawing(s: Spot, t: number, cycle = 0): Frame {
   const lifted = sm(t, T0 + 0.1, T1);
   const lines = handOver < 1 ? drawn : 0;
   const lineAlpha = handOver < 1 ? 1 - handOver : sm(t, T0 + 0.1, T0 + 0.25);
-  const turning: Sheet = { a: Math.PI * lifted, o: handOver * (cycle > 0 ? 1 - sm(t, T1, T1 + 0.3) : 1) };
-  const sheets: Sheet[] = cycle > 0 ? [{ a: Math.PI, o: 1 }, turning] : [turning];
-  f.held = padSet(f, pad, pen.pencil, Math.PI, lines, lineAlpha, sheets);
+  const turning: Sheet = { a: TURNED * lifted, o: handOver * (cycle > 0 ? 1 - sm(t, T1, T1 + 0.3) : 1) };
+  const sheets: Sheet[] = cycle > 0 ? [{ a: TURNED, o: 1 }, turning] : [turning];
+  f.held = padSet(f, pad, pen.pencil, TURNED, lines, lineAlpha, sheets);
   void turn;
   // Down at the page while drawing, up at the view between strokes and while the page turns.
   const up = st.drawing ? 0 : 1;
@@ -327,8 +338,8 @@ function settle(_ctx: Ctx, s: Spot, q: number, t: number, folded = false): Frame
   const pencil = takeP > 0 ? mixPose(rest, { ...first.pencil, at: [first.pencil.at[0], first.pencil.at[1] + 0.02, first.pencil.at[2]] }, takeP) : rest;
   if (k >= 0.45) f.hands.R = grip(lerp3(point(lap, [0, SB.t / 2 + 0.02, 0]), lifted, takeP), { elbow: [-0.7, -1, -0.1], wrist: [-0.4, 0, 0.3] });
   // Closing after drawing, the turned-over stack comes back over the spiral with the cover and stays shut inside it.
-  const stack: Sheet[] = folded ? [{ a: Math.max(0, Math.PI * open - 0.004), o: sm(k, 0.62, 0.72) }] : [];
-  f.held = padSet(f, pad, pencil, Math.PI * open, 0, 1, stack);
+  const stack: Sheet[] = folded ? [{ a: Math.max(0, TURNED * open - 0.004), o: sm(k, 0.62, 0.72) }] : [];
+  f.held = padSet(f, pad, pencil, TURNED * open, 0, 1, stack);
   // The eyes go to the pad once it lies on the lap, page up.
   f.look = { p: pad.at, w: 0.7 * smooth(clamp01((toLap - 0.6) / 0.4)) };
   return f;

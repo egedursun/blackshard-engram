@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { passThroughDoors } from "../../scene/doorway";
 import type { Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { buildBuffet } from "./buffet";
@@ -14,6 +15,10 @@ export function parkScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   const group = new THREE.Group();
   group.name = "park";
   for (const p of parts) group.add(p.group);
+  const roots = () => parts.flatMap((p) => p.roots?.() ?? []);
+  // The park's robots open any door they come to, as the house's do. The park has no door leaves today (its gate is an
+  // open frame, and the buffet robot never leaves its kiosk), so this only keeps a future door honest.
+  passThroughDoors("park", roots);
   return {
     group,
     update: (time, dt, actors) => {
@@ -23,7 +28,7 @@ export function parkScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
     listen: (audio, bank) => {
       for (const p of parts) p.listen?.(audio, bank);
     },
-    roots: () => parts.flatMap((p) => p.roots?.() ?? []),
+    roots,
   };
 }
 
