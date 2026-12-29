@@ -147,12 +147,14 @@ const MANY: [&str; 21] = [
     "dance_practice",
     "bar",
     "poolside",
+    // The park's benches, lawn places and mat places.
     "park_bench",
     "park_lawn",
     "park_sketch",
     "park_yoga",
     "park_meditation",
     "park_music",
+    // The beach's loungers, towel places and sunset benches.
     "plaj_sunbathe",
     "plaj_towel",
     "plaj_sunset",
@@ -467,22 +469,30 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
     let mut t = sim.t;
     for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
-        // Each pastime is asked from the house: after one at a station venue, a pastime the venue also serves (a
-        // coffee from the park's thermos) would be had there, on the venue's item and clock.
-        sim.on(|st| st.stand_agent_at(house().home_door()));
         sim.step(t, Some("j"), true, &[]);
+        // Asked in the park (after one of its pastimes), a kind the park serves is had there: a coffee is a thermos on a
+        // park bench. Anywhere else, at the kind's own item.
+        let in_park = sim.on(|st| crate::park::here(st.seen(t).at));
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
         let act = sim.running().filter(|a| a.id == id).unwrap_or_else(|| panic!("{kind} did not start"));
         let Phase::Walking { arrive } = act.phase else {
             panic!("{kind} is not walking")
         };
         assert!(arrive > t, "{kind}: the walk takes time");
-        let copy = act.copy.unwrap();
-        // Music in the park has two kinds of place, a bench or the lawn; every other pastime runs on its item.
-        if kind == crate::park::MUSIC {
-            assert!(crate::park::SEATS.contains(&copy.item.as_str()), "{kind}: {}", copy.item);
+        // A thermos is fetched from the buffet first: its time is the table time plus the buffet's walk and preparation
+        // in place of the house machine's (the café's served orders count the same way).
+        let mut served_ms = 0;
+        if in_park && crate::park::serves(kind) {
+            assert!(
+                crate::park::served(kind, act.variant, act.copy),
+                "{kind}: asked in the park, had from the park's buffet"
+            );
+            assert_eq!(act.copy.unwrap().item, crate::park::BENCH, "{kind}");
+            let (variant, copy, speed) = (act.variant, act.copy.unwrap(), act.walk_mms.unwrap_or(RULES.walk_speed_mms));
+            served_ms = sim.on(|st| st.meal_enter_delta(kind, variant, copy, speed));
+            assert!(served_ms > 0, "{kind}: the buffet's walk and preparation take time");
         } else {
-            assert_eq!(copy.item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
+            assert_eq!(act.copy.unwrap().item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
         }
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
@@ -497,7 +507,7 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
                 crate::karaoke::planned_ms(&crate::karaoke::sample()),
                 "{kind}: the walk up and the song, counted from arrival"
             ),
-            None => assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted"),
+            None => assert_eq!(end - start, secs as i64 * 1000 + served_ms, "{kind}: the walk is not counted"),
         }
         if act.stops.len() > 1 {
             let apart = act.stops.windows(2).map(|w| crate::path::distance(w[0], w[1])).fold(0.0, f64::max);

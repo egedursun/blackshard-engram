@@ -2426,6 +2426,44 @@ impl Stage {
             .collect()
     }
 
+    /// A variant for a kind asked at a named place (an item or a room): one that place has. The house's menus, and a
+    /// venue's own (the park's thermos drinks and equipment), are all candidates, so a drink asked at a park bench is
+    /// a thermos there, not a drink somewhere else. When the place offers no variant of its own, the usual pick.
+    fn place_variant(&mut self, kind: Kind, place: &str, now: i64) -> Option<&'static str> {
+        let mut offered = self.offered(kind, now);
+        if kind.name == life::EXERCISE || crate::park::serves(kind.name) {
+            for v in self.park_offered(kind, now) {
+                if !offered.iter().any(|(o, _)| *o == v.0) {
+                    offered.push(v);
+                }
+            }
+        }
+        // Asked at the beach: the beach's own offer too, its lane swim and the buffet's cold menu, out of hours as well.
+        let beach = place == crate::plaj::ROOM || life::copies(place).iter().any(|c| crate::plaj::at_plaj(c));
+        if beach && (kind.name == life::EXERCISE || crate::plaj::serves(kind.name)) {
+            for v in self.plaj_offered(kind, now) {
+                if !offered.iter().any(|(o, _)| *o == v.0) {
+                    offered.push(v);
+                }
+            }
+        }
+        // A variant fits when it is had at the place, at one of the kind's own spots there when the kind has any: a snack
+        // asked at the salon comes from its fridge, not from a pantry that only shares the room. A kind whose spots are
+        // its variants' (an exercise) fits wherever its variant is had.
+        let spots: Vec<&str> = life::at_place(kind.name, None, place).iter().map(|c| c.id.as_str()).collect();
+        let fits: Vec<(&'static str, u64)> = offered
+            .into_iter()
+            .filter(|(v, _)| {
+                let here = life::at_place(kind.name, Some(v), place);
+                !here.is_empty() && (spots.is_empty() || here.iter().any(|c| spots.contains(&c.id.as_str())))
+            })
+            .collect();
+        if fits.is_empty() {
+            return self.random_variant(kind, now);
+        }
+        self.life.rng.weighted(&fits)
+    }
+
     /// A variant the park serves at this copy (asked for the park by name from elsewhere).
     fn park_variant(&mut self, kind: Kind, copy: &Item, now: i64) -> Option<&'static str> {
         let fits: Vec<(&'static str, u64)> = self
@@ -2711,39 +2749,10 @@ impl Stage {
             let variant = match r.variant {
                 Some(v) => Some(v),
                 None if crate::cooking::is_meal(r.kind.name) && r.place.is_some_and(crate::cooking::studio_place) => self.cook_variant(now),
-                None if r.place == Some(crate::park::ROOM) && (r.kind.name == life::EXERCISE || crate::park::serves(r.kind.name)) => {
-                    let offered = self.park_offered(r.kind, now);
-                    self.life.rng.weighted(&offered)
-                }
-                // The beach asked for by name: an order or an exercise the beach has.
-                None if r
-                    .place
-                    .is_some_and(|p| p == crate::plaj::ROOM || crate::life::copies(p).iter().any(|c| crate::plaj::at_plaj(c)))
-                    && (r.kind.name == life::EXERCISE || crate::plaj::serves(r.kind.name)) =>
-                {
-                    let offered = self.plaj_offered(r.kind, now);
-                    self.life.rng.weighted(&offered)
-                }
-                // A place asked for by name: a variant that is had there (a snack from the fridge, not the pantry).
-                None if r.place.is_some() && !life::variants(r.kind.name).iter().all(|v| v.is_none()) => {
-                    let place = r.place.unwrap_or_default();
-                    let spots: Vec<&str> = life::at_place(r.kind.name, None, place).iter().map(|c| c.id.as_str()).collect();
-                    // What the house offers, and what the park and the beach serve of the kind (a thermos of tea at a
-                    // park bench is a drink the house list does not name).
-                    let mut pool = self.offered(r.kind, now);
-                    pool.extend(self.park_offered(r.kind, now));
-                    pool.extend(self.plaj_offered(r.kind, now));
-                    let there: Vec<(&'static str, u64)> = pool
-                        .into_iter()
-                        .filter(|(v, _)| life::at_place(r.kind.name, Some(v), place).iter().any(|c| spots.contains(&c.id.as_str())))
-                        .collect();
-                    if there.is_empty() {
-                        self.random_variant(r.kind, now)
-                    } else {
-                        self.life.rng.weighted(&there)
-                    }
-                }
-                None => self.random_variant(r.kind, now),
+                None => match r.place {
+                    Some(place) => self.place_variant(r.kind, place, now),
+                    None => self.random_variant(r.kind, now),
+                },
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);

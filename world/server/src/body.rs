@@ -384,15 +384,6 @@ impl Actor {
 }
 
 impl Stage {
-    /// Tests outside the body module: stand the engram still at a point between activities (no walk drawn).
-    #[cfg(test)]
-    pub(crate) fn stand_agent_at(&mut self, p: Point) {
-        if let Some(a) = self.actors.get_mut(AGENT) {
-            a.at = p;
-            a.walk = None;
-        }
-    }
-
     fn new(rules: Rules, settings: Settings) -> Stage {
         let kinds = item_kinds();
         let mut copies = Vec::new();
