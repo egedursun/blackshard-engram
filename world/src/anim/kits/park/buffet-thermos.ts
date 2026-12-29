@@ -14,7 +14,7 @@ import { pivot, seatedOn, sitDown, sm, standUp } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { BENCH, BENCH_STEPS, KIOSK, legsOf, paceOf, thermosMove, timesOf, type BuffetOrder } from "./buffet-plan";
 import { CARRY, carriedOf, carrying, cutFrame, homeStages, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
-import { THERMOS_AT, rel, thermosHeld } from "./buffet-kiosk";
+import { THERMOS_AT, cupAtCentre, cupCentre, rel, thermosHeld } from "./buffet-kiosk";
 import { EXIT_BLEND } from "./buffet-picnic";
 
 // The thermos: the engram takes the filled thermos off the kiosk's counter, carries it to a bench, sits, sets it
@@ -55,8 +55,12 @@ export const BENCH_AT = {
 
 const LIPS_L: Aim = { point: "mouth", axis: [-0.3, 0.66, -0.69], up: [-0.5, 0, -1] };
 
-// The cup held in the left hand from its left side; its rim toward the mouth.
-export const CUP_GRIP: Grip = { tip: [0, CUP.h, -CUP.w / 2], axis: [0, 1, 0], up: [0, 0, -1], grip: [CUP.w / 2 + 0.012, CUP.h * 0.5, 0] };
+// The square cup is drunk from a corner (as a square cup is): turned an eighth of a turn in the hand, held in the
+// left hand by its left-hand corner, the corner nearest the drinker to the lips.
+export const CUP_TURN = Math.PI / 4;
+const CA = CUP.w / 2;
+const CG = CA + 0.012 / Math.SQRT2;
+export const CUP_GRIP: Grip = { tip: [CA, CUP.h, -CA], axis: [0, 1, 0], up: [Math.SQRT1_2, 0, -Math.SQRT1_2], grip: [CG, CUP.h * 0.5, CG] };
 
 // The thermos held in the right hand round its body, from behind (as carried).
 export const FLASK_GRIP: Vec3 = [0, THERMOS_AT.hold, -(PP.flask.w / 2 + 0.012)];
@@ -119,7 +123,7 @@ function local(q: THREE.Quaternion, v: Vec3): Vec3 {
 
 // The cup's hold at rest and at the lips, mixed by `up`.
 function cupHold(f: Frame, up: number): Hold {
-  const rest = inHand(CUP_GRIP, body(f, BENCH_AT.cup), f.heading, [0, 0, 0]);
+  const rest = inHand(CUP_GRIP, body(f, BENCH_AT.cup), f.heading, [0, CUP_TURN, 0]);
   return up > 0 ? mixHold(rest, toFace(f, CUP_GRIP, LIPS_L), up) : rest;
 }
 
@@ -185,6 +189,11 @@ export const LEVEL_FADE = 0.6;
 
 export function streamShown(t: number, a: number, b: number): number {
   return sm(t, a, a + POUR_FADE) * (1 - sm(t, b - POUR_FADE, b));
+}
+
+// Where the left hand holds the cup: its left side, half way up (CUP_GRIP), from the cup's centre.
+function cupSide(yaw: number): Vec3 {
+  return local(turnQ(yaw, 0), [CG, 0, CG]);
 }
 
 // The sitter's hands at rest on the lap (seatedOn's), the place every reach starts from and goes back to.
@@ -281,18 +290,15 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
         const f = seatedOn(g.seat, u);
         const lap = body(f, BENCH_AT.lap);
         f.hands.R = { p: add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP)), w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.2, 0, 0.3] };
-        const cap = add3(lap, [0, THERMOS_AT.top, 0]);
-        const twist = Math.sin(sm(u, 0.5, E.unscrew * 0.7) * Math.PI * 4) * 0.35;
-        const lift = 0.06 * sm(u, E.unscrew * 0.7, E.unscrew);
-        const at = add3(cap, [0, lift, 0]);
-        f.hands.L = { p: lerp(lapHand(f, "L"), add3(at, [0, -CUP.h * 0.5, 0]), sm(u, 0, 0.35)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
+        const capC = cupCentre(add3(lap, [0, THERMOS_AT.top, 0]), true);
+        // Unscrewing turns it an eighth of a turn, the way it is then held.
+        const turn = CUP_TURN * sm(u, 0.5, E.unscrew * 0.7);
+        const c = add3(capC, [0, 0.06 * sm(u, E.unscrew * 0.7, E.unscrew), 0]);
+        f.hands.L = { p: lerp(lapHand(f, "L"), add3(c, cupSide(f.heading + turn)), sm(u, 0, 0.45)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
         // The closed flask's look gives way to the open flask and its cup, at the same place, as the twist starts.
-        const k = sm(u, 0.3, 0.3 + POUR_FADE);
-        f.held = [
-          ...rel([thermosHeld(lap, f.heading, true, 1 - k), thermosHeld(lap, f.heading, false, k)], f.heading),
-          { kind: "park.cup", hand: null, opacity: k, at, rot: [Math.PI, twist * k, 0] as Vec3 },
-        ].filter((h) => h.opacity > 0.001);
-        f.look = { p: cap, w: 0.5 };
+        const k = sm(u, 0.45, 0.45 + POUR_FADE);
+        f.held = rel([thermosHeld(lap, f.heading, true, 1 - k), thermosHeld(lap, f.heading, false, k), cupAtCentre(null, 0, c, f.heading + turn, Math.PI, k)], f.heading).filter((h) => h.opacity > 0.001);
+        f.look = { p: capC, w: 0.5 };
         return f;
       },
     },
@@ -302,16 +308,13 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       frame: (u) => {
         const f = seatedOn(g.seat, u);
         const lap = body(f, BENCH_AT.lap);
-        f.hands.R = { p: add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP)), w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.2, 0, 0.3] };
-        const from = add3(lap, [0, THERMOS_AT.top + 0.06, 0]);
-        const rest = cupHold(f, 0);
+        f.hands.R = { p: add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP)), w: 1, elbow: [-0.8, -1, -0.3], wrist: [-0.2, 0, 0.3] };
+        const from = add3(cupCentre(add3(lap, [0, THERMOS_AT.top, 0]), true), [0, 0.06, 0]);
+        const rest = cupCentre(cupHold(f, 0).at);
         const k = sm(u, 0, E.flip);
-        const flip = Math.PI * (1 - k);
-        // The inverted cup's origin is its bottom (now on top); as it turns, the origin swings down to the rest.
-        const at = lerp(from, rest.at, k);
-        const hand = lerp(add3(from, [0, -CUP.h * 0.5, 0]), rest.grip, k);
-        f.hands.L = { p: hand, w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
-        f.held = [...rel([thermosHeld(lap, f.heading, false)], f.heading), { kind: "park.cup", hand: null, opacity: 1, at: flip > 0.01 ? add3(at, [0, CUP.h * Math.sin(flip / 2) ** 2, 0]) : at, rot: [flip, 0, 0] }];
+        const c = lerp(from, rest, k);
+        f.hands.L = { p: add3(c, cupSide(f.heading + CUP_TURN)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
+        f.held = rel([thermosHeld(lap, f.heading, false), cupAtCentre(null, 0, c, f.heading + CUP_TURN, Math.PI * (1 - k))], f.heading);
         return f;
       },
     },
@@ -372,21 +375,17 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info): Stage[] {
         const base = lerp(g.thermos, lap, sm(u, 0.3, 0.75));
         const grip = add3(base, local(turnQ(f.heading, 0), FLASK_GRIP));
         f.hands.R = { p: lerp(lapHand(f, "R"), grip, sm(u, 0, 0.3)), w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.2, 0, 0.3] };
-        const rest = cupHold(f, 0);
-        const top = add3(lap, [0, THERMOS_AT.top, 0]);
-        const k = sm(u, 0.6, 1.2);
-        const flip = Math.PI * k;
-        const at = lerp(rest.at, add3(top, [0, 0.06 * (1 - sm(u, 1.2, 1.4)), 0]), k);
-        const twist = Math.sin(sm(u, 1.3, 1.8) * Math.PI * 4) * 0.35;
-        const onTop = add3(top, [0, -CUP.h * 0.5, 0]);
-        f.hands.L = { p: u < 1.8 ? lerp(rest.grip, onTop, k) : lerp(onTop, lapHand(f, "L"), sm(u, 1.8, X.cap)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
+        const rest = cupCentre(cupHold(f, 0).at);
+        const capC = cupCentre(add3(lap, [0, THERMOS_AT.top, 0]), true);
+        const over = add3(capC, [0, 0.06, 0]);
+        const k = sm(u, 0.75, 1.25);
+        const c = u < 1.25 ? lerp(rest, over, k) : lerp(over, capC, sm(u, 1.25, 1.4));
+        const turn = CUP_TURN * (1 - sm(u, 1.4, 1.8));
+        const onTop = add3(c, cupSide(f.heading + turn));
+        f.hands.L = { p: u < 1.8 ? onTop : lerp(onTop, lapHand(f, "L"), sm(u, 1.8, X.cap)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
         // Screwed home: the flask and its cup give way to the closed flask's look at the same place.
         const shut = sm(u, 1.75, 1.75 + POUR_FADE);
-        const cupAt = u < 0.6 ? rest.at : flip > 0.01 && flip < Math.PI - 0.01 ? add3(at, [0, CUP.h * Math.sin(flip / 2) ** 2, 0]) : at;
-        f.held = [
-          ...rel([thermosHeld(base, f.heading, false, 1 - shut), thermosHeld(base, f.heading, true, shut)], f.heading),
-          { kind: "park.cup", hand: null, opacity: 1 - shut, at: cupAt, rot: u < 0.6 ? bodyRot(rest, f.heading) : ([flip, twist, 0] as Vec3) },
-        ].filter((h) => h.opacity > 0.001);
+        f.held = rel([thermosHeld(base, f.heading, false, 1 - shut), thermosHeld(base, f.heading, true, shut), cupAtCentre(null, 0, c, f.heading + turn, Math.PI * k, 1 - shut)], f.heading).filter((h) => h.opacity > 0.001);
         return f;
       },
     },
@@ -471,8 +470,7 @@ export function thermosMoveDef(b: Poured): MoveDef {
       return { x: k.stand.x, y: k.stand.y, heading: k.look };
     },
     allow: [
-      { body: /^(hips|thigh\.[LR])$/, part: /^park\.bench/ },
-      { body: /^(hand|forearm)\.R$/, part: /^park\.bench/ },
+      { body: /^(hips|thigh\.[LR])$/, part: /^bench\.(slat|seat)/ },
     ],
     frame: thermosFrame(b),
   };

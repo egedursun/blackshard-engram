@@ -29,9 +29,9 @@ export const PICNIC_AT = {
   dish: 0.38,
   basket: [-0.7, 0.45] as [number, number],
   kneel: [-0.25, 0.45] as [number, number],
-  spread: [0.3, 1.33] as [number, number],
+  spread: [0.3, 1.28] as [number, number],
   // The hands on the blanket's held edge, either side of its middle.
-  hands: 0.55,
+  hands: 0.3,
 };
 
 export const GROUND = {
@@ -44,6 +44,8 @@ export type Place = {
   spot: Spot;
   at(x: number, y: number, z: number): Vec3;
   pt(x: number, z: number): Point;
+  // A world point in the place's model space (x across, z toward the stand).
+  local(x: number, y: number): { x: number; z: number };
   // Headings in the world: toward the stand's side (south in the place's model), toward the far side, west, east.
   south: number;
   north: number;
@@ -67,6 +69,13 @@ export function placeOf(s: Spot): Place {
     pt: (x, z) => {
       const q = s.model(x, 0, z);
       return { x: q[0], y: q[2] };
+    },
+    local: (x, y) => {
+      const ex = s.model(1, 0, 0);
+      const ez = s.model(0, 0, 1);
+      const dx = x - o[0];
+      const dz = y - o[2];
+      return { x: dx * (ex[0] - o[0]) + dz * (ex[2] - o[2]), z: dx * (ez[0] - o[0]) + dz * (ez[2] - o[2]) };
     },
     south: dir(0, 1),
     north: dir(0, -1),
@@ -120,10 +129,11 @@ export const SIT = {
   back: 0.02,
   lean: 0.16,
   feet: { L: [-0.06, 0.2] as [number, number], R: [0.07, 0.13] as [number, number] },
-  knee: { L: [1, 0.25, 0.35] as Vec3, R: [-1, 0.25, 0.35] as Vec3 },
+  knee: { L: [1, 0.5, 0.35] as Vec3, R: [-1, 0.5, 0.35] as Vec3 },
   // How far ahead of the seat the root stands while the sitter lowers itself onto the crossed feet.
   ahead: 0.16,
   hands: { side: 0.27, up: 0.24, ahead: 0.2 },
+  roll: 0.025,
 };
 
 // The root height that puts the body on the blanket's top whatever floor the place reports.
@@ -166,7 +176,8 @@ export function crossStand(x: number, y: number, heading: number, t: number): Fr
   f.feet = crossed(SIT.ahead);
   for (const side of ["L", "R"] as const) {
     const ft = f.feet[side]!;
-    ft.knee = [side === "L" ? 0.3 : -0.3, 0, 1];
+    // Knees forward and up while lowering, so they open outward over the feet rather than drop.
+    ft.knee = [side === "L" ? 0.4 : -0.4, 1.2, 0.8];
   }
   return f;
 }
@@ -190,7 +201,12 @@ export function sitOnGround(stand: Frame, x: number, y: number, heading: number,
   const k = sm(q, S.cross, 1);
   const sit = groundSit({ x, y }, heading, t, lean);
   const f = blend(over, sit, k);
-  // A little forward over the feet while lowering, to balance.
+  // A little forward over the feet while lowering, to balance; the feet roll onto their outer edges as the knees
+  // open, which lifts the crossed shins clear of the blanket.
+  for (const side of ["L", "R"] as const) {
+    const ft = f.feet[side];
+    if (ft) ft.p = [ft.p[0], ft.p[1] + SIT.roll * Math.sin(Math.PI * k), ft.p[2]];
+  }
   f.body = clonePose(f.body);
   nudge(f.body, "spine", 0.3 * Math.sin(Math.PI * k));
   nudge(f.body, "chest", 0.1 * Math.sin(Math.PI * k));

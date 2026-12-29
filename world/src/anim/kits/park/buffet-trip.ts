@@ -38,9 +38,9 @@ export const HANDOVER = 0.15;
 
 export const CARRY = {
   // The basket hangs from the right hand by its handle, beside the hip, its length along the way.
-  basket: [-0.34, 0.8, 0.04] as Vec3,
+  basket: [-0.31, 0.88, 0.05] as Vec3,
   // The thermos in the right hand at the hip, held round its body from behind.
-  thermos: [-0.25, 0.84, 0.08] as Vec3,
+  thermos: [-0.25, 0.9, 0.08] as Vec3,
   arm: { elbow: [-0.3, -1, 0.05] as Vec3, wrist: [0, 0, 0.2] as Vec3 },
   reach: { elbow: [-0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, 0.3] as Vec3 },
 };
@@ -251,7 +251,10 @@ export function returnedYaw(k: Kiosk): number {
   return counterYaw(k);
 }
 
-// --- the cut ------------------------------------------------------------------------------------------------------
+// --- the cut -------------------------------------------------------------------------------------------------------
+
+// Rising from the ground, the body lifts this much at the middle of the cut.
+const CUT_LIFT = 0.04;
 
 // Standing (hips near their standing height): the cut ends where the body is. Low (sitting, kneeling): it rises and
 // goes to the nearest of the move's stops.
@@ -268,6 +271,8 @@ export function cutFrame(ctx: Ctx, t: number, exit: number, info: Info): Frame {
   const end = standing(p.x, p.y, from.heading, t);
   end.rootY = 0;
   const f = blend({ ...from, held: [] }, end, sm(k, 0, 1));
+  // Rising from the ground, the legs unfold through the space under the body: it rises a little first.
+  if (low) f.rootY = (f.rootY ?? 0) + CUT_LIFT * Math.sin(Math.PI * k);
   f.held = from.held;
   return f;
 }

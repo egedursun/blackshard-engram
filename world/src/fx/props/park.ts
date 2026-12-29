@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, mat, put } from "../../items/kit";
 import { HOT, type Poured } from "../../items/beverages";
 import { PARK_DIMS } from "../../station/park/dims";
@@ -163,16 +164,29 @@ function thermos(closed: boolean): THREE.Group {
   return o;
 }
 
-// The cup's shell: a square open cup, its walls named as the vessel so the liquid checks know its interior.
+// The cup's shell: a square open cup, one mesh named as the vessel (its floor and four walls merged), so the liquid
+// and face-contact checks know its interior and its rim.
+const shells = new Map<string, THREE.BufferGeometry>();
+
+function shellGeometry(): THREE.BufferGeometry {
+  const hit = shells.get("cup");
+  if (hit) return hit;
+  const C = P.cup;
+  const part = (w: number, h: number, d: number, at: [number, number, number]) => new THREE.BoxGeometry(w, h, d).translate(at[0], at[1], at[2]);
+  const parts = [part(C.w, C.floor, C.w, [0, C.floor / 2, 0])];
+  for (const s of [-1, 1]) {
+    parts.push(part(C.w, C.h - C.floor, C.wall, [0, C.floor + (C.h - C.floor) / 2, s * (C.w / 2 - C.wall / 2)]));
+    parts.push(part(C.wall, C.h - C.floor, C.w - 2 * C.wall, [s * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0]));
+  }
+  const g = mergeGeometries(parts, false)!;
+  shells.set("cup", g);
+  return g;
+}
+
 function cupShell(name: string): THREE.Group {
   const o = new THREE.Group();
   o.name = name;
-  const C = P.cup;
-  put(o, G.box(C.w, C.floor, C.w), capTone(), [0, C.floor / 2, 0], { name: "prop.vessel" });
-  for (const s of [-1, 1]) {
-    put(o, G.box(C.w, C.h - C.floor, C.wall), capTone(), [0, C.floor + (C.h - C.floor) / 2, s * (C.w / 2 - C.wall / 2)], { name: "prop.vessel" });
-    put(o, G.box(C.wall, C.h - C.floor, C.w - 2 * C.wall), capTone(), [s * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0], { name: "prop.vessel" });
-  }
+  put(o, shellGeometry(), capTone(), [0, 0, 0], { name: "prop.vessel" });
   return o;
 }
 

@@ -213,8 +213,8 @@ export { paceOf };
 
 // The picnic place's beats (anim/kits/park/buffet-picnic.ts), in seconds.
 export const PICNIC_STEPS = {
-  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.2, toSeat: 2.1, sit: 2.6, open: 1.0, dish: 2.0, tools: 1.2, settle: 1.0 },
-  exit: { down: 0.8, tools: 1.0, dish: 1.6, close: 0.8, rise: 2.4, toFold: 2.0, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
+  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.4, toSeat: 2.3, sit: 2.6, open: 1.0, dish: 2.2, tools: 1.5, settle: 1.0 },
+  exit: { down: 0.8, tools: 1.3, dish: 1.9, close: 0.8, rise: 2.4, toFold: 2.0, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
   loop: 3.2,
 };
 
