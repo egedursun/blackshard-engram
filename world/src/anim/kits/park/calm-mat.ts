@@ -8,7 +8,7 @@ import { floorAt } from "../../spots";
 import { nudge } from "../../stance";
 import { body, clamp01, held, lerp3, plantedStep, sitPhase } from "../kit";
 import { YOGA, yogaAt } from "../hobby/floor";
-import { bow, grip, kneelTo, sm } from "../salon/common";
+import { bow, crouchTo, grip, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { D, HANDOVER, MAT_TOP, rackSlot, rackSlotFor, TRIPS } from "./calm-geo";
 import { grassSit, onFloor, upAt } from "./calm-pose";
@@ -34,6 +34,8 @@ export const MAT_MOVE = {
 };
 
 const HEAD = MAT_MOVE.yogaHeading;
+// Where the palms hold the roll: on its top, just inside its upper face.
+const RACK_UP = 0.9;
 const YOGA_LOOP = YOGA.keys[YOGA.keys.length - 1][0];
 
 // The mat lies along the place's length (x), centred on its pose. Its west end, where it unrolls from.
@@ -71,11 +73,13 @@ function carryAt(f: Frame): Vec3 {
   return body(f, [0, C.up + f.body.hips[1], C.out]);
 }
 
-function hands(f: Frame, centre: Vec3, heading: number, w = 1, up = 0.02): Frame {
+// Both palms on the roll either side of its strap, on its top (`up` 1 its top face, 0 its middle), the fingers round it.
+function hands(f: Frame, centre: Vec3, heading: number, w = 1, up = RACK_UP): Frame {
   const r = rightOf(heading);
   const H = MAT_MOVE.carry.hand;
-  f.hands.L = grip([centre[0] - r.x * H, centre[1] + up, centre[2] - r.y * H], { w, elbow: [0.8, -1, -0.3], wrist: [0.2, 0, -0.4] });
-  f.hands.R = grip([centre[0] + r.x * H, centre[1] + up, centre[2] + r.y * H], { w, elbow: [-0.8, -1, -0.3], wrist: [0.2, 0, 0.4] });
+  const y = centre[1] + up * (R2 - 0.012);
+  f.hands.L = grip([centre[0] - r.x * H, y, centre[2] - r.y * H], { w, elbow: [0.8, -1, -0.3], wrist: [0.2, 0, -0.4] });
+  f.hands.R = grip([centre[0] + r.x * H, y, centre[2] + r.y * H], { w, elbow: [-0.8, -1, -0.3], wrist: [0.2, 0, 0.4] });
   return f;
 }
 
@@ -104,7 +108,7 @@ function atRack(src: Spot, s: Spot, t: number, d: number, r: number, u: number, 
   const rest = upAt(src.stand, src.look, t);
   if (u <= 0) {
     const reach = smooth(clamp01(r));
-    const g = hands(blend(rest, f, 1), at, src.look);
+    const g = hands(blend(rest, f, 1), at, src.look, 1, RACK_UP);
     for (const side of ["L", "R"] as const) {
       const h = g.hands[side]!;
       g.hands[side] = { ...h, w: reach };
@@ -116,6 +120,8 @@ function atRack(src: Spot, s: Spot, t: number, d: number, r: number, u: number, 
 }
 
 const TY = TRIPS.park_yoga;
+
+
 
 function take(_ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame {
   const d = sm(lt, 0, 0.6) - sm(lt, 1.5, 2.1);
@@ -146,7 +152,7 @@ function kneelSpot(s: Spot): Point {
 function unroll(s: Spot, k: number, t: number): Frame {
   const at = upAt(kneelSpot(s), HEAD, t);
   const kn = sm(k, 0, 0.2) - sm(k, 0.82, 1);
-  kneelTo(at, kn);
+  crouchTo(at, kn);
   const reach = sm(k, 0.1, 0.3) * (1 - sm(k, 0.38, 0.56));
   bow(at, 0.6 * kn + 2.0 * reach);
   const { west } = matEnds(s);
@@ -166,7 +172,7 @@ function unroll(s: Spot, k: number, t: number): Frame {
   const start: Vec3 = [west.x + fw.x * R2, ground + R2, west.y + fw.y * R2];
   const pushed: Vec3 = [west.x + fw.x * (R2 + 0.03), ground + R2, west.y + fw.y * (R2 + 0.03)];
   const handsAt: Vec3 = k < 0.3 ? roll : lerp3(start, pushed, push);
-  hands(at, handsAt, HEAD, 1, 0.02 + (R2 + 0.03) * down);
+  hands(at, handsAt, HEAD, 1, RACK_UP + (1 - RACK_UP) * down);
   const back = sm(k, 0.38, 0.56);
   if (back > 0)
     for (const [side, sx] of [["L", 1], ["R", -1]] as const) {

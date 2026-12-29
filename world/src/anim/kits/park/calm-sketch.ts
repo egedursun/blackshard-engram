@@ -4,7 +4,7 @@ import { STROKES, SKETCH_PROPS } from "../../../fx/props/park-calm";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { body, bump, clamp01, held, lerp3, plantedStep, sitPhase } from "../kit";
-import { bow, grip, kneelTo, sm } from "../salon/common";
+import { bow, crouchTo, grip, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
 import { D, HANDOVER, pencilOn, sketchStack, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
@@ -97,7 +97,7 @@ export function mixPose(a: Pose3, b: Pose3, k: number): Pose3 {
 
 // The pad's grip in the cubby: the hand closes on its near edge, over the pencil.
 function padGrip(pad: Pose3): Vec3 {
-  return point(pad, [0.05, SB.t / 2 + 0.015, -SB.d / 2 + 0.03]);
+  return point(pad, [0.05, SB.t / 2 + 0.008, -SB.d / 2 + 0.03]);
 }
 
 // Everything a pad in hand shows, always in this order so each piece keeps its own held copy from frame to frame: the
@@ -138,7 +138,7 @@ function atCubby(src: Spot, t: number, d: number, kn: number, r: number, u: numb
   const stand = upAt(src.stand, src.look, t);
   const low = upAt(kneelPoint(src), src.look, t);
   const f = plantedStep(stand, low, clamp01(d));
-  kneelTo(f, kn);
+  crouchTo(f, kn);
   bow(f, SKETCH.bow * kn);
   const home = stockPad(src);
   const fw = { x: Math.sin(src.look), y: Math.cos(src.look) };
@@ -327,7 +327,8 @@ function settle(_ctx: Ctx, s: Spot, q: number, t: number, folded = false): Frame
   // Closing after drawing, the turned-over stack comes back over the spiral with the cover and stays shut inside it.
   const stack: Sheet[] = folded ? [{ a: Math.max(0, Math.PI * open - 0.004), o: sm(k, 0.62, 0.72) }] : [];
   f.held = padSet(f, pad, pencil, Math.PI * open, 0, 1, stack);
-  f.look = { p: pad.at, w: 0.7 };
+  // The eyes go to the pad once it lies on the lap, page up.
+  f.look = { p: pad.at, w: 0.7 * smooth(clamp01((toLap - 0.6) / 0.4)) };
   return f;
 }
 

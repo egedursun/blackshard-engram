@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { C, G, mat, put } from "../../items/kit";
 import { PARK_DIMS } from "../../station/park/dims";
+import { CUT } from "../../character/wear-rules";
+import { EAR } from "../../character/rig";
+import { PROPORTIONS } from "../../character/outfit";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
 
@@ -152,7 +155,39 @@ export function sketchSheet(): THREE.Group {
   return o;
 }
 
+// The wardrobe's headphones (its cut, CUT.headphones, and colours) sized to wear on the house heads: the cups over the
+// ears (EAR) with the cut's gap, the band up over the crown with room for hair. Origin at the ears' midpoint, +y up,
+// the head's frame; the pads (prop.pad) face the ears.
+export const EAR_X = 0.1485;
+
+export const PHONES = (() => {
+  // One pair for every head: its pads close on the outer face of the ears of the built rigs, whose ear centres sit
+  // EAR_X out from the head's middle (between the two bodies'; tests/park/calm.test.ts holds the rigs to it).
+  const H = PROPORTIONS.male.head;
+  const K = CUT.headphones;
+  const ear = EAR_X + EAR.w / 2;
+  const cup = ear + K.cup.gap + K.pad + K.cup.w / 2;
+  const crown = H.y + H.h / 2 - (H.y + EAR.y) + 0.035;
+  return { cup, crown, pad: ear + K.cup.gap + K.pad / 2 };
+})();
+
+export function parkHeadphones(): THREE.Group {
+  const o = group("park_headphones");
+  const K = CUT.headphones;
+  const P = PHONES;
+  const shell = mat("#3b404b", { rough: K.rough });
+  const dark = mat("#2b2f36", { rough: 0.6 });
+  for (const sx of [-1, 1]) {
+    put(o, G.box(K.cup.w, K.cup.h, K.cup.d), shell, [sx * P.cup, 0, 0], { name: "prop.cup" });
+    put(o, G.box(K.pad, K.cup.h - 0.016, K.cup.d - 0.016), dark, [sx * P.pad, 0, 0], { name: "prop.pad" });
+    put(o, G.box(K.band.h, P.crown - K.cup.h / 2 + K.band.h, K.band.w), dark, [sx * (P.cup + K.cup.w / 2 - K.band.h / 2), (K.cup.h / 2 + P.crown) / 2, 0], { name: "prop.band" });
+  }
+  put(o, G.box(2 * (P.cup + K.cup.w / 2), K.band.h, K.band.w), dark, [0, P.crown + K.band.h / 2, 0], { name: "prop.band" });
+  return o;
+}
+
 export const PROPS: Record<string, PropBuild> = {
+  park_headphones: parkHeadphones,
   sketchbook,
   sketch_cover: sketchCover,
   sketch_sheet: sketchSheet,

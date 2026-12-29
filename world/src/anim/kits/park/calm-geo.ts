@@ -27,7 +27,7 @@ export const PACE = 1.4;
 // The budget covers the longest route of the kind (the gate tests/park/calm-trips.test.ts checks every copy); a
 // nearer copy walks at the same pace and spends what is left where a person would: leafing through the book at the
 // shelf, finishing the page before getting up, or a last look over the grass before unrolling the mat.
-export const BUDGET = { park_bench: 20.0, park_lawn: 13.0, park_mat: 9.5 } as Record<string, number>;
+export const BUDGET = { park_bench: 20.0, park_lawn: 13.0, park_mat: 10.5 } as Record<string, number>;
 
 export type Kind = "park_bench" | "park_lawn" | "park_mat";
 

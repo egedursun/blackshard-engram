@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { BLOCK, EAR } from "../../../character/rig";
+import { EAR } from "../../../character/rig";
+import { PROPORTIONS } from "../../../character/outfit";
 import { CUT as WEAR } from "../../../character/wear-rules";
 import type { Frame, Held } from "../../frame";
 import { headWorld } from "../../face";
@@ -15,9 +16,12 @@ import { BENCH_REST, benchDown, cameraTurn, fromStop, gaze, LAWN_REST, lawnDown,
 import { unfaded } from "./calm-trip";
 import { grassSit, onBench } from "./calm-pose";
 import { rotOf } from "./calm-sketch";
+import { PHONES as PHONES_SIZE } from "../../../fx/props/park-calm";
 
-// Music in the park on headphones: sitting on a bench or on the grass, the wardrobe's headphones (wear_headphones,
-// the same pair the wardrobe dresses) taken folded from the right trouser pocket, opened and put on, a track listened
+const PHONES_CUP = PHONES_SIZE.cup;
+
+// Music in the park on headphones: sitting on a bench or on the grass, the wardrobe's headphones (its cut and colours,
+// sized to the house head: park_headphones) taken folded from the right trouser pocket, opened and put on, a track listened
 // to with the head nodding and a foot tapping, then taken off, folded and pocketed again. The outfit never changes:
 // the pair is a prop that lives in the pocket. The track is the server's pick from the music room's catalogue
 // (AnimationStart.track); in the world it is silent, as headphones are.
@@ -33,12 +37,15 @@ export const MUSIC_MOVE = {
   nod: 0.07,
 };
 
-const PHONES = "wear_headphones";
+const PHONES = "park_headphones";
 
 // Where the pair sits on the head: the ears' midpoint in the head's frame (the house face's ear points).
 function wornAt(f: Frame): { at: Vec3; q: THREE.Quaternion } {
-  const H = BLOCK.head;
-  const local = new THREE.Vector3(0, H.y + EAR.y, H.z + EAR.z);
+  // Between the house's two heads, like the pair's own size (fx/props/park-calm PHONES).
+  const heads = [PROPORTIONS.male.head, PROPORTIONS.female.head];
+  const y = heads.reduce((a, h) => a + h.y, 0) / heads.length;
+  const z = heads.reduce((a, h) => a + h.z, 0) / heads.length;
+  const local = new THREE.Vector3(0, y + EAR.y, z + EAR.z);
   const m = headWorld(f);
   const at = local.applyMatrix4(m);
   const q = new THREE.Quaternion();
@@ -55,7 +62,7 @@ function pocket(f: Frame): Vec3 {
 
 // The pair's cups, for the hands: half the band's span out from its middle.
 function cups(at: Vec3, q: THREE.Quaternion, scale: number): [Vec3, Vec3] {
-  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q).multiplyScalar(0.105 * scale);
+  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q).multiplyScalar(PHONES_CUP * scale);
   return [
     [at[0] + x.x, at[1] + x.y, at[2] + x.z],
     [at[0] - x.x, at[1] - x.y, at[2] - x.z],
