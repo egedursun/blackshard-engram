@@ -109,7 +109,7 @@ function putOn(f: Frame, k: number): Frame {
   f.hands.L = grip(lerp3(restL, cL, both), { elbow: elbowL, wrist: [0, 0, -0.3] });
   if (k >= 0.85) f.hands.L = grip(add3(lerp3(cL, restL, away), ahead), { elbow: elbowL, wrist: [0, 0, -0.3] });
   // In the pocket the pair is out of sight: it is in hand from the moment the fingers are in the pocket.
-  f.held = k >= 0.18 ? [phones(f, at, q, scale)] : [];
+  f.held = k >= 0.16 ? [{ ...phones(f, at, q, scale), opacity: sm(k, 0.16, 0.2) }] : [];
   f.look = { p: at, w: 0.5 * sm(k, 0.25, 0.4) * (1 - sm(k, 0.6, 0.8)) };
   return f;
 }
@@ -120,14 +120,13 @@ function wearing(f: Frame): Frame {
   return f;
 }
 
-// Listening: the head nods to the beat, the right foot taps, a look round now and then.
+// Listening: the head nods to the beat and the shoulders sway with it, a look round now and then.
 function listen(f: Frame, t: number): Frame {
   const M = MUSIC_MOVE;
   const beat = Math.max(0, Math.sin((t / M.loop) * M.nods * Math.PI * 2));
   nudge(f.body, "neck", M.nod * beat * 0.5);
   nudge(f.body, "head", M.nod * beat * 0.5);
-  const r = f.feet.R;
-  if (r) f.feet.R = { ...r, toe: -0.35 * beat };
+  nudge(f.body, "chest", 0, 0.03 * Math.sin((t / M.loop) * (M.nods / 2 - 0.5) * Math.PI * 2), 0);
   const look = bump(t, 2.0, 5.2, 1.6);
   f.look = { p: gaze(f, cameraTurn(f.heading) * 0.6 * look, 5, 1.3), w: 0.5 * look };
   return wearing(f);

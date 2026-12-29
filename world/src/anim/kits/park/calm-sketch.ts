@@ -6,7 +6,7 @@ import { smooth } from "../../sequence";
 import { body, bump, clamp01, held, lerp3, plantedStep, sitPhase } from "../kit";
 import { bow, grip, kneelTo, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
-import { D, pencilOn, sketchStack, TRIPS } from "./calm-geo";
+import { D, HANDOVER, pencilOn, sketchStack, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
 import { benchSeat, upAt } from "./calm-pose";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
@@ -100,9 +100,20 @@ function padGrip(pad: Pose3): Vec3 {
   return point(pad, [0.05, SB.t / 2 + 0.015, -SB.d / 2 + 0.03]);
 }
 
-function carried(f: Frame, pad: Pose3, hand: Vec3, open = 0): Frame {
+// Everything a pad in hand shows, always in this order so each piece keeps its own held copy from frame to frame: the
+// pad (pages and back board), the pencil, the cover on its hinge, the drawing on the top page (`lines` strokes), and the
+// turned-over sheets on the spiral (each at its turn angle and opacity).
+type Sheet = { a: number; o: number };
+
+function padSet(f: Frame, pad: Pose3, pencil: Pose3, cover: number, lines: number, lineAlpha = 1, sheets: Sheet[] = []): Held[] {
+  const out: Held[] = [heldAt(f, "sketchbook", pad, 1), heldAt(f, "sketch_pencil", pencil), heldAt(f, "sketch_cover", hinged(pad, cover)), { ...heldAt(f, "sketch_lines", { at: pagePoint(pad, 0, 0), q: pad.q }, lines), opacity: lineAlpha }];
+  for (const sh of sheets) if (sh.o > 0.001) out.push({ ...heldAt(f, "sketch_sheet", hinged(pad, sh.a)), opacity: sh.o });
+  return out;
+}
+
+function carried(f: Frame, pad: Pose3, hand: Vec3): Frame {
   f.hands.R = grip(hand, { elbow: [-0.8, -1, -0.2], wrist: [0.2, 0, 0] });
-  f.held = [heldAt(f, "sketchbook", pad, open), heldAt(f, "sketch_pencil", pencilOnPad(pad))];
+  f.held = padSet(f, pad, pencilOnPad(pad), 0, 0);
   return f;
 }
 
@@ -156,7 +167,7 @@ function atCubby(src: Spot, t: number, d: number, kn: number, r: number, u: numb
   }
   f.hands.R = grip(hand, { elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
   f.look = { p: home.at, w: 0.7 * (1 - clamp01(u - 1)) };
-  if (u > 0 || inHand) f.held = [heldAt(f, "sketchbook", pad, 0), heldAt(f, "sketch_pencil", u > 0 ? pencilOnPad(pad) : stockPencil(src))];
+  if (u > 0 || inHand) f.held = padSet(f, pad, u > 0 ? pencilOnPad(pad) : stockPencil(src), 0, 0);
   return f;
 }
 
@@ -164,14 +175,14 @@ function take(_ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
   const d = sm(lt, 0, 0.6) - sm(lt, 2.6, 3.0);
   const kn = sm(lt, 0.6, 1.2) - sm(lt, 2.1, 2.6);
   const r = sm(lt, 0.8, T.grip);
-  const u = lt < T.grip ? 0 : sm(lt, T.grip, 1.9) + sm(lt, 1.9, 2.5);
+  const u = lt < T.grip + HANDOVER ? 0 : sm(lt, T.grip + HANDOVER, 1.9) + sm(lt, 1.9, 2.5);
   return atCubby(src, t, d, kn, r, u, lt >= T.grip);
 }
 
 function put(_ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
   const d = sm(lt, 0, 0.4) - sm(lt, 2.5, 3.0);
   const kn = sm(lt, 0.3, 0.9) - sm(lt, 1.9, 2.5);
-  const u = 2 - sm(lt, 0.4, 1.15) - sm(lt, 1.15, T.release);
+  const u = 2 - sm(lt, 0.4, 1.15) - sm(lt, 1.15, T.release - HANDOVER);
   const r = 1 - sm(lt, T.release, 2.0);
   const f = atCubby(src, t, d, kn, r, lt < T.release ? Math.max(u, 1e-3) : 0, lt < T.release);
   if (lt >= T.release) f.held = [];
@@ -268,12 +279,18 @@ export function drawing(s: Spot, t: number, cycle = 0): Frame {
   f.hands.L = grip(point(pad, [-SB.w / 2 + 0.03, SB.t / 2 + 0.01, 0.02]), { elbow: [0.8, -1, -0.2], wrist: [0.3, 0, -0.3] });
   f.hands.R = grip(pen.hand, { elbow: [-0.7, -1, -0.1], wrist: [-0.4, 0, 0.3] });
   const drawn = st.drawing ? st.n + (st.k > 0.98 ? 1 : 0) : Math.min(st.n, STROKES.length);
-  const list: Held[] = [heldAt(f, "sketchbook", pad, 1), heldAt(f, "sketch_pencil", pen.pencil)];
-  if (turn <= 0) list.push(heldAt(f, "sketch_lines", { at: pagePoint(pad, 0, 0), q: pad.q }, drawn));
-  else list.push(heldAt(f, "sketch_sheet", hinged(pad, Math.PI * turn)));
-  list.push(heldAt(f, "sketch_cover", hinged(pad, Math.PI)));
-  if (cycle > 0 && turn <= 0) list.push(heldAt(f, "sketch_sheet", hinged(pad, Math.PI)));
-  f.held = list;
+  // The page turn: the drawing crossfades onto its own sheet (both lying on the page), the sheet turns over the spiral
+  // onto the turned-over stack; from the second drawing on the stack is there from the start, and a sheet landing on it
+  // gives way to it.
+  const [T0, T1] = S.turn;
+  const handOver = sm(t, T0, T0 + 0.1);
+  const lifted = sm(t, T0 + 0.1, T1);
+  const lines = handOver < 1 ? drawn : 0;
+  const lineAlpha = handOver < 1 ? 1 - handOver : sm(t, T0 + 0.1, T0 + 0.25);
+  const turning: Sheet = { a: Math.PI * lifted, o: handOver * (cycle > 0 ? 1 - sm(t, T1, T1 + 0.3) : 1) };
+  const sheets: Sheet[] = cycle > 0 ? [{ a: Math.PI, o: 1 }, turning] : [turning];
+  f.held = padSet(f, pad, pen.pencil, Math.PI, lines, lineAlpha, sheets);
+  void turn;
   // Down at the page while drawing, up at the view between strokes and while the page turns.
   const up = st.drawing ? 0 : 1;
   f.look = { p: up ? gaze(f, 0.1 * Math.sin(t * 0.7), 6, 1.35) : tipOn, w: 0.85 };
@@ -307,11 +324,9 @@ function settle(_ctx: Ctx, s: Spot, q: number, t: number, folded = false): Frame
   const lifted: Vec3 = [first.hand[0], first.hand[1] + 0.02, first.hand[2]];
   const pencil = takeP > 0 ? mixPose(rest, { ...first.pencil, at: [first.pencil.at[0], first.pencil.at[1] + 0.02, first.pencil.at[2]] }, takeP) : rest;
   if (k >= 0.45) f.hands.R = grip(lerp3(point(lap, [0, SB.t / 2 + 0.02, 0]), lifted, takeP), { elbow: [-0.7, -1, -0.1], wrist: [-0.4, 0, 0.3] });
-  const list: Held[] = [heldAt(f, "sketchbook", pad, open > 0 ? 1 : 0), heldAt(f, "sketch_pencil", pencil)];
-  if (open > 0) list.push(heldAt(f, "sketch_cover", hinged(pad, Math.PI * open)), heldAt(f, "sketch_lines", { at: pagePoint(pad, 0, 0), q: pad.q }, 0));
-  // Closing after a drawing: the turned-over page comes back over the spiral with the cover.
-  if (open > 0 && folded) list.push(heldAt(f, "sketch_sheet", hinged(pad, Math.PI * open - 0.004)));
-  f.held = list;
+  // Closing after drawing, the turned-over stack comes back over the spiral with the cover and stays shut inside it.
+  const stack: Sheet[] = folded ? [{ a: Math.max(0, Math.PI * open - 0.004), o: sm(k, 0.62, 0.72) }] : [];
+  f.held = padSet(f, pad, pencil, Math.PI * open, 0, 1, stack);
   f.look = { p: pad.at, w: 0.7 };
   return f;
 }

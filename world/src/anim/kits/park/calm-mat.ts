@@ -10,7 +10,7 @@ import { body, clamp01, held, lerp3, plantedStep, sitPhase } from "../kit";
 import { YOGA, yogaAt } from "../hobby/floor";
 import { bow, grip, kneelTo, sm } from "../salon/common";
 import type { Ctx, MoveDef, Spot } from "../types";
-import { D, MAT_TOP, rackSlot, rackSlotFor, TRIPS } from "./calm-geo";
+import { D, HANDOVER, MAT_TOP, rackSlot, rackSlotFor, TRIPS } from "./calm-geo";
 import { grassSit, onFloor, upAt } from "./calm-pose";
 import { rotOf, type Pose3 } from "./calm-sketch";
 import { lingerTime, tripMove, type Stages } from "./calm-trip";
@@ -120,13 +120,13 @@ const TY = TRIPS.park_yoga;
 function take(_ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame {
   const d = sm(lt, 0, 0.6) - sm(lt, 1.5, 2.1);
   const r = sm(lt, 0.5, TY.grip);
-  const u = lt < TY.grip ? 0 : sm(lt, TY.grip, 1.4) + sm(lt, 1.4, 1.9);
+  const u = lt < TY.grip + HANDOVER ? 0 : sm(lt, TY.grip + HANDOVER, 1.4) + sm(lt, 1.4, 1.9);
   return atRack(src, s, t, d, r, u, lt >= TY.grip);
 }
 
 function put(_ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame {
   const d = sm(lt, 0, 0.55) - sm(lt, 1.6, 2.2);
-  const u = 2 - sm(lt, 0.3, 0.85) - sm(lt, 0.85, TY.release);
+  const u = 2 - sm(lt, 0.3, 0.85) - sm(lt, 0.85, TY.release - HANDOVER);
   const r = 1 - sm(lt, TY.release, 1.7);
   const f = atRack(src, s, t, d, r, lt < TY.release ? Math.max(u, 1e-3) : 0, lt < TY.release);
   if (lt >= TY.release) f.held = [];
@@ -174,8 +174,11 @@ function unroll(s: Spot, k: number, t: number): Frame {
       at.hands[side] = { ...h, p: lerp3(h.p, body(at, [sx * 0.15, 0.98 + at.body.hips[1], 0.32]), back) };
     }
   const list: Held[] = [];
-  if (size > 0.081 || k < 0.78) list.push(rollHeld(at, roll, HEAD, k < 0.3 ? 1 : size));
-  if (spread > 0) list.push(flatHeld(at, s, spread * M.len));
+  // The roll gives way to the spread mat: the flat part fades in while it is a sliver, the roll's last turn fades out
+  // as it lies down at the far end.
+  const rollAlpha = 1 - sm(k, 0.74, 0.78);
+  if (rollAlpha > 0.001) list.push({ ...rollHeld(at, roll, HEAD, k < 0.3 ? 1 : size), opacity: rollAlpha });
+  if (spread > 0) list.push({ ...flatHeld(at, s, spread * M.len), opacity: sm(k, 0.32, 0.37) });
   at.held = list;
   at.look = { p: onGround, w: 0.7 };
   return at;
@@ -267,7 +270,7 @@ function medSettle(s: Spot, q: number, t: number): Frame {
   const k = (q - MED_IN.step) / (1 - MED_IN.step);
   const seat = { x: s.pose.x, y: s.pose.y, heading: MED.heading, height: MAT_TOP + 0.02 - floorAt(s.pose.x, s.pose.y), feet: 0.3 };
   const f = k < 0.7 ? sitPhase(upOn, seat, k / 0.7, t) : blend(sitPhase(upOn, seat, 1, t), meditating(s, 0), smooth((k - 0.7) / 0.3));
-  if (k < 0.7) f.held = [flatHeld(f, s, M.len)];
+  f.held = [flatHeld(f, s, M.len)];
   return f;
 }
 

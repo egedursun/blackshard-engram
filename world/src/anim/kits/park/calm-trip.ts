@@ -2,12 +2,12 @@ import { HELD_FADE } from "../../play";
 import { blend, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { nearestOf } from "../../spots";
-import { clamp01, spotOf, walkAlong } from "../kit";
+import { clamp01, plantedStep, spotOf, walkAlong } from "../kit";
 import { GAIT_IK, trapezoid, trapezoidSpeed } from "../../gait";
-import type { Path } from "../../path";
+import { sample, type Path } from "../../path";
 import { pivot } from "../salon/common";
 import type { Ctx, Info, LegTime, MoveDef, Phase, Spot } from "../types";
-import { budgetAt, CUT, paceScale, route, tripEnter, tripExit, releaseAt, walkSpec, type TripTimes } from "./calm-geo";
+import { budgetAt, CUT, inHand, paceScale, route, tripEnter, tripExit, releaseAt, walkSpec, type TripTimes } from "./calm-geo";
 import { upAt } from "./calm-pose";
 
 // The trip moves' common timeline (read, sketch, yoga, meditation): take the stock copy at the source, walk to the
@@ -49,9 +49,9 @@ export function stroll(path: Path, q: number, seconds: number, t: number, endHea
   return walkAlong(path, k, t, endHeading, undefined, undefined, undefined, trapezoidSpeed(seconds, path.length));
 }
 
-function headingOut(path: { points: { x: number; y: number }[] }): number {
-  const [a, b] = path.points;
-  return Math.atan2(b.x - a.x, b.y - a.y);
+// The heading a walk along `path` sets off with (the walk's own smoothed first heading).
+function headingOut(path: Path): number {
+  return sample(path, 0).heading;
 }
 
 export function places(ctx: Ctx): { src: Spot; s: Spot } {
@@ -60,6 +60,18 @@ export function places(ctx: Ctx): { src: Spot; s: Spot } {
 }
 
 export function tripFrame(trip: TripTimes, st: Stages) {
+  const frame = tripStage(trip, st);
+  // The prop crossfades with the stock copy at the take and the put (calm-geo HANDOVER): same clock as the stock layer.
+  return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
+    const f = frame(ctx, phase, t, info);
+    if (phase === "loop" || !f.held.length) return f;
+    const k = inHand(trip, phase, t, info.stopped, info.cut, ctx.walk);
+    if (k < 1) f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * k })).filter((h) => h.opacity > 0.001);
+    return f;
+  };
+}
+
+function tripStage(trip: TripTimes, st: Stages) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const { src, s } = places(ctx);
     if (phase === "loop") return st.work(ctx, s, t, info.cycle);
@@ -147,9 +159,23 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
     start = from ? { x: from.x, y: from.y } : src.stand;
     a = 0;
   }
+  // Stopped at or beside the source: a side step back onto its stand turning to face it, no walk, then the put.
+  const near = Math.hypot(start.x - src.stand.x, start.y - src.stand.y);
+  if (near < 1.0) {
+    const h0 = from ? from.heading : src.look;
+    const span = 0.5 + near;
+    const here = pivot(upAt(start, h0, t), h0, src.look, clamp01(t / span));
+    const home = upAt(src.stand, src.look, t);
+    const step = near < 0.02 ? here : plantedStep({ ...here, heading: src.look }, home, clamp01(t / span));
+    step.heading = here.heading;
+    if (t < putAt) return ease(st.carry(ctx, t < span ? step : home));
+    return t < putAt + trip.put ? st.put(ctx, src, s, t - putAt, t) : st.put(ctx, src, s, trip.put, t);
+  }
   const back = route(start, src.stand);
-  const turn = TURN_BACK * 0.8;
   const h0 = from && a === 0 ? from.heading : s.look;
+  // Turning round to walk back takes longer the further round it goes.
+  const gap = Math.abs(Math.atan2(Math.sin(headingOut(back.path) - h0), Math.cos(headingOut(back.path) - h0)));
+  const turn = 0.35 + 0.55 * (gap / Math.PI);
   if (t < a + turn) return ease(st.carry(ctx, pivot(upAt(start, h0, t), h0, headingOut(back.path), (t - a) / turn)));
   const w = strideSeconds(back.path.length, CUT.pace * scale);
   const b = a + turn;

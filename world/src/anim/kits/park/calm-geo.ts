@@ -175,6 +175,21 @@ export function releaseAt(trip: TripTimes, walk: number | null | undefined, cut:
   return cut ? CUT.put * tripExit(trip, walk) : trip.leave + budgetAt(trip, walk) + trip.release;
 }
 
+// The hand-over between the stock copy and the held one is a crossfade this long at the copy's place (the hand closed on
+// it, nothing moving), so neither copy ever pops: the held copy fades in as the stock copy fades out, and back.
+export const HANDOVER = 0.15;
+
+// How much the copy is in hand (0 on its place, 1 in hand) for a play's state; the stock layer draws the rest.
+export function inHand(trip: TripTimes, phase: Phase | "idle", t: number, stopped: Stopped | null, cut: boolean, walk: number | null | undefined): number {
+  if (phase === "idle") return 0;
+  if (phase === "enter") return Math.min(1, Math.max(0, (t - trip.grip) / HANDOVER));
+  if (phase === "loop") return 1;
+  const took = !stopped || stopped.phase !== "enter" || stopped.t >= trip.grip;
+  if (!took) return 0;
+  const was = stopped && stopped.phase === "enter" ? Math.min(1, Math.max(0, (stopped.t - trip.grip) / HANDOVER)) : 1;
+  return Math.min(was, Math.max(0, (releaseAt(trip, walk, cut) - t) / HANDOVER));
+}
+
 export function out(trip: TripTimes, phase: Phase | "idle", t: number, stopped: Stopped | null, cut: boolean, walk: number | null | undefined, exitT: number): boolean {
   if (phase === "idle") return false;
   if (phase === "enter") return t >= trip.grip;

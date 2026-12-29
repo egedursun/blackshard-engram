@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { BOOK_SIZES, DEFAULT_BOOK, bookKind, lookOf } from "../../items/books";
 import { buildProp } from "../../fx/props";
+import { cloneMaterials, fade } from "../../fx/glow";
 import "../../fx/props/books";
 import "../../fx/props/park-calm";
 import { spot, copiesOf } from "../../anim/spots";
 import type { FxState, Spot } from "../../anim/kits/types";
-import { bookSlot, out, pickOf, pencilOn, rackSlot, SHELF_BOOKS, sketchStack, tripOf, type Stock } from "../../anim/kits/park/calm-geo";
+import { bookSlot, inHand, out, pickOf, pencilOn, rackSlot, SHELF_BOOKS, sketchStack, tripOf, type Stock } from "../../anim/kits/park/calm-geo";
 import { PARK_STATES, parkTime } from "../../anim/kits/park/states";
 import { PARK_DIMS as D } from "./dims";
 import type { Venue } from "../layout";
@@ -25,7 +26,14 @@ function place(o: THREE.Object3D, s: Stock, turn = 0, tilt: THREE.Euler | null =
   if (tilt) o.quaternion.multiply(new THREE.Quaternion().setFromEuler(tilt));
 }
 
-// Whether a play's state has the stock copy out of its place.
+// How much of a play's stock copy is still drawn in its place: 1 on the shelf or rack, 0 in hand (the crossfade of
+// the hand-over in between, the held copy's complement).
+export function stockShown(st: FxState): number {
+  const trip = tripOf(st.move);
+  if (!trip) return 1;
+  return 1 - inHand(trip, st.phase, st.t, st.stopped, st.cut, st.walk);
+}
+
 export function stockOut(st: FxState): boolean {
   const trip = tripOf(st.move);
   return !!trip && out(trip, st.phase, st.t, st.stopped, st.cut, st.walk, st.t);
@@ -38,6 +46,7 @@ export function buildCalmStock(_v: Venue): VenueLayer {
   const kindOf = new Map<string, string>();
   const add = (key: string, kind: string, at: Stock, turn = 0, tilt: THREE.Euler | null = null) => {
     const o = buildProp(kind);
+    cloneMaterials(o);
     o.name = `stock.${key}`;
     // A prop with states (the sketchbook) rests shut on the shelf: its first state.
     if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === 0));
@@ -69,7 +78,7 @@ export function buildCalmStock(_v: Venue): VenueLayer {
     group,
     update: (time) => {
       parkTime(time);
-      const hidden = new Set<string>();
+      const shown = new Map<string, number>();
       for (const [id, st] of PARK_STATES) {
         if (!st.move || st.phase === "idle") continue;
         let dest: Spot;
@@ -82,15 +91,16 @@ export function buildCalmStock(_v: Venue): VenueLayer {
         if (!pick) continue;
         const src = pick.source;
         if (pick.what === "book") setBook(src, pick.slot, SHELF_BOOKS.get(`${id}|${st.started}`) ?? null);
-        if (!stockOut(st)) continue;
-        if (pick.what === "book") hidden.add(`${src.id}.book.${pick.slot}`);
-        if (pick.what === "sketch") {
-          hidden.add(`${src.id}.sketch.${D.bookShelf.sketchbook.count - 1}`);
-          hidden.add(`${src.id}.pencil`);
-        }
-        if (pick.what === "roll") hidden.add(`${src.id}.roll.${pick.slot}`);
+        const o = stockShown(st);
+        if (o >= 1) continue;
+        const keys = pick.what === "book" ? [`${src.id}.book.${pick.slot}`] : pick.what === "sketch" ? [`${src.id}.sketch.${D.bookShelf.sketchbook.count - 1}`, `${src.id}.pencil`] : [`${src.id}.roll.${pick.slot}`];
+        for (const k of keys) shown.set(k, Math.min(shown.get(k) ?? 1, o));
       }
-      for (const [key, c] of copies) c.o.visible = !hidden.has(key);
+      for (const [key, c] of copies) {
+        const o = shown.get(key) ?? 1;
+        fade(c.o, o);
+        c.o.visible = o > 0.01;
+      }
     },
   };
 }

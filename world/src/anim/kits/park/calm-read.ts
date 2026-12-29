@@ -8,7 +8,7 @@ import { bookAt, dropOf, holdAt, kindsIn, lookIn, openHands, turnPage } from "..
 import { bow, grip, sm } from "../salon/common";
 import { openFrom, READ, upright } from "../salon/multistop";
 import type { Ctx, MoveDef, Spot } from "../types";
-import { bookSlot, bookSlotFor, D, GROUND, SHELF_BOOKS, TRIPS } from "./calm-geo";
+import { bookSlot, bookSlotFor, D, GROUND, HANDOVER, SHELF_BOOKS, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
 import { benchSeat, grassSit, groundDown, onFloor, towards, upAt } from "./calm-pose";
 import { lawnRoot } from "./calm-rest";
@@ -86,7 +86,7 @@ function takeBook(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame {
   const T = TRIPS["read.park_bench"];
   const d = sm(lt, 0, 0.35) - sm(lt, 1.5, 1.9);
   const r = sm(lt, 0.35, T.grip);
-  const u = lt < T.grip ? 0 : sm(lt, T.grip, 1.5) + sm(lt, 1.5, 1.85);
+  const u = lt < T.grip + HANDOVER ? 0 : sm(lt, T.grip + HANDOVER, 1.5) + sm(lt, 1.5, 1.85);
   return atShelf(ctx, src, s, t, d, r, u, lt >= T.grip);
 }
 
@@ -94,7 +94,7 @@ function putBook(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame {
   noteBook(ctx);
   const T = TRIPS["read.park_bench"];
   const d = sm(lt, 0, 0.4) - sm(lt, 1.6, 2.1);
-  const u = 2 - sm(lt, 0.3, 0.8) - sm(lt, 0.8, T.release);
+  const u = 2 - sm(lt, 0.3, 0.8) - sm(lt, 0.8, T.release - HANDOVER);
   const r = 1 - sm(lt, T.release, 1.7);
   const f = atShelf(ctx, src, s, t, d, r, lt < T.release ? Math.max(u, 1e-3) : 0, lt < T.release);
   if (lt >= T.release) f.held = [];
@@ -115,18 +115,20 @@ function toReading(ctx: Ctx, f: Frame, c: Vec3, q: number): Frame {
     return f;
   }
   const k = (q - 0.45) / 0.55;
-  const hb = smooth(clamp01(k / 0.7));
-  const p = lerp3(front, add3(c, dirToWorld(f.heading, [-0.02, -0.01, 0])), hb);
-  if (k >= 0.95) {
-    openHands(f, c, 1, lookIn(ctx));
-    f.held = bookAt(ctx, c, 1);
+  if (k >= 0.7) {
+    // Open in both hands: the closed book gives way to its two halves as it opens (the house's bookAt crossfade).
+    const open = sm(k, 0.72, 0.95);
+    openHands(f, c, open, lookIn(ctx));
+    f.held = bookAt(ctx, c, open);
     return f;
   }
+  const hb = smooth(clamp01(k / 0.7));
+  const p = lerp3(front, add3(c, dirToWorld(f.heading, [-0.02, -0.01, 0])), hb);
   f.hands.R = grip(p, { elbow: [-0.8, -1, -0.3], wrist: [-0.7 * hb, 0, 0.4 * hb] });
   // The left hand comes up from rest to the book's other side (its weight eases in from the resting arm).
   const to = add3(c, dirToWorld(f.heading, [0.02, -0.01, 0]));
   const l0 = f.hands.L;
-  const kl = smooth(clamp01(k / 0.8));
+  const kl = smooth(clamp01(k / 0.7));
   f.hands.L = l0 ? grip(lerp3(l0.p, to, kl), { elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] }) : grip(to, { w: kl, elbow: [0.8, -1, -0.3], wrist: [-0.7, 0, -0.4] });
   f.held = [held(kindsIn(ctx).book, null, 1, { at: lerp3(upright(ctx, p), c, hb), rot: openFrom(hb) })];
   f.look = { p: c, w: 0.9 * hb };
