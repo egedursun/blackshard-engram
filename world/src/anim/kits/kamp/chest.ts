@@ -6,7 +6,9 @@ import { bodyRot } from "../../face";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
 import { clamp01, standing } from "../kit";
-import { kneelTo } from "../salon/common";
+import { KNEEL as KNEEL_POSE, kneelTo } from "../salon/common";
+import { ANKLE } from "../../ik";
+import { clonePose } from "../../frame";
 import type { Spot } from "../types";
 import { D, mix3 } from "./geo";
 
@@ -89,3 +91,21 @@ export function kneeling(p: Point, heading: number, k: number, lean: number, t: 
 
 export const CHEST_LID: LidDims = { h: D.chest.h, lid: D.chest.lid, d: 0.46 };
 export const GUITAR_LID: LidDims = { h: D.guitarChest.h, lid: D.guitarChest.lid, d: 0.4 };
+
+// Down on both knees at a point and heading (`k` 0 standing .. 1 kneeling), bowed forward by `lean` more: the hips
+// as low as kneelTo's, both shins on the ground behind, the toes tucked. For leaning over a low wall.
+export function kneelingBoth(p: Point, heading: number, k: number, lean: number, t: number): Frame {
+  const q = clamp01(k);
+  const f = standing(p.x, p.y, heading, t);
+  f.body = clonePose(f.body);
+  f.body.hips = [f.body.hips[0], f.body.hips[1] + KNEEL_POSE.hips * q, f.body.hips[2] + KNEEL_POSE.back * q];
+  nudge(f.body, "spine", (KNEEL_POSE.lean * 0.5 + lean) * q);
+  nudge(f.body, "chest", (KNEEL_POSE.lean * 0.3 + lean * 0.5) * q);
+  nudge(f.body, "head", -lean * 0.45 * q);
+  const ankle = ANKLE + (KNEEL_POSE.ankle - ANKLE) * q;
+  f.feet = {
+    L: { p: [0.12, ankle, KNEEL_POSE.behind * q], knee: [0.1, -1, 0.5 * q + 1 - q], toe: 0.9 * q },
+    R: { p: [-0.12, ankle, KNEEL_POSE.behind * q], knee: [-0.1, -1, 0.5 * q + 1 - q], toe: 0.9 * q },
+  };
+  return f;
+}

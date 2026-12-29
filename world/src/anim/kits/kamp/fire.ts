@@ -1,72 +1,99 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { FIRE_STOCK } from "../../../station/kamp/fire-stock";
-import type { Frame, Held } from "../../frame";
+import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { nearestOf } from "../../spots";
 import { restHand } from "../bar/common";
-import { clamp01, plantedStep } from "../kit";
+import { body, clamp01, plantedStep } from "../kit";
 import { lookTo } from "../private/util";
 import { pivot } from "../salon/common";
 import type { Spot } from "../types";
-import { CHEST_LID, heldPose, kneeling, lidHand, mixPose, onPose, poseBy, poseOf, KNEEL, type Pose } from "./chest";
+import { CHEST_LID, heldPose, kneeling, kneelingBoth, lidHand, mixPose, onPose, poseBy, poseOf, KNEEL, type Pose } from "./chest";
 import { D, mix3, reach } from "./geo";
 import type { TripCtx, Work } from "./trip";
 
 // Lighting the campfire (the owner's decision of 29 Dec: the engram lights it with matches and kindling from the
-// chest). Kneeling at the supply chest it lifts the lid, takes the kindling bundle in the right hand and the matchbox
-// in the left, gets up, turns round and kneels at the pit's edge; lays the bundle against the near side of the laid
-// logs, takes a match out of the box, strikes it on the box's strip, holds the flame to the bundle until it catches,
-// shakes the match out and drops it in the pit; then back to the chest, where the matchbox goes back on the tray.
-// The bundle burns down while the fire takes (the camp scene's flames, from the server's lit_at: the end of this
-// move's `light` leg is the moment the kindling catches, kamp.rs light_ms).
+// supply chest). Down on one knee at the chest it lifts the lid, takes the kindling bundle in the right hand and the
+// matchbox in the left, gets up, turns round and goes down on both knees against the pit's wall; bowing over the wall
+// it lays the bundle in the pit, its far end on the near log of the lay, takes a match out of the box, strikes it on
+// the box's strip and holds the flame to the bundle until it catches; shakes the match out and drops it in the pit;
+// then back to the chest, where the matchbox goes back on the tray. The bundle burns down as the fire takes (the camp
+// scene's flames, from the server's lit_at: the end of this move's `light` leg is the moment the kindling catches,
+// kamp.rs light_ms). The lid stays open: the pastime takes what it needs from the chest next.
+
+type Band = readonly [number, number];
 
 export const LIGHT = {
-  kneel0: [0, 1.0],
-  lidUp: [1.0, 1.8],
-  takeK: [1.8, 2.5],
-  takeM: [2.5, 3.1],
-  turn: [3.1, 4.5],
-  kneel1: [4.5, 5.3],
-  lay: [5.3, 6.1],
-  pick: [6.1, 6.7],
-  strike: [6.7, 7.1],
-  hold: [7.1, 8.2],
-  catch: 8.0,
-  shake: [8.2, 8.8],
-  turn2: [8.8, 10.2],
-  kneel2: [10.2, 11.0],
-  putM: [11.0, 11.7],
-  total: 11.7,
+  kneel0: [0, 1.0] as Band,
+  toLid: 0.4,
+  lidUp: [1.0, 1.8] as Band,
+  takeK: [1.8, 2.8] as Band,
+  takeM: [2.8, 3.8] as Band,
+  lift: [3.8, 4.8] as Band,
+  turn: [4.8, 6.4] as Band,
+  kneel1: [6.4, 7.4] as Band,
+  lay: [7.4, 8.4] as Band,
+  pick: [8.4, 9.4] as Band,
+  strike: [9.4, 9.8] as Band,
+  hold: [9.8, 11.2] as Band,
+  catch: 11.0,
+  shake: [11.2, 12.0] as Band,
+  rise1: [12.0, 12.8] as Band,
+  back: [12.8, 14.0] as Band,
+  kneel2: [14.0, 14.8] as Band,
+  putM: [14.6, 15.4] as Band,
+  total: 16.0,
+  // How far the body bows over the chest to reach the tray, and over the pit's wall.
+  bow: 0.34,
+  over: 0.95,
   // Opening the lid alone (the fire already burns): kneel, lift.
-  open: 1.8,
+  open: 2.2,
   handover: 0.15,
-  burnOut: [9.0, 11.0],
-  // The lid is lifted to `lift` by hand, then swings on to its stop by itself.
-  lift: 1.0,
-  // Where the bundle is laid: the pit's model frame, against the near side of the laid logs.
-  nest: { at: [0, D.fire.ash + 0.002, 0.36] as Vec3, rot: [0, 0, 0] as Vec3 },
-} as const;
+  burnOut: [12.6, 15.4] as Band,
+  // The lid is lifted by hand all the way to its hinges' stop (D.chest.open), where it stands.
+  raise: D.chest.open,
+  // Where the engram kneels at the pit (from the pit's centre toward the chest) and where it lays the bundle: its
+  // middle `nest` from the centre, tilted up toward the centre by `tilt` so its far end rests on the near log.
+  kneelAt: 0.77,
+  nest: 0.345,
+  nestY: 0.088,
+  tilt: 0.39,
+};
 
 const L = LIGHT;
 const OPEN = D.chest.open;
-
-type Band = readonly [number, number];
 
 function inBand(t: number, b: Band): number {
   return clamp01((t - b[0]) / (b[1] - b[0]));
 }
 
-// A crossfade centred on `at` (the hand is closed on the piece, or the piece changes state there).
-export function cross(t: number, at: number): number {
-  return clamp01((t - (at - L.handover / 2)) / L.handover);
+function at(b: Band, k: number): number {
+  return b[0] + k * (b[1] - b[0]);
 }
+
+// A crossfade centred on `at` (the hand is closed on the piece, or the piece changes state there).
+export function cross(t: number, mid: number): number {
+  return clamp01((t - (mid - L.handover / 2)) / L.handover);
+}
+
+// The moments a piece changes hands or state.
+const T = {
+  kindling: at(L.takeK, 0.75),
+  box: at(L.takeM, 0.75),
+  laid: at(L.lay, 0.75),
+  match: at(L.pick, 0.55),
+  lit: at(L.strike, 0.75),
+  spent: at(L.shake, 0.25),
+  dropped: at(L.shake, 0.55),
+  boxBack: at(L.putM, 0.75),
+};
 
 // The chest's lid through the lighting (or the opening alone), for the frames and the chest's fx.
 export function lidAt(t: number): number {
   if (t < L.lidUp[0]) return 0;
-  if (t < L.lidUp[1]) return L.lift * smooth(inBand(t, L.lidUp));
-  return L.lift + (OPEN - L.lift) * smooth(clamp01((t - L.lidUp[1]) / 0.4));
+  if (t < L.lidUp[1]) return L.raise * smooth(inBand(t, L.lidUp));
+  return L.raise + (OPEN - L.raise) * smooth(clamp01((t - L.lidUp[1]) / 0.4));
 }
 
 export function fireOf(chest: Spot): Spot {
@@ -78,234 +105,317 @@ const MB = FIRE_STOCK.matchbox;
 const MT = FIRE_STOCK.match;
 
 // The bundle is held by its tie, the box from above, the match by its butt.
-const GRIP = { kindling: [0, KB.w * 2.6, 0] as Vec3, box: [0, MB.h + 0.012, 0] as Vec3, match: [0, 0.01, 0] as Vec3 };
+const GRIP = { kindling: [0, KB.w * 2.9, 0] as Vec3, box: [0, MB.h + 0.012, 0] as Vec3, match: [0, 0.008, 0] as Vec3 };
 
 export type Lighting = { ch: Spot; fp: Spot };
 
-function stockPoses(g: Lighting): { box: Pose; kindling: Pose; nest: Pose } {
-  return { box: poseOf(g.ch, D.chest.matchbox), kindling: poseOf(g.ch, D.chest.kindling), nest: poseOf(g.fp, L.nest) };
+const Y = new THREE.Vector3(0, 1, 0);
+const Z = new THREE.Vector3(0, 0, 1);
+
+type Pit = { centre: Vec3; u: [number, number]; kneel: { x: number; y: number }; heading: number; nest: Pose };
+
+// The pit as the lighting sees it: its centre, the unit way from it toward the chest, the kneeling point against the
+// wall on that side facing the centre, and the laid bundle's pose.
+function pitOf(g: Lighting): Pit {
+  const c = g.fp.model(0, 0, 0);
+  const dx = g.ch.stand.x - c[0];
+  const dy = g.ch.stand.y - c[2];
+  const n = Math.hypot(dx, dy) || 1;
+  const u: [number, number] = [dx / n, dy / n];
+  const kneel = { x: c[0] + u[0] * L.kneelAt, y: c[2] + u[1] * L.kneelAt };
+  const heading = Math.atan2(-u[0], -u[1]);
+  // The bundle's sticks run along its own x: turned so +x points to the centre, then tilted up at that end.
+  const yaw = Math.atan2(u[1], -u[0]);
+  const quat = new THREE.Quaternion().setFromAxisAngle(Y, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(Z, L.tilt));
+  const nest = { at: [c[0] + u[0] * L.nest, L.nestY, c[2] + u[1] * L.nest] as Vec3, quat };
+  return { centre: c, u, kneel, heading, nest };
 }
 
-// Held in front of the kneeling or standing body: the bundle low in the right hand, the box in the left.
-function carryPoses(f: Frame, g: Lighting): { kindling: Pose; box: Pose } {
-  const s = stockPoses(g);
-  const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.heading);
-  const kh = withBody(f, -0.16, 0.86 + (f.body.hips[1] ?? 0) * 0.6, 0.22);
-  const bh = withBody(f, 0.16, 0.86 + (f.body.hips[1] ?? 0) * 0.6, 0.2);
-  void s;
-  return { kindling: poseBy(kh, GRIP.kindling, yaw), box: poseBy(bh, GRIP.box, yaw.clone()) };
+function stockPoses(g: Lighting): { box: Pose; kindling: Pose } {
+  return { box: poseOf(g.ch, D.chest.matchbox), kindling: poseOf(g.ch, D.chest.kindling) };
 }
 
-function withBody(f: Pick<Frame, "x" | "y" | "heading">, left: number, up: number, fwd: number): Vec3 {
-  const c = Math.cos(f.heading);
-  const s = Math.sin(f.heading);
-  return [f.x + left * c + fwd * s, up, f.y - left * s + fwd * c];
+function yawQ(heading: number): THREE.Quaternion {
+  return new THREE.Quaternion().setFromAxisAngle(Y, heading);
 }
 
-// The body through the lighting: kneeling at the chest, turning round to the pit, kneeling there, and back.
-function lightBody(g: Lighting, t: number): Frame {
-  const ch = g.ch;
-  const fp = g.fp;
-  const k = (b: Band) => inBand(t, b);
-  if (t < L.kneel0[1]) return kneeling(ch.stand, ch.look, smooth(k(L.kneel0)), KNEEL.lean, t);
-  if (t < L.turn[0]) return kneeling(ch.stand, ch.look, 1, KNEEL.lean, t);
-  if (t < L.turn[1]) return turning(ch.stand, ch.look, fp.stand, fp.look, k(L.turn), t);
-  if (t < L.kneel1[1]) return kneeling(fp.stand, fp.look, smooth(k(L.kneel1)), KNEEL.lean + 0.3, t);
-  if (t < L.turn2[0]) return kneeling(fp.stand, fp.look, 1, KNEEL.lean + 0.3, t);
-  if (t < L.turn2[1]) return turning(fp.stand, fp.look, ch.stand, ch.look, k(L.turn2), t, true);
-  if (t < L.kneel2[1]) return kneeling(ch.stand, ch.look, smooth(k(L.kneel2)), KNEEL.lean, t);
-  return kneeling(ch.stand, ch.look, 1, KNEEL.lean, t);
+// Carried in front of the body, at hip height whether it kneels or stands: the bundle in the right hand, the box in
+// the left; the box held up before the chest for the strike.
+function drop(f: Frame): number {
+  return f.body.hips[1] ?? 0;
 }
 
-// Up off the knee, a turn and a couple of planted steps to the next stand (`down`: the last part kneels there already
-// handled by the caller).
-function turning(a: { x: number; y: number }, ha: number, b: { x: number; y: number }, hb: number, q: number, t: number, back = false): Frame {
-  void back;
-  const up = 0.35;
-  if (q < up) return kneeling(a, ha, 1 - smooth(q / up), KNEEL.lean + (back ? 0.3 : 0) * (1 - q / up), t);
-  const s = (q - up) / (1 - up);
+// Bowed over the pit's wall the hands go forward and down with the shoulders (`over` 0..1 of the bow).
+function carryKindling(f: Frame, over = 0): Pose {
+  return poseBy(body(f, [-0.17, 0.9 + drop(f) * 0.72 - 0.12 * over, 0.22 + 0.3 * over]), GRIP.kindling, yawQ(f.heading));
+}
+
+function carryBox(f: Frame, over = 0): Pose {
+  return poseBy(body(f, [0.17, 0.9 + drop(f) * 0.72 - 0.12 * over, 0.22 + 0.3 * over]), GRIP.box, yawQ(f.heading));
+}
+
+function strikeBox(f: Frame, over = 1): Pose {
+  return poseBy(body(f, [0.1, 0.86 + drop(f) * 0.72 - 0.1 * over, 0.4 + 0.12 * over]), GRIP.box, yawQ(f.heading));
+}
+
+// How far into its bow over the pit's wall the body is at `t` (0..1).
+function overAt(t: number): number {
+  return bump(t, PIT_BOW.down, PIT_BOW.up);
+}
+
+// ---- the body ------------------------------------------------------------------------------------------------------
+
+function bump(t: number, up: Band, down: Band): number {
+  return smooth(inBand(t, up)) - smooth(inBand(t, down));
+}
+
+function chestBow(t: number): number {
+  return L.bow * (bump(t, [1.2, 2.0], [3.9, 4.7]) + bump(t, [14.1, 14.8], [15.4, 16.0]));
+}
+
+const PIT_BOW = { down: [6.6, 7.5] as Band, up: [11.6, 12.6] as Band };
+
+// Turning from one stand to another, standing: a pivot with planted steps.
+function stepTo(a: { x: number; y: number }, ha: number, b: { x: number; y: number }, hb: number, q: number, t: number): Frame {
   const from = kneeling(a, ha, 0, 0, t);
   const to = kneeling(b, hb, 0, 0, t);
-  const turned = pivot({ ...from }, ha, hb, s);
-  const stepped = plantedStep({ ...turned, heading: hb }, to, s);
+  const turned = pivot({ ...from }, ha, hb, q);
+  const stepped = plantedStep({ ...turned, heading: hb }, to, q);
   stepped.heading = turned.heading;
   return stepped;
+}
+
+function lightBody(g: Lighting, t: number): Frame {
+  const ch = g.ch;
+  const p = pitOf(g);
+  const k = (b: Band) => inBand(t, b);
+  if (t < L.turn[0]) {
+    const down = t < L.lift[0] ? smooth(k(L.kneel0)) : 1;
+    return kneeling(ch.stand, ch.look, down, KNEEL.lean + chestBow(t), t);
+  }
+  if (t < L.turn[1]) {
+    const q = k(L.turn);
+    if (q < 0.35) return kneeling(ch.stand, ch.look, 1 - smooth(q / 0.35), KNEEL.lean * (1 - q / 0.35), t);
+    return stepTo(ch.stand, ch.look, p.kneel, p.heading, (q - 0.35) / 0.65, t);
+  }
+  if (t < L.rise1[1]) {
+    const down = t < L.rise1[0] ? smooth(k(L.kneel1)) : 1 - smooth(k(L.rise1));
+    const over = L.over * overAt(t);
+    return kneelingBoth(p.kneel, p.heading, down, over, t);
+  }
+  if (t < L.back[1]) return stepTo(p.kneel, p.heading, ch.stand, ch.look, k(L.back), t);
+  return kneeling(ch.stand, ch.look, smooth(k(L.kneel2)), KNEEL.lean + chestBow(t), t);
+}
+
+// ---- the pieces ----------------------------------------------------------------------------------------------------
+
+// The bundle's pose at `t` while it is out of the chest: on the tray, up to the carry, carried, laid in the pit.
+function kindlingPose(g: Lighting, f: Frame, t: number): Pose {
+  const s = stockPoses(g);
+  if (t < L.lift[0]) return s.kindling;
+  if (t < L.lift[1]) return mixPose(s.kindling, carryKindling(f), inBand(t, L.lift), 0.05);
+  if (t < L.lay[0]) return carryKindling(f, overAt(t));
+  return mixPose(carryKindling(f, overAt(t)), pitOf(g).nest, Math.min(1, inBand(t, L.lay) / 0.75), 0.06);
+}
+
+// The matchbox in the left hand: on the tray, up to the carry, held up for the match and the strike, back down, and
+// back to the tray.
+function boxPose(g: Lighting, f: Frame, t: number): Pose {
+  const s = stockPoses(g);
+  if (t < L.lift[0]) return s.box;
+  if (t < L.lift[1]) return mixPose(s.box, carryBox(f, overAt(t)), inBand(t, L.lift), 0.05);
+  if (t < L.pick[0]) return carryBox(f, overAt(t));
+  if (t < L.hold[0]) return mixPose(carryBox(f, overAt(t)), strikeBox(f, overAt(t)), clamp01((t - L.pick[0]) / 0.45));
+  if (t < L.putM[0]) return mixPose(strikeBox(f, overAt(t)), carryBox(f, overAt(t)), clamp01((t - L.hold[0]) / 0.6));
+  return mixPose(carryBox(f, overAt(t)), s.box, Math.min(1, inBand(t, L.putM) / 0.75), 0.04);
+}
+
+// A match pinched by its butt, pointing ahead and up by `tilt` from straight up (its flame stands above its head).
+function matchQuat(heading: number, tilt: number): THREE.Quaternion {
+  return yawQ(heading).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt));
+}
+
+const TILT = { pick: 0.3, strike: 1.15, hold: 1.25 };
+
+function matchTilt(t: number): number {
+  if (t < L.strike[0]) return TILT.pick + (TILT.strike - TILT.pick) * smooth(clamp01((t - T.match) / (L.strike[0] - T.match)));
+  if (t < L.hold[0]) return TILT.strike;
+  return TILT.strike + (TILT.hold - TILT.strike) * smooth(clamp01((t - L.hold[0]) / 0.5));
+}
+
+// Where the hand holds a match whose head is at `head`.
+function handForHead(head: Vec3, quat: THREE.Quaternion): Vec3 {
+  const v = new THREE.Vector3(0, MT.len + MT.head * 0.5 - GRIP.match[1], 0).applyQuaternion(quat);
+  return [head[0] - v.x, head[1] - v.y, head[2] - v.z];
+}
+
+// The flame's mark: beside the bundle's raised far half, low, where it lies on the log.
+function flameAt(p: Pit): Vec3 {
+  return onPose(p.nest, [-0.06, 0.02, 0.055]);
+}
+
+// The right hand's way with the match: into the box, out with a match, struck along the strip, the flame to the bundle,
+// shaken out over the pit.
+function matchHand(g: Lighting, f: Frame, t: number): Vec3 {
+  const box = boxPose(g, f, t);
+  const inside = onPose(box, [MB.w * 0.3, MB.h * 0.75, 0]);
+  const out = onPose(box, [MB.w * 0.3, MB.h + 0.06, 0.02]);
+  const a = onPose(box, [-MB.w * 0.42, MB.h * 0.5, MB.d / 2 + 0.014]);
+  const b = onPose(box, [MB.w * 0.45, MB.h * 0.5, MB.d / 2 + 0.03]);
+  const p = pitOf(g);
+  const tip = handForHead(flameAt(p), matchQuat(f.heading, TILT.hold));
+  if (t < T.match) return inside;
+  if (t < L.strike[0]) return mix3(inside, out, smooth((t - T.match) / (L.strike[0] - T.match)));
+  if (t < L.strike[1]) {
+    const q = inBand(t, L.strike);
+    return q < 0.3 ? mix3(out, a, smooth(q / 0.3)) : mix3(a, b, (q - 0.3) / 0.7);
+  }
+  if (t < L.shake[0]) return mix3(b, tip, smooth(Math.min(1, inBand(t, L.hold) / 0.45)), 0.04);
+  const q = inBand(t, L.shake);
+  const wave = 0.025 * Math.sin(q * Math.PI * 8) * (1 - q);
+  return [tip[0], tip[1] + 0.07 * smooth(Math.min(1, q * 2.5)) + wave, tip[2]];
+}
+
+// The spent match let go over the pit: it drops onto the ash beside the bundle and is lost in it.
+function droppedMatch(g: Lighting, f: Frame, t: number): Held | null {
+  const fall = clamp01((t - T.dropped) / 0.35);
+  const gone = smooth(clamp01((t - T.dropped - 0.35) / 0.5));
+  if (gone >= 1) return null;
+  const p = pitOf(g);
+  const from = matchHand(g, f, T.dropped);
+  const to = onPose(p.nest, [-0.02, -0.03, 0.09]);
+  const pos: Vec3 = [from[0] + (to[0] - from[0]) * fall, from[1] + (to[1] - from[1]) * fall * fall, from[2] + (to[2] - from[2]) * fall];
+  const q = matchQuat(f.heading, TILT.hold).slerp(matchQuat(f.heading, Math.PI / 2), fall);
+  return heldPose("kamp.match.spent", null, poseBy(pos, GRIP.match, q), f.heading, 1 - gone);
+}
+
+// ---- the hands as key tracks ---------------------------------------------------------------------------------------
+
+type Target = (t: number) => Vec3 | null;
+type Key = { at: number; ease: number; to: Target };
+
+// A hand moving between targets: from each key it eases, over `ease`, from where the last key's target is now to its
+// own; a null target is the hand at rest, let go (weight 0).
+function track(keys: Key[], rest: Vec3, t: number): { p: Vec3; w: number } {
+  let i = -1;
+  for (let n = 0; n < keys.length; n++) if (t >= keys[n].at) i = n;
+  const now = (k: Key | undefined) => (k ? k.to(t) : null);
+  const cur = now(keys[i]);
+  const prev = i > 0 ? now(keys[i - 1]) : null;
+  const q = i < 0 ? 0 : keys[i].ease > 0 ? smooth(clamp01((t - keys[i].at) / keys[i].ease)) : 1;
+  const a = prev ?? rest;
+  const b = cur ?? rest;
+  const wa = prev ? 1 : 0;
+  const wb = cur ? 1 : 0;
+  return { p: mix3(a, b, q, wa && wb ? 0.04 : 0), w: wa + (wb - wa) * q };
+}
+
+function lit(opacity: number, list: Held[], h: (o: number) => Held): void {
+  if (opacity > 0.001) list.push(h(opacity));
 }
 
 // The lighting at `t` (0..LIGHT.total): body, hands, the chest's stock in the hands, the bundle in the pit, the match.
 export function lightFrame(g: Lighting, t: number): Frame {
   const f = lightBody(g, t);
   const s = stockPoses(g);
-  const carry = carryPoses(f, g);
+  const p = pitOf(g);
   const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
   const held: Held[] = [];
-  let R: Vec3 | null = null;
-  let Lh: Vec3 | null = null;
-  let wR = 1;
-  let wL = 1;
-  const k = (b: Band) => inBand(t, b);
-  const lid = lidAt(t);
-  // The right hand: the lid, the bundle, the match.
-  if (t < L.lidUp[0]) R = null;
-  else if (t < L.lidUp[1]) {
-    const q = k(L.lidUp);
-    R = q < 0.3 ? mix3(rest.R, lidHand(g.ch, CHEST_LID, 0), q / 0.3, 0.04) : lidHand(g.ch, CHEST_LID, lid);
-    wR = smooth(q / 0.3);
-  } else if (t < L.takeK[1]) {
-    const q = k(L.takeK);
-    const grip = onPose(s.kindling, GRIP.kindling);
-    R = mix3(lidHand(g.ch, CHEST_LID, L.lift), grip, Math.min(1, q / 0.7), 0.04);
-    const o = cross(t, L.takeK[0] + 0.7 * (L.takeK[1] - L.takeK[0]) + 0.05);
-    if (o > 0) held.push(heldPose("kamp.kindling", "R", s.kindling, f.heading, o));
-  } else if (t < L.lay[0]) {
-    // In the hand from the tray, carried through the turn.
-    const q = t < L.takeM[1] ? k(L.takeM) : 1;
-    const p = mixPose(s.kindling, carry.kindling, q, 0.05);
-    R = onPose(p, GRIP.kindling);
-    held.push(heldPose("kamp.kindling", "R", p, f.heading));
-  } else if (t < L.lay[1]) {
-    // Laid in the pit: in the hand until it rests there, then the hand lets go (the laid bundle is drawn below).
-    const q = k(L.lay);
-    const p = mixPose(carry.kindling, s.nest, Math.min(1, q / 0.75), 0.05);
-    R = onPose(p, GRIP.kindling);
-    wR = 1 - smooth((q - 0.85) / 0.15);
-    if (q < 0.75) held.push(heldPose("kamp.kindling", "R", p, f.heading));
-  } else if (t < L.pick[1]) {
-    // A match out of the box held in the left hand.
-    const q = k(L.pick);
-    const box = boxHeld(f, g, t);
-    const inside = onPose(box, [MB.w * 0.3, MB.h * 0.6, 0]);
-    const out = onPose(box, [MB.w * 0.3, MB.h + 0.05, 0.02]);
-    R = q < 0.5 ? mix3(rest.R, inside, q / 0.5, 0.03) : mix3(inside, out, (q - 0.5) / 0.5);
-    wR = smooth(q / 0.3);
-    if (q > 0.5) held.push(matchHeld(f, R, "kamp.match", 1, 0.2));
-  } else if (t < L.strike[1]) {
-    // Struck along the strip on the box's near side.
-    const q = k(L.strike);
-    const box = boxHeld(f, g, t);
-    const a = onPose(box, [-MB.w * 0.45, MB.h * 0.5, MB.d / 2 + 0.012]);
-    const b = onPose(box, [MB.w * 0.45, MB.h * 0.5, MB.d / 2 + 0.012]);
-    R = q < 0.3 ? mix3(onPose(box, [MB.w * 0.3, MB.h + 0.05, 0.02]), a, q / 0.3) : mix3(a, b, (q - 0.3) / 0.7);
-    const lit = cross(t, L.strike[0] + 0.75 * (L.strike[1] - L.strike[0]));
-    if (lit < 1) held.push(matchHeld(f, R, "kamp.match", 1 - lit, 1.2));
-    if (lit > 0) held.push(matchHeld(f, R, "kamp.match.lit", lit, 1.2));
-  } else if (t < L.hold[1]) {
-    // The flame to the bundle's near end until it catches.
-    const q = k(L.hold);
-    const to = onPose(s.nest, [-KB.len * 0.3, KB.w * 2, 0.03]);
-    const tip = matchTipFrom(to, f.heading);
-    const from = onPose(boxHeld(f, g, L.strike[1]), [MB.w * 0.45, MB.h * 0.5, MB.d / 2 + 0.012]);
-    R = mix3(from, tip, Math.min(1, q / 0.45), 0.04);
-    held.push(matchHeld(f, R, "kamp.match.lit", 1, 1.6));
-  } else if (t < L.shake[1]) {
-    // Shaken out (lit to spent) and dropped into the pit, where it falls among the ash.
-    const q = k(L.shake);
-    const tip = matchTipFrom(onPose(s.nest, [-KB.len * 0.3, KB.w * 2, 0.03]), f.heading);
-    const shake: Vec3 = [0, 0.03 * Math.sin(q * Math.PI * 8) * (1 - q), 0];
-    R = [tip[0] + shake[0], tip[1] + 0.06 * Math.min(1, q * 2) + shake[1], tip[2]];
-    wR = 1 - smooth((q - 0.7) / 0.3);
-    const spent = cross(t, L.shake[0] + 0.25 * (L.shake[1] - L.shake[0]));
-    if (q < 0.6) {
-      if (spent < 1) held.push(matchHeld(f, R, "kamp.match.lit", 1 - spent, 1.6));
-      if (spent > 0) held.push(matchHeld(f, R, "kamp.match.spent", spent, 1.6));
-    } else {
-      // Let go over the pit: it drops onto the ash and is lost in it.
-      const drop = (q - 0.6) / 0.4;
-      const at = onPose(s.nest, [-0.05, 0.01 + 0.08 * (1 - drop * drop), 0.06]);
-      const pose = poseBy(at, [0, 0, 0], new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
-      held.push(heldPose("kamp.match.spent", null, pose, f.heading, 1 - smooth(clamp01((drop - 0.6) / 0.4))));
-    }
-  }
-  // The bundle in the pit once laid: unlit, then catching, then burning down as the fire takes.
-  if (t >= L.lay[0] + 0.75 * (L.lay[1] - L.lay[0]) && t < L.burnOut[1]) {
+  const kin = (tt: number) => onPose(kindlingPose(g, f, tt), GRIP.kindling);
+  const R: Key[] = [
+    { at: L.toLid, ease: L.lidUp[0] - L.toLid, to: (tt) => lidHand(g.ch, CHEST_LID, Math.min(lidAt(tt), L.raise)) },
+    { at: L.takeK[0], ease: 0.7, to: kin },
+    { at: T.laid + 0.05, ease: 0.6, to: (tt) => matchHand(g, f, tt) },
+    { at: T.dropped, ease: 0.7, to: () => null },
+  ];
+  const Lk: Key[] = [
+    { at: L.takeM[0], ease: 0.7, to: (tt) => onPose(boxPose(g, f, tt), GRIP.box) },
+    { at: T.boxBack + 0.05, ease: 0.6, to: () => null },
+  ];
+  const r = track(R, rest.R, t);
+  const l = track(Lk, rest.L, t);
+  reach(f, "R", r.p, r.w);
+  reach(f, "L", l.p, l.w);
+  // The bundle: picked up off the tray, carried, laid; then unlit, catching, burning down as the fire takes.
+  if (t >= T.kindling - L.handover && t < T.laid) {
+    held.push(heldPose("kamp.kindling", "R", kindlingPose(g, f, t), f.heading, cross(t, T.kindling)));
+  } else if (t >= T.laid && t < L.burnOut[1]) {
     const caught = cross(t, L.catch);
-    const gone = smooth(clamp01((t - L.burnOut[0]) / (L.burnOut[1] - L.burnOut[0])));
-    if (caught < 1) held.push(heldPose("kamp.kindling", null, s.nest, f.heading, 1 - caught));
-    if (caught > 0 && gone < 1) held.push(heldPose("kamp.kindling.burning", null, s.nest, f.heading, caught * (1 - gone)));
+    const gone = smooth(inBand(t, L.burnOut));
+    lit(1 - caught, held, (o) => heldPose("kamp.kindling", null, p.nest, f.heading, o));
+    lit(caught * (1 - gone), held, (o) => heldPose("kamp.kindling.burning", null, p.nest, f.heading, o));
   }
-  // The left hand: the matchbox, from the tray to the strike and back to the tray.
-  if (t < L.takeM[0]) Lh = null;
-  else if (t < L.takeM[1]) {
-    const q = k(L.takeM);
-    const grip = onPose(s.box, GRIP.box);
-    Lh = q < 0.6 ? mix3(rest.L, grip, q / 0.6, 0.04) : grip;
-    wL = smooth(q / 0.3);
-    const o = cross(t, L.takeM[0] + 0.62 * (L.takeM[1] - L.takeM[0]));
-    if (o > 0) held.push(heldPose("kamp.matchbox", "L", s.box, f.heading, o));
-  } else if (t < L.putM[1]) {
-    const box = boxHeld(f, g, t);
-    Lh = onPose(box, GRIP.box);
-    let o = 1;
-    if (t >= L.putM[0]) {
-      const q = k(L.putM);
-      o = 1 - cross(t, L.putM[0] + 0.75 * (L.putM[1] - L.putM[0]));
-      wL = 1 - smooth((q - 0.85) / 0.15);
-    }
-    if (o > 0) held.push(heldPose("kamp.matchbox", "L", box, f.heading, o));
+  // The matchbox in the left hand.
+  if (t >= T.box - L.handover && t < T.boxBack + L.handover) {
+    const o = Math.min(cross(t, T.box), 1 - cross(t, T.boxBack));
+    if (o > 0.001) held.push(heldPose("kamp.matchbox", "L", boxPose(g, f, t), f.heading, o));
   }
-  reach(f, "R", R, R ? wR : 0);
-  reach(f, "L", Lh, Lh ? wL : 0);
-  const at = t < L.turn[0] || t >= L.turn2[1] ? onPose(s.kindling, [0, 0, 0]) : onPose(s.nest, [0, 0.05, 0]);
-  lookTo(f, at, 0.6);
+  // The match: out of the box, struck, shaken out, dropped.
+  if (t >= T.match - L.handover && t < T.dropped) {
+    const hand = matchHand(g, f, t);
+    const pose = poseBy(hand, GRIP.match, matchQuat(f.heading, matchTilt(t)));
+    const appear = cross(t, T.match);
+    const l1 = cross(t, T.lit);
+    const sp = cross(t, T.spent);
+    lit(appear * (1 - l1), held, (o) => heldPose("kamp.match", "R", pose, f.heading, o));
+    lit(l1 * (1 - sp), held, (o) => heldPose("kamp.match.lit", "R", pose, f.heading, o));
+    lit(sp, held, (o) => heldPose("kamp.match.spent", "R", pose, f.heading, o));
+  } else if (t >= T.dropped) {
+    const m = droppedMatch(g, f, t);
+    if (m) held.push(m);
+  }
+  const look = t < L.turn[0] + 0.6 || t >= L.back[1] - 0.4 ? onPose(s.kindling, [0, 0, 0]) : onPose(p.nest, [0, 0.05, 0]);
+  lookTo(f, look, 0.6);
   f.held = held;
   return f;
 }
 
-// The matchbox's pose in the left hand at `t`: from the tray, carried, held up for the match and the strike, and
-// back down to the tray.
-function boxHeld(f: Frame, g: Lighting, t: number): Pose {
-  const s = stockPoses(g);
-  const carry = carryPoses(f, g).box;
-  const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.heading);
-  const up = poseBy(withBody(f, 0.12, 0.66, 0.3), GRIP.box, yaw);
-  if (t < L.takeM[1]) return mixPose(s.box, carry, inBand(t, L.takeM), 0.04);
-  if (t < L.pick[0]) return carry;
-  if (t < L.pick[0] + 0.3) return mixPose(carry, up, (t - L.pick[0]) / 0.3);
-  if (t < L.hold[0]) return up;
-  if (t < L.hold[0] + 0.4) return mixPose(up, carry, (t - L.hold[0]) / 0.4);
-  if (t < L.putM[0]) return carry;
-  return mixPose(carry, s.box, Math.min(1, inBand(t, L.putM) / 0.75), 0.04);
-}
-
-// A match in the right hand, pinched near its butt, pointing ahead and up by `tilt` from straight up.
-function matchQuat(heading: number, tilt: number): THREE.Quaternion {
-  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tilt));
-}
-
-function matchHeld(f: Frame, hand: Vec3, kind: string, opacity: number, tilt: number): Held {
-  return heldPose(kind, "R", poseBy(hand, GRIP.match, matchQuat(f.heading, tilt)), f.heading, opacity);
-}
-
-// Where the hand is when the match's head is at `head`.
-function matchTipFrom(head: Vec3, heading: number): Vec3 {
-  const q = matchQuat(heading, 1.6);
-  const v = new THREE.Vector3(0, MT.len + MT.head * 0.5 - GRIP.match[1], 0).applyQuaternion(q);
-  return [head[0] - v.x, head[1] - v.y, head[2] - v.z];
-}
-
 // The chest's stock through the lighting, for its fx: the lid, the kindling and the matchbox on the tray (1 there).
 export function chestLight(t: number): { lid: number; kindling: number; box: number } {
-  const take = L.takeK[0] + 0.7 * (L.takeK[1] - L.takeK[0]) + 0.05;
-  const takeM = L.takeM[0] + 0.62 * (L.takeM[1] - L.takeM[0]);
-  const putM = L.putM[0] + 0.75 * (L.putM[1] - L.putM[0]);
-  return { lid: lidAt(t), kindling: 1 - cross(t, take), box: 1 - cross(t, takeM) + cross(t, putM) };
+  return { lid: lidAt(t), kindling: 1 - cross(t, T.kindling), box: 1 - cross(t, T.box) + cross(t, T.boxBack) };
 }
 
 // Opening the lid alone (no lighting): kneel at the chest and lift it.
 export function openFrame(g: Lighting, t: number): Frame {
-  const f = lightBody(g, Math.min(t, L.open));
+  const f = kneeling(g.ch.stand, g.ch.look, smooth(inBand(t, L.kneel0)), KNEEL.lean, t);
   const rest = restHand(f, "R");
-  if (t >= L.lidUp[0]) {
-    const q = inBand(t, L.lidUp);
-    const lid = lidAt(t);
-    reach(f, "R", q < 0.3 ? mix3(rest, lidHand(g.ch, CHEST_LID, 0), q / 0.3, 0.04) : lidHand(g.ch, CHEST_LID, Math.min(lid, L.lift)), q >= 1 ? 1 - smooth(clamp01((t - L.lidUp[1]) / 0.4)) : smooth(q / 0.3));
-  }
+  const R: Key[] = [
+    { at: L.toLid, ease: L.lidUp[0] - L.toLid, to: (tt) => lidHand(g.ch, CHEST_LID, Math.min(lidAt(tt), L.raise)) },
+    { at: L.lidUp[1], ease: 0.4, to: () => null },
+  ];
+  const r = track(R, rest, t);
+  reach(f, "R", r.p, r.w);
   lookTo(f, onPose(stockPoses(g).kindling, [0, 0, 0]), 0.5);
   f.held = [];
   return f;
 }
 
 export const LIGHT_SPAN = { light: L.catch, rest: L.total - L.catch };
+
+// Shutting the supply chest when the pastime has what it needs from it: still down on the knee, the right hand takes
+// the standing lid at its top (bowing a little further over the chest for it), brings it down, lets go; up off the
+// knee. `lid0` is how far it stands open.
+export const CLOSE = { reach: [0, 0.9] as Band, down: [0.9, 1.7] as Band, off: [1.7, 2.2] as Band, up: [1.9, 2.7] as Band, dur: 2.7 };
+
+export function closeLidAt(lid0: number, t: number): number {
+  return lid0 * (1 - smooth(inBand(t, CLOSE.down)));
+}
+
+export function closeFrame(ch: Spot, t: number, lid0 = OPEN, from: Frame | null = null): Frame {
+  const C = CLOSE;
+  const over = 0.2 * bump(t, [0, 0.5], [C.down[0] + 0.3, C.off[1]]);
+  const f = kneeling(ch.stand, ch.look, 1 - smooth(inBand(t, C.up)), KNEEL.lean + over, t);
+  const rest = restHand(f, "R");
+  const R: Key[] = [];
+  const was = from?.hands.R;
+  if (was && was.w > 0.01) R.push({ at: 0, ease: 0, to: () => [was.p[0], was.p[1] + (from?.rootY ?? 0), was.p[2]] });
+  R.push({ at: 0, ease: C.reach[1], to: (tt) => lidHand(ch, CHEST_LID, closeLidAt(lid0, tt)) });
+  R.push({ at: C.off[0], ease: C.off[1] - C.off[0], to: () => null });
+  const r = track(R, rest, t);
+  reach(f, "R", r.p, r.w);
+  f.held = [];
+  return f;
+}
 
 // ---- as trip legs ------------------------------------------------------------------------------------------------
 
@@ -325,125 +435,149 @@ export function fireSpan(light: boolean): number {
   return light ? L.total : L.open;
 }
 
-// What a stop in the fire part left: the kindling in the hand (not yet laid), laid in the pit, the matchbox in the
-// hand, a match in the hand (and which), and where the body was (at the pit or at the chest).
+// What the fire part left at its time `t`: the kindling in the hand, laid in the pit (caught or not), the matchbox in
+// the hand, a match in the hand (and which), and whether the body is at the pit.
 export type FireState = { kindling: boolean; laid: boolean; caught: boolean; box: boolean; match: string | null; atPit: boolean; t: number };
 
 export function fireState(light: boolean, t: number): FireState {
   if (!light) return { kindling: false, laid: false, caught: false, box: false, match: null, atPit: false, t };
-  const take = L.takeK[0] + 0.7 * (L.takeK[1] - L.takeK[0]) + 0.05;
-  const laid = L.lay[0] + 0.75 * (L.lay[1] - L.lay[0]);
-  const takeM = L.takeM[0] + 0.62 * (L.takeM[1] - L.takeM[0]);
-  const putM = L.putM[0] + 0.75 * (L.putM[1] - L.putM[0]);
-  const pick = L.pick[0] + 0.5 * (L.pick[1] - L.pick[0]);
-  const lit = L.strike[0] + 0.75 * (L.strike[1] - L.strike[0]);
-  const spent = L.shake[0] + 0.25 * (L.shake[1] - L.shake[0]);
-  const dropped = L.shake[0] + 0.6 * (L.shake[1] - L.shake[0]);
-  const match = t >= pick && t < dropped ? (t < lit ? "kamp.match" : t < spent ? "kamp.match.lit" : "kamp.match.spent") : null;
-  const atPit = t >= L.turn[0] + 0.5 * (L.turn[1] - L.turn[0]) && t < L.turn2[0] + 0.5 * (L.turn2[1] - L.turn2[0]);
-  return { kindling: t >= take && t < laid, laid: t >= laid && t < L.burnOut[1], caught: t >= L.catch, box: t >= takeM && t < putM, match, atPit, t };
+  const match = t >= T.match && t < T.dropped ? (t < T.lit ? "kamp.match" : t < T.spent ? "kamp.match.lit" : "kamp.match.spent") : null;
+  const atPit = t >= at(L.turn, 0.35) && t < L.back[0];
+  return { kindling: t >= T.kindling && t < T.laid, laid: t >= T.laid && t < L.burnOut[1], caught: t >= L.catch, box: t >= T.box && t < T.boxBack, match, atPit, t };
 }
 
-// A cut in the fire part: whatever is in hand goes back (a match into the pit first, the kindling and the matchbox
-// onto the tray), the lid comes down, and the engram gets up: TIDY's bands, the chest's fx reads the same.
-export const FIRE_TIDY = { drop: [0, 0.6] as Band, back: [0.6, 2.0] as Band, kindling: [2.0, 2.7] as Band, box: [2.7, 3.4] as Band, lid: [3.4, 4.3] as Band, up: [4.3, 5.1] as Band, total: 5.1 };
+// A cut in the fire part: whatever is in hand goes back. A match is dropped into the pit; an unlit bundle laid in the
+// pit is picked up again (a caught one burns on); the engram gets up off the pit's wall, back to the chest, the
+// bundle and the matchbox onto the tray, the lid down, and up off the knee.
+export const FIRE_TIDY = {
+  ease: 0.7,
+  drop: [0, 0.6] as Band,
+  pickUp: [0.5, 1.5] as Band,
+  rise: [1.4, 2.2] as Band,
+  back: [2.2, 3.4] as Band,
+  kneel: [3.4, 4.2] as Band,
+  kindling: [4.2, 5.0] as Band,
+  box: [5.0, 5.8] as Band,
+  lid: [5.8, 6.8] as Band,
+  up: [6.8, 7.6] as Band,
+  total: 7.6,
+};
+
+function tidyBody(g: Lighting, st: FireState, lt: number, t: number): Frame {
+  const X = FIRE_TIDY;
+  const ch = g.ch;
+  const p = pitOf(g);
+  const k = (b: Band) => inBand(lt, b);
+  // Bowed to the tray, and a little further over the chest to take the standing lid at its top.
+  const bow = L.bow * bump(lt, [X.kneel[0] + 0.2, X.kneel[1] + 0.2], [X.lid[1] - 0.2, X.up[1] - 0.2]) + 0.16 * bump(lt, [X.lid[0] - 0.6, X.lid[0]], [X.lid[0] + 0.2, X.lid[1]]);
+  let f: Frame;
+  if (st.atPit && lt < X.back[1]) {
+    if (lt < X.rise[1]) f = kneelingBoth(p.kneel, p.heading, 1 - smooth(k(X.rise)), L.over * (1 - smooth(clamp01((lt - X.rise[0] + 0.3) / 0.9))), t);
+    else f = stepTo(p.kneel, p.heading, ch.stand, ch.look, k(X.back), t);
+  } else if (st.atPit || lt >= X.kneel[0]) {
+    const down = lt < X.up[0] ? (st.atPit ? smooth(k(X.kneel)) : 1) : 1 - smooth(k(X.up));
+    f = kneeling(ch.stand, ch.look, down, KNEEL.lean + bow, t);
+  } else {
+    // Not at the pit: wherever the lighting stood, to the chest and down on the knee there.
+    const from = lightBody(g, st.t);
+    const there = kneeling(ch.stand, ch.look, 1, KNEEL.lean, t);
+    f = blend(from, there, smooth(clamp01(lt / X.kneel[0])));
+  }
+  // Ease out of exactly where the cut found the body.
+  if (lt < X.ease) f = blend(lightBody(g, st.t), f, smooth(lt / X.ease));
+  return f;
+}
 
 export function fireTidy(g: Lighting, st: FireState, from: Frame | null, lt: number, t: number): Frame {
-  const T = FIRE_TIDY;
+  const X = FIRE_TIDY;
   const s = stockPoses(g);
-  const ch = g.ch;
-  const k = (b: Band) => inBand(lt, b);
-  // The body: back from wherever it was to kneel at the chest, then up at the end.
-  let f: Frame;
-  if (lt < T.back[1] && st.atPit) {
-    if (lt < T.drop[1]) f = kneeling(g.fp.stand, g.fp.look, 1, KNEEL.lean + 0.3, t);
-    else {
-      const q = k(T.back);
-      f = q < 0.8 ? turning(g.fp.stand, g.fp.look, ch.stand, ch.look, q / 0.8, t, true) : kneeling(ch.stand, ch.look, smooth((q - 0.8) / 0.2), KNEEL.lean, t);
-    }
-  } else if (lt < T.up[0]) {
-    const was = from ? Math.hypot(from.x - ch.stand.x, from.y - ch.stand.y) : 0;
-    const there = from && was > 0.02 ? kneeling({ x: from.x, y: from.y }, from.heading, 0, 0, t) : null;
-    const down = kneeling(ch.stand, ch.look, smooth(clamp01(lt / 0.8)), KNEEL.lean, t);
-    f = there && lt < 0.8 ? plantedStep({ ...there, heading: ch.look }, down, lt / 0.8) : down;
-  } else f = kneeling(ch.stand, ch.look, 1 - smooth(k(T.up)), KNEEL.lean, t);
+  const p = pitOf(g);
+  const f = tidyBody(g, st, lt, t);
   const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
   const held: Held[] = [];
-  const handOf = (side: "L" | "R"): Vec3 => {
+  const handAt = (side: "L" | "R"): Vec3 | null => {
     const h = from?.hands[side];
-    return h ? [h.p[0], h.p[1] + (from?.rootY ?? 0), h.p[2]] : rest[side];
+    return h && h.w > 0.01 ? [h.p[0], h.p[1] + (from?.rootY ?? 0), h.p[2]] : null;
   };
-  let R: Vec3 | null = null;
-  let Lh: Vec3 | null = null;
-  let wR = 0;
-  let wL = 0;
-  // A match in hand is dropped into the pit and lost in the ash.
-  if (st.match && lt < T.drop[1]) {
-    const q = k(T.drop);
-    const fromAt = from?.held.find((h) => h.kind === st.match)?.at ?? handOf("R");
-    const at = mix3(fromAt, onPose(s.nest, [-0.05, 0.01, 0.06]), q);
-    const pose = poseBy(at, [0, 0, 0], new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (Math.PI / 2) * q));
-    held.push(heldPose(st.match, null, pose, f.heading, 1 - smooth(clamp01((q - 0.6) / 0.4))));
-    R = handOf("R");
-    wR = 1 - smooth(q);
+  const kin = st.kindling || (st.laid && !st.caught);
+  // The bundle: in hand (or picked up again from the pit) to the carry, carried back, laid on the tray.
+  const kinPose = (tt: number): Pose => {
+    const carry = carryKindling(f);
+    if (st.laid && tt < X.pickUp[1]) return tt < at(X.pickUp, 0.6) ? p.nest : mixPose(p.nest, carry, (tt - at(X.pickUp, 0.6)) / (0.4 * (X.pickUp[1] - X.pickUp[0])), 0.04);
+    if (tt < X.kindling[0]) return st.laid ? carry : mixPose(kindlingPose(g, lightBody(g, st.t), st.t), carry, clamp01(tt / 0.8));
+    return mixPose(carry, s.kindling, Math.min(1, inBand(tt, X.kindling) / 0.75), 0.04);
+  };
+  const boxP = (tt: number): Pose => {
+    const carry = carryBox(f);
+    if (tt < X.box[0]) return mixPose(boxPose(g, lightBody(g, st.t), st.t), carry, clamp01(tt / 0.8));
+    return mixPose(carry, s.box, Math.min(1, inBand(tt, X.box) / 0.75), 0.04);
+  };
+  const lid0 = lidAt(st.t);
+  const lid = (tt: number) => lid0 * (1 - smooth(Math.min(1, inBand(tt, X.lid) / 0.7)));
+  const fromR = handAt("R");
+  const fromL = handAt("L");
+  const R: Key[] = [];
+  if (fromR) R.push({ at: 0, ease: 0, to: () => fromR });
+  if (st.match) R.push({ at: X.drop[0], ease: 0, to: () => fromR });
+  if (kin) R.push({ at: st.laid ? X.pickUp[0] : 0, ease: st.laid ? 0.5 : 0.4, to: (tt) => onPose(kinPose(tt), GRIP.kindling) });
+  if (kin) R.push({ at: X.kindling[1] - 0.15, ease: 0.5, to: () => null });
+  else if (fromR) R.push({ at: st.match ? X.drop[1] - 0.1 : 0, ease: 0.5, to: () => null });
+  if (lid0 > 0.01) {
+    R.push({ at: X.lid[0] - 0.4, ease: 0.4, to: (tt) => lidHand(g.ch, CHEST_LID, lid(tt)) });
+    R.push({ at: at(X.lid, 0.7), ease: 0.4, to: () => null });
   }
-  // The kindling back on the tray (or, laid, it burns down or is left as it lies, fading into the ash).
-  if (st.kindling) {
-    const q = k(T.kindling);
-    const p0 = from?.held.find((h) => h.kind === "kamp.kindling") ? carryPoses(f, g).kindling : carryPoses(f, g).kindling;
-    const p = lt < T.kindling[0] ? p0 : mixPose(p0, s.kindling, Math.min(1, q / 0.75), 0.04);
-    R = onPose(p, GRIP.kindling);
-    wR = lt < T.kindling[0] ? Math.min(1, lt / 0.4) : 1 - smooth((q - 0.85) / 0.15);
-    const o = lt < T.kindling[0] ? 1 : 1 - cross(lt, T.kindling[0] + 0.75 * (T.kindling[1] - T.kindling[0]));
-    if (o > 0) held.push(heldPose("kamp.kindling", "R", p, f.heading, o));
+  const Lk: Key[] = [];
+  if (st.box) {
+    Lk.push({ at: 0, ease: 0.3, to: (tt) => onPose(boxP(tt), GRIP.box) });
+    Lk.push({ at: X.box[1] - 0.15, ease: 0.5, to: () => null });
+  } else if (fromL) {
+    Lk.push({ at: 0, ease: 0, to: () => fromL });
+    Lk.push({ at: 0, ease: 0.5, to: () => null });
   }
-  if (st.laid) {
-    const gone = 1 - smooth(clamp01(lt / 1.2));
-    if (gone > 0) held.push(heldPose(st.caught ? "kamp.kindling.burning" : "kamp.kindling", null, s.nest, f.heading, gone));
+  const r = track(R, rest.R, lt);
+  const l = track(Lk, rest.L, lt);
+  reach(f, "R", r.p, r.w);
+  reach(f, "L", l.p, l.w);
+  // A match in hand: let go over the pit, lost in the ash.
+  if (st.match) {
+    const fall = clamp01(lt / 0.4);
+    const gone = smooth(clamp01((lt - 0.4) / 0.4));
+    const a = matchHand(g, lightBody(g, st.t), st.t);
+    const b = onPose(p.nest, [-0.02, -0.03, 0.09]);
+    const pos: Vec3 = [a[0] + (b[0] - a[0]) * fall, a[1] + (b[1] - a[1]) * fall, a[2] + (b[2] - a[2]) * fall];
+    const q = matchQuat(f.heading, matchTilt(st.t)).slerp(matchQuat(f.heading, Math.PI / 2), fall);
+    if (gone < 1) held.push(heldPose(st.match, null, poseBy(pos, GRIP.match, q), f.heading, 1 - gone));
+  }
+  if (kin) {
+    const o = 1 - cross(lt, at(X.kindling, 0.75));
+    const inHand = st.kindling || lt >= at(X.pickUp, 0.5);
+    if (o > 0.001) held.push(heldPose("kamp.kindling", inHand ? "R" : null, kinPose(lt), f.heading, o));
+  } else if (st.laid) {
+    const left = 1 - smooth(clamp01((lt + Math.max(0, st.t - L.burnOut[0])) / (L.burnOut[1] - L.burnOut[0])));
+    if (left > 0.001) held.push(heldPose("kamp.kindling.burning", null, p.nest, f.heading, left));
   }
   if (st.box) {
-    const q = k(T.box);
-    const carry = carryPoses(f, g).box;
-    const p = lt < T.box[0] ? carry : mixPose(carry, s.box, Math.min(1, q / 0.75), 0.04);
-    Lh = onPose(p, GRIP.box);
-    wL = lt < T.box[0] ? Math.min(1, lt / 0.4) : 1 - smooth((q - 0.85) / 0.15);
-    const o = lt < T.box[0] ? 1 : 1 - cross(lt, T.box[0] + 0.75 * (T.box[1] - T.box[0]));
-    if (o > 0) held.push(heldPose("kamp.matchbox", "L", p, f.heading, o));
+    const o = 1 - cross(lt, at(X.box, 0.75));
+    if (o > 0.001) held.push(heldPose("kamp.matchbox", "L", boxP(lt), f.heading, o));
   }
-  const lid0 = lidAt(st.t);
-  if (lid0 > 0.01 && lt >= T.lid[0] - 0.2 && lt < T.lid[1] + 0.3) {
-    const q = k(T.lid);
-    const angle = lid0 * (1 - smooth(q));
-    const into = clamp01((lt - (T.lid[0] - 0.2)) / 0.2);
-    R = lidHand(g.ch, CHEST_LID, Math.min(angle, Math.max(L.lift, angle)));
-    wR = Math.min(into, 1 - smooth(clamp01((lt - T.lid[1]) / 0.3)));
-  }
-  // Hands not given a job ease from where the stop left them to rest.
-  if (!R && from?.hands.R) {
-    R = mix3(handOf("R"), rest.R, clamp01(lt / 0.5));
-    wR = 1 - smooth(clamp01((lt - 0.3) / 0.3));
-  }
-  if (!Lh && from?.hands.L) {
-    Lh = mix3(handOf("L"), rest.L, clamp01(lt / 0.5));
-    wL = 1 - smooth(clamp01((lt - 0.3) / 0.3));
-  }
-  reach(f, "R", R, R ? wR : 0);
-  reach(f, "L", Lh, Lh ? wL : 0);
   f.held = held;
   return f;
 }
 
 // The chest through a cut's tidy-up (FIRE_TIDY), for its fx.
 export function chestTidy(st: FireState, lt: number): { lid: number; kindling: number; box: number } {
-  const T = FIRE_TIDY;
+  const X = FIRE_TIDY;
   const lid0 = lidAt(st.t);
-  const back = (on: boolean, b: Band) => (on ? cross(lt, b[0] + 0.75 * (b[1] - b[0])) : 1);
+  const was = chestLight(st.t);
+  const kin = st.kindling || (st.laid && !st.caught);
   return {
-    lid: lid0 * (1 - smooth(inBand(lt, T.lid))),
-    kindling: st.kindling ? back(true, T.kindling) : chestLight(st.t).kindling,
-    box: st.box ? back(true, T.box) : chestLight(st.t).box,
+    lid: lid0 * (1 - smooth(Math.min(1, inBand(lt, X.lid) / 0.7))),
+    kindling: kin ? cross(lt, at(X.kindling, 0.75)) : was.kindling,
+    box: st.box ? cross(lt, at(X.box, 0.75)) : was.box,
   };
 }
+
+// ---- the chairs at the fire ----------------------------------------------------------------------------------------
 
 // The two chairs at the fire (the server's kamp.rs at_fire, FIRE_REACH): the fire pastimes are had only there.
 export const FIRE_REACH = 1.6;

@@ -10,7 +10,7 @@ import { restHand } from "../bar/common";
 import type { FxState, MoveDef, Spot } from "../types";
 import { GUITAR_LID, KNEEL, kneeling, lidHand, mixPose, poseOf, type Pose } from "./chest";
 import { SEAT, chairSit, seatOf } from "./seat";
-import { FIRE_TIDY, LIGHT, chestLight, chestTidy, fireLegs, fireOf, fireSpan, fireState, fireTidy, type FireState } from "./fire";
+import { CLOSE, FIRE_TIDY, LIGHT, chestLight, closeFrame, closeLidAt, chestTidy, fireLegs, fireOf, fireSpan, fireState, fireTidy, type FireState } from "./fire";
 import { D, mix3, reach } from "./geo";
 import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripCtx, type TripDef, type Walk } from "./trip";
 
@@ -43,14 +43,13 @@ export const CAMP_GUITAR = {
   shutAt: 0.6,
   // How much further the engram bows over the chest to reach into its bed.
   bow: 0.34,
-  close: 1.6,
   // The shared camp sit (seat.ts) and, seated, the guitar onto the lap.
   sit: SEAT.sit / 0.62,
   rise: SEAT.sit / 0.62,
   walk: 7.0,
   hop: 3.4,
-  // The lid lifted by hand to `raise`, then swung on to its stop.
-  raise: 1.0,
+  // The lid lifted by hand all the way to its hinges' stop, where it stands.
+  raise: D.guitarChest.open,
 } as const;
 
 const C = CAMP_GUITAR;
@@ -234,16 +233,6 @@ function carrying(f: Frame): Frame {
   return f;
 }
 
-// The supply chest's lid shut after the lighting, and up off the knee (`.light` only).
-function closeFrame(ch: Spot, t: number): Frame {
-  const q = clamp01(t / C.close);
-  const f = kneeling(ch.stand, ch.look, q < 0.6 ? 1 : 1 - smooth((q - 0.6) / 0.4), KNEEL.lean, t);
-  const lid = D.chest.open * (1 - smooth(clamp01(q / 0.55)));
-  const w = q < 0.55 ? Math.min(1, q * 6) : 1 - smooth((q - 0.55) / 0.2);
-  reach(f, "R", lidHand(ch, { h: D.chest.h, lid: D.chest.lid, d: 0.46 }, lid), w);
-  return f;
-}
-
 export function guitarDef(light: boolean): TripDef {
   const chestAt = light ? 1 : 0;
   const chairAt = chestAt + 1;
@@ -251,7 +240,7 @@ export function guitarDef(light: boolean): TripDef {
   const enter: Leg[] = [];
   if (light) {
     enter.push(...fireLegs(true, 0));
-    enter.push({ kind: "close", at: 0, dur: C.close, frame: (c, lt) => closeFrame(c.spots[0], lt) });
+    enter.push({ kind: "close", at: 0, dur: CLOSE.dur, frame: (c, lt) => closeFrame(c.spots[0], lt) });
     enter.push({ kind: "walk", from: 0, to: 1, budget: C.hop, carry: (_c, f) => f } as Walk);
   }
   enter.push({ kind: "take", at: chestAt, dur: C.take, frame: (c, lt) => takeFrame(c.spots[chestAt], lt) });
@@ -299,8 +288,8 @@ export function guitarDef(light: boolean): TripDef {
         if (inFire(from)) {
           if (from.leg === fireLegCount) {
             // Stopped shutting the chest: shut it, up.
-            const q = Math.min(1, from.lt / C.close);
-            return closeFrame(c.spots[0], q * C.close + lt * (1 - q));
+            // Stopped shutting the chest: it goes on shutting it, and up.
+            return closeFrame(c.spots[0], Math.min(CLOSE.dur, from.lt + lt));
           }
           const ch = c.spots[0];
           return fireTidy({ ch, fp: fireOf(ch) }, fireAtCut(c, from), from.info.from, lt, t);
@@ -362,10 +351,11 @@ export function supplyChestShown(st: Pick<FxState, "move" | "phase" | "t" | "cut
   if (st.phase === "enter") {
     if (st.t < fire) return chestLight(st.t);
     const close = st.t - fire;
-    if (close < C.close) return { lid: D.chest.open * (1 - smooth(clamp01(close / C.close / 0.55))), kindling: 1, box: 1 };
+    if (close < CLOSE.dur) return { lid: closeLidAt(D.chest.open, close), kindling: 1, box: 1 };
     return { lid: 0, kindling: 1, box: 1 };
   }
   if (st.phase === "exit" && st.cut && st.stopped?.phase === "enter" && st.stopped.t < fire) return chestTidy(fireState(true, st.stopped.t), st.t);
+  if (st.phase === "exit" && st.cut && st.stopped?.phase === "enter" && st.stopped.t < fire + CLOSE.dur) return { lid: closeLidAt(D.chest.open, Math.min(CLOSE.dur, st.stopped.t - fire + st.t)), kindling: 1, box: 1 };
   void def;
   return { lid: 0, kindling: 1, box: 1 };
 }

@@ -16,11 +16,11 @@ export const KAMP_DIMS = {
     h: 0.44,
     lid: 0.06,
     wall: 0.03,
-    open: 1.75,
+    open: 1.25,
     floor: 0.06,
     tray: 0.3,
     matchbox: { at: [-0.42, 0.302, 0.07] as V3, rot: [0, 0, 0] as V3 },
-    kindling: { at: [-0.16, 0.302, 0.03] as V3, rot: [0, 0, 0] as V3 },
+    kindling: { at: [0.15, 0.302, 0.1] as V3, rot: [0, 0, 0] as V3 },
     forks: [
       { at: [0.04, 0.315, -0.06] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
       { at: [0.04, 0.315, -0.12] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
@@ -29,7 +29,7 @@ export const KAMP_DIMS = {
   },
   // The guitar chest: a long chest, the guitar lying face up in a raised felt bed along it, its neck to the left (the
   // left hand takes the neck, the right the body).
-  guitarChest: { h: 0.36, lid: 0.05, wall: 0.03, open: 1.7, floor: 0.05, bed: 0.2, guitar: { at: [0.26, 0.252, 0.0] as V3, rot: [-Math.PI / 2, Math.PI, 0] as V3 } },
+  guitarChest: { h: 0.36, lid: 0.05, wall: 0.03, open: 1.25, floor: 0.05, bed: 0.2, guitar: { at: [0.26, 0.252, 0.0] as V3, rot: [-Math.PI / 2, Math.PI, 0] as V3 } },
   // The cooler: an insulated box on a timber stand, lid hinged along its back; the drinks stand in its ice in two
   // rows, the raw food on tin plates at its right; the empties crate on the ground at its left; the camp cups hang on
   // the hooks of the post at its right. x across the piece (the engram's right is +x), z toward the engram.
