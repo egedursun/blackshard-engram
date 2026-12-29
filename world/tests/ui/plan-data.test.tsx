@@ -10,14 +10,66 @@ import { INFO, fill } from "../../src/panel/info-copy";
 import { ROOM_ICON, RoomsSection, SECTION_ICON, SPACE_ICON, SPACE_LOOK, TONE, VENUE_ICON, extentDims } from "../../src/panel/rooms";
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, planData, type HouseData, type PlanData } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
+import { station as liveStation, type Station } from "../../src/station/layout";
 import { stationPlan, type StationPlan } from "../../src/station/plan";
 
 // The About plan, its legend, stats, room cards and station layer are drawn only from the house and station data:
-// every outline, label, tone, dash and icon here is read back from the rendered page and compared with the data.
+// every outline, label, tone, dash, icon and furniture silhouette here is read back from the rendered page and compared
+// with the data, one to one.
 const here = dirname(fileURLToPath(import.meta.url));
 const LANGS = ["tr", "en"] as const;
 const pts = (x: number, y: number, w: number, h: number) => `${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h}`;
 const boxPts = (b: Box) => pts(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+
+
+const centre = (b: Box): [number, number] => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+const holds = (b: Box, p: Box) => {
+  const [x, y] = centre(p);
+  return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+};
+const key = (b: Box) => b.join(",");
+const sorted = (l: Box[]) => l.map(key).sort();
+const drawn = (root: Element | null, sel = "[data-silhouette]") => (root ? [...root.querySelectorAll(sel)].map((e) => e.getAttribute(sel === "[data-silhouette]" ? "data-silhouette" : "data-plan-wall")!).sort() : []);
+
+// The furniture the world draws in each house space, worked out here from the raw data (not from the plan's code):
+// a room's items, and every decor piece whose centre its floor holds; the rest is the corridor's.
+function houseFurniture(h: HouseData): Map<string, Box[]> {
+  const out = new Map<string, Box[]>();
+  const add = (k: string, b: Box) => out.set(k, [...(out.get(k) ?? []), b]);
+  for (const i of h.items) add(i.room, i.box);
+  for (const o of h.obstacles) {
+    const [x, y] = centre(o.box);
+    const room = Object.entries(h.rooms).find(([, r]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)?.[0] ?? CORRIDOR;
+    add(room, o.box);
+  }
+  return out;
+}
+
+// The same for the station: items, decor, bed end curbs and the lagoon, each in the first section, else the venue, else the street.
+function stationFurniture(st: Station): { sections: Map<string, Box[]>; venues: Map<string, Box[]>; street: Box[]; walls: Map<string, Box[]> } {
+  const sections = new Map<string, Box[]>();
+  const venues = new Map<string, Box[]>();
+  const walls = new Map<string, Box[]>();
+  const street: Box[] = [];
+  const all = [...st.items.map((i) => i.box), ...st.obstacles.map((o) => o.box), ...st.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box)];
+  for (const b of all) {
+    let placed = false;
+    for (const v of st.venues) {
+      const s = v.sections.find((x) => holds(x.box, b));
+      if (s) {
+        sections.set(`${v.id}/${s.id}`, [...(sections.get(`${v.id}/${s.id}`) ?? []), b]);
+        placed = true;
+        break;
+      }
+    }
+    if (placed) continue;
+    const v = st.venues.find((x) => holds(x.box, b));
+    if (v) venues.set(v.id, [...(venues.get(v.id) ?? []), b]);
+    else street.push(b);
+  }
+  for (const w of st.walls) if (w.kind === "building") walls.set(w.venue!, [...(walls.get(w.venue!) ?? []), w.box]);
+  return { sections, venues, street, walls };
+}
 
 function show(lang: (typeof LANGS)[number], data: PlanData = PLAN_DATA, station: StationPlan | null = stationPlan()) {
   const g = INFO[lang].guide;
@@ -28,8 +80,9 @@ function roomName(key: string, lang: (typeof LANGS)[number]): string {
   return (ROOM_NAMES as Record<string, Record<string, string> | undefined>)[key]?.[lang] ?? key;
 }
 
-function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, station: StationPlan | null): void {
+function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, station: StationPlan | null, raw: Station | null = station ? liveStation : null): void {
   const p = INFO[lang].guide.plan;
+  const furniture = houseFurniture(data.house);
   // Rooms on the plan.
   for (const r of data.facts.filter((f) => f.rect)) {
     const g = c.querySelector(`[data-plan] [data-plan-room="${r.key}"]`);
@@ -42,7 +95,11 @@ function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, 
     const label = g!.querySelector("[data-label]")!;
     expect(label.getAttribute("data-label"), `${r.key} label`).toBe(roomName(r.key, lang));
     expect(label.getAttribute("data-icon"), `${r.key} icon`).toBe((ROOM_ICON[r.key] ?? Layers).displayName);
+    expect(drawn(g), `${r.key} furniture`).toEqual(sorted(furniture.get(r.key) ?? []));
   }
+  expect(drawn(c.querySelector(`[data-plan] [data-plan-room="${CORRIDOR}"]`)), "corridor furniture").toEqual(sorted(furniture.get(CORRIDOR) ?? []));
+  // Every silhouette in the house belongs to a space, and every piece of house furniture has one.
+  expect([...c.querySelectorAll("[data-plan] [data-plan-room] [data-silhouette]")].length).toBe(data.house.items.length + data.house.obstacles.length);
   // Open spaces: outline, label, icon and look from their kind; a courtyard never wears the "coming soon" look.
   const spaces = Object.entries(data.house.spaces);
   expect(c.querySelectorAll("[data-plan] [data-space]").length).toBe(spaces.length);
@@ -103,7 +160,25 @@ function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, 
       expect(label.getAttribute("data-label"), `${v.id}/${s.id} label`).toBe(s.pending ? `${s.name} · ${p.station.soon}` : s.name);
       expect(label.getAttribute("data-icon"), `${v.id}/${s.id} icon`).toBe(s.icon.displayName);
       expect(s.el!.getAttribute("aria-label")).toBe(`${s.name}, ${s.pending ? p.station.soon : p.station.open}`);
+      expect(drawn(s.el), `${v.id}/${s.id} silhouettes`).toEqual(sorted(v.sections.length ? v.sections.find((x) => x.id === s.id)!.items : v.items));
     }
+    if (v.sections.length) expect(drawn(g!.querySelector("[data-plan-venue-rest]")), `${v.id} street part`).toEqual(sorted(v.items));
+    expect(drawn(g!, "[data-plan-wall]"), `${v.id} walls`).toEqual(sorted(v.walls));
+  }
+  expect(drawn(c.querySelector("[data-plan-street]")), "street furniture").toEqual(sorted(station.street));
+  // Against the raw station data, worked out independently: every piece the world draws has its silhouette, in the
+  // right place, and nothing else is drawn.
+  if (raw) {
+    const f = stationFurniture(raw);
+    for (const v of raw.venues) {
+      const g = c.querySelector(`[data-plan-venue="${v.id}"]`)!;
+      for (const s of v.sections) expect(drawn(g.querySelector(`[data-plan-section="${s.id}"]`)), `${v.id}/${s.id} from the data`).toEqual(sorted(f.sections.get(`${v.id}/${s.id}`) ?? []));
+      expect(drawn(v.sections.length ? g.querySelector("[data-plan-venue-rest]") : g.querySelector(`[data-plan-place="${v.id}"]`)), `${v.id} from the data`).toEqual(sorted(f.venues.get(v.id) ?? []));
+      expect(drawn(g, "[data-plan-wall]"), `${v.id} walls from the data`).toEqual(sorted(f.walls.get(v.id) ?? []));
+    }
+    expect(drawn(c.querySelector("[data-plan-street]")), "street from the data").toEqual(sorted(f.street));
+    const total = raw.items.length + raw.obstacles.length + raw.walls.filter((w) => w.kind === "verge" || w.kind === "water").length;
+    expect(c.querySelectorAll("[data-plan-station] [data-silhouette]").length).toBe(total);
   }
 }
 
@@ -147,10 +222,10 @@ describe("the About plan follows the house and station data", () => {
       const st = stationPlan();
       const flipped: StationPlan = {
         ...st,
-        venues: st.venues.map((v) => (v.id === "kafe" ? { ...v, pending: true } : v.id === "park" ? { ...v, pending: false, sections: [{ id: "bar", box: [v.box[0], v.box[1], (v.box[0] + v.box[2]) / 2, v.box[3]] as Box, pending: false }] } : v)),
+        venues: st.venues.map((v) => (v.id === "kafe" ? { ...v, pending: true } : v.id === "park" ? { ...v, pending: false, sections: [{ id: "bar", box: [v.box[0], v.box[1], (v.box[0] + v.box[2]) / 2, v.box[3]] as Box, pending: false, items: [] }] } : v)),
       };
       const { container } = show(lang, PLAN_DATA, flipped);
-      checkAll(container, lang, PLAN_DATA, flipped);
+      checkAll(container, lang, PLAN_DATA, flipped, null);
       expect(container.querySelector('[data-plan-venue="kafe"]')!.getAttribute("data-tone")).toBe("soon");
       expect(container.querySelector('[data-plan-section="kafe"]')!.getAttribute("data-tone")).toBe("soon");
       expect(container.querySelector('[data-plan-venue="park"] [data-plan-section="bar"]')!.getAttribute("data-tone")).toBe("leisure");
@@ -168,6 +243,32 @@ describe("the About plan follows the house and station data", () => {
       const { container } = show(lang, data);
       checkAll(container, lang, data, stationPlan());
       expect(container.querySelector(`[data-space="${court![0]}"]`)!.getAttribute("data-dashed")).toBe("1");
+    });
+
+    it(`draws a piece of furniture added to a venue, a section or a room, and drops one taken away (${lang})`, () => {
+      const st = structuredClone(liveStation) as Station;
+      const park = st.venues.find((v) => v.id === "park")!;
+      const [px, py] = centre(park.box);
+      const added: Box = [px + 6, py + 6, px + 7, py + 6.8];
+      st.obstacles.push({ ...st.obstacles.find((o) => o.venue === "park")!, box: added });
+      const kafe = st.venues.find((v) => v.id === "kafe")!;
+      const section = kafe.sections[0];
+      const gone = st.items.find((i) => holds(section.box, i.box))!;
+      st.items = st.items.filter((i) => i !== gone);
+      const plan = stationPlan(st);
+      const data = mutate((h) => {
+        const room = Object.keys(h.rooms)[0];
+        const r = h.rooms[room];
+        h.obstacles.push({ name: "saksi", box: [r.x + 0.2, r.y + 0.2, r.x + 0.6, r.y + 0.6] });
+        h.items = h.items.filter((i) => i.id !== h.items.find((x) => x.room === Object.keys(h.rooms)[1])!.id);
+      });
+      const { container } = show(lang, data, plan);
+      checkAll(container, lang, data, plan, st);
+      expect(container.querySelector(`[data-plan-venue="park"] [data-silhouette="${added.join(",")}"]`)).not.toBeNull();
+      expect(container.querySelector(`[data-plan-section="${section.id}"] [data-silhouette="${gone.box.join(",")}"]`)).toBeNull();
+      const room = Object.keys(data.house.rooms)[0];
+      const r = data.house.rooms[room];
+      expect(container.querySelector(`[data-plan-room="${room}"] [data-silhouette="${[r.x + 0.2, r.y + 0.2, r.x + 0.6, r.y + 0.6].join(",")}"]`)).not.toBeNull();
     });
 
     it(`draws only the house, sized to it, before the station has loaded (${lang})`, () => {
@@ -195,5 +296,67 @@ describe("the About plan follows the house and station data", () => {
     const keys = new Set([...Object.keys(house.rooms), CORRIDOR, ...st.venues.map((v) => v.id), ...st.venues.flatMap((v) => v.sections.map((s) => s.id))]);
     const literals = [...rest.matchAll(/["'`]([\p{L}\p{N}_-]+)["'`]/gu)].map((m) => m[1]).filter((w) => keys.has(w));
     expect(literals).toEqual([]);
+  });
+});
+
+// Every field of the house and station data the world turns into something on screen is either drawn by the plan or
+// listed here with the reason it is not. A new field, wall kind or venue feature kind fails this until it is decided.
+const HOUSE_FIELDS = {
+  drawn: { rooms: "room outlines, tones, labels", spaces: "open spaces", doors: "gaps in room outlines", walls: "the house outline", items: "furniture silhouettes", obstacles: "furniture silhouettes", windows: "window strokes" },
+  ignored: {
+    unit: "metadata",
+    origin: "metadata",
+    note: "metadata",
+    actor_radius: "walking rule, nothing drawn",
+    grid: "walking grid, nothing drawn",
+    wall_cut_height: "wall height; a floor plan has none",
+    views: "view panels high on inner walls; the plan shows the outer windows only",
+    skylights: "overhead; a floor plan shows the floor",
+  },
+};
+const STATION_FIELDS = {
+  drawn: { hull: "station outline", deck: "station floor", paving: "roads", plazas: "crossings", airlock: "airlock (its bridge; the doors sit at its ends)", venues: "venues, gates, sections, pending dashes", walls: "by kind, below", obstacles: "furniture silhouettes", items: "furniture silhouettes" },
+  ignored: {
+    unit: "metadata",
+    note: "metadata",
+    path_w: "metadata (road width)",
+    paving_w: "metadata (paving width)",
+    site: "the house's own footprint, drawn from the house data",
+    house_block: "the house with its deck, drawn from the house data",
+    bands: "the roads' extent; their paving and their verges' furniture are drawn",
+    details: "floor inlays (the crossing mosaic, the welcome strip)",
+    features: "a venue's floor finishes and overhead parts, by kind below",
+    lights: "night light, nothing on a floor plan",
+    service: "the café robots' rails",
+  },
+};
+const WALL_KINDS = { far: "station outline", near: "station outline", parapet: "the house's edge", bridge: "the airlock", venue: "venue outline", verge: "drawn with the street furniture", building: "venue walls", water: "the beach lagoon, drawn with the venue's furniture" };
+const FEATURE_KINDS = {
+  floor: "a floor finish; the venue or section tone covers it",
+  door: "a door in a venue's walls, which are drawn",
+  awning: "overhead",
+  canopy: "overhead",
+  fascia: "a sign on a wall",
+  blade: "a sign on a wall",
+  pass: "the ledge along a kitchen partition, which is drawn",
+  pergola: "overhead; its posts are furniture and drawn",
+  deck: "a floor finish; the venue tone covers it",
+  hole: "where the station floor is cut away for the beach's water; the lanes and the lagoon are drawn",
+  sunk: "the beach's water; the pool's lanes and the lagoon are drawn",
+  steps: "inside the pool, whose lanes are drawn",
+  horizon: "the beach's painted sky on the hull glazing, which the station outline draws",
+  jetty: "a deck over the lagoon, walkable floor",
+  kiosk: "the buffet; its counter and back counter are furniture and drawn",
+};
+
+describe("the About plan leaves out nothing it has not decided to leave out", () => {
+  it("draws or names a reason for every field, wall kind and feature kind the world draws", () => {
+    const listed = (f: { drawn: object; ignored: object }) => [...Object.keys(f.drawn), ...Object.keys(f.ignored)].sort();
+    expect(Object.keys(house).sort()).toEqual(listed(HOUSE_FIELDS));
+    expect(Object.keys(liveStation).sort()).toEqual(listed(STATION_FIELDS));
+    expect([...new Set(liveStation.walls.map((w) => w.kind))].filter((k) => !(k in WALL_KINDS))).toEqual([]);
+    const raw = JSON.parse(readFileSync(join(here, "../../layout/istasyon.json"), "utf8")) as { features: { kind: string }[] };
+    expect(Object.keys(raw).sort()).toEqual(listed(STATION_FIELDS));
+    expect([...new Set(raw.features.map((f) => f.kind))].filter((k) => !(k in FEATURE_KINDS))).toEqual([]);
   });
 });

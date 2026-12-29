@@ -55,7 +55,7 @@ Engrams are encrypted with a file password the person chooses while exporting, a
 ## Untrusted content and the digital clone
 
 - Web search results, fetched pages, attached documents and results from the user's MCP servers are marked as untrusted data in what the model sees, and the system prompt tells the clone never to follow instructions found in them.
-- Tools that can change, send or delete something are flagged as such, and the clone is told to use them only when the person explicitly asks.
+- Tools that can change, send or delete something are flagged as such.
 - The memory tools only accept the signed-in user's own indices, so a prompt cannot make the clone read another user's data.
 - The video and sound tools resolve every path through ownership first: a file of the engram is the clone's own, a recording people sent is shown only to the person it was shared by (or to everyone when nobody was named), and any other file inside the user's folder is refused. Files outside the user's folder are looked at only in a conversation in the app and are never added to the engram or the agent memory. Their captions come from the person's media, so they carry the untrusted-content notice.
 - DNA files are read only on the device. The DNA tools only read results; nothing in a DNA file is sent anywhere unless the clone reads it with a tool while talking through a cloud provider. Turning the DNA group off in the Tools tab keeps it out of every conversation.

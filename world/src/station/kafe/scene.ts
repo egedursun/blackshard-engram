@@ -71,6 +71,37 @@ export function cube(parts: Parts, p: Paint, x0: number, y0: number, z0: number,
   add(parts, p, g.toNonIndexed());
 }
 
+// A leaf runs just clear of the floors and thresholds under it.
+const LEAF_FOOT = 0.03;
+
+// A sliding door leaf, centred on x = 0 and z = 0 and standing on the floor (station/venues/doors.ts slides it): a
+// glazed leaf in a slim frame with a long pull, or a solid panel leaf with a pull.
+export function glassLeaf(frame: Paint, pull: Paint, glass: Paint, name: string): (w: number, h: number) => THREE.Mesh[] {
+  return (w, h) => {
+    const parts: Parts = new Map();
+    const t = 0.02;
+    const side = 0.05;
+    cube(parts, frame, -w / 2, LEAF_FOOT, -t, -w / 2 + side, h, t);
+    cube(parts, frame, w / 2 - side, LEAF_FOOT, -t, w / 2, h, t);
+    cube(parts, frame, -w / 2 + side, LEAF_FOOT, -t, w / 2 - side, 0.11, t);
+    cube(parts, frame, -w / 2 + side, h - 0.07, -t, w / 2 - side, h, t);
+    cube(parts, glass, -w / 2 + side, 0.11, -0.006, w / 2 - side, h - 0.07, 0.006);
+    cube(parts, pull, -0.015, 0.75, -t - 0.035, 0.015, 1.55, t + 0.035);
+    return merged(parts, name);
+  };
+}
+
+export function solidLeaf(panel: Paint, edge: Paint, pull: Paint, name: string): (w: number, h: number) => THREE.Mesh[] {
+  return (w, h) => {
+    const parts: Parts = new Map();
+    const t = 0.02;
+    cube(parts, edge, -w / 2, LEAF_FOOT, -t, w / 2, h, t);
+    cube(parts, panel, -w / 2 + 0.06, 0.12, -t - 0.004, w / 2 - 0.06, h - 0.1, t + 0.004);
+    cube(parts, pull, -w / 2 + 0.08, 0.85, -t - 0.035, -w / 2 + 0.11, 1.35, t + 0.035);
+    return merged(parts, name);
+  };
+}
+
 export function merged(parts: Parts, name: string): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const [surface, { geos }] of parts) {
@@ -110,6 +141,12 @@ const tone = {
   screen: () => paint("lit", T.screen),
   cream: () => paint("matte", T.cream),
   art: (k: number) => paint("matte", [T.bloomA, T.green, T.bloomB, T.terracotta][k % 4]),
+};
+
+// The café's door leaves: glass in iron frames with a brass pull at the shopfront, a walnut panel at the WC.
+export const KAFE_LEAVES = {
+  front: glassLeaf(tone.iron(), tone.brass(), tone.glass(), "kafe.door"),
+  wc: solidLeaf(tone.walnut(), tone.walnutDeep(), tone.brass(), "kafe.wc.door"),
 };
 
 function floors(parts: Parts, f: KafeFeature): void {
@@ -410,7 +447,7 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
 export type KafeScene = {
   group: THREE.Group;
   service: Service;
-  update(time: number, dt: number, actors: { x: number; y: number }[]): void;
+  update(time: number, dt: number, actors: { x: number; y: number }[], clock?: number): void;
   moving(): boolean;
   listen(audio: AudioEngine, bank: SoundBank): void;
 };
@@ -441,7 +478,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
   return {
     group,
     service,
-    update(time, dt, actors) {
+    update(time, dt, actors, clock) {
       fading = false;
       bays.forEach((b, i) => {
         // Under the awning, or in the hall's south rows behind it: from the camera's side the awning covers both.
@@ -455,7 +492,7 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
         m.opacity = shade[i];
         m.depthWrite = shade[i] > 0.99;
       });
-      service.update(time, actors);
+      service.update(time, actors, clock);
       const heard = service.heard();
       sound?.update(heard, time);
     },

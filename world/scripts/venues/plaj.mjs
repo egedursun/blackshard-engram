@@ -18,7 +18,7 @@ export const PLAJ = {
   horizon: [0.2, 0.3, 0.8, 31.487],
   // The pool deck along the north; the pool's water and the four lanes (east-west), their entry steps at the east end.
   deck: [0.8, 0.3, 27.756, 8.6],
-  pool: { water: [1.6, 1.7, 26.6, 6.7], lanes: 4, steps: [25.4, 26.6], reach: 0.55 },
+  pool: { water: [1.6, 1.7, 26.6, 6.7], lanes: 4, steps: [25.4, 26.6], reach: 0.55, shell: 0.08 },
   // The lagoon against the horizon at the far end, and the jetty reaching into it from the shore walk.
   lagoon: [0.8, 10.0, 8.8, 30.9],
   jetty: [6.0, 19.3, 8.8, 20.9],
@@ -108,22 +108,30 @@ export function plaj(v, at) {
   };
   const P = PLAJ;
   const feature = (kind, name, b) => out.features.push({ kind, name, box: bx(b) });
-  // A blocker with no model of its own: the venue scene draws the water and the horizon.
+  // The horizon's blocker: its frame is a decor model (models.ts), its sky the venue scene's.
   const block = (name, b, face = "east") => out.obstacles.push({ name, box: bx(b), face });
 
   feature("horizon", "plaj ufku", P.horizon);
-  feature("floor", "plaj havuz guvertesi", P.deck);
+  // The decks the beach lays itself, and the two holes cut into the station deck: the pool's (its water box out to
+  // the tiled shell's outer face) and the lagoon's. The station leaves its ground off all of them.
+  feature("deck", "plaj havuz guvertesi", P.deck);
   feature("sunk", "plaj havuzu", P.pool.water);
+  const sh = P.pool.shell;
+  feature("hole", "plaj havuz cukuru", [P.pool.water[0] - sh, P.pool.water[1] - sh, P.pool.water[2] + sh, P.pool.water[3] + sh]);
+  feature("hole", "plaj lagun cukuru", P.lagoon);
   feature("steps", "plaj havuz basamaklari", [P.pool.steps[0], P.pool.water[1], P.pool.steps[1], P.pool.water[3]]);
   feature("sunk", "plaj lagunu", P.lagoon);
   feature("jetty", "plaj iskelesi", P.jetty);
-  feature("floor", "plaj kiyi yolu", P.shore);
+  feature("deck", "plaj kiyi yolu", P.shore);
   block("plaj ufuk siniri", P.horizon);
+  // The lagoon's open water is a wall of kind "water" round the jetty: no one walks into it, and the venue scene draws
+  // it, so the station draws nothing there.
   const [lx0, ly0, lx1, ly1] = P.lagoon;
   const [jx0, jy0, , jy1] = P.jetty;
-  block("plaj lagun siniri", [lx0, ly0, lx1, jy0]);
-  block("plaj lagun siniri", [lx0, jy0, jx0, jy1]);
-  block("plaj lagun siniri", [lx0, jy1, lx1, ly1]);
+  const water = (b, side) => out.walls.push({ box: bx(b), kind: "water", side, venue: v.id });
+  water([lx0, ly0, lx1, jy0], "north");
+  water([lx0, jy0, jx0, jy1], "west");
+  water([lx0, jy1, lx1, ly1], "south");
 
   for (const it of plajItems()) out.items.push({ ...it, room: v.id, box: bx(it.box), stand: pt(it.stand), look: pt(it.look), pose: pt(it.pose), pose_look: pt(it.pose_look) });
   plajBuffet(v, at, out);

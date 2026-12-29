@@ -877,9 +877,9 @@ mod tests {
             let incoming = queue(&w, "Merhaba Deniz, nasılsın?").await;
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
             kick(w.app.handle(), Arc::clone(&w.owner.data));
-            until("the turn", || !turns::sent().is_empty()).await;
+            until("the turn", || !turns_for(&incoming).is_empty()).await;
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
-            let sent = turns::sent()[0].clone();
+            let sent = turns_for(&incoming)[0].clone();
             assert_eq!(sent.text, "Merhaba Deniz, nasılsın?");
             assert_eq!(sent.origin.as_ref().unwrap()["from"], w.caller_id.as_str());
             assert!(!w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).is_empty(), "the message is claimed before it is read");
@@ -904,7 +904,7 @@ mod tests {
             assert_eq!(threads::exchange(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().1, "Cevap: Merhaba Deniz, nasılsın?");
             until("the clone's own rating", || threads::tracked(&w.owner.data.conn().unwrap(), &incoming.id).unwrap().unwrap().rating == Some(4)).await;
             until("the desk to settle", || busy(&w.owner.id) == 0 && with_desk(&w.owner.id, |d| !d.pulling)).await;
-            assert_eq!(turns::sent().len(), 1, "an answered message is taken once");
+            assert_eq!(turns_for(&incoming).len(), 1, "an answered message is taken once");
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -926,7 +926,7 @@ mod tests {
             kick(w.app.handle(), Arc::clone(&w.owner.data));
             until("the inbox read", || !w.fake.seen("GET", collective_protocol::conversations::paths::INBOX).is_empty()).await;
             until("the pull to end", || with_desk(&w.owner.id, |d| !d.pulling)).await;
-            assert!(turns::sent().is_empty() && w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).is_empty(), "a blocked caller's message is left in the queue");
+            assert!(turns_for(&incoming).is_empty() && w.fake.seen("POST", &collective_protocol::conversations::paths::claim(&incoming.id)).is_empty(), "a blocked caller's message is left in the queue");
         }
 
         #[tokio::test(flavor = "multi_thread")]
@@ -941,7 +941,7 @@ mod tests {
             kick(w.app.handle(), Arc::clone(&w.owner.data));
             until("the pull", || !w.fake.seen("GET", collective_protocol::conversations::paths::INBOX).is_empty()).await;
             until("the pull to end", || with_desk(&w.owner.id, |d| !d.pulling)).await;
-            assert!(turns::sent().is_empty(), "a caller over its hourly tokens waits");
+            assert!(turns_for(&incoming).is_empty(), "a caller over its hourly tokens waits");
             assert!(with_desk(&w.owner.id, |d| d.wake_at > 0), "the desk wakes again next hour");
             save_limits(&w.owner.data, &Limits::default()).unwrap();
             turns::refuse(true);
@@ -1078,7 +1078,7 @@ mod tests {
             kick(w.app.handle(), Arc::clone(&w.owner.data));
             until("the finish", || !w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id)).is_empty()).await;
             assert_eq!(w.fake.seen("POST", &collective_protocol::conversations::paths::finish(&incoming.id))[0].json(), json!({ "sent": false }));
-            assert!(turns::sent().is_empty());
+            assert!(turns_for(&incoming).is_empty());
             forget(&w.owner.id);
             assert_eq!(busy(&w.owner.id), 0);
         }
@@ -1089,8 +1089,8 @@ mod tests {
             let incoming = queue(&w, "İlk soru").await;
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [incoming.clone()] }));
             kick(w.app.handle(), Arc::clone(&w.owner.data));
-            until("the turn", || !turns::sent().is_empty()).await;
-            let session = turns::sent()[0].session.clone();
+            until("the turn", || !turns_for(&incoming).is_empty()).await;
+            let session = turns_for(&incoming)[0].session.clone();
             let handle = w.app.handle().clone();
             assert!(extra(&handle, &w.owner.data, "none", "x").await.is_none(), "a session that isn't an incoming thread has no extras");
             extra(&handle, &w.owner.data, &session, "Bir de şunu ekleyeyim").await.unwrap().unwrap();
@@ -1098,7 +1098,7 @@ mod tests {
             w.fake.json("GET", collective_protocol::conversations::paths::INBOX, json!({ "messages": [] }));
             w.fake.json("POST", collective_protocol::conversations::paths::TURNS, json!({ "price_micro": 0, "held_micro": 0 }));
             wake(&handle, &w.owner.data, &session, "Hatırlatma zamanı".into(), Vec::new(), json!({ "kind": "trigger" }), None).await.unwrap().unwrap();
-            until("the owner's turn", || turns::sent().iter().any(|s| s.text == "Hatırlatma zamanı")).await;
+            until("the owner's turn", || turns::sent().iter().any(|s| s.session == session && s.text == "Hatırlatma zamanı")).await;
             {
                 let conn = w.owner.data.conn().unwrap();
                 threads::add_chain_tokens(&conn, &session, 10_000_000).unwrap();
@@ -1109,7 +1109,7 @@ mod tests {
             let before = w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len();
             wake(&handle, &w.owner.data, &session, "Bir şey daha".into(), Vec::new(), json!({ "kind": "trigger" }), None).await.unwrap().unwrap();
             assert!(w.fake.seen("POST", collective_protocol::conversations::paths::TURNS).len() > before, "a spent chain still tells the caller why it stopped");
-            assert!(!turns::sent().iter().any(|s| s.text == "Bir şey daha"), "no turn runs on a spent chain");
+            assert!(!turns::sent().iter().any(|s| s.session == session && s.text == "Bir şey daha"), "no turn runs on a spent chain");
             assert!(crate::chat::store::messages(&w.owner.data.conn().unwrap(), &session).unwrap().iter().any(|m| m.content.to_string().contains("Bir şey daha")), "the owner's words are kept in the chat for later");
             count(&w.owner.data, &session, 0);
             count_usage(&w.owner.data, &session, Some(&json!({ "inputTokens": 5, "outputTokens": 5 })));

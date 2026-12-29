@@ -137,6 +137,11 @@ pub fn paired_any() -> bool {
     inner().lock().nodes.values().any(|node| !node.secrets.lock().devices.is_empty())
 }
 
+#[cfg(test)]
+fn paired(profile: &str) -> bool {
+    inner().lock().nodes.get(profile).is_some_and(|node| !node.secrets.lock().devices.is_empty())
+}
+
 pub fn staging_dir(state: &AppState, profile: &str) -> std::path::PathBuf {
     state.users_root.join(profile).join(STAGING)
 }
@@ -793,7 +798,7 @@ mod tests {
             let p = testkit::profile("mobile-unpair");
             let (a, b) = (testing_peer(), testing_peer());
             let (_, mut orders) = testing::node(&p.id, vec![testing::device(&a, true), testing::device(&b, false)]);
-            assert!(paired_any());
+            assert!(paired_any() && paired(&p.id));
             let shown = overview(&p.state, &p.id).unwrap();
             assert_eq!(shown.devices.len(), 2);
             assert!(shown.devices.iter().all(|d| !d.connected));
@@ -895,7 +900,7 @@ mod tests {
             assert!(inviting(&p.id));
             let saved = secrets::load(&p.state, &p.id).unwrap().unwrap().0;
             assert_eq!(saved.port, port_of(&p.id).unwrap(), "the node's port is saved for next time");
-            assert!(!paired_any());
+            assert!(!paired(&p.id));
             profile_opened(&p.id);
             profile_closed(&p.id);
             cancel_invite(&p.id);

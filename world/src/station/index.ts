@@ -10,8 +10,11 @@ import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import "./kafe";
 import "./plaj";
+import { seeThroughAll } from "./seethrough";
+export { seeThroughAll, updateSeeThrough } from "./seethrough";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
+import type { SkyInput } from "../scene/daylight";
 
 // Placement indices for station pieces start past every house item and obstacle, so ids never collide.
 export const STATION_INDEX = 100_000;
@@ -42,7 +45,7 @@ export function stationPlacements(): Placement[] {
   return out;
 }
 
-export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void };
+export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void; sky(i: SkyInput): void };
 
 /// Loads the station: registers its models, placements and walk blockers, and builds its floor, hull, roads and airlock.
 /// What the rest of the screen needs to know about the station: its outline, items, placements and walk blockers.
@@ -57,6 +60,8 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
   const scene = buildStationScene(options);
   const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
   for (const v of venues) scene.group.add(v.group);
+  // Every surface of the station and of every venue's scene can be seen through to the engram (seethrough.ts).
+  seeThroughAll(scene.group);
   let heard = false;
   return {
     ...scene,
@@ -72,6 +77,9 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
       if (heard) return;
       heard = true;
       for (const v of venues) v.listen?.(audio, bank);
+    },
+    sky(i) {
+      for (const v of venues) v.sky?.(i);
     },
   };
 }

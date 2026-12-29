@@ -212,6 +212,7 @@ mod tests {
 
         #[tokio::test(flavor = "multi_thread")]
         async fn a_live_profile_holds_a_signed_presence_socket_reports_its_model_and_lets_go_on_stop() {
+            let _turn = testkit::turn().await;
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());
             std::env::set_var(crate::collective::client::ENV, &base);

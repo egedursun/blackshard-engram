@@ -328,7 +328,7 @@ for line in sys.stdin:
             assert_eq!(desk.call::<serde_json::Value>("perception_set", serde_json::json!({ "enabled": true })).unwrap_err(), crate::t!("core.perception.not_installed"));
             engine_files(resources.path(), "perception-engine", PERCEPTION_WORKER, &["vendor/lighthouse/__init__.py"]);
             crate::media_harness::fake_uv(tools.path(), false);
-            let status = crate::media_harness::install_rejects_tampering_then_succeeds(&desk, &server, "perception_install", &super::super::super::test_assets(&desk.models()), &crate::t!("core.perception.download_unverified"));
+            let status = crate::media_harness::install_rejects_tampering_then_succeeds(&desk, &server, "perception_install", &super::super::super::test_assets(&desk.models()), "core.perception.download_unverified");
             assert_eq!((status["enabled"].as_bool(), status["engine"]["ready"].as_bool()), (Some(true), Some(true)), "{status}");
             let off: serde_json::Value = desk.call("perception_set", serde_json::json!({ "enabled": false })).unwrap();
             assert_eq!(off["enabled"], false);
