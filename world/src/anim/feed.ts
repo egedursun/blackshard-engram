@@ -72,15 +72,26 @@ export class Feed {
   snapshot(s: Pick<Snapshot, "docks" | "actors">): void {
     for (const d of s.docks) {
       this.lights.set(d.dock, d.light);
-      if (d.occupied && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
+      // A bay whose robot is still being drawn on its way in gets that robot as its resident from the settle below.
+      const settling = d.moves.some((m) => m.kind === "settle" && !!m.actor && s.actors.some((a) => a.actor === m.actor));
+      if (d.occupied && !settling && !this.resident.has(d.dock)) this.addResident(d.dock, -Infinity);
     }
     for (const d of s.docks) for (const m of d.moves) if (m.kind !== "settle") this.dockMove(d.dock, m);
     for (const a of s.actors) {
       if (a.title) this.titles.set(a.actor, a.title);
-      const from = a.walking?.path[0] ?? a.at;
+      const from = a.replanned?.[0]?.path[0] ?? a.walking?.path[0] ?? a.at;
       if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: from.x, y: from.y, heading: 0 }, -Infinity);
+      // The last play and its stop come first, so the body stands where that exit left it, as on a watching screen.
+      if (a.ended) {
+        this.timed({ type: "animation_start", e: a.ended.start });
+        this.timed({ type: "animation_stop", e: a.ended.stop });
+      }
+      for (const w of a.replanned ?? []) this.timed({ type: "actor_move", e: w });
+      // A play that starts with the walk (the walk holds for its exit) was sent before it, so it goes first here too.
+      const first = !!a.animation && !!a.walking && a.animation.start <= a.walking.start;
+      if (first && a.animation) this.timed({ type: "animation_start", e: a.animation });
       if (a.walking) this.timed({ type: "actor_move", e: a.walking });
-      if (a.animation) this.timed({ type: "animation_start", e: a.animation });
+      if (!first && a.animation) this.timed({ type: "animation_start", e: a.animation });
       if (a.animation && FEED.once.includes(a.animation.animation) && a.animation.first_cycle_ms > 0)
         this.timed({ type: "animation_stop", e: { actor: a.actor, animation: a.animation.animation, at: a.animation.start + a.animation.first_cycle_ms, cut: false } });
     }
