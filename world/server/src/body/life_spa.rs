@@ -281,8 +281,15 @@ fn the_changing_cabin_is_a_second_wardrobe_place_with_the_same_move_and_timing()
     assert!(places.contains(&life::WARDROBE) && places.contains(&spa::CABIN), "{places:?}");
     assert!(life::all_places().contains(&spa::CABIN), "the live tool offers the cabin as a place");
     let cabin = life::at_place(life::WARDROBE, None, spa::CABIN);
-    assert_eq!(cabin.len(), 1);
-    assert_eq!(life::act_anim(life::WARDROBE, None, Some(cabin[0])), spa::CABIN_MOVE);
+    let rooms: Vec<&str> = cabin.iter().map(|c| c.room.as_str()).collect();
+    assert_eq!(
+        rooms,
+        vec![spa::ROOM, crate::plaj::ROOM, crate::plaj::ROOM],
+        "the spa's cabin and the beach's two"
+    );
+    for c in &cabin {
+        assert_eq!(life::act_anim(life::WARDROBE, None, Some(c)), spa::CABIN_MOVE, "{}", c.id);
+    }
     assert!(
         life::default_spots(life::WARDROBE, None).iter().all(|c| c.item == life::WARDROBE),
         "unasked, the engram still dresses at the wardrobe"

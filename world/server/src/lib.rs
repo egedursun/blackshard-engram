@@ -56,6 +56,7 @@ pub mod offwork;
 pub mod park;
 pub mod path;
 pub mod pictures;
+pub mod plaj;
 pub mod prefs;
 pub mod profile;
 pub mod progress;
