@@ -318,6 +318,8 @@ fn every_restaurant_table_bar_stool_and_high_table_is_walked_to_from_the_house_a
             assert!(crate::kafe::here(stand), "{}: its stand counts as being at Kafe sokak", c.id);
         }
     }
+}
+
 #[derive(Debug)]
 #[allow(dead_code)]
 enum Ev {
@@ -442,4 +444,57 @@ fn a_cafe_meal_walks_to_its_table_never_by_way_of_home() {
     assert!(last.0.starts_with("kafe_eat."), "{ev:?}");
     let here = st.actors.get(AGENT).unwrap().position(last.2);
     assert!(distance(here, table) < 1e-3, "the move starts where the engram stands: {ev:?}");
+}
+
+// A second order at the restaurant or the bar, asked while the engram sits there: served at the same seat the moment
+// the first ends (no exit, no walk); one the seat does not serve (a meal at a bar stool) is served at a table.
+fn chained(seat: &str, first: (&str, &'static str), second: (&str, &'static str)) -> (Vec<Ev>, i64, Option<String>, Option<String>) {
+    let mut st = stage();
+    place_at(&mut st, at_seat(seat));
+    let mut out = Out::default();
+    ask(&mut st, first.0, Some(first.1), None, &mut out);
+    let at = arrive(&mut st, &mut out);
+    let first_copy = st.life.running.as_ref().and_then(|a| a.copy).map(|c| c.id.clone());
+    let end = match st.life.running.as_ref().unwrap().phase {
+        Phase::Running { end, .. } => end,
+        _ => unreachable!(),
+    };
+    let mut t = at + 5_000;
+    st.life_tick(&tick(t), &mut out);
+    ask_at(&mut st, second.0, Some(second.1), None, t, &mut out);
+    let mut second_copy = None;
+    while t < end + 180_000 {
+        t += 250;
+        st.life_tick(&tick(t), &mut out);
+        if let Some(a) = st.life.running.as_ref().filter(|a| a.kind.name == second.0 && matches!(a.phase, Phase::Running { .. })) {
+            second_copy = a.copy.map(|c| c.id.clone());
+        }
+    }
+    (agent_events(&out), end, first_copy, second_copy)
+}
+
+#[test]
+fn a_second_order_at_the_restaurant_or_the_bar_is_served_at_the_same_seat_without_standing_up() {
+    for (seat, first, second, prefix) in [
+        ("restoran_table_8", ("coffee", "latte"), ("eat", "omelette"), "restoran_eat."),
+        ("bar_stool_3", ("bar", "beer"), ("bar", "negroni"), "barsokak_drink."),
+        ("bar_table_2", ("bar", "beer"), ("bar", "mojito"), "barsokak_table."),
+    ] {
+        let (ev, end, a, b) = chained(seat, first, second);
+        assert_eq!(a.as_deref(), Some(seat));
+        assert_eq!(b.as_deref(), Some(seat), "{seat}: the second order at the same seat");
+        let s = starts(&ev);
+        let next = s.iter().find(|(m, _, t)| m.starts_with(prefix) && *t >= end).unwrap_or_else(|| panic!("{seat}: {ev:?}"));
+        assert_eq!(next.2, end, "{seat}: the second starts the moment the first ends");
+        assert!(!ev.iter().any(|e| matches!(e, Ev::Move(_, _, s, _) if *s >= end - 1 && *s <= next.2)), "{seat}: no walk between the two");
+    }
+}
+
+#[test]
+fn a_meal_asked_at_a_bar_stool_is_served_at_a_table_not_at_the_stool() {
+    let (_, _, a, b) = chained("bar_stool_3", ("bar", "beer"), ("eat", "omelette"));
+    assert_eq!(a.as_deref(), Some("bar_stool_3"));
+    let b = b.expect("the meal is served");
+    let item = house().item(&b).unwrap();
+    assert!(crate::kafe::seat_serves(item, "eat"), "{b}: a seat that serves meals");
 }
