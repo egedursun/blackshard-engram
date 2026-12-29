@@ -46,6 +46,38 @@ export function towelPanel(): THREE.Group {
   return o;
 }
 
+// The towel's head panel rolled up from its outer end (the -z end) into a pillow, one state per step of the roll:
+// the panel's flat rest (its bands cut where the roll has taken them) and the square roll lying on the sand at the
+// rest's outer edge. State 0 is the flat panel itself, so the swap from the panel prop never shows.
+export function towelRoll(): THREE.Group {
+  const o = group("plaj.towel.roll");
+  o.userData.states = true;
+  const w = C.towel.w;
+  const d = C.towel.len / 4;
+  const t = C.towel.t;
+  const R = C.towel.roll;
+  const bands = [d * 0.35, d * 0.3, d * 0.35];
+  for (let n = 0; n <= R.states; n++) {
+    const st = new THREE.Group();
+    st.name = `prop.towel.roll.${n}`;
+    const r = n / R.states;
+    const cut = -d / 2 + R.len * r;
+    let z = -d / 2;
+    bands.forEach((b, i) => {
+      const z0 = Math.max(z, cut);
+      const z1 = z + b;
+      if (z1 - z0 > 1e-4) put(st, G.box(w, t, z1 - z0), mat(i === 1 ? T.stripe : T.towel, { rough: 0.95 }), [0, 0, (z0 + z1) / 2], { name: "prop.towel" });
+      z += b;
+    });
+    const side = R.side * Math.sqrt(r);
+    // The roll sits on the sand at the rest's edge (its bottom at the panel's underside), chamfered, cream with the
+    // sea stripe showing on its ends.
+    if (side > t) put(st, G.bev(w, side, side, Math.min(0.012, side / 4)), mat(T.towel, { rough: 0.95 }), [0, -t / 2 + side / 2, cut - side / 2], { name: "prop.towel" });
+    o.add(st);
+  }
+  return o;
+}
+
 const P = C.pail;
 
 // The square pail standing on its base (origin at the base's middle): four walls, a floor, a rim band and the
@@ -112,6 +144,7 @@ export function stone(): THREE.Group {
 
 export const PLAJ_PROPS: Record<string, PropBuild> = {
   "plaj.towel.panel": towelPanel,
+  "plaj.towel.roll": towelRoll,
   "plaj.pail": pail,
   "plaj.spade": spade,
   "plaj.stone": stone,

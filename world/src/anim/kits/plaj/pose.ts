@@ -1,9 +1,11 @@
 import type { Vec3 } from "../../../character/pose";
-import { toRoot, toWorld, type Frame } from "../../frame";
+import { clonePose, toRoot, toWorld, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { clamp01 } from "../kit";
+import { forwardOf, rightOf, type Point } from "../../../layout";
 import { nudge } from "../../stance";
 import { kneelTo } from "../salon/common";
+
 
 // Down on one knee and leaning out over it to reach something low ahead (k 0..1): the house's kneel with the hips
 // and the back bent forward from it, so the shoulders come down and out over the hand's target.
@@ -41,4 +43,84 @@ export function stepTurn(f: Frame, h0: number, h1: number, q: number): Frame {
     out.feet[side] = { ...foot, p: toRoot(out, w), yaw: (foot.yaw ?? 0) + (yaw - h) };
   }
   return out;
+}
+
+// Down on both knees on the sand, the shins flat behind, leaning forward from the hips (`pitch` 0 upright on the
+// knees, about 1.5 with the hands down on the sand ahead): how one lays out a towel or works at a castle on the
+// ground. `k` 0..1 from standing, the knees going down where the feet stood.
+export const LOW = { hips: 0.5, behind: -0.4, spread: 0.11, ankle: 0.07, back: -0.05, knee: [0, -1, 0.3] as Vec3 };
+
+// Reaching far, the hips come forward over the knees: by `far` metres at the deepest lean, from `from` pitch on.
+export const REACH_HIPS = { from: 1.2, to: 1.65, far: 0.12 };
+
+export function hipsAhead(pitch: number): number {
+  return LOW.back + REACH_HIPS.far * smooth(clamp01((pitch - REACH_HIPS.from) / (REACH_HIPS.to - REACH_HIPS.from)));
+}
+
+export function kneelLow(f: Frame, k: number, pitch = 0): Frame {
+  const q = clamp01(k);
+  f.body = clonePose(f.body);
+  const h = f.body.hips;
+  f.body.hips = [h[0], h[1] + (LOW.hips - 0.95 - h[1]) * q, h[2] + hipsAhead(pitch) * q];
+  nudge(f.body, "hips", pitch * q * 0.78);
+  nudge(f.body, "spine", pitch * q * 0.14);
+  nudge(f.body, "chest", pitch * q * 0.08);
+  nudge(f.body, "head", -pitch * q * 0.45);
+  const planted = f.feet;
+  for (const [side, x] of [
+    ["L", LOW.spread],
+    ["R", -LOW.spread],
+  ] as const) {
+    const was = planted[side];
+    const from = was?.p ?? ([x, LOW.ankle, 0] as Vec3);
+    const to: Vec3 = [x, LOW.ankle, LOW.behind];
+    // The knee's own way down: from where it pointed (forward standing, down already on a kneel) to the sand.
+    const k0: Vec3 = was?.knee ?? [0, 0.2, 1];
+    const knee: Vec3 = [k0[0] + (LOW.knee[0] - k0[0]) * q, k0[1] + (LOW.knee[1] - k0[1]) * q, k0[2] + (LOW.knee[2] - k0[2]) * q];
+    const toe = (was?.toe ?? 0) + (0.9 - (was?.toe ?? 0)) * q;
+    f.feet[side] = { p: [from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q + 0.05 * Math.sin(Math.PI * q), from[2] + (to[2] - from[2]) * q], knee, toe };
+  }
+  return f;
+}
+
+// The least forward lean (kneelLow's pitch) that brings a shoulder within an arm's reach of a world point: the back
+// modelled as a straight segment `torso` long from the kneeling pelvis (`pelvis` high: the legs' own length sets
+// it; the hips come forward reaching far, hipsAhead), tilting `tilt` radians per unit of pitch, the shoulder `side` metres to the body's right (+) or left (-), and the reach kept a little short of the straight arm
+// so the elbow stays soft. Kneeling at `root` facing `heading`.
+export const LEAN = { pelvis: 0.585, torso: 0.478, tilt: 0.91, shoulder: 0.178, reach: 0.48, least: 0.15, most: 1.65, step: 0.01 };
+
+// The shoulder's world point kneeling at `root` facing `heading`, leant `pitch`, on the `side` (+1 right, -1 left).
+export function shoulderAt(root: Point, heading: number, pitch: number, side: number): Vec3 {
+  const fw = forwardOf(heading);
+  const r = rightOf(heading);
+  const th = LEAN.tilt * pitch;
+  const ahead = hipsAhead(pitch) + LEAN.torso * Math.sin(th);
+  return [root.x + fw.x * ahead + r.x * side * LEAN.shoulder, LEAN.pelvis + LEAN.torso * Math.cos(th), root.y + fw.y * ahead + r.y * side * LEAN.shoulder];
+}
+
+// Where a free hand rests kneeling low: straight down from its shoulder, flat on the sand when the lean brings the
+// shoulder within an arm of it, else hanging.
+export function restHand(root: Point, heading: number, pitch: number, side: number, ground: number): Vec3 {
+  const s = shoulderAt(root, heading, pitch, side);
+  return [s[0], Math.max(ground + REST.palm, s[1] - REST.hang), s[2]];
+}
+
+export const REST = { palm: 0.03, hang: 0.5 };
+
+export function leanTo(root: Point, heading: number, target: Vec3, side = 0): number {
+  const dist = (pitch: number) => {
+    const s = shoulderAt(root, heading, pitch, side);
+    return Math.hypot(target[0] - s[0], target[1] - s[1], target[2] - s[2]);
+  };
+  let best = LEAN.least;
+  let bestD = Infinity;
+  for (let p = LEAN.least; p <= LEAN.most + 1e-9; p += LEAN.step) {
+    const d = dist(p);
+    if (d <= LEAN.reach) return p;
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
 }
