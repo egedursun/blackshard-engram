@@ -127,6 +127,8 @@ export type Service = {
   moving(): boolean;
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean; left: number }[];
   heard(): RobotHeard[];
+  // Every café robot's root as last drawn (after any glide), by its id, for the screen's snap log.
+  roots(): { id: string; x: number; y: number }[];
   kitchen(): { id: string; who: "barista" | "chef"; job: string | null; table: string | null; frame: Frame | null; pass: Held[] }[];
 };
 
@@ -443,6 +445,7 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
       }),
     ],
     moving: () => bots.some((b) => b.job !== null || b.leftovers.size > 0 || b.glide !== null || b.fading.length > 0) || cooks.some((c) => c.job !== null || c.glide !== null || c.fading.length > 0),
+    roots: () => [...bots, ...cooks].flatMap((r) => (r.shown ? [{ id: r.id, x: r.shown.x, y: r.shown.y }] : [])),
     kitchen: () =>
       cooks.map((c) => {
         const at = c.last;
