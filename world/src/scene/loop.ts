@@ -13,6 +13,7 @@ export class FrameLoop {
   private idle = false;
   private timer: unknown = null;
   private focused = true;
+  private direct = false;
 
   constructor(
     private readonly ask: Ask,
@@ -30,7 +31,12 @@ export class FrameLoop {
     return this.idle;
   }
 
+  get steady(): boolean {
+    return this.direct;
+  }
+
   next(still = false, due = Infinity): void {
+    this.direct = false;
     if (!this.shown) {
       this.parked = true;
       return;
@@ -52,6 +58,7 @@ export class FrameLoop {
       }, BLURRED.frameMs);
       return;
     }
+    this.direct = true;
     this.ask(this.tick);
   }
 
@@ -67,6 +74,7 @@ export class FrameLoop {
     if (!this.idle || !this.shown || this.timer === null) return;
     this.cancel(this.timer);
     this.timer = null;
+    this.direct = false;
     this.woke();
     this.ask(this.tick);
   }
@@ -82,6 +90,7 @@ export class FrameLoop {
     this.parked = false;
     this.idle = false;
     this.calm = 0;
+    this.direct = false;
     this.woke();
     this.ask(this.tick);
   }

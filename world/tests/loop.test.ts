@@ -177,3 +177,43 @@ describe("the house slows down while its window is in the background", () => {
     expect(main).toMatch(/watchFocus\(document, \(f\) => loop\.setFocused\(f\)\)/);
   });
 });
+
+describe("the loop tells a steady frame from one after a rest", () => {
+  it("is steady only for a frame asked straight after the last one, not after a rest, a wake, a blur or a return", () => {
+    const asked: (() => void)[] = [];
+    const waits: (() => void)[] = [];
+    let still = false;
+    const seen: boolean[] = [];
+    const loop: FrameLoop = new FrameLoop(
+      (f) => asked.push(f),
+      () => {
+        seen.push(loop.steady);
+        loop.next(still);
+      },
+      () => {},
+      (f) => waits.push(f),
+      () => waits.splice(0),
+    );
+    loop.next();
+    asked.shift()!();
+    asked.shift()!();
+    expect(seen).toEqual([true, true]);
+    still = true;
+    for (let i = 0; i < 40 && asked.length; i++) asked.shift()!();
+    expect(loop.idling).toBe(true);
+    expect(asked).toHaveLength(0);
+    waits.shift()!();
+    asked.shift()!();
+    expect(seen.at(-1)).toBe(false);
+    loop.wake();
+    asked.shift()!();
+    expect(seen.at(-1)).toBe(false);
+    still = false;
+    loop.next();
+    asked.shift()!();
+    expect(seen.at(-1)).toBe(true);
+    loop.setFocused(false);
+    loop.next();
+    expect(loop.steady).toBe(false);
+  });
+});

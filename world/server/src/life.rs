@@ -450,6 +450,17 @@ pub fn base_ms(name: &str) -> u64 {
         .unwrap_or(0)
 }
 
+/// The gain a paced need activity cut after it started keeps out of its whole planned gain
+/// (`whole`): a sleep keeps what it had slept (`ran`), at least `SLEEP_CUT_FLOOR` of the
+/// whole; a workout keeps the whole, as a started need activity counts in full.
+pub fn cut_gain(name: &str, ran: f64, whole: f64) -> f64 {
+    let whole = whole.max(0.0);
+    if name != SLEEP {
+        return whole;
+    }
+    ran.max(whole * crate::rules::SLEEP_CUT_FLOOR).min(whole).max(0.0)
+}
+
 pub fn gain_ms(name: &str, rules: &Rules) -> Option<u64> {
     match name {
         SLEEP => Some(rules.sleep_full_ms),
@@ -1081,8 +1092,8 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some((p, _)) => *p,
         None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref()).or_else(|| phrase_of(&t.kind))?,
     };
-    let paced = gain_ms(&t.kind, &crate::rules::RULES).is_some();
-    let timed = paced || t.kind == NAP;
+    let paced = t.kind == SLEEP;
+    let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
     let met = t.status == "cut" && !paced && kind(&t.kind).is_some_and(|k| matches!(k.class, Class::Need(_)));
     let status = if met { "met" } else { t.status.as_str() };
@@ -2111,7 +2122,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_sleep_or_workout_is_told_with_the_minutes_it_really_ran_and_a_cut_meal_as_met() {
+    fn a_cut_sleep_is_told_with_the_minutes_it_really_slept_and_a_cut_workout_or_meal_as_met() {
         let facts = NoteFacts {
             needs: None,
             since: vec![
@@ -2129,7 +2140,7 @@ mod tests {
             lines.tr,
             [
                 "1 dakika uyudum, sonra yarıda kaldı.",
-                "2 dakika spor yaptım, sonra yarıda kaldı.",
+                "Spor yaptım.",
                 "Dayanamadım, gidip 7 dakika uyudum, sonra yarıda kaldı.",
                 "45 dakika uyudum.",
                 "Yemek yedim.",
@@ -2140,7 +2151,7 @@ mod tests {
             lines.en,
             [
                 "I slept for 1 minute before it was cut short.",
-                "I worked out for 2 minutes before it was cut short.",
+                "I worked out.",
                 "I couldn't hold out, so I slept for 7 minutes before it was cut short.",
                 "I slept for 45 minutes.",
                 "I ate a meal.",

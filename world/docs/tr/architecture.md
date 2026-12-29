@@ -127,7 +127,8 @@ world/src/
 
 - **Tek doğruluk kaynağı.** Bütün durum sunucudadır. Ekran sunucunun gönderdiğini çizer ve bir olayı kaçırınca tam bir `snapshot` ister.
 - **Yalnızca gerektiğinde çizim.** Pencere gizliyken ya da hiçbir şey kıpırdamazken sahne çizimi durur. Pencere arka plandayken saniyede yaklaşık 30 kare çizer. Açık bir 3B oyun paneli yanında kendi tuvaline çizer; evde bir şey kıpırdadıkça ev tam kare hızında kalır.
-- **Parça parça ısınma.** Dünya açıldıktan sonra evin gösterebileceği her gölgelendirici, kare bütçesi içinde parça parça derlenip ekran dışında bir kez çizilir. Her parça yalnızca kendi nesnelerine dokunur; ısınma birkaç saniyede biter ve ilk kullanım hiçbir kareyi durdurmaz.
+- **Parça parça ısınma.** Dünya açıldıktan sonra evin gösterebileceği her gölgelendirici, kare bütçesi içinde parça parça derlenip ekran dışında bir kez çizilir. Her parça yalnızca kendi nesnelerine dokunur; ısınma birkaç saniyede biter ve ilk kullanım hiçbir kareyi durdurmaz. Gizli ısınma kümesi (yaklaşık 80.000 nesne) sahnenin her karedeki matris güncellemesinin dışında tutulur ve ilk parçadan önce bir kez yerine oturtulur; böylece sakin bir kare dizisini beklemek kare süresine mal olmaz.
+- **Kare istatistikleri.** Canlı ekran çizerken kare istatistiklerini yaklaşık 30 saniyede bir `POST /api/frame-stats` ile gönderir. Sunucu bunları `engram-world.log` dosyasına bir `frame_stats` satırı olarak yazar. Alanlar için [HTTP API](http-api.md) belgesine bak.
 - **Her yerde aynı yerleşim.** `world/layout/ev-yerlesimi.json`'ı hem sunucu (yollar, eşyalar, odalar) hem ekran (duvarlar, mobilyalar) okur.
 - **Kablo türleri.** `world/src/protocol/*.ts`, `protocol.rs`'ten üretilir; yenilemek için `world/server`'da `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` çalıştır.
 
