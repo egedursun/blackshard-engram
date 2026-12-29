@@ -4543,7 +4543,7 @@ mod tests {
     // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
-    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the camp (CAMP_PR: its pastimes in the engine's picks, the
+    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the camp (#622: its pastimes in the engine's picks, the
     // camp's chairs, tents and stands on the walking grid).
     const SEEDED_DAY: u64 = 0x7648_fd0c_b883_a645;
 
