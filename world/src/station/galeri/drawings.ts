@@ -212,6 +212,8 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
       quad(pos, uv, idx, cx - w / 2, y - w / 2, cx + w / 2, y + w / 2, z0 + 0.0135, A.slots);
     }
     for (const m of merged(parts, "galeri.drawings.frame")) {
+      // Flat on the wall: no shadow of their own to cast.
+      m.castShadow = false;
       group.add(m);
       framing.push(m);
     }

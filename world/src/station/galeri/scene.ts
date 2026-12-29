@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../../house";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { doorwayActors } from "../../scene/doorway";
-import { GLYPHS, cube, merged, type Paint, type Parts, type Surface } from "../kafe/scene";
+import { DoorSound } from "../venues/door-sound";
+import { venueDoors, type DoorSpec, type VenueDoors } from "../venues/doors";
+import { GLYPHS, cube, glassLeaf, merged, type Paint, type Parts, type Surface } from "../kafe/scene";
 import { buildDrawings, type Drawings, type DrawingsOptions } from "./drawings";
 import { GaleriSound } from "./sound";
 import { GALERI_TONES as T } from "./theme";
@@ -35,7 +36,7 @@ export const GALERI_SHELL = {
   border: 0.24,
   inset: 0.001,
   letter: { h: 0.3, gap: 0.07, depth: 0.03 },
-  door: { head: 2.6, leaf: 0.04, trigger: 2.0, rate: 6, travel: 0.92 },
+  door: { head: 2.6 },
 };
 
 const S = GALERI_SHELL;
@@ -223,14 +224,15 @@ function sign(parts: Parts, f: GaleriFeature): void {
   letters(parts, "GALERİ", cx, S.head + 0.02, f.box[3] + 0.004, tone.sign());
 }
 
-type Leaf = { a: number; b: number; z: number; dir: 1 | -1 };
-export type GaleriDoor = { center: { x: number; y: number }; leaves: number[] };
+// The hall doors' leaves: tall glass in slim steel frames with a brass pull.
+// They cast no shadow: a thin glass leaf's shadow is lost on the oak and would cost a shadow draw per material.
+const leaf = glassLeaf(tone.steel(), { surface: "metal", color: T.bronze }, tone.glass(), "galeri.door");
+export const GALERI_LEAF = (w: number, h: number): THREE.Mesh[] => leaf(w, h).map((m) => ((m.castShadow = false), m));
 
 export type GaleriScene = {
   group: THREE.Group;
   drawings: Drawings;
-  doors: GaleriDoor[];
-  doorOpen(): number[];
+  doors: VenueDoors;
   update(time: number, dt: number, actors: { x: number; y: number }[]): void;
   moving(seen?: (s: THREE.Sphere) => boolean): boolean;
   listen(audio: AudioEngine, bank: SoundBank): void;
@@ -253,88 +255,40 @@ export function buildGaleri(data: GaleriData, options: { reducedMotion?: boolean
     cube(parts, tone.steel(), x0 - 0.04, S.door.head, z0 - 0.02, x1 + 0.04, S.door.head + 0.08, z1 + 0.02);
     cube(parts, tone.glass(), x0 + 0.04, S.door.head + 0.08, (z0 + z1) / 2 - 0.006, x1 - 0.04, S.head, (z0 + z1) / 2 + 0.006);
   }
-  for (const m of merged(parts, "galeri.shell")) group.add(m);
+  // Only the plaster and stone cast shadows: the lit cove and letters and the slim steel of the glass walls would each
+  // cost a shadow draw for a shadow too thin to see.
+  for (const m of merged(parts, "galeri.shell")) {
+    if (!m.name.endsWith(".matte")) m.castShadow = false;
+    group.add(m);
+  }
 
-  // Sliding door leaves: two glass leaves per door, each parting toward its jamb when someone comes near
-  // (scene/doorway.ts: the engram and every robot that passes through doors).
-  const specs: Leaf[] = [];
-  const doors: GaleriDoor[] = doorFeatures.map((f) => {
-    const [x0, z0, x1, z1] = f.box;
-    const mid = (x0 + x1) / 2;
-    // The leaves run just inside the glass, so they slide in front of the fixed panes, never through them.
-    const z = z0 - 0.05;
-    const k = specs.length;
-    specs.push({ a: x0 + 0.04, b: mid, z, dir: -1 }, { a: mid, b: x1 - 0.04, z, dir: 1 });
-    return { center: { x: mid, y: (z0 + z1) / 2 }, leaves: [k, k + 1] };
-  });
-  const leafMat = new THREE.MeshPhysicalMaterial({ color: T.glassTint, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.32, depthWrite: false });
-  const leafFrame = new THREE.MeshStandardMaterial({ color: T.steel, roughness: 0.35, metalness: 0.3 });
-  const unitFrame = mergeGeometries(
-    [
-      [1, 0.05, 0, 0.975],
-      [1, 0.05, 0, 0.025],
-      [0.04, 1, -0.48, 0.5],
-      [0.04, 1, 0.48, 0.5],
-    ].map(([fw, fh, fx, fy]) => new THREE.BoxGeometry(fw, fh, S.door.leaf).translate(fx, fy, 0)),
-    false,
-  )!;
-  const panes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, S.door.leaf * 0.5).translate(0, 0.5, 0), leafMat, Math.max(1, specs.length));
-  const frames = new THREE.InstancedMesh(unitFrame, leafFrame, Math.max(1, specs.length));
-  panes.count = frames.count = specs.length;
-  panes.name = "galeri.door.glass";
-  frames.name = "galeri.door.frame";
-  frames.castShadow = false;
-  group.add(panes, frames);
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const head = S.door.head - 0.02;
-  const place = (i: number, x: number) => {
-    const sp = specs[i];
-    const w = sp.b - sp.a;
-    frames.setMatrixAt(i, m4.compose(new THREE.Vector3(x, S.floor.sill + 0.004, sp.z), q, new THREE.Vector3(w, head - S.floor.sill - 0.004, 1)));
-    panes.setMatrixAt(i, m4.compose(new THREE.Vector3(x, S.floor.sill + 0.034, sp.z), q, new THREE.Vector3(w - 0.04, head - S.floor.sill - 0.064, 1)));
-  };
-  const settle = () => {
-    frames.instanceMatrix.needsUpdate = true;
-    panes.instanceMatrix.needsUpdate = true;
-    frames.computeBoundingSphere();
-    panes.computeBoundingSphere();
-  };
-  specs.forEach((sp, i) => place(i, (sp.a + sp.b) / 2));
-  settle();
-  const open = doors.map(() => 0);
-  const swinging = doors.map(() => false);
+  // Sliding doors on the station's door rule (station/venues/doors.ts): two glass leaves per door running just inside
+  // the glass, parting toward the jambs whenever the engram or anything that passes through doors comes near.
+  const doors = venueDoors(
+    doorFeatures.map((f, k): DoorSpec => ({ name: `${f.name} ${k + 1}`, box: f.box, height: S.door.head - 0.06, leaves: 2, face: -1, leaf: GALERI_LEAF })),
+    { still },
+  );
+  group.add(doors.group);
 
   const drawings = buildDrawings(data.features, options);
   group.add(drawings.group);
   let sound: GaleriSound | null = null;
+  let doorSound: DoorSound | null = null;
 
   return {
     group,
     drawings,
     doors,
-    doorOpen: () => [...open],
     update(time, dt, actors) {
-      const passing = doorwayActors(actors);
-      doors.forEach((d, i) => {
-        const want = passing.some((p) => Math.hypot(p.x - d.center.x, p.y - d.center.y) < S.door.trigger) ? 1 : 0;
-        swinging[i] = want !== open[i];
-        const step = 1 - Math.exp(-S.door.rate * Math.max(0, dt));
-        open[i] = still || dt >= 1 ? want : open[i] + (want - open[i]) * step;
-        if (Math.abs(want - open[i]) < 1e-3) open[i] = want;
-        const e = open[i] * open[i] * (3 - 2 * open[i]);
-        for (const leaf of d.leaves) {
-          const sp = specs[leaf];
-          place(leaf, (sp.a + sp.b) / 2 + sp.dir * (sp.b - sp.a) * S.door.travel * e);
-        }
-      });
-      settle();
+      doors.update(dt, doorwayActors(actors));
       drawings.update(dt);
-      sound?.update(time, open);
+      sound?.update(time);
+      doorSound?.update(doors.doors(), time);
     },
-    moving: (seen) => swinging.some((s) => s) || drawings.moving(seen),
+    moving: (seen) => doors.moving() || drawings.moving(seen),
     listen(audio, bank) {
-      sound ??= new GaleriSound(audio, bank, data, doors);
+      sound ??= new GaleriSound(audio, bank, data);
+      doorSound ??= new DoorSound(audio, bank);
     },
   };
 }

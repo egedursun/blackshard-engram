@@ -1,39 +1,30 @@
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { Player, inReach, type Loop } from "../../sfx/director";
-import { DOORS } from "../../sfx/rules";
 import type { Box } from "../../house";
 
 // The gallery's sounds, all from the house's set (no new sound): the reflection pool's quiet water (the house water
-// wall's fountain loop, low), the hall's hush (the house's quiet room tone) while the listener is in or by the hall,
-// and the house doors' slide as each glass door opens and closes. Footsteps on its stone and oak are the screen's
-// footstep layer; the moves' own moments (sitting down on a bench or a seat, the slow steps round a sculpture) are
-// sfx/rules.ts MOVE_CUES and STEPS.
+// wall's fountain loop, low) and the hall's hush (the house's quiet room tone) while the listener is in or by the hall.
+// The doors sound like every venue's (station/venues/door-sound.ts, the house doors' slide). Footsteps on its stone
+// and oak are the screen's footstep layer; the moves' own moments (sitting down on a bench or a seat, the slow steps
+// round a sculpture) are sfx/rules.ts MOVE_CUES and STEPS.
 export const GALERI_SOUND = {
   pool: { sound: "fountain-loop", gain: 0.1, reach: 8 },
   hush: { sound: "tone-quiet", gain: 0.12, reach: 9 },
   fade: 1.5,
-  door: { gain: DOORS.gain * 0.8 },
 };
 
 type Ranged = { sound: string; at: { x: number; z: number }; gain: number; reach: number; loop: Loop | null };
 
 export function galeriSounds(): string[] {
-  return [GALERI_SOUND.pool.sound, GALERI_SOUND.hush.sound, DOORS.open, DOORS.close];
+  return [GALERI_SOUND.pool.sound, GALERI_SOUND.hush.sound];
 }
 
 export class GaleriSound {
   private readonly player: Player;
   private readonly ranged: Ranged[];
-  private was: number[] = [];
-  private dir: number[] = [];
 
-  constructor(
-    engine: AudioEngine,
-    bank: SoundBank,
-    data: { walls: { box: Box }[]; features: { kind: string; box: Box }[] },
-    private readonly doors: { center: { x: number; y: number } }[],
-  ) {
+  constructor(engine: AudioEngine, bank: SoundBank, data: { walls: { box: Box }[]; features: { kind: string; box: Box }[] }) {
     this.player = new Player(engine, bank, (run, ms) => void setTimeout(run, ms), Math.random);
     for (const id of galeriSounds()) void bank.load(id);
     const centre = (b: Box) => ({ x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2 });
@@ -43,7 +34,7 @@ export class GaleriSound {
     this.ranged = [...(pool ? [{ ...S.pool, at: centre(pool), loop: null }] : []), ...(hall ? [{ ...S.hush, at: centre(hall), loop: null }] : [])];
   }
 
-  update(time: number, open: number[]): void {
+  update(time: number): void {
     this.player.tick(time);
     const listener = this.player.engine.listenerAt();
     for (const r of this.ranged) {
@@ -54,15 +45,5 @@ export class GaleriSound {
         r.loop = null;
       }
     }
-    open.forEach((v, k) => {
-      const was = this.was[k];
-      this.was[k] = v;
-      if (was === undefined) return;
-      const dir = v - was > DOORS.rising ? 1 : was - v > DOORS.rising ? -1 : 0;
-      if (dir === 0 || dir === this.dir[k]) return;
-      this.dir[k] = dir;
-      const c = this.doors[k]?.center;
-      if (c) this.player.once(dir > 0 ? DOORS.open : DOORS.close, { x: c.x, z: c.y }, GALERI_SOUND.door.gain);
-    });
   }
 }

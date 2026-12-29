@@ -5,7 +5,6 @@ import { passThroughDoors } from "../../src/scene/doorway";
 import { stationPlacements } from "../../src/station";
 import { GALLERY_ATLAS, GALLERY_HANG, buildDrawings, frameSize, type Hung } from "../../src/station/galeri/drawings";
 import { galeriData, galeriScene } from "../../src/station/galeri";
-import { GALERI_SHELL } from "../../src/station/galeri/scene";
 import { galeriSounds, GALERI_SOUND } from "../../src/station/galeri/sound";
 import { station } from "../../src/station/layout";
 import { soundById } from "../../src/sfx/catalogue";
@@ -184,41 +183,45 @@ describe("the hall's doors", () => {
 
   it("opens each door for the engram coming near and closes it behind, and for anything that passes through doors", () => {
     const layer = galeriScene(venue, { reducedMotion: true, list: async () => [] });
-    const scene = layer.scene;
-    expect(scene.doorOpen()).toEqual([0, 0]);
-    for (const [k, d] of scene.doors.entries()) {
+    const open = () => layer.doors!().map((d) => d.open);
+    expect(open()).toEqual([0, 0]);
+    for (const [k, d] of layer.doors!().entries()) {
       layer.update!(0, 1, [{ x: d.center.x, y: d.center.y - 1.0 }]);
-      expect(scene.doorOpen()[k], `door ${k} opens for the engram`).toBe(1);
-      expect(scene.doorOpen()[1 - k], `the other door stays shut`).toBe(0);
+      expect(open()[k], `door ${k} opens for the engram`).toBe(1);
+      expect(open()[1 - k], `the other door stays shut`).toBe(0);
       layer.update!(0, 1, [{ x: d.center.x, y: d.center.y + 5 }]);
-      expect(scene.doorOpen()[k], `door ${k} shuts behind it`).toBe(0);
+      expect(open()[k], `door ${k} shuts behind it`).toBe(0);
       const off = passThroughDoors("galeri-test", () => [{ x: d.center.x + 0.5, y: d.center.y + 1.2 }]);
       layer.update!(0, 1, []);
-      expect(scene.doorOpen()[k], `door ${k} opens for a robot passing through`).toBe(1);
+      expect(open()[k], `door ${k} opens for a robot passing through`).toBe(1);
       off();
       layer.update!(0, 1, []);
-      expect(scene.doorOpen()[k]).toBe(0);
+      expect(open()[k]).toBe(0);
     }
   });
 
-  it("eases the doors open over a few frames without reduced motion, the leaves sliding clear of the opening", () => {
+  it("eases a door open over a few frames without reduced motion, its leaves sliding clear of the doorway", () => {
     const layer = galeriScene(venue, { reducedMotion: false, list: async () => [] });
-    const d = layer.scene.doors[0];
+    const d = layer.doors!()[0];
     let was = 0;
     for (let f = 0; f < 60; f++) {
       layer.update!(f / 60, 1 / 60, [{ x: d.center.x, y: d.center.y - 1 }]);
-      const v = layer.scene.doorOpen()[0];
+      const v = layer.doors!()[0].open;
       expect(v).toBeGreaterThanOrEqual(was);
       expect(v - was, "never a jump").toBeLessThan(0.2);
       was = v;
     }
     expect(was).toBeGreaterThan(0.99);
-    expect(GALERI_SHELL.door.travel).toBeGreaterThan(0.9);
+    // Open, the two leaves stand beside the doorway, leaving it clear for the body.
+    const mine = layer.leaves!().filter((l) => l.door === d.name);
+    expect(mine.length).toBe(2);
+    const gap = [Math.max(...mine.filter((l) => (l.box[0] + l.box[2]) / 2 < d.center.x).map((l) => l.box[2])), Math.min(...mine.filter((l) => (l.box[0] + l.box[2]) / 2 > d.center.x).map((l) => l.box[0]))];
+    expect(gap[1] - gap[0]).toBeGreaterThan((d.box[2] - d.box[0]) * 0.9);
   });
 });
 
 describe("the gallery's sounds", () => {
-  it("are house sounds only: the pool's water, the hall's hush and the doors", () => {
+  it("are house sounds only: the pool's water and the hall's hush (the doors are every venue's door sound)", () => {
     for (const s of galeriSounds()) expect(soundById(s), s).toBeTruthy();
     expect(GALERI_SOUND.pool.sound).toBe("fountain-loop");
     expect(GALERI_SOUND.hush.sound).toBe("tone-quiet");
