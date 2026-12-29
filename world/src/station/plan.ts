@@ -6,7 +6,7 @@ export type StationPlan = {
   hull: Box;
   deck: Box[];
   paving: Box[];
-  venues: { id: string; box: Box; gates: Box[]; pending: boolean }[];
+  venues: { id: string; box: Box; gates: Box[]; pending: boolean; sections: { id: string; box: Box; pending: boolean }[] }[];
   airlock: Box;
 };
 
@@ -15,7 +15,7 @@ export function stationPlan(): StationPlan {
     hull: station.hull,
     deck: station.deck,
     paving: [...station.paving, ...station.plazas],
-    venues: station.venues.map((v) => ({ id: v.id, box: v.box, gates: v.gates.map((g) => g.box), pending: v.pending })),
+    venues: station.venues.map((v) => ({ id: v.id, box: v.box, gates: v.gates.map((g) => g.box), pending: v.pending, sections: v.sections.map((s) => ({ id: s.id, box: s.box, pending: s.pending })) })),
     airlock: station.airlock.bridge,
   };
 }
