@@ -6,14 +6,13 @@ import type { Piece } from "../scene/instancer";
 import { station } from "./layout";
 import { GROUPS } from "./models";
 import { parkFloors } from "./park/floors";
-import { registerStation, type StationBrief } from "./registry";
+import { onStationFloor, registerStation, type StationBrief } from "./registry";
 import type { Box } from "../house";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import "./kafe";
 import "./plaj";
-import { seeThroughAll } from "./seethrough";
-export { seeThroughAll, updateSeeThrough } from "./seethrough";
+import { StationWalls } from "./ghostwalls";
 import "./park";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
@@ -48,7 +47,7 @@ export function stationPlacements(): Placement[] {
   return out;
 }
 
-export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; listen(audio: AudioEngine, bank: SoundBank): void; sky(i: SkyInput): void };
+export type StationLayer = StationScene & { placements: Placement[]; pieces: Piece[]; venues: VenueLayer[]; walls: StationWalls; outside(p: { x: number; y: number }): boolean; listen(audio: AudioEngine, bank: SoundBank): void; sky(i: SkyInput): void };
 
 // The beach underfoot: its water (the pool's and the lagoon's sunk features), its decks and walks (floor, jetty and
 // kiosk features), and its sand everywhere else in the venue.
@@ -77,14 +76,18 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
   const scene = buildStationScene(options);
   const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
   for (const v of venues) scene.group.add(v.group);
-  // Every surface of the station and of every venue's scene can be seen through to the engram (seethrough.ts).
-  seeThroughAll(scene.group);
+  // Every wall, partition, frame and kerb of the station and of every venue's scene ghosts like house furniture when it
+  // stands between the camera and the engram (ghostwalls.ts).
+  const walls = new StationWalls(scene.group);
   let heard = false;
   return {
     ...scene,
     placements,
     pieces: pieces(placements),
     venues,
+    walls,
+    // Out of the house: on the station's floor or in the airlock's bridge.
+    outside: (p) => onStationFloor(p) || (p.x >= station.airlock.bridge[0] && p.x <= station.airlock.bridge[2] && p.y >= station.airlock.bridge[1] && p.y <= station.airlock.bridge[3]),
     update(time, dt, actors) {
       scene.update(time, dt, actors);
       for (const v of venues) v.update?.(time, dt, actors);

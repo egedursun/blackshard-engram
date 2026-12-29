@@ -490,7 +490,8 @@ function sky(v: Venue): Sky {
   geo.translate(x0 + H.sky, foot + h / 2, (z0 + z1) / 2);
   const mesh = new THREE.Mesh(geo, m);
   mesh.name = "plaj.sky";
-  mesh.userData.noSeeThrough = true;
+  // A backdrop: the station never ghosts it (ghostwalls.ts NO_GHOST).
+  mesh.userData.noGhost = true;
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   return {

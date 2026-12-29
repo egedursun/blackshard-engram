@@ -87,7 +87,7 @@ describe("the beach scene", () => {
   it("follows the World clock on the horizon: day, a warm sunset in the evening and stars at night", () => {
     const p = buildPlaj(venue);
     const sky = p.group.getObjectByName("plaj.sky") as THREE.Mesh;
-    expect(sky.userData.noSeeThrough).toBe(true);
+    expect(sky.userData.noGhost).toBe(true);
     const m = sky.material as THREE.ShaderMaterial;
     const others = meshes(p.group).filter((q) => q !== sky);
     expect(others.some((q) => q.material === m), "the sky's material is its own").toBe(false);
