@@ -213,6 +213,9 @@ pub struct Rules {
     pub cook_permille: u64,
     pub leisure_recent_room_permille: u64,
     pub leisure_near_mm: u64,
+    /// How many of a venue's own pastimes an outing the engine chose stays for, at least and at most: a few minutes
+    /// each with the walks and pauses between, so 15-45 minutes out (DISARI.md "Kim karar verir").
+    pub outing_picks: (usize, usize),
     pub leisure_long_ms: u64,
     pub leisure_long_gap_ms: i64,
     pub beat_gap_min_ms: u64,
@@ -438,6 +441,7 @@ pub const RULES: Rules = Rules {
     cook_permille: crate::rules::cooking::COOK_PERMILLE,
     leisure_recent_room_permille: 350,
     leisure_near_mm: 12_000,
+    outing_picks: (4, 10),
     leisure_long_ms: 5 * 60 * 1000,
     leisure_long_gap_ms: 60 * 60 * 1000,
     beat_gap_min_ms: 9_000,

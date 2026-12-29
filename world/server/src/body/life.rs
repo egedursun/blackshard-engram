@@ -2372,6 +2372,21 @@ impl Stage {
         self.life_start(act, now, hold, out);
     }
 
+    /// Keeps the engine's outing: a pick at a station venue starts one there (a few of its pastimes) or counts one
+    /// down; a pick anywhere else ends it.
+    pub(crate) fn outing_after(&mut self, spot: Option<&'static Item>) {
+        let venue = spot.map(|s| s.room.as_str()).filter(|r| house().outdoor.venues.iter().any(|v| v.id == *r));
+        let next = match (venue, self.life.recent.outing.take()) {
+            (Some(v), Some((room, left))) if room == v && left > 0 => Some((room, left - 1)),
+            (Some(v), _) => {
+                let (lo, hi) = self.rules.outing_picks;
+                Some((v.to_string(), lo + self.life.rng.below(hi - lo + 1) - 1))
+            }
+            (None, _) => None,
+        };
+        self.life.recent.outing = next;
+    }
+
     fn start_idle(&mut self, now: i64, hold: bool, out: &mut Out) {
         let rules = self.rules;
         let hour = self.hour_at(now);
@@ -2384,6 +2399,7 @@ impl Stage {
         let sings = !self.life.songs.songs.is_empty();
         let picked = life::pick_pastime(&mut self.life.rng, &avoid, hour, self.life.bearded, &rules, here, long_ok, sings)
             .or_else(|| life::pick_pastime(&mut self.life.rng, &self.life.recent, hour, self.life.bearded, &rules, here, long_ok, sings));
+        self.outing_after(picked.map(|(_, s)| s));
         let (name, spot) = match picked {
             Some((name, spot)) => (name, Some(spot)),
             None => (
