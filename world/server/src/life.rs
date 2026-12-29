@@ -933,6 +933,11 @@ fn capital(text: &str) -> String {
 }
 
 fn fill(template: &str, past: &str, noun: &str, minutes: i64, reason: &str, place: &str) -> String {
+    let template = if minutes == 1 {
+        template.replace("{minutes} minutes", "1 minute")
+    } else {
+        template.to_string()
+    };
     template
         .replace("{place}", place)
         .replace("{past}", past)
@@ -1076,12 +1081,16 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some((p, _)) => *p,
         None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref()).or_else(|| phrase_of(&t.kind))?,
     };
-    let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
+    let paced = gain_ms(&t.kind, &crate::rules::RULES).is_some();
+    let timed = paced || t.kind == NAP;
     let minutes = ((t.ran_ms as f64) / 60_000.0).round().max(1.0) as i64;
-    let met = t.status == "cut" && kind(&t.kind).is_some_and(|k| matches!(k.class, Class::Need(_)));
+    let met = t.status == "cut" && !paced && kind(&t.kind).is_some_and(|k| matches!(k.class, Class::Need(_)));
     let status = if met { "met" } else { t.status.as_str() };
+    let paced_cut = paced && t.status == "cut";
     let words = match words {
         Some(LifeWords::Interrupted) if met => Some(LifeWords::MetInterrupted),
+        Some(LifeWords::Interrupted) if paced_cut => Some(LifeWords::MinutesInterrupted),
+        None if paced_cut => Some(if t.forced { LifeWords::ForcedMinutesCut } else { LifeWords::MinutesCut }),
         w => w,
     };
     let words = words.unwrap_or(match (status, t.forced, timed) {
@@ -2089,16 +2098,55 @@ mod tests {
                 "Kitap okuma yarıda kaldı.",
                 "Koridor bankında oturdum.",
                 "Sıradaki su içme işi iptal oldu.",
-                "Uyudum; bu iş o sırada geldi.",
+                "20 dakika uyudum; bu iş gelince yarıda bıraktım.",
                 "Yarım kalan: spor (evren kapandı)."
             ]
         );
         assert_eq!(lines.en[7], "I ate a meal.");
-        assert_eq!(lines.en[11], "I slept; this job came in meanwhile.");
+        assert_eq!(lines.en[11], "I slept for 20 minutes; this job cut it short.");
         assert_eq!(lines.en[9], "I sat on a corridor bench.");
         assert_eq!(lines.tr.len(), lines.en.len());
         let closed = note_lines(&NoteFacts::default(), &RULES);
         assert!(closed.tr.is_empty(), "a closed world gives no need sentences");
+    }
+
+    #[test]
+    fn a_cut_sleep_or_workout_is_told_with_the_minutes_it_really_ran_and_a_cut_meal_as_met() {
+        let facts = NoteFacts {
+            needs: None,
+            since: vec![
+                told("sleep", "cut", false, false, 60_000),
+                told("exercise", "cut", false, false, 2 * 60_000),
+                told("sleep", "cut", true, false, 7 * 60_000),
+                told("sleep", "done", false, false, 45 * 60_000),
+                told("eat", "cut", false, false, 30_000),
+            ],
+            interrupted: Some(told("sleep", "cut", false, false, 10_000)),
+            ..NoteFacts::default()
+        };
+        let lines = note_lines(&facts, &RULES);
+        assert_eq!(
+            lines.tr,
+            [
+                "1 dakika uyudum, sonra yarıda kaldı.",
+                "2 dakika spor yaptım, sonra yarıda kaldı.",
+                "Dayanamadım, gidip 7 dakika uyudum, sonra yarıda kaldı.",
+                "45 dakika uyudum.",
+                "Yemek yedim.",
+                "1 dakika uyudum; bu iş gelince yarıda bıraktım.",
+            ]
+        );
+        assert_eq!(
+            lines.en,
+            [
+                "I slept for 1 minute before it was cut short.",
+                "I worked out for 2 minutes before it was cut short.",
+                "I couldn't hold out, so I slept for 7 minutes before it was cut short.",
+                "I slept for 45 minutes.",
+                "I ate a meal.",
+                "I slept for 1 minute; this job cut it short.",
+            ]
+        );
     }
 
     #[test]

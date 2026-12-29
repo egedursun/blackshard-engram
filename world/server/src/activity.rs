@@ -341,9 +341,9 @@ struct Open {
     forced: bool,
     engine: bool,
     started_at: Option<i64>,
-    planned_ms: i64,
     requested_at: i64,
     input: String,
+    gained: Option<f64>,
 }
 
 fn last_alive(conn: &Connection, world: i64) -> Sql<Option<i64>> {
@@ -360,22 +360,20 @@ fn recovered_need(conn: &Connection, o: &Open, need: usize, ended: i64, rules: &
         )
         .optional()?;
     let Some((value, at)) = stored else { return Ok(None) };
-    let full = rules.need_full as f64;
-    let to = match crate::life::gain_ms(&o.kind, rules) {
-        Some(whole) => {
-            let end = o.started_at.unwrap_or(ended) + o.planned_ms;
-            let left = (end - ended).max(0) as f64;
-            value + left * full / crate::needs::paced(whole, rules).max(1.0)
-        }
-        None => full,
-    }
-    .min(full)
-    .max(value);
+    let (to, gained) = recovered_gain(&o.kind, value, o.gained, rules);
     conn.execute(
         "UPDATE needs SET value = ?3, updated_at = ?4 WHERE world_id = ?1 AND need = ?2",
         params![o.world, key, to, at.max(ended)],
     )?;
-    Ok(Some(to - value))
+    Ok(Some(gained))
+}
+
+fn recovered_gain(kind: &str, value: f64, logged: Option<f64>, rules: &Rules) -> (f64, f64) {
+    if crate::life::gain_ms(kind, rules).is_some() {
+        return (value, logged.unwrap_or(0.0).max(0.0));
+    }
+    let to = (rules.need_full as f64).max(value);
+    (to, to - value)
 }
 
 fn mid_cook(o: &Open, ended: i64, rules: &Rules, speed: u64) -> bool {
@@ -396,7 +394,7 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
     recover_robots(conn, now)?;
     let open: Vec<Open> = {
         let mut stmt = conn.prepare(
-            "SELECT id, world_id, type, status, forced, engine, started_at, coalesce(planned_ms, 0), coalesce(requested_at, coalesce(started_at, 0)), coalesce(input, '{}') FROM life_activities WHERE status IN ('planned', 'walking', 'running')",
+            "SELECT id, world_id, type, status, forced, engine, started_at, gained, coalesce(requested_at, coalesce(started_at, 0)), coalesce(input, '{}') FROM life_activities WHERE status IN ('planned', 'walking', 'running')",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(Open {
@@ -407,7 +405,7 @@ pub fn recover(conn: &Connection, rules: &Rules) -> Sql<usize> {
                 forced: r.get::<_, i64>(4)? == 1,
                 engine: r.get::<_, i64>(5)? == 1,
                 started_at: r.get(6)?,
-                planned_ms: r.get(7)?,
+                gained: r.get(7)?,
                 requested_at: r.get(8)?,
                 input: r.get(9)?,
             })
@@ -938,6 +936,21 @@ mod tests {
         assert_eq!(summary_of("shell_run", "{\"output\": \"cut"), None);
         assert_eq!(summary_of("web_fetch", "{}"), None);
         assert_eq!(summary_of("web_search", "no json"), None);
+    }
+
+    #[test]
+    fn a_crash_mid_sleep_or_workout_keeps_what_it_gave_and_adds_nothing_while_a_started_meal_still_counts_in_full() {
+        let rules = crate::rules::RULES;
+        for kind in ["sleep", "exercise"] {
+            assert_eq!(
+                recovered_gain(kind, 47.5, Some(7.5), &rules),
+                (47.5, 7.5),
+                "{kind}: the value written while it ran stands and the log keeps its gain"
+            );
+            assert_eq!(recovered_gain(kind, 40.0, None, &rules), (40.0, 0.0), "{kind}: no gain logged, none made up");
+        }
+        assert_eq!(recovered_gain("eat", 30.0, Some(2.0), &rules), (100.0, 70.0));
+        assert_eq!(recovered_gain("toilet", 100.0, None, &rules), (100.0, 0.0));
     }
 
     #[test]
