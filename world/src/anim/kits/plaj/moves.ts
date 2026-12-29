@@ -1,8 +1,12 @@
 import "../../../fx/props/plaj";
 import type { FxState, Kit, Live } from "../types";
 import { LOUNGER_ORDERS } from "./buffet";
+import { plajSandcastle } from "./castle";
+import { skipFx } from "./fx";
 import { plajSunbathe, readLounger } from "./lounge";
+import { plajSkip } from "./skip";
 import { notePlaj } from "./states";
+import { plajSunset } from "./sunset";
 import { plajSwim } from "./swim";
 import { plajTowel } from "./towel";
 
@@ -16,4 +20,7 @@ export const BEACH_KITS: Kit[] = [
   { kind: "plaj_lane", moves: [plajSwim], fx: note },
   { kind: "plaj_lounger", moves: [plajSunbathe, readLounger, ...LOUNGER_ORDERS], fx: note },
   { kind: "plaj_towel", moves: [plajTowel], fx: note },
+  { kind: "plaj_sandcastle", moves: [plajSandcastle], fx: note },
+  { kind: "plaj_sunset_bench", moves: [plajSunset], fx: note },
+  { kind: "plaj_skip", moves: [plajSkip], fx: skipFx },
 ];

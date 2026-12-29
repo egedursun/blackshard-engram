@@ -1,0 +1,231 @@
+import type { Vec3 } from "../../../character/pose";
+import { forwardOf } from "../../../layout";
+import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
+import { blend, type Frame, type Held } from "../../frame";
+import { smooth } from "../../sequence";
+import { nudge } from "../../stance";
+import { body, clamp01, held, spotOf } from "../kit";
+import { grip, pivot, sm } from "../salon/common";
+import { dirOf } from "../spa/common";
+import { kneelReach } from "./pose";
+import { HANDOVER, upAt } from "./trip";
+import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
+
+// Skipping stones on the lagoon (plaj_skip): at the end of the jetty, the engram bends to the basket of flat stones
+// by its feet, takes one, turns to the horizon (west), winds up low and throws it sidearm, flat, so it skips over
+// the calm water, each touch exactly on the surface with a small ring, and sinks before the far rim; it watches it go
+// and turns back to the basket for the next. One stone a loop; the stone's flight is a pure function of the loop's
+// time (no state carried between frames).
+//
+// Basket frame (Spot.model): +z south (towards the stand on the jetty), +x east; the horizon is at -x.
+
+export const STONE = "plaj.stone";
+
+const L = C.lagoon;
+
+export const SKIP = {
+  enter: 1.2,
+  loop: 7.2,
+  exit: 2.4,
+  // Loop beats: bend and reach into the basket, the grip, back up; turn to the water; the wind-up, the release;
+  // the follow-through and the watch; turning back.
+  reach: [0.0, 1.0] as [number, number],
+  grip: 0.9,
+  rise: [1.0, 2.0] as [number, number],
+  turn: [2.0, 2.7] as [number, number],
+  wind: [2.7, 3.4] as [number, number],
+  release: 3.75,
+  follow: [3.75, 4.3] as [number, number],
+  back: [6.2, 7.2] as [number, number],
+  // The hops over the water after the release: each one's length along the throw and its time; the first is the
+  // flight from the hand down to the first touch.
+  hops: [
+    [1.7, 0.3],
+    [1.25, 0.3],
+    [0.9, 0.26],
+    [0.65, 0.22],
+    [0.45, 0.18],
+  ] as [number, number][],
+  height: [0, 0.13, 0.09, 0.06, 0.035],
+  sink: 0.45,
+  // The ring a touch leaves on the water: its life and how wide it grows.
+  ring: { life: 1.3, grow: 0.35, start: 0.04 },
+};
+
+// The throw's line: from the stand towards the horizon (west, the basket frame's -x).
+function west(s: Spot): number {
+  return dirOf(s, -Math.PI / 2);
+}
+
+// The basket's top stone, where the hand closes on it.
+function stoneInBasket(s: Spot): Vec3 {
+  return s.model(0.08, C.stones.top, 0.02);
+}
+
+// Where the stone leaves the hand: low and out to the right side, ahead of the body, at the release.
+const RELEASE: Vec3 = [-0.3, 0.86, 0.3];
+
+function releasePoint(s: Spot): Vec3 {
+  const f = upAt(s.stand, west(s), 0);
+  return body(f, RELEASE);
+}
+
+export type Touch = { at: Vec3; t: number };
+
+// Every touch on the water for the stone of one throw, in loop time.
+export function touches(s: Spot): Touch[] {
+  const p0 = releasePoint(s);
+  const d = forwardOf(west(s));
+  const out: Touch[] = [];
+  let run = 0;
+  let t = SKIP.release;
+  for (const [len, dur] of SKIP.hops) {
+    run += len;
+    t += dur;
+    out.push({ at: [p0[0] + d.x * run, L.water, p0[2] + d.y * run], t });
+  }
+  return out;
+}
+
+// The stone in flight at loop time t (null before the release and once it has sunk): position and spin.
+export function stoneAt(s: Spot, t: number): { at: Vec3; opacity: number; yaw: number } | null {
+  if (t < SKIP.release) return null;
+  const p0 = releasePoint(s);
+  const d = forwardOf(west(s));
+  const hits = touches(s);
+  let prev: Vec3 = p0;
+  let t0 = SKIP.release;
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    if (t <= h.t) {
+      const q = (t - t0) / (h.t - t0);
+      // The first flight falls from the hand to the water; the hops are low arcs off it.
+      const y = i === 0 ? prev[1] + (h.at[1] - prev[1]) * q * q : L.water + SKIP.height[i] * 4 * q * (1 - q);
+      return { at: [prev[0] + (h.at[0] - prev[0]) * q, y + 0.004, prev[2] + (h.at[2] - prev[2]) * q], opacity: 1, yaw: west(s) + t * 25 };
+    }
+    prev = h.at;
+    t0 = h.t;
+  }
+  // After the last touch it slides a hand's breadth on and goes under.
+  const q = (t - t0) / SKIP.sink;
+  if (q >= 1) return null;
+  return { at: [prev[0] + d.x * 0.12 * q, L.water - 0.08 * q, prev[2] + d.y * 0.12 * q], opacity: 1 - smooth(q), yaw: west(s) };
+}
+
+function handStone(f: Frame, side: "R", at: Vec3, opacity = 1): Held {
+  void f;
+  void side;
+  return held(STONE, null, opacity, { at });
+}
+
+// Standing at the stand facing the basket, bent to it with the right hand on the top stone (r 0..1 the reach).
+const STEP = 0.25;
+
+function atBasket(s: Spot, t: number, r: number, holding: boolean): Frame {
+  // The body goes down first; the hand follows it to the stone.
+  const k = smooth(clamp01(r / 0.7));
+  const kh = smooth(clamp01((r - 0.3) / 0.7));
+  // A step in towards the basket as it bends to it.
+  const fw = forwardOf(s.look);
+  const f = upAt({ x: s.stand.x + fw.x * STEP * k, y: s.stand.y + fw.y * STEP * k }, s.look, t);
+  // Down on one knee to the low basket, leaning out over it.
+  kneelReach(f, k, 1.3);
+  const stone = stoneInBasket(s);
+  const rest = body(f, [-0.2, 0.95 + f.body.hips[1], 0.15]);
+  const p: Vec3 = [rest[0] + (stone[0] - rest[0]) * kh, rest[1] + (stone[1] + 0.012 - rest[1]) * kh, rest[2] + (stone[2] - rest[2]) * kh];
+  f.hands.R = grip(p, { w: 1, elbow: [-0.6, -1, -0.3], wrist: [0.4, 0, 0] });
+  f.look = { p: stone, w: 0.7 * kh };
+  if (holding) f.held = [handStone(f, "R", [p[0], p[1] - 0.012, p[2]])];
+  return f;
+}
+
+// Turned to the water, the stone in the right hand: `w` the wind-up (0 the ready stance, 1 the arm back low),
+// `x` the throw (0 wound up, 1 the release, past 1 the follow-through).
+function throwing(s: Spot, t: number, w: number, x: number, holding: boolean): Frame {
+  const f = upAt(s.stand, west(s), t);
+  const crouch = smooth(clamp01(w)) * (1 - 0.5 * smooth(clamp01(x)));
+  f.body.hips = [f.body.hips[0], f.body.hips[1] - 0.1 * crouch, f.body.hips[2]];
+  nudge(f.body, "spine", 0.18 * crouch, -0.2 * crouch + 0.25 * smooth(clamp01(x)));
+  const ready: Vec3 = [-0.25, 0.92, 0.25];
+  const back: Vec3 = [-0.32, 0.9, 0.02];
+  const out = RELEASE;
+  const follow: Vec3 = [-0.06, 0.96, 0.44];
+  const lerp = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const local = x <= 0 ? lerp(ready, back, smooth(clamp01(w))) : x <= 1 ? lerp(back, out, smooth(x)) : lerp(out, follow, smooth(clamp01(x - 1)));
+  const p = body(f, local);
+  f.hands.R = grip(p, { w: 1, elbow: [-1, -0.5, -0.3], wrist: [0, 0, 0.2] });
+  f.look = { p: s.model(-6, 0, 0), w: 0.8 };
+  if (holding) f.held = [handStone(f, "R", [p[0], p[1] - 0.01, p[2]])];
+  return f;
+}
+
+function loopFrame(s: Spot, t: number): Frame {
+  const K = SKIP;
+  const flying = stoneAt(s, t);
+  const fly: Held[] = flying ? [held(STONE, null, flying.opacity, { at: flying.at, rot: [0, flying.yaw, 0] })] : [];
+  const withStone = (f: Frame) => {
+    f.held = [...f.held, ...fly];
+    return f;
+  };
+  if (t < K.rise[0]) {
+    const f = atBasket(s, t, sm(t, K.reach[0], K.grip), t >= K.grip);
+    // The stone in hand fades in over the hand-over as the fingers close on it at the basket.
+    if (t >= K.grip) f.held = f.held.map((h) => ({ ...h, opacity: Math.min(1, (t - K.grip) / HANDOVER) }));
+    return withStone(f);
+  }
+  if (t < K.rise[1]) return withStone(atBasket(s, t, 1 - sm(t, K.rise[0], K.rise[1]), true));
+  if (t < K.turn[1]) {
+    const k = sm(t, K.turn[0], K.turn[1]);
+    const f = pivot(throwing(s, t, 0, 0, true), s.look, west(s), k);
+    return withStone(blend(atBasket(s, t, 0, true), f, k));
+  }
+  if (t < K.wind[1]) return withStone(throwing(s, t, sm(t, K.wind[0], K.wind[1]), 0, true));
+  if (t < K.release) return withStone(throwing(s, t, 1, sm(t, K.wind[1], K.release), true));
+  if (t < K.follow[1]) return withStone(throwing(s, t, 1, 1 + sm(t, K.release, K.follow[1]), false));
+  // Watching it skip: the gaze follows the stone, the arm comes down.
+  if (t < K.back[0]) {
+    const k = sm(t, K.follow[1], K.follow[1] + 0.8);
+    const f = blend(throwing(s, t, 1, 2, false), upAt(s.stand, west(s), t), k);
+    if (flying) f.look = { p: flying.at, w: 0.85 };
+    return withStone(f);
+  }
+  const k = sm(t, K.back[0], K.back[1]);
+  return withStone(pivot(upAt(s.stand, west(s), t), west(s), s.look, k));
+}
+
+function skipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const s = spotOf(ctx);
+  if (phase === "loop") return loopFrame(s, t);
+  if (phase === "enter") return upAt(s.stand, s.look, t);
+  // Out of the loop: a stone in hand is set back in the basket before standing; one in flight finishes its skips.
+  const st = info.stopped;
+  const lt = st && st.phase === "loop" ? st.t : 0;
+  const from = info.from;
+  const home = upAt(s.stand, s.look, t);
+  const fly = stoneAt(s, lt + t);
+  const flying: Held[] = fly && lt >= SKIP.release ? [held(STONE, null, fly.opacity, { at: fly.at, rot: [0, fly.yaw, 0] })] : [];
+  const inHand = lt >= SKIP.grip && lt < SKIP.release;
+  let f: Frame;
+  if (inHand) {
+    const q = t / SKIP.exit;
+    f = q < 0.6 ? atBasket(s, t, sm(q, 0, 0.5), true) : atBasket(s, t, 1 - sm(q, 0.6, 1), false);
+    if (q >= 0.5) f.held = f.held.map((h) => ({ ...h, opacity: Math.max(0, 1 - (q - 0.5) * SKIP.exit / HANDOVER) })).filter((h) => h.opacity > 0.001);
+  } else f = home;
+  f.held = [...f.held, ...flying];
+  return from && t < 0.5 ? { ...blend(from, f, smooth(t / 0.5)), held: f.held } : f;
+}
+
+export const plajSkip: MoveDef = {
+  id: "plaj_skip",
+  group: "idle_time",
+  item: "plaj_skip",
+  held: STONE,
+  enter: SKIP.enter,
+  loop: SKIP.loop,
+  exit: SKIP.exit,
+  facing: "free",
+  walkOut: true,
+  exitBlend: 0.05,
+  allow: [{ body: /^hand\.R$/, part: /^(basket|stones)\./ }],
+  frame: skipFrame,
+};

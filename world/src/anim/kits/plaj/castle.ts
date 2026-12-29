@@ -1,0 +1,433 @@
+import type { Vec3 } from "../../../character/pose";
+import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
+import { blend, type Frame, type Held } from "../../frame";
+import { smooth } from "../../sequence";
+import { body, clamp01, held, lerp3 } from "../kit";
+import { grip, kneelTo, sm } from "../salon/common";
+import { dirOf } from "../spa/common";
+import { kneelReach } from "./pose";
+import { HANDOVER, tripMove, upAt, type Stages, type TripTimes } from "./trip";
+import type { Ctx, MoveDef, Spot } from "../types";
+
+// Building a sandcastle (plaj_sandcastle): the pail and spade from the toy rack, carried to the sandcastle place,
+// the spot smoothed (an old castle there is levelled), then one piece a loop: three spadefuls of damp sand from the
+// pit into the pail, patted down, the pail turned over onto its place, tapped and lifted off, leaving a square tower;
+// four corner towers, the keep in two storeys in the middle, then the walls laid and patted between the towers.
+// Every piece is square, nothing round. After a stop the piece in hand is finished, then the pail and spade go back.
+//
+// Castle place frame (Spot.model): +z north (towards the stand, where the engram kneels), +x west (the engram's
+// right as it faces the castle, south); the castle stands round the place's centre.
+
+const K = C.castle;
+const P = C.pail;
+export const PAIL = "plaj.pail";
+export const SPADE = "plaj.spade";
+
+// The pieces in build order, one a loop: where each stands (castle frame x, z), how high its base is and whether
+// it is turned out of the pail (a tower block) or laid with the spade (the walls).
+export type Piece = { x: number; z: number; base: number; pail: boolean };
+
+export const PIECES: Piece[] = [
+  { x: K.tower.at, z: K.tower.at, base: 0, pail: true },
+  { x: -K.tower.at, z: K.tower.at, base: 0, pail: true },
+  { x: K.tower.at, z: -K.tower.at, base: 0, pail: true },
+  { x: -K.tower.at, z: -K.tower.at, base: 0, pail: true },
+  { x: 0, z: 0, base: 0, pail: true },
+  { x: 0, z: 0, base: K.tower.h, pail: true },
+  { x: 0, z: 0, base: 0, pail: false },
+];
+
+// One loop's beats: three scoops, the pat, the spade set down, the pail turned over and placed, tapped, lifted off,
+// set back upright by the knees and the spade taken up again. The walls' loop lays four spadefuls instead.
+export const CASTLE = {
+  loop: 13,
+  scoops: [
+    [0.0, 1.9],
+    [1.9, 3.8],
+    [3.8, 5.7],
+  ] as [number, number][],
+  pat: [5.7, 7.1] as [number, number],
+  set: [7.1, 7.8] as [number, number],
+  turn: [7.8, 9.9] as [number, number],
+  tap: [9.9, 11.0] as [number, number],
+  lift: [11.0, 11.9] as [number, number],
+  back: [11.9, 12.4] as [number, number],
+  take: [12.4, 13.0] as [number, number],
+  walls: [
+    [0.0, 3.2],
+    [3.2, 6.4],
+    [6.4, 9.6],
+    [9.6, 12.8],
+  ] as [number, number][],
+};
+
+/// How many pieces stand after `loop` seconds of building (a piece counts from the start of its loop, since a stop
+/// finishes it), and how far the walls are along (0..4 walls laid).
+export function builtAt(loop: number): { pieces: number; walls: number } {
+  const c = Math.floor(Math.max(0, loop) / CASTLE.loop);
+  const pieces = Math.min(PIECES.length, c + 1);
+  return { pieces, walls: pieces === PIECES.length ? 4 : 0 };
+}
+
+/// What a castle built for `loop` seconds shows at loop time `now` of the build (now >= loop once it has stopped):
+/// each piece shown from the moment the pail lifts off it, each wall from its own lay.
+export function shownAt(now: number, loop: number): { towers: number; walls: number } {
+  const done = builtAt(loop);
+  const c = Math.floor(Math.max(0, now) / CASTLE.loop);
+  const t = now - c * CASTLE.loop;
+  let towers = Math.min(done.pieces, c + (t >= CASTLE.lift[0] ? 1 : 0));
+  if (PIECES[Math.min(c, PIECES.length - 1)] && !PIECES[Math.min(c, PIECES.length - 1)].pail && c < PIECES.length) towers = Math.min(done.pieces, c);
+  let walls = 0;
+  if (c >= PIECES.length - 1 && done.pieces === PIECES.length) walls = c > PIECES.length - 1 ? 4 : CASTLE.walls.filter(([a]) => t >= a + 1.0).length;
+  return { towers: Math.min(towers, PIECES.length - 1), walls };
+}
+
+// ---- where things are -------------------------------------------------------------------------------------------
+
+const KNEEL_Z = 0.52;
+
+function kneelAt(s: Spot, depth: number, t: number): Frame {
+  const p = s.model(0, 0, KNEEL_Z);
+  return kneelTo(upAt({ x: p[0], y: p[2] }, dirOf(s, Math.PI), t), depth);
+}
+
+// The pail's place beside the knees (on the engram's left) and the spade's when it is set down (on its right).
+const PAIL_AT = { x: -0.36, z: 0.3 };
+const SPADE_AT = { x: 0.26, z: 0.42 };
+
+function pailHeld(s: Spot, x: number, y: number, z: number, full: boolean, over = 0, opacity = 1): Held {
+  return held(PAIL, null, opacity, { at: s.model(x, C.ground + y, z), rot: [Math.PI * over, s.place.yaw, 0], pose: full ? 1 : 0 });
+}
+
+// The spade stuck upright in the sand at its place, its blade a few centimetres in, the grip up at a kneeling hand's
+// height. (Rendered yaw is the kneeling heading's: the castle frame faces the kneeling engram square on.)
+const STUCK = 0.08;
+
+function stuckGrip(s: Spot): Vec3 {
+  return s.model(SPADE_AT.x, C.ground - STUCK + C.spade.blade.len + C.spade.shaft.len + C.spade.grip.t / 2, SPADE_AT.z);
+}
+
+function spadeDown(s: Spot): Held {
+  const g = stuckGrip(s);
+  return spadeIn(g, [g[0], g[1] - 0.45, g[2] + 1e-4], false, 0);
+}
+
+// The spade in the right hand at `hand`, its blade at `tip`: oriented along the line between them.
+function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number): Held {
+  const dx = tip[0] - hand[0];
+  const dy = tip[1] - hand[1];
+  const dz = tip[2] - hand[2];
+  const len = Math.hypot(dx, dy, dz);
+  const L = C.spade.shaft.len / 2 + C.spade.blade.len / 2;
+  // The prop's blade lies at its -z end: its +z axis points from the blade to the grip.
+  const yaw = Math.atan2(-dx, -dz);
+  const pitch = Math.asin(Math.max(-1, Math.min(1, dy / Math.max(1e-6, len))));
+  const centre: Vec3 = [hand[0] + (dx / len) * (len - L) * 0, hand[1], hand[2]];
+  void centre;
+  const mid: Vec3 = [hand[0] + (dx / len) * (C.spade.shaft.len / 2 + C.spade.grip.t / 2), hand[1] + (dy / len) * (C.spade.shaft.len / 2 + C.spade.grip.t / 2), hand[2] + (dz / len) * (C.spade.shaft.len / 2 + C.spade.grip.t / 2)];
+  return held(SPADE, null, 1, { at: mid, rot: [pitch, yaw - heading, 0], pose: loaded ? 1 : 0 });
+}
+
+function pit(s: Spot, y: number): Vec3 {
+  return s.model(K.pit.x, C.ground + y, K.pit.z);
+}
+
+// The top of the sand in the pail at its place.
+function pailTop(s: Spot): Vec3 {
+  return s.model(PAIL_AT.x, C.ground + P.h + 0.02, PAIL_AT.z);
+}
+
+// ---- the build ----------------------------------------------------------------------------------------------------
+
+// Where the spade's blade points from a hand at `hand`: ahead of the body and `drop` down.
+function spadeTip(f: Frame, hand: Vec3, drop: number): Vec3 {
+  const ahead = body(f, [0, 0, 0.3]);
+  return [hand[0] + (ahead[0] - f.x) * 0.9, hand[1] - drop, hand[2] + (ahead[2] - f.y) * 0.9];
+}
+
+// The right hand with the spade, its blade ahead of the hand and `tipDrop` down.
+function spading(f: Frame, hand: Vec3, tipDrop: number, loaded: boolean): Frame {
+  f.hands.R = grip(hand, { w: 1, elbow: [-0.8, -0.6, -0.3], wrist: [0.3, 0, 0] });
+  f.held.push(spadeIn(hand, spadeTip(f, hand, tipDrop), loaded, f.heading));
+  return f;
+}
+
+// One spadeful (q 0..1) from `from` (where the last left the spade: over the pit, or over the pail or a wall):
+// over to the pit and into it (0..0.4), lifted loaded (..0.58), to `to` (..0.86), tipped out (..1).
+function scoop(s: Spot, f: Frame, q: number, from: Vec3, to: Vec3, tipAt = 0.25): Frame {
+  const above = pit(s, 0.42);
+  const inPit = pit(s, 0.3);
+  const hand = q < 0.2 ? lerp3(from, above, smooth(q / 0.2)) : q < 0.4 ? lerp3(above, inPit, smooth((q - 0.2) / 0.2)) : q < 0.58 ? lerp3(inPit, above, smooth((q - 0.4) / 0.18)) : q < 0.86 ? lerp3(above, to, smooth((q - 0.58) / 0.28)) : to;
+  // Steep into the pit, flatter to carry the sand, tipped over at the end.
+  const drop = q < 0.58 ? 0.4 : tipAt + 0.1 * (q > 0.86 ? smooth((q - 0.86) / 0.14) : 0);
+  return spading(f, hand, drop, q >= 0.4 && q < 0.93);
+}
+
+function overPail(s: Spot): Vec3 {
+  const o = pailTop(s);
+  return [o[0], o[1] + 0.34, o[2]];
+}
+
+// A frame of the build at loop time t of loop c (the pieces' pail work, or the walls).
+function building(s: Spot, t: number, c: number): Frame {
+  const f = kneelAt(s, 0, t);
+  kneelReach(f, 1, 0.55);
+  f.held = [];
+  const piece = PIECES[Math.min(c, PIECES.length)];
+  const B = CASTLE;
+  const pailRest = (full: boolean) => pailHeld(s, PAIL_AT.x, 0, PAIL_AT.z, full);
+  // Past the last piece, it pats the castle smooth with the spade: no more sand.
+  if (!piece || !piece.pail) {
+    const done = !piece;
+    f.held.push(pailRest(false));
+    const lay = B.walls.findIndex(([a, b]) => t >= a && t < b);
+    if (lay < 0) return spading(f, pit(s, 0.42), 0.3, false);
+    const [a, b] = B.walls[lay];
+    const q = (t - a) / (b - a);
+    if (done) {
+      // Patting along the walls, one side a lay: the spade's back pressed on the wall's top, lifted, pressed.
+      const w = wallMid(s, lay, K.wall.h + 0.02 + 0.04 * Math.abs(Math.sin(q * Math.PI * 3)));
+      return spading(f, [w[0], w[1] + 0.34, w[2]], 0.3, false);
+    }
+    const w = wallMid(s, lay, K.wall.h + 0.05);
+    const prev = lay === 0 ? pit(s, 0.42) : (() => { const p = wallMid(s, lay - 1, K.wall.h + 0.05); return [p[0], p[1] + 0.34, p[2]] as Vec3; })();
+    if (q < 0.55) return scoop(s, f, q / 0.55, prev, [w[0], w[1] + 0.34, w[2]], 0.3);
+    const tapping = 0.03 * Math.abs(Math.sin(((q - 0.75) / 0.25) * Math.PI * 2));
+    return spading(f, [w[0], w[1] + 0.34 + (q > 0.75 ? tapping : 0), w[2]], 0.3, q < 0.7);
+  }
+  if (t < B.pat[0]) {
+    const i = B.scoops.findIndex(([a, b]) => t >= a && t < b);
+    const [a, b] = B.scoops[Math.max(0, i)];
+    f.held.push(pailRest(t >= B.scoops[2][0] + 1.6));
+    return scoop(s, f, (t - a) / (b - a), i <= 0 ? pit(s, 0.42) : overPail(s), overPail(s));
+  }
+  if (t < B.set[0]) {
+    f.held.push(pailRest(true));
+    const top = pailTop(s);
+    const tap = 0.05 * Math.abs(Math.sin(((t - B.pat[0]) / (B.pat[1] - B.pat[0])) * Math.PI * 2));
+    return spading(f, [top[0], top[1] + 0.34 + tap, top[2]], 0.3, false);
+  }
+  if (t < B.set[1]) {
+    // The spade is stood upright in the sand by the knees on the right, and let go.
+    f.held.push(pailRest(true));
+    const q = smooth((t - B.set[0]) / (B.set[1] - B.set[0]));
+    const g = stuckGrip(s);
+    const from = overPail(s);
+    const hand = lerp3(from, g, Math.min(1, q / 0.75));
+    const flat = spadeTip(f, from, 0.3);
+    const tip = lerp3(flat, [g[0], g[1] - 0.45, g[2] + 1e-4], Math.min(1, q / 0.75));
+    const tipHere: Vec3 = [hand[0] + (tip[0] - from[0]), hand[1] + (tip[1] - from[1]), hand[2] + (tip[2] - from[2])];
+    f.held.push(q < 0.75 ? spadeIn(hand, tipHere, false, f.heading) : spadeDown(s));
+    f.hands.R = grip(hand, { w: 1 - smooth(clamp01((q - 0.75) / 0.25)), elbow: [-0.8, -0.6, -0.3] });
+    return f;
+  }
+  f.held.push(spadeDown(s));
+  const spot = s.model(piece.x, 0, piece.z);
+  const handsOn = (centre: Vec3, top: number, w = 1) => {
+    const L = body(f, [0.12, 0, 0]);
+    const R = body(f, [-0.12, 0, 0]);
+    const dx = (L[0] - R[0]) / 2;
+    const dz = (L[2] - R[2]) / 2;
+    f.hands.L = grip([centre[0] + dx, top, centre[2] + dz], { w, elbow: [0.8, -1, -0.2] });
+    f.hands.R = grip([centre[0] - dx, top, centre[2] - dz], { w, elbow: [-0.8, -1, -0.2] });
+  };
+  if (t < B.turn[1]) {
+    // Lifted by its sides, turned over and set down on its place, base up.
+    const q = (t - B.turn[0]) / (B.turn[1] - B.turn[0]);
+    const reachIn = sm(q, 0, 0.2);
+    const lift = sm(q, 0.18, 0.36);
+    const over = sm(q, 0.2, 0.75);
+    const move = sm(q, 0.25, 0.9);
+    const down = sm(q, 0.85, 1);
+    const from = s.model(PAIL_AT.x, 0, PAIL_AT.z);
+    const x = from[0] + (spot[0] - from[0]) * move;
+    const z = from[2] + (spot[2] - from[2]) * move;
+    const y0 = C.castle.patch + piece.base;
+    const h = 0.25 * lift * (1 - down);
+    // Turned over, the pail's base is up: its origin (the base) is P.h above the place.
+    const baseY = y0 + h + P.h * over;
+    f.held.push(held(PAIL, null, 1, { at: [x, baseY, z], rot: [Math.PI * over, s.place.yaw, 0], pose: 1 }));
+    handsOn([x, 0, z], baseY + (over > 0.5 ? -P.h / 2 : P.h / 2), reachIn);
+    return f;
+  }
+  const y0 = C.castle.patch + piece.base;
+  if (t < B.tap[1]) {
+    const q = (t - B.tap[0]) / (B.tap[1] - B.tap[0]);
+    const tap = 0.04 * Math.abs(Math.sin(q * Math.PI * 2));
+    f.held.push(held(PAIL, null, 1, { at: [spot[0], y0 + P.h, spot[2]], rot: [Math.PI, s.place.yaw, 0], pose: 1 }));
+    handsOn(spot, y0 + P.h + 0.01 + tap);
+    return f;
+  }
+  if (t < B.lift[1]) {
+    // Lifted straight up, empty: the tower stands where the sand was.
+    const q = smooth((t - B.lift[0]) / (B.lift[1] - B.lift[0]));
+    const y = y0 + P.h + 0.3 * q;
+    f.held.push(held(PAIL, null, 1, { at: [spot[0], y, spot[2]], rot: [Math.PI, s.place.yaw, 0], pose: 0 }));
+    handsOn(spot, y - P.h / 2);
+    return f;
+  }
+  if (t < B.back[1]) {
+    // Turned back upright and set down by the knees.
+    const q = (t - B.back[0]) / (B.back[1] - B.back[0]);
+    const to = s.model(PAIL_AT.x, 0, PAIL_AT.z);
+    const k = smooth(q);
+    const x = spot[0] + (to[0] - spot[0]) * k;
+    const z = spot[2] + (to[2] - spot[2]) * k;
+    const over = 1 - sm(q, 0.1, 0.7);
+    const y = (y0 + P.h + 0.3) * (1 - k) + C.ground * k + P.h * over * k;
+    f.held.push(held(PAIL, null, 1, { at: [x, y, z], rot: [Math.PI * over, s.place.yaw, 0], pose: 0 }));
+    handsOn([x, 0, z], y + (over > 0.5 ? -P.h / 2 : P.h / 2), 1 - sm(q, 0.55, 1));
+    return f;
+  }
+  // The spade pulled up again from the sand and brought over the pit.
+  const q = smooth((t - B.take[0]) / (B.take[1] - B.take[0]));
+  f.held = f.held.filter((h) => h.kind !== SPADE);
+  f.held.push(pailRest(false));
+  const g = stuckGrip(s);
+  if (q < 0.4) {
+    f.held.push(spadeDown(s));
+    f.hands.R = grip(g, { w: smooth(q / 0.4), elbow: [-0.8, -0.6, -0.3] });
+    return f;
+  }
+  const k = smooth((q - 0.4) / 0.6);
+  const hand = lerp3(g, pit(s, 0.42), k);
+  // The blade swings from straight down to the digging angle as it comes over the pit.
+  const down: Vec3 = [hand[0], hand[1] - 0.45, hand[2] + 1e-4];
+  const tip = lerp3(down, spadeTip(f, hand, 0.4), k);
+  f.hands.R = grip(hand, { w: 1, elbow: [-0.8, -0.6, -0.3], wrist: [0.3, 0, 0] });
+  f.held.push(spadeIn(hand, tip, false, f.heading));
+  return f;
+}
+
+// The middle of wall i (between two towers, round the castle), at height y over the patch.
+function wallMid(s: Spot, i: number, y: number): Vec3 {
+  const a = K.tower.at;
+  const mids: [number, number][] = [
+    [0, a],
+    [a, 0],
+    [0, -a],
+    [-a, 0],
+  ];
+  const [x, z] = mids[i % 4];
+  return s.model(x, C.castle.patch + y, z);
+}
+
+// ---- the trip -----------------------------------------------------------------------------------------------------
+
+// The rack: the pails on its shelf, the spades on their hooks above them.
+function rackPail(rack: Spot): Vec3 {
+  const R = C.toyRack;
+  return rack.model(R.sets[R.take], R.shelf, 0);
+}
+
+function rackSpade(rack: Spot): { hand: Vec3; tip: Vec3 } {
+  const R = C.toyRack;
+  const hook = rack.model(R.sets[R.take] + 0.1, R.hooks, 0.02);
+  return { hand: hook, tip: [hook[0], hook[1] - C.spade.shaft.len - C.spade.blade.len / 2, hook[2]] };
+}
+
+// Carrying: the pail by its handle in the left hand, the spade in the right, blade down.
+function carrying(f: Frame): Frame {
+  const l = body(f, [0.21, 0.9 + f.body.hips[1], 0.1]);
+  f.hands.L = grip(l, { w: 1, elbow: [0.4, -1, -0.1], wrist: [0, 0, -0.3] });
+  const r = body(f, [-0.22, 0.92 + f.body.hips[1], 0.14]);
+  f.hands.R = grip(r, { w: 1, elbow: [-0.4, -1, -0.1] });
+  f.held = [pailFrom(l), spadeIn(r, [r[0], r[1] - 0.45, r[2] + 0.001], false, f.heading)];
+  return f;
+}
+
+export const CASTLE_TRIP: TripTimes = { kind: "plaj_sandcastle", source: "plaj_toy_rack", core: 2.4, grip: 1.2, pivot: 0.6, budget: 24.0, settle: 3.2, leave: 4.0, put: 2.6, release: 1.4, slackAt: "place" };
+
+function atRack(rack: Spot, t: number, r: number, inHand: boolean): Frame {
+  const k = smooth(clamp01(r));
+  // A step in to the rack and a bow down to the pail on its low shelf.
+  const fw = { x: Math.sin(rack.look), y: Math.cos(rack.look) };
+  const f = upAt({ x: rack.stand.x + fw.x * 0.3 * k, y: rack.stand.y + fw.y * 0.3 * k }, rack.look, t);
+  kneelReach(f, 0.8 * k, 0.7);
+  const carried = carrying(upAt(rack.stand, rack.look, t));
+  const pailH = rackPail(rack);
+  const handle: Vec3 = [pailH[0], pailH[1] + P.h + P.handle.h - 0.02, pailH[2]];
+  const sp = rackSpade(rack);
+  f.hands.L = grip(lerp3(carried.hands.L!.p, handle, k), { w: 1, elbow: [0.4, -1, -0.1] });
+  f.hands.R = grip(lerp3(carried.hands.R!.p, sp.hand, k), { w: 1, elbow: [-0.6, -0.6, -0.2] });
+  if (inHand) f.held = [pailFrom(f.hands.L.p), spadeIn(f.hands.R.p, lerp3([f.hands.R.p[0], f.hands.R.p[1] - 0.45, f.hands.R.p[2] + 0.001], sp.tip, k), false, f.heading)];
+  f.look = { p: pailH, w: 0.6 * k };
+  return f;
+}
+
+function take(_ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
+  const T = CASTLE_TRIP;
+  const r = lt < T.grip ? sm(lt, 0.2, T.grip) : 1 - sm(lt, T.grip + HANDOVER, T.core);
+  return atRack(src, t, r, lt >= T.grip);
+}
+
+function put(_ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
+  const T = CASTLE_TRIP;
+  const r = lt < T.release ? sm(lt, 0.1, T.release - 0.1) : 1 - sm(lt, T.release + HANDOVER, T.put);
+  return atRack(src, t, r, lt < T.release);
+}
+
+// The pail hanging from the left hand by its handle, at the hand `l`.
+function pailFrom(l: Vec3, opacity = 1): Held {
+  return held(PAIL, null, opacity, { at: [l[0], l[1] - P.h - P.handle.h + 0.04, l[2]], rot: [0, 0, 0], pose: 0 });
+}
+
+// On arrival there is time to spare: it kneels and smooths the place flat with the back of the spade (levelling an
+// old castle), the pail still in the left hand, and stands again, all within the spare time.
+function prepare(s: Spot, lt: number, slack: number, t: number): Frame {
+  const down = Math.min(1.2, slack / 4);
+  const k = smooth(clamp01(lt / down)) * (1 - smooth(clamp01((lt - (slack - down)) / down)));
+  const low = kneelReach(kneelAt(s, 0, t), 1, 0.55);
+  const f = carrying(blend(upAt(s.stand, s.look, t), low, k));
+  if (k <= 0.001) return f;
+  const sweep = Math.sin(((lt - down) / Math.max(1, slack - 2 * down)) * Math.PI * 4);
+  const on = s.model(0.14 * sweep, C.castle.patch + 0.42, 0.32);
+  const carried = f.hands.R!.p;
+  // The spade comes down once the knees are down.
+  const hand = lerp3(carried, on, smooth(clamp01((k - 0.75) / 0.25)));
+  f.held = f.held.filter((h) => h.kind !== SPADE);
+  return spading(f, hand, 0.34 * k + 0.45 * (1 - k), false);
+}
+
+// Kneeling down with the pail and spade (q 0..1): down on the knees (..0.45), the pail lowered by its handle to its
+// place by the knees (..0.8), the spade brought to the ready over the pit (..1), where the loop's first frame is.
+function settle(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
+  const low = (lean: number) => kneelReach(kneelAt(s, 0, t), 1, lean);
+  if (q < 0.45) return carrying(blend(upAt(s.stand, s.look, t), low(0), smooth(q / 0.45)));
+  const lean = 0.55 * smooth(clamp01((q - 0.45) / 0.55));
+  const f = low(lean);
+  const first = building(s, 0, 0);
+  const carried = carrying(low(lean));
+  const k = smooth(clamp01((q - 0.45) / 0.35));
+  const rest = s.model(PAIL_AT.x, C.ground + P.h + P.handle.h - 0.04, PAIL_AT.z);
+  const l = lerp3(carried.hands.L!.p, rest, k);
+  f.hands.L = grip(l, { w: 1 - smooth(clamp01((q - 0.8) / 0.2)), elbow: [0.4, -1, -0.1] });
+  f.held = [q < 0.8 ? pailFrom(l) : pailHeld(s, PAIL_AT.x, 0, PAIL_AT.z, false)];
+  const r = lerp3(carried.hands.R!.p, first.hands.R!.p, smooth(clamp01((q - 0.6) / 0.4)));
+  return spading(f, r, 0.12 + 0.33 * (1 - smooth(clamp01((q - 0.6) / 0.4))), false);
+}
+
+function leave(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
+  return settle(_ctx, s, 1 - q, t);
+}
+
+const STAGES: Stages = {
+  take,
+  wait: (_ctx, src, _s, _lt, _slack, t) => carrying(upAt(src.stand, src.look, t)),
+  carry: (_ctx, f) => carrying(f),
+  arrive: (_ctx, s, lt, slack, t) => prepare(s, lt, slack, t),
+  settle,
+  work: (_ctx, s, t, cycle) => building(s, t % CASTLE.loop, cycle),
+  // After a stop the piece in hand is finished (the loop's own time runs on to the loop's end), then it pats.
+  linger: (_ctx, s, t, cycle) => building(s, Math.min(t, CASTLE.loop - 1e-3), cycle),
+  leave,
+  put,
+};
+
+export const plajSandcastle: MoveDef = tripMove("plaj_sandcastle", CASTLE_TRIP, PAIL, CASTLE.loop, STAGES, {
+  allow: [
+    { body: /^(foot|shin|thigh)\.[LR]$/, part: /^castle\./ },
+    { body: /^(hand|forearm)\.[LR]$/, part: /^rack\./ },
+  ],
+});
+
