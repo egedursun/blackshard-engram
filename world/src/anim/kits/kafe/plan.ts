@@ -7,7 +7,8 @@ import type { FxState } from "../types";
 //   0 .. SIT                 the guest pulls the chair and sits (house desk sitting)
 //   depart - LOAD .. depart  the table's robot takes the order from its pass
 //   depart .. ARRIVE         it walks its fixed rail to the table's serve spot
-//   ARRIVE .. ARRIVE + PLACE it lowers the dish or drink onto the table, lets go at HAND and straightens
+//   ARRIVE .. ARRIVE + PLACE it lowers the dish or drink onto the table (resting there from SET), lets go at
+//                            HAND and straightens
 //   .. ENTER                 the guest settles (cutlery or cup in hand); then the loop eats or sips
 // `depart` is ARRIVE minus the rail's walk, so the order always arrives at the same moment and the robot
 // walks every rail at the same pace. After the guest has left, the robot comes back and clears the table.
@@ -18,6 +19,8 @@ export const SERVE = {
   load: 2.0,
   arrive: 10.4,
   place: 2.2,
+  set: 0.9,
+  show: 0.15,
   hand: 1.1,
   settle: 1.4,
   turn: 0.6,
@@ -29,6 +32,10 @@ export const SERVE = {
 export const KAFE_ENTER = SERVE.arrive + SERVE.place + SERVE.settle;
 
 export const KAFE_HANDED = SERVE.arrive + SERVE.hand;
+
+// The order rests on the table from KAFE_SET while the robot still holds it; the guest's own copy fades in there,
+// under the robot's, and is fully shown before the robot lets go at KAFE_HANDED.
+export const KAFE_SET = SERVE.arrive + SERVE.set;
 
 export const KAFE_TABLE = "cafe_table";
 

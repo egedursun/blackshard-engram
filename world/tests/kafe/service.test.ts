@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { solve, type Frame } from "../../src/anim/frame";
 import { move } from "../../src/anim/kits";
 import { kafeDrinkMove, kafeMealMove } from "../../src/anim/kits/kafe/guest";
-import { KAFE_ENTER, KAFE_HANDED, SERVE, departOf, railLength } from "../../src/anim/kits/kafe/plan";
+import { KAFE_ENTER, KAFE_HANDED, KAFE_SET, SERVE, departOf, railLength } from "../../src/anim/kits/kafe/plan";
 import { LOAD, abortFrame, clearFrame, clearSeconds, homeSeconds, railOf, serveFrame, type Order, type Rail } from "../../src/anim/kits/kafe/robot";
 import { cupBase, guestHeading, platePoint } from "../../src/anim/kits/kafe/table";
 import { spot } from "../../src/anim/spots";
@@ -137,8 +137,18 @@ describe("café service: the robots' rails and timeline", () => {
         const robot = serveFrame(s.rail, o, KAFE_HANDED - 1e-4, 0).frame.held;
         const run = runFor(move(id), s.table);
         const guest = run.actor.at(KAFE_HANDED + 1e-3).frame.held;
-        const before = run.actor.at(KAFE_HANDED - 0.05).frame.held;
-        expect(before.filter((h) => h.hand === null && robot.some((r) => r.kind === h.kind)), `${id} ${s.table}: the order shows on the table before the robot lets go`).toEqual([]);
+        const early = run.actor.at(KAFE_SET - 0.05).frame.held;
+        expect(early.filter((h) => robot.some((r) => r.kind === h.kind)), `${id} ${s.table}: the order shows on the table before the robot sets it down`).toEqual([]);
+        for (const t of [KAFE_SET + 0.05, KAFE_HANDED - 0.05]) {
+          const under = run.actor.at(t).frame.held;
+          const over = serveFrame(s.rail, o, t, 0).frame.held;
+          for (const r of over) {
+            const g = under.find((x) => x.kind === r.kind);
+            expect(g, `${id} ${s.table}: ${r.kind} has no guest copy under the robot's at ${t.toFixed(2)}`).toBeTruthy();
+            const d = Math.hypot(g!.at![0] - r.at![0], g!.at![1] - r.at![1], g!.at![2] - r.at![2]);
+            expect(d, `${id} ${s.table}: the guest's ${r.kind} is ${d.toFixed(4)} m from the robot's while it is set down`).toBeLessThan(2e-3);
+          }
+        }
         for (const r of robot) {
           const g = guest.find((x) => x.kind === r.kind);
           expect(g, `${id} ${s.table}: ${r.kind} is not on the table after the hand-over`).toBeTruthy();

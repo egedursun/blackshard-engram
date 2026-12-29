@@ -6,7 +6,7 @@ use crate::path::distance;
 use crate::protocol::{CalendarView, Point};
 use crate::rules::chores::CHORE_ITEMS;
 use crate::rules::{Rules, DOOR_PROBE_MM, HERE_ROBOTS_LISTED, NAP_SEATS, PLASMA_CORE};
-use crate::text::here::{doing, drunk_words, here_words, item_name, room, HereWords, CORRIDOR, ROOMS};
+use crate::text::here::{doing, drunk_words, here_words, item_name, room, section_name, HereWords, AIRLOCK, CORRIDOR, OUTDOOR, ROAD, ROOMS};
 use crate::text::{fill, Lang};
 use crate::wardrobe::{describe, has_facial_hair, Look};
 
@@ -125,7 +125,64 @@ pub fn region(p: Point) -> &'static str {
             p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
         })
         .map(|n| n.as_str())
+        .or_else(|| outdoor_region(p))
         .unwrap_or(CORRIDOR)
+}
+
+fn outdoor_region(p: Point) -> Option<&'static str> {
+    let h = house();
+    if let Some(v) = h.venue_at(p) {
+        return Some(v.id.as_str());
+    }
+    if h.in_airlock(p) {
+        return Some(AIRLOCK);
+    }
+    h.on_station(p).then_some(ROAD)
+}
+
+/// Whether a place id is part of the station outside the house: a venue, a road or the airlock.
+pub fn outdoors(place: &str) -> bool {
+    OUTDOOR.contains(&place)
+}
+
+/// The walk from a point in the station back to the house, through the airlock, in metres.
+pub fn way_home(p: Point) -> Option<f64> {
+    let h = house();
+    h.grid.route(p, h.home_door()).map(|path| crate::path::length(&path))
+}
+
+fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
+    let here = region(seen.at);
+    if !outdoors(here) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if let Some(v) = house().venue_at(seen.at) {
+        let name = lang.pick(room(&v.id).name);
+        if v.pending {
+            out.push(fill(w(lang, HereWords::VenueSoon), &[("venue", name)]));
+        } else if v.sections.is_empty() {
+            out.push(fill(w(lang, HereWords::VenueOpen), &[("venue", name)]));
+        } else {
+            let parts: Vec<String> = v
+                .sections
+                .iter()
+                .map(|s| {
+                    let part = section_name(&s.id).map(|n| lang.pick(n)).unwrap_or(s.id.as_str());
+                    if s.pending {
+                        fill(w(lang, HereWords::PartSoon), &[("part", part)])
+                    } else {
+                        part.to_string()
+                    }
+                })
+                .collect();
+            out.push(fill(w(lang, HereWords::VenueParts), &[("venue", name), ("parts", &parts.join(", "))]));
+        }
+    }
+    if let Some(metres) = way_home(seen.at) {
+        out.push(fill(w(lang, HereWords::WayHome), &[("metres", &format!("{}", metres.round() as i64))]));
+    }
+    out
 }
 
 pub fn to_rect(p: Point, r: Rect) -> f64 {
@@ -136,20 +193,14 @@ pub fn to_rect(p: Point, r: Rect) -> f64 {
 
 pub fn item_at(p: Point) -> Option<&'static Item> {
     let close = |s: [f64; 2]| distance(p, point(s)) < 0.05;
-    house()
-        .raw
-        .items
-        .iter()
-        .find(|i| close(i.stand) || i.alt.as_ref().is_some_and(|a| close(a.stand)))
+    house().all_items().find(|i| close(i.stand) || i.alt.as_ref().is_some_and(|a| close(a.stand)))
 }
 
 pub fn around(at: Point, rules: &Rules) -> Vec<(&'static Item, f64)> {
     let here = region(at);
     let reach = rules.here_near_mm as f64 / 1000.0;
     let mut found: Vec<(&'static Item, f64)> = house()
-        .raw
-        .items
-        .iter()
+        .all_items()
         .filter(|i| i.room == here)
         .map(|i| (i, to_rect(at, i.rect)))
         .filter(|(_, d)| here != CORRIDOR || *d <= reach)
@@ -672,6 +723,7 @@ fn robots_line(seen: &Seen, lang: Lang) -> String {
         )
         .collect();
     match (near.is_empty(), corridor) {
+        (true, false) if outdoors(here) => w(lang, HereWords::NoRobotsStation).to_string(),
         (true, false) => w(lang, HereWords::NoRobotsRoom).to_string(),
         (true, true) => w(lang, HereWords::NoRobotsCorridor).to_string(),
         (false, false) => fill(w(lang, HereWords::RobotsRoom), &[("robots", &near.join("; "))]),
@@ -691,6 +743,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         };
         out.push(fill(w(lang, words), &[("items", &listed(&found, lang, rules.here_items_max, bearded))]));
     }
+    out.extend(outdoor_lines(seen, lang));
     let look = look_line(look, lang);
     if !look.is_empty() {
         out.push(look);
@@ -772,7 +825,7 @@ pub(crate) mod tests {
     use crate::protocol::Physique;
     use crate::rules::RULES;
 
-    fn today() -> CalendarView {
+    pub(crate) fn today() -> CalendarView {
         crate::calendar::calendar_at(1_798_189_560_000, Some("Europe/Istanbul".parse().unwrap()))
     }
 
@@ -1196,7 +1249,7 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 32] = [
+    const TR_OPENERS: [&str; 35] = [
         "Paspas robotları:",
         "Göstergeler:",
         "İstasyon:",
@@ -1229,8 +1282,11 @@ pub(crate) mod tests {
         "Okumakta olduğum kitaplar:",
         "Bulunduğum yerin komşuları:",
         "Evdeki odalar:",
+        "İstasyonda robot yok",
+        "Mekân:",
+        "Eve uzaklık:",
     ];
-    const EN_OPENERS: [&str; 32] = [
+    const EN_OPENERS: [&str; 34] = [
         "The mop robots:",
         "The gauges:",
         "The station:",
@@ -1263,6 +1319,8 @@ pub(crate) mod tests {
         "Books I am in the middle of:",
         "The places next to where I am:",
         "The rooms of the house:",
+        "The venue:",
+        "The way home:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -1448,6 +1506,37 @@ pub(crate) mod tests {
         assert!(listed.ends_with(", 4 more."), "{listed}");
     }
 
+    /// One free point just inside every venue gate, one on every road and one in the airlock.
+    pub(crate) fn outdoor_spots() -> Vec<Point> {
+        let h = house();
+        let centre = |r: Rect| Point {
+            x: (r[0] + r[2]) / 2.0,
+            y: (r[1] + r[3]) / 2.0,
+        };
+        let mut out: Vec<Point> = h
+            .outdoor
+            .venues
+            .iter()
+            .flat_map(|v| v.gates.iter())
+            .map(|g| {
+                let c = centre(g.rect);
+                let (dx, dy) = match g.side.as_str() {
+                    "south" => (0.0, -1.2),
+                    "north" => (0.0, 1.2),
+                    "east" => (-1.2, 0.0),
+                    _ => (1.2, 0.0),
+                };
+                Point { x: c.x + dx, y: c.y + dy }
+            })
+            .collect();
+        out.extend(h.outdoor.bands.iter().map(|b| {
+            let c = centre(b.rect);
+            h.grid.spot(c, |p| h.grid.is_free(p) && h.venue_at(p).is_none()).unwrap_or(c)
+        }));
+        out.push(centre(h.outdoor.airlock.bridge));
+        out
+    }
+
     fn situations() -> Vec<Seen> {
         let mut all = Vec::new();
         let robots = [
@@ -1509,6 +1598,27 @@ pub(crate) mod tests {
                     doing,
                     item: Some(item.id.as_str()),
                     robots: near.clone(),
+                    drunk: 0,
+                    books: Vec::new(),
+                    works: crate::hobby::Works::default(),
+                    garden: crate::greenhouse::Garden::default(),
+                    garden_at: 0,
+                    screenings: Vec::new(),
+                    showing: None,
+                    singing: None,
+                    chores: Vec::new(),
+                    fleet: Fleet::default(),
+                    waiting: Waiting::default(),
+                });
+            }
+        }
+        for at in outdoor_spots() {
+            for doing in [Doing::Standing, Doing::Walking { to: Some(house().home_door()) }] {
+                all.push(Seen {
+                    at,
+                    doing,
+                    item: None,
+                    robots: Vec::new(),
                     drunk: 0,
                     books: Vec::new(),
                     works: crate::hobby::Works::default(),

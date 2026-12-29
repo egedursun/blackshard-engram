@@ -210,7 +210,7 @@ impl Lattice {
                     y: y0 + j as f64 * step,
                 };
                 let (ci, cj) = (gi + i * per, gj + j * per);
-                let free = ci < grid.cols && cj < grid.rows && grid.walkable(cj * grid.cols + ci);
+                let free = grid.cell(ci as i64, cj as i64).is_some_and(|c| grid.walkable(c));
                 if free && corridor.holds(p) {
                     index[j * cols + i] = cells.len() as u32;
                     cells.push(p);

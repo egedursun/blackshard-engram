@@ -187,7 +187,7 @@ function placeFrame(rail: Rail, o: Order, s: number, t: number, handed: boolean)
   crouch(f, bend);
   const from = carryPoint(o, { x: S.x, y: S.y, heading: S.heading });
   if (s < SERVE.hand) {
-    const at = s < R.reach ? lerp3(from, over, sm(s, 0, R.reach)) : lerp3(over, end, sm(s, R.reach, SERVE.hand));
+    const at = s < R.reach ? lerp3(from, over, sm(s, 0, R.reach)) : lerp3(over, end, sm(s, R.reach, SERVE.set));
     handsOn(f, o, rail, at);
     f.held = orderHeld(o, rail, S.heading, at, null);
     f.look = { p: end, w: 0.6 };

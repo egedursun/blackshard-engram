@@ -2,9 +2,7 @@
 //! service robots, and its WC is a copy of the house toilet. While the engram is at Kafe sokak, eating, drinking,
 //! coffee and the toilet happen there; anywhere else they happen at home.
 
-use std::sync::OnceLock;
-
-use crate::layout::{house, Item, Rect};
+use crate::layout::{house, Item};
 use crate::protocol::Point;
 
 pub const ROOM: &str = "kafe";
@@ -14,9 +12,6 @@ pub const EAT_MOVE: &str = "kafe_eat";
 pub const DRINK_MOVE: &str = "kafe_drink";
 pub const KINDS: [&str; 3] = [crate::choices::EAT, "drink", "coffee"];
 pub const EVENTS: [(&str, &str); 3] = [(crate::choices::EAT, "eat.kafe"), ("drink", "drink.kafe"), ("coffee", "coffee.kafe")];
-/// How far around the café's own furniture still counts as being at the café (its terrace, frontage and the
-/// gate street).
-pub const REACH_M: f64 = 4.0;
 
 pub fn serves(kind: &str) -> bool {
     KINDS.contains(&kind)
@@ -59,20 +54,9 @@ pub fn event_name(activity: &'static str, copy: Option<&str>) -> Option<&'static
     EVENTS.iter().find(|(k, _)| *k == activity).map(|(_, e)| *e)
 }
 
-fn area() -> Option<Rect> {
-    static AREA: OnceLock<Option<Rect>> = OnceLock::new();
-    *AREA.get_or_init(|| {
-        let mine: Vec<&Item> = [TABLE, TOILET].iter().flat_map(|k| crate::life::copies(k)).filter(|i| at_kafe(i)).collect();
-        let first = mine.first()?;
-        let b = mine.iter().fold(first.rect, |b, i| {
-            [b[0].min(i.rect[0]), b[1].min(i.rect[1]), b[2].max(i.rect[2]), b[3].max(i.rect[3])]
-        });
-        Some([b[0] - REACH_M, b[1] - REACH_M, b[2] + REACH_M, b[3] + REACH_M])
-    })
-}
-
+/// Whether a floor point is in Kafe sokak (the café, its terrace and frontage, or the gate street).
 pub fn here(p: Point) -> bool {
-    area().is_some_and(|b| p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3])
+    crate::here::region(p) == ROOM
 }
 
 /// The copies to use from where the engram stands: at the café, its own copies when it has any; anywhere else,

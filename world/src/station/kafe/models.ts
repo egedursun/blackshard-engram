@@ -447,6 +447,7 @@ export const DECOR: Record<string, ModelSpec> = {
   "kafe teras citi": { build: (s) => hedgeBox(s, { h: 0.4 }), front: "none" },
   "kafe sokak saksisi": { build: (s) => hedgeBox(s, { h: 0.5, lamp: Math.max(s.w, s.d) > 3, bloom: true }), front: "none" },
   "kafe isitici": { build: heater, front: "none" },
+  "kafe teras agaci": { build: (s) => hedgeBox(s, { h: 0.5, trees: true, bloom: true, shell: stoneDeep }), front: "none" },
   "kafe cephe saksisi": { build: wallPlanter, front: "east" },
   "kafe sokak banki": { build: streetBench, front: "east" },
   "kafe gazete standi": { build: newsStand, front: "east" },

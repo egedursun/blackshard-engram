@@ -2815,6 +2815,10 @@ mod danced;
 mod cooked;
 
 #[cfg(test)]
+#[path = "life_kafe.rs"]
+mod kafe_tests;
+
+#[cfg(test)]
 #[path = "life_facts.rs"]
 mod facts_follow_body;
 
@@ -3711,7 +3715,7 @@ mod tests {
     }
 
     fn room_of(item: &str) -> String {
-        house().raw.items.iter().find(|i| i.id == item).map(|i| i.room.clone()).unwrap_or_default()
+        house().item(item).map(|i| i.room.clone()).unwrap_or_default()
     }
 
     fn room_at(p: Point) -> String {

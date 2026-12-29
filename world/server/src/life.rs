@@ -736,7 +736,8 @@ pub fn at_place(name: &str, variant: Option<&str>, place: &str) -> Vec<&'static 
 }
 
 pub fn copies(item: &str) -> Vec<&'static Item> {
-    house().raw.items.iter().filter(|i| i.item == item).collect()
+    let h = house();
+    h.raw.items.iter().chain(h.outdoor.items.iter()).filter(|i| i.item == item).collect()
 }
 
 pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {

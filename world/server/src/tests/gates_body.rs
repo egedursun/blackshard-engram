@@ -851,7 +851,10 @@ fn a_walk_from_beyond_the_snap_reach_is_routed_from_the_nearest_free_cell_not_dr
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_path_grid_is_built_once_and_every_world_walks_on_the_same_one() {
-    let fresh = crate::layout::build(crate::layout::parse(crate::layout::SOURCE).unwrap());
+    let fresh = crate::layout::build(
+        crate::layout::parse(crate::layout::SOURCE).unwrap(),
+        crate::layout::parse_outdoor(crate::layout::OUTDOOR_SOURCE).unwrap(),
+    );
     let one = start().await;
     let two = start().await;
     let shared = house() as *const crate::layout::House;

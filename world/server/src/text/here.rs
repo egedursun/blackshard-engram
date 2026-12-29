@@ -9,8 +9,10 @@ const fn place(id: &'static str, here: (&'static str, &'static str), name: (&'st
 }
 
 pub const CORRIDOR: &str = "koridor";
+pub const ROAD: &str = "istasyon_yolu";
+pub const AIRLOCK: &str = "hava_kilidi";
 
-pub const ROOMS: [Room; 26] = [
+pub const ROOMS: [Room; 33] = [
     place("salon", ("Salondayım.", "I am in the living room."), ("salon", "living room")),
     place("yatak", ("Yatak odasındayım.", "I am in the bedroom."), ("yatak odası", "bedroom")),
     place("banyo", ("Banyodayım.", "I am in the bathroom."), ("banyo", "bathroom")),
@@ -64,8 +66,52 @@ pub const ROOMS: [Room; 26] = [
         ("Mutfak atölyesindeyim.", "I am in the cooking studio."),
         ("mutfak atölyesi", "cooking studio"),
     ),
+    place(
+        "kafe",
+        ("İstasyonda, kafe sokaktayım.", "I am in the station, on the café street."),
+        ("kafe sokak", "café street"),
+    ),
+    place("park", ("İstasyonda, parktayım.", "I am in the station, in the park."), ("park", "park")),
+    place(
+        "kamp",
+        ("İstasyonda, kamp alanındayım.", "I am in the station, at the camp."),
+        ("kamp alanı", "camp"),
+    ),
+    place(
+        "plaj",
+        ("İstasyonda, yapay plajdayım.", "I am in the station, on the artificial beach."),
+        ("yapay plaj", "artificial beach"),
+    ),
+    place(
+        "galeri",
+        ("İstasyonda, heykel bahçesindeyim.", "I am in the station, in the sculpture garden."),
+        ("heykel bahçesi", "sculpture garden"),
+    ),
+    place(
+        ROAD,
+        ("İstasyonda, yollardan birindeyim.", "I am in the station, on one of its roads."),
+        ("istasyon yolu", "station road"),
+    ),
+    place(
+        AIRLOCK,
+        (
+            "Hava kilidindeyim, evle istasyonun arasında.",
+            "I am in the airlock between the house and the station.",
+        ),
+        ("hava kilidi", "airlock"),
+    ),
     place(CORRIDOR, ("Koridordayım.", "I am in the corridor."), ("koridor", "corridor")),
 ];
+
+/// The station venues and the parts of the station that are neither a venue nor the house.
+pub const OUTDOOR: [&str; 7] = ["kafe", "park", "kamp", "plaj", "galeri", ROAD, AIRLOCK];
+
+/// Venue sections by id, for venues that have them (the café street: café, restaurant, bar).
+pub const SECTIONS: [(&str, &str, &str); 3] = [("kafe", "kafe", "café"), ("restoran", "restoran", "restaurant"), ("bar", "bar", "bar")];
+
+pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
+    SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
+}
 
 pub const ITEMS: [(&str, &str, &str); 138] = [
     ("aquarium", "akvaryum", "aquarium"),
@@ -482,9 +528,15 @@ pub enum HereWords {
     Queue,
     Since,
     MapLive,
+    NoRobotsStation,
+    VenueSoon,
+    VenueOpen,
+    VenueParts,
+    PartSoon,
+    WayHome,
 }
 
-pub const ALL: [HereWords; 42] = [
+pub const ALL: [HereWords; 48] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -527,6 +579,12 @@ pub const ALL: [HereWords; 42] = [
     HereWords::Queue,
     HereWords::Since,
     HereWords::MapLive,
+    HereWords::NoRobotsStation,
+    HereWords::VenueSoon,
+    HereWords::VenueOpen,
+    HereWords::VenueParts,
+    HereWords::PartSoon,
+    HereWords::WayHome,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -585,6 +643,18 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::Queue => ("Sırada: {queue}", "Next: {queue}"),
         HereWords::Since => ("(başladı {time})", "(since {time})"),
         HereWords::MapLive => ("{item} ({names})", "{item} ({names})"),
+        HereWords::NoRobotsStation => ("İstasyonda robot yok.", "There are no robots in the station."),
+        HereWords::VenueSoon => (
+            "Mekân: {venue}; henüz açılmadı, içi şimdilik boş.",
+            "The venue: the {venue}; it is not open yet and stands empty for now.",
+        ),
+        HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: the {venue}."),
+        HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: the {venue}; its parts: {parts}."),
+        HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
+        HereWords::WayHome => (
+            "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",
+            "The way home: a {metres} m walk through the airlock.",
+        ),
     }
 }
 

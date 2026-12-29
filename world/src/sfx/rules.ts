@@ -96,6 +96,15 @@ export const DOORS = {
   rising: 1e-3,
 };
 
+// The station airlock: the house's door sounds, and a short pressure hiss as each glass door seals or opens.
+export const AIRLOCK = {
+  open: "door-open",
+  close: "door-close",
+  hiss: "cryo-hiss",
+  gain: 0.4,
+  hissGain: 0.18,
+};
+
 export const CAPSULE_SOUND = { sound: "pneumatic-tube", gain: 0.35 };
 
 const play = (sounds: string | string[], gain: number, layer: string | string[] = []) => ({ sounds: typeof sounds === "string" ? [sounds] : sounds, layer: typeof layer === "string" ? [layer] : layer, gain });

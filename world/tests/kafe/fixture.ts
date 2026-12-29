@@ -1,11 +1,13 @@
 import { kafe, type Box, type Recipe } from "../../scripts/venues/kafe.mjs";
-import { house } from "../../src/house";
-import { DECOR_MODELS, ITEM_MODELS } from "../../src/items/catalog";
-import { DECOR, ITEMS } from "../../src/station/kafe/models";
+import { station } from "../../src/station/layout";
+import { useStation } from "../station-setup";
 
-// The café on the Kafe sokak footprint the station map gives it (world metres), installed into the test's house
-// layout so the animation harness, the sweeps and the gates see the café copies like house copies.
-export const FOOTPRINT: Box = [-3.733, -43.73, 31.785, -8.212];
+// The café as the station generates it (scripts/station.mjs runs the recipe on the Kafe sokak footprint), with the
+// station registered the way the screen does after it loads, so the harness, the sweeps and the gates see the café's
+// copies. The recipe output on the same footprint gives the tests the café's features and rails directly.
+const venue = station.venues.find((v) => v.id === "kafe")!;
+
+export const FOOTPRINT: Box = venue.box;
 
 export const at = (b: Box): Box => [b[0] + FOOTPRINT[0], b[1] + FOOTPRINT[1], b[2] + FOOTPRINT[0], b[3] + FOOTPRINT[1]];
 
@@ -17,11 +19,7 @@ export function recipe(): Recipe {
 
 export function installKafe(): Recipe {
   if (installed) return installed;
-  const out = recipe();
-  Object.assign(ITEM_MODELS, ITEMS);
-  Object.assign(DECOR_MODELS, DECOR);
-  house.items.push(...out.items);
-  house.obstacles.push(...out.obstacles.map((o) => ({ name: o.name, box: o.box })));
-  installed = out;
-  return out;
+  useStation();
+  installed = recipe();
+  return installed;
 }

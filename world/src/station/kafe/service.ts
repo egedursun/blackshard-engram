@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { drinkOfKafe, mealOfKafe } from "../../anim/kits/kafe/guest";
-import { KAFE_HANDED, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { KAFE_SET, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
@@ -168,10 +168,10 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
         const j = b.job;
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && st!.cut && j.cut === null) {
           const at = time - st!.t;
-          if (at - j.started < KAFE_HANDED) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
+          if (at - j.started < KAFE_SET) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
           else j.cut = at;
         }
-      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= KAFE_HANDED) mine.left = time;
+      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= KAFE_SET) mine.left = time;
     }
   };
 

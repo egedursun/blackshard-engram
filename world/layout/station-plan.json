@@ -1,0 +1,52 @@
+{
+ "note": "Owner-approved station plan inputs (DISARI.md, GECE-KARARLARI.md 26 Dec): house and station make one square, roads are 1.7 corridors wide, every venue is near-square, nothing is round, the house deck is never cut. scripts/station.mjs turns this into istasyon.json.",
+ "corridor": 2.84,
+ "path_corridors": 1.7,
+ "site_fraction": 0.052,
+ "paving": 2.6,
+ "parapet": 0.2,
+ "hull": 0.2,
+ "venue_edge": 0.3,
+ "gate": 3.6,
+ "threshold": { "name": "istasyon kapi citi", "len": 0.35 },
+ "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1 },
+ "north": [
+  { "id": "kafe", "kind": "street" },
+  { "id": "park", "kind": "pavilion" }
+ ],
+ "corner": { "id": "kamp", "kind": "pavilion" },
+ "west": [
+  { "id": "plaj", "kind": "beach" },
+  { "id": "galeri", "kind": "garden" }
+ ],
+ "gates": { "kafe": "south", "park": "south", "kamp": "south", "plaj": "east", "galeri": "east" },
+ "rhythm": {
+  "lamp": 0.9,
+  "step": 7.2,
+  "min": 0.5,
+  "house": [
+   { "name": "istasyon agac saksisi", "len": 1.2 },
+   { "name": "istasyon cicek tarhi", "len": 0 },
+   { "name": "istasyon banki", "len": 2.2 },
+   { "name": "istasyon cicek tarhi", "len": 0 },
+   { "name": "istasyon agac saksisi", "len": 1.2 }
+  ],
+  "venue": [
+   { "name": "istasyon agac tarhi", "len": 0 }
+  ],
+  "fill": "istasyon cicek tarhi",
+  "short": "istasyon citi tarhi"
+ },
+ "gate_flank": { "sign": { "name": "istasyon tabelasi", "len": 0.9 }, "rack": { "name": "istasyon bisiklet parki", "len": 2.0 } },
+ "landing_flank": { "sign": { "name": "istasyon yon panosu", "len": 1.2 }, "planter": { "name": "istasyon agac saksisi", "len": 1.2 } },
+ "run_end": { "name": "istasyon agac saksisi", "len": 1.2 },
+ "features": {
+  "cross": { "name": "istasyon havuzu", "size": 1.6 },
+  "tee-north": { "name": "istasyon agac adasi", "size": 1.4 },
+  "tee-west": { "name": "istasyon heykeli", "size": 1.3 }
+ },
+ "viewpoint": { "name": "istasyon seyir banki", "depth": 1.0 },
+ "inlay": { "name": "istasyon mozaigi", "ring": 0.45 },
+ "welcome": { "name": "istasyon karsilama seridi" },
+ "soon": { "island": { "name": "istasyon yakinda adasi", "size": 5.0 }, "lamp": { "name": "istasyon yakinda lambasi", "size": 0.9, "inset": 2.2 }, "tree": { "name": "istasyon agac saksisi", "size": 1.4, "at": 0.25 } }
+}

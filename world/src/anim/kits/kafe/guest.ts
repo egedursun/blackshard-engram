@@ -10,7 +10,7 @@ import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
 import { deskFrame, rise, type ChairPlan } from "../seat";
 import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
-import { KAFE_DRINK, KAFE_EAT, KAFE_ENTER, KAFE_HANDED, KAFE_TABLE, SERVE } from "./plan";
+import { KAFE_DRINK, KAFE_EAT, KAFE_ENTER, KAFE_HANDED, KAFE_SET, KAFE_TABLE, SERVE } from "./plan";
 import { cupAt, cupBase, guestHeading, kafePlan, platePoint, serveSpot } from "./table";
 
 // The guest's side of a café order: sit with the house desk sitting, wait while the table's robot brings the
@@ -69,7 +69,13 @@ function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
 }
 
 function served(st: Stopped | null): boolean {
-  return !st || st.phase !== "enter" || st.t >= KAFE_HANDED;
+  return !st || st.phase !== "enter" || st.t >= KAFE_SET;
+}
+
+// How far the guest's copy of the order had faded in when the move was stopped; it carries on fading in.
+function shownAt(st: Stopped | null, k: number): number {
+  if (!st || st.phase !== "enter") return 1;
+  return Math.min(1, sm(st.t, KAFE_SET, KAFE_SET + SERVE.show) + k * SERVE.exit / SERVE.show);
 }
 
 // Seated and empty-handed: forearms on the table edge, a slow look around, then towards the arriving robot.
@@ -109,7 +115,13 @@ function guestFrame(o: Order) {
     if (phase === "loop") return deskFrame(s, plan, "loop", t, SERVE.sit, SERVE.exit, info, work);
     if (phase === "enter") {
       if (t < SERVE.sit) return deskFrame(s, plan, "enter", t, SERVE.sit, SERVE.exit, info, (f) => waiting(f, s, plan, t));
-      if (t < KAFE_HANDED) return waitFrame(s, plan, t);
+      if (t < KAFE_SET) return waitFrame(s, plan, t);
+      if (t < KAFE_HANDED) {
+        const f = waitFrame(s, plan, t);
+        const shown = sm(t, KAFE_SET, KAFE_SET + SERVE.show);
+        f.held = o.laid(f, s, 0).map((h) => ({ ...h, opacity: h.opacity * shown })).filter((h) => h.opacity > 0.001);
+        return f;
+      }
       const q = clamp01((t - KAFE_HANDED) / (KAFE_ENTER - KAFE_HANDED));
       const f = blend(waitFrame(s, plan, t), work(seated(seatOf(plan), 0), 0), sm(q, 0.2, 1));
       f.held = o.laid(f, s, q);
@@ -124,7 +136,8 @@ function guestFrame(o: Order) {
     const k = t / SERVE.exit;
     const fade = 1 - sm(k, 0, WAIT.out);
     const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1);
-    const kept = o.left(s);
+    const show = shownAt(stopped, k);
+    const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
     o.settle?.(f, s, info.from, k);

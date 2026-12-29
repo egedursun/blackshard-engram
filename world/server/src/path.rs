@@ -9,8 +9,12 @@ const DIRS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1)
 const EPS: f64 = 1e-9;
 
 pub struct Grid {
+    /// Origin of the cell lattice: cell (i, j) sits at x0 + i * step, y0 + j * step. Cells may run to negative i, j (see i_lo, j_lo).
     pub x0: f64,
     pub y0: f64,
+    /// The lattice index of the first stored column and row; negative when the grid reaches past its anchor (the station around the house).
+    pub i_lo: i64,
+    pub j_lo: i64,
     pub step: f64,
     pub cols: usize,
     pub rows: usize,
@@ -216,24 +220,36 @@ pub fn rest(path: &[Point], travelled: f64) -> Vec<Point> {
 
 impl Grid {
     pub fn new(blockers: &[Rect], radius: f64, step: f64) -> Grid {
+        Grid::anchored(blockers, blockers.len(), radius, step)
+    }
+
+    /// A grid whose cell lattice is anchored on the first `anchor` blockers (the house), so the house's cells sit exactly where
+    /// they would without the rest (the station), which only extends the grid outwards.
+    pub fn anchored(blockers: &[Rect], anchor: usize, radius: f64, step: f64) -> Grid {
         let margin = RULES.grid_margin_mm as f64 / 1000.0;
-        let (mut lo_x, mut lo_y, mut hi_x, mut hi_y) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        let lo = |list: &[Rect]| list.iter().fold((f64::INFINITY, f64::INFINITY), |(x, y), r| (x.min(r[0]), y.min(r[1])));
+        let anchor = anchor.min(blockers.len());
+        let (ax, ay) = if anchor == 0 { lo(blockers) } else { lo(&blockers[..anchor]) };
+        let (lo_x, lo_y) = lo(blockers);
+        let (mut hi_x, mut hi_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         for r in blockers {
-            lo_x = lo_x.min(r[0]);
-            lo_y = lo_y.min(r[1]);
             hi_x = hi_x.max(r[2]);
             hi_y = hi_y.max(r[3]);
         }
-        let x0 = ((lo_x - margin) / step).floor() * step;
-        let y0 = ((lo_y - margin) / step).floor() * step;
-        let cols = ((hi_x + margin - x0) / step).ceil() as usize + 1;
-        let rows = ((hi_y + margin - y0) / step).ceil() as usize + 1;
+        let x0 = ((ax - margin) / step).floor() * step;
+        let y0 = ((ay - margin) / step).floor() * step;
+        let i_lo = (((lo_x - margin - x0) / step).floor() as i64).min(0);
+        let j_lo = (((lo_y - margin - y0) / step).floor() as i64).min(0);
+        let cols = (((hi_x + margin - x0) / step).ceil() as i64 + 1 - i_lo) as usize;
+        let rows = (((hi_y + margin - y0) / step).ceil() as i64 + 1 - j_lo) as usize;
         let bucket = RULES.bucket_mm as f64 / 1000.0;
         let bcols = ((cols as f64 * step) / bucket).ceil() as usize + 1;
         let brows = ((rows as f64 * step) / bucket).ceil() as usize + 1;
         let mut grid = Grid {
             x0,
             y0,
+            i_lo,
+            j_lo,
             step,
             cols,
             rows,
@@ -244,8 +260,8 @@ impl Grid {
             main: 0,
             boxes: blockers.to_vec(),
             bucket,
-            bx0: x0,
-            by0: y0,
+            bx0: x0 + i_lo as f64 * step,
+            by0: y0 + j_lo as f64 * step,
             bcols,
             brows,
             buckets: vec![Vec::new(); bcols * brows],
@@ -354,12 +370,17 @@ impl Grid {
 
     pub fn center(&self, c: usize) -> Point {
         Point {
-            x: self.x0 + (c % self.cols) as f64 * self.step,
-            y: self.y0 + (c / self.cols) as f64 * self.step,
+            x: self.x0 + ((c % self.cols) as i64 + self.i_lo) as f64 * self.step,
+            y: self.y0 + ((c / self.cols) as i64 + self.j_lo) as f64 * self.step,
         }
     }
 
-    fn cell(&self, i: i64, j: i64) -> Option<usize> {
+    /// The stored cell at lattice index (i, j), if the grid reaches it.
+    pub fn cell(&self, i: i64, j: i64) -> Option<usize> {
+        self.local(i - self.i_lo, j - self.j_lo)
+    }
+
+    fn local(&self, i: i64, j: i64) -> Option<usize> {
         (i >= 0 && j >= 0 && (i as usize) < self.cols && (j as usize) < self.rows).then(|| j as usize * self.cols + i as usize)
     }
 
@@ -369,7 +390,7 @@ impl Grid {
 
     fn neighbour(&self, c: usize, k: usize) -> Option<usize> {
         let (i, j) = ((c % self.cols) as i64, (c / self.cols) as i64);
-        self.cell(i + DIRS[k].0 as i64, j + DIRS[k].1 as i64)
+        self.local(i + DIRS[k].0 as i64, j + DIRS[k].1 as i64)
     }
 
     fn label(&mut self) {

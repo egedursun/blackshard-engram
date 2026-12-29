@@ -185,6 +185,10 @@ export function kafe(v, at) {
   deco("kafe sokak saksisi", [14.4, 29.55, 14.85, 30.6], "west");
   deco("kafe sokak saksisi", [14.4, 32.6, 14.85, 34.5], "west");
   deco("kafe isitici", [13.95, 29.6, 14.3, 29.95], "south");
+  // The terrace in front of the door: a heater in the middle of the door aisle and a tree planter by the road rail,
+  // leaving the lane along the facade and the walk between the two table rows open.
+  deco("kafe isitici", [6.2, 31.2, 6.6, 31.6], "south");
+  deco("kafe teras agaci", [5.6, 32.95, 7.2, 34.45], "south");
 
   // Street side of the building: planters against the wall, a bench, a newspaper stand and a menu board, with the
   // street-edge planters (with their lamps) bounding a 1.1 m walk.

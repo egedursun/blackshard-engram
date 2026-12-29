@@ -1,0 +1,228 @@
+use super::*;
+use crate::body::Settings;
+use crate::here::Doing;
+use crate::rules::RULES;
+
+fn stage() -> Stage {
+    let rules = Rules { cook_permille: 0, ..RULES };
+    let mut st = Stage::new(rules, Settings::defaults(&rules));
+    let settings = LifeSettings {
+        leisure: false,
+        forced_below: 0,
+        ..LifeSettings::defaults(&rules)
+    };
+    st.life_load(1, Arc::new(AtomicI64::new(0)), settings, None, 0);
+    st.life_tick(&tick(0), &mut Out::default());
+    st
+}
+
+fn tick(now: i64) -> Tick<'static> {
+    Tick {
+        now,
+        skew: 0,
+        open: true,
+        hold: true,
+        visible: true,
+        alive: true,
+        holder: Some("j1"),
+        running_jobs: &[],
+        offset_ms: 0,
+    }
+}
+
+fn place_at(st: &mut Stage, p: Point) {
+    let a = st.actors.get_mut(AGENT).unwrap();
+    a.at = p;
+    a.walk = None;
+}
+
+fn at_cafe() -> Point {
+    let t = house().item("kafe_table_6").expect("the café is in the station layout");
+    point(t.stand)
+}
+
+fn ask(st: &mut Stage, kind: &str, variant: Option<&'static str>, place: Option<&'static str>, out: &mut Out) {
+    let asked = [Request {
+        kind: life::kind(kind).unwrap(),
+        variant,
+        minutes: None,
+        book: None,
+        game: None,
+        wear: None,
+        watch: None,
+        place,
+    }];
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop: false,
+        now: false,
+        holder: Some("j1"),
+        hold: true,
+    };
+    st.life_request(&ask, 0, out);
+}
+
+fn arrive(st: &mut Stage, out: &mut Out) -> i64 {
+    let mut t = 0;
+    while !matches!(st.life.running.as_ref().map(|a| a.phase), Some(Phase::Running { .. })) {
+        t += 250;
+        assert!(t < 900_000, "never arrived");
+        st.life_tick(&tick(t), out);
+    }
+    t
+}
+
+fn started(out: &Out) -> AnimationStart {
+    out.events
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT => Some((**a).clone()),
+            _ => None,
+        })
+        .unwrap()
+}
+
+fn finish(st: &mut Stage, from: i64, out: &mut Out) -> LifeRow {
+    let mut t = from;
+    while st.life.running.is_some() {
+        t += 1000;
+        assert!(t < from + 3_600_000, "never ended");
+        st.life_tick(&tick(t), out);
+    }
+    out.life
+        .iter()
+        .filter_map(|w| match w {
+            LifeWrite::Row(r) => Some((**r).clone()),
+            _ => None,
+        })
+        .rfind(|r| matches!(r.status, LifeStatus::Done | LifeStatus::Cut))
+        .unwrap()
+}
+
+#[test]
+fn at_the_cafe_a_meal_is_served_at_a_cafe_table_with_the_cafe_move_and_leaves_no_dishes_at_home() {
+    let mut st = stage();
+    place_at(&mut st, at_cafe());
+    let mut out = Out::default();
+    ask(&mut st, "eat", Some("ramen"), None, &mut out);
+    let at = arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.copy.map(|c| c.item.as_str()), Some(crate::kafe::TABLE));
+    let start = started(&out);
+    assert_eq!(start.animation, "kafe_eat.ramen");
+    assert_eq!(start.item.as_deref(), act.copy.map(|c| c.id.as_str()));
+    let (s, e) = match act.phase {
+        Phase::Running { start, end } => (start, end),
+        _ => unreachable!(),
+    };
+    let enter = st.scaled((anims::get("kafe_eat.ramen").unwrap().enter.unwrap() * 1000.0).round() as i64);
+    assert!(e - s > enter, "the meal lasts past the served order: {} vs {enter}", e - s);
+    let seen = st.seen(at + 1000);
+    assert_eq!(seen.doing, Doing::Kafe("eat", "ramen"));
+    let row = finish(&mut st, at, &mut out);
+    let event = crate::chores::event_of(&row).unwrap();
+    assert_eq!(event.activity, "eat.kafe");
+    assert!(!crate::rules::chores::MEALS.contains(&event.activity), "no dishes or table to wipe at home");
+}
+
+#[test]
+fn at_home_a_meal_still_comes_from_the_synthesizer_and_never_from_the_cafe() {
+    let mut st = stage();
+    place_at(&mut st, house().home_door());
+    let mut out = Out::default();
+    ask(&mut st, "eat", Some("ramen"), None, &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.copy.map(|c| c.item.as_str()), Some("synthesizer_food"));
+    assert_eq!(started(&out).animation, "eat.ramen");
+}
+
+#[test]
+fn asked_for_the_cafe_from_home_the_engram_walks_out_to_a_cafe_table() {
+    let mut st = stage();
+    place_at(&mut st, house().home_door());
+    let mut out = Out::default();
+    ask(&mut st, "drink", Some("ayran"), Some(crate::kafe::ROOM), &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert!(act.copy.is_some_and(crate::kafe::is_table));
+    assert_eq!(started(&out).animation, "kafe_drink.ayran");
+}
+
+#[test]
+fn at_the_cafe_drinks_and_coffee_come_to_the_table_and_the_toilet_is_the_cafes() {
+    for (kind, variant, want) in [
+        ("drink", Some("lemonade"), "kafe_drink.lemonade"),
+        ("coffee", Some("latte"), "kafe_drink.latte"),
+        ("toilet", None, "toilet"),
+    ] {
+        let mut st = stage();
+        place_at(&mut st, at_cafe());
+        let mut out = Out::default();
+        ask(&mut st, kind, variant, None, &mut out);
+        arrive(&mut st, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert!(act.copy.is_some_and(crate::kafe::at_kafe), "{kind} happens at the café");
+        assert_eq!(started(&out).animation, want, "{kind}");
+    }
+}
+
+#[test]
+fn a_cafe_order_without_a_dish_gets_one_from_the_menu_for_the_time_of_day() {
+    let mut st = stage();
+    place_at(&mut st, at_cafe());
+    let mut out = Out::default();
+    ask(&mut st, "eat", None, None, &mut out);
+    arrive(&mut st, &mut out);
+    let anim = started(&out).animation;
+    assert!(anim.starts_with("kafe_eat."), "{anim}");
+    assert!(anims::get(&anim).is_some(), "{anim}");
+}
+
+#[test]
+fn a_shower_at_the_cafe_is_still_taken_at_home() {
+    let mut st = stage();
+    place_at(&mut st, at_cafe());
+    let mut out = Out::default();
+    ask(&mut st, "shower", None, None, &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert!(act.copy.is_some_and(|c| !crate::kafe::at_kafe(c)));
+}
+
+#[test]
+fn every_cafe_table_and_the_cafe_toilet_is_walked_to_from_the_house_and_back_on_free_floor() {
+    let h = house();
+    let home = h.home_door();
+    let radius = RULES.actor_radius_mm as f64 / 1000.0;
+    let boxes: Vec<Rect> = h
+        .raw
+        .walls
+        .iter()
+        .map(|w| w.rect)
+        .chain(h.raw.items.iter().map(|i| i.rect))
+        .chain(h.raw.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.walls.iter().map(|w| w.rect))
+        .chain(h.outdoor.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.items.iter().map(|i| i.rect))
+        .collect();
+    let mine: Vec<&Item> = crate::kafe::tables()
+        .into_iter()
+        .chain(life::copies(crate::kafe::TOILET).into_iter().filter(|c| crate::kafe::at_kafe(c)))
+        .collect();
+    assert_eq!(mine.len(), 19, "18 café tables and the café toilet");
+    for c in mine {
+        let stand = point(c.stand);
+        assert!(h.grid.is_free(stand), "{}: its stand is free floor", c.id);
+        for (from, to) in [(home, stand), (stand, home)] {
+            let path = h.grid.route(from, to).unwrap_or_else(|| panic!("{}: no route", c.id));
+            let clear = crate::body::path_clearance(&path, &boxes);
+            assert!(clear >= radius - 1e-3, "{}: the walk comes {clear:.3} m from a wall or piece", c.id);
+            assert!(crate::kafe::here(stand), "{}: its stand counts as being at the café", c.id);
+        }
+    }
+}
