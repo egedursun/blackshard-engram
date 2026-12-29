@@ -84,7 +84,6 @@ export const MOPS = {
   chime: { sounds: ["console-beep-2"], gain: 0.16 },
   undock: { sounds: ["console-beep-1"], gain: 0.12 },
   scan: { sounds: ["console-beep-3"], gain: 0.14 },
-  stroke: { sounds: ["mop"], gain: 0.05, gap: [2.6, 4.2] as [number, number] },
   silent: ["wait", "docked"] as const,
   category: "robots" as const,
 };

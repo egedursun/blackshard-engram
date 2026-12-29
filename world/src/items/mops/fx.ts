@@ -1,60 +1,80 @@
 import * as THREE from "three";
 import { GEM, TONES, mixHex } from "../../scene/theme";
-import { G } from "../kit";
 import type { TrailDot } from "./plan";
 
 export const MOP_FX = {
-  trail: { y: 0.021, w: 0.32, d: 0.26, wet: 0.16, colour: mixHex(GEM.teal, GEM.ice, 0.35) },
-  scan: { y: 0.026, grid: 0.5, band: 0.06, level: 0.85, inset: 0.15 },
-  column: { r: 0.17, h: 0.46, y: 0.145, level: 0.55 },
+  trail: { y: 0.021, w: 0.3, d: 0.3, wet: 0.07, colour: mixHex(GEM.teal, GEM.ice, 0.35) },
+  scan: { y: 0.026, level: 0.7, inset: 0.15, ring: 0.05, dots: 0.25, turns: 2, wake: 1.4 },
 };
 
 const SCAN_VERT = `
-varying vec2 vUv;
+varying vec2 vWorld;
 void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xz;
+  gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
 const SCAN_FRAG = `
-uniform float uProgress;
+uniform vec2 uOrigin;
+uniform vec4 uRoom;
+uniform float uRadius;
+uniform float uReach;
+uniform float uTurn;
+uniform float uEnvelope;
 uniform float uLevel;
-uniform vec2 uSize;
+uniform float uRing;
+uniform float uDots;
+uniform float uWake;
 uniform vec3 uSlice;
 uniform vec3 uEdge;
-uniform float uGrid;
-uniform float uBand;
-varying vec2 vUv;
+varying vec2 vWorld;
 void main() {
-  vec2 m = vUv * uSize;
-  vec2 cell = abs(fract(m / uGrid) - 0.5);
-  float grid = smoothstep(0.47, 0.5, max(cell.x, cell.y));
-  float front = uProgress * uSize.y;
-  float dist = front - m.y;
-  float band = exp(-pow(dist / uBand, 2.0));
-  float wake = dist > 0.0 ? exp(-dist / (uSize.y * 0.35)) : 0.0;
-  vec2 e = min(vUv, 1.0 - vUv) * uSize;
-  float edge = smoothstep(0.06, 0.0, min(e.x, e.y));
-  float envelope = sin(3.14159265 * clamp(uProgress, 0.0, 1.0));
-  vec3 colour = uSlice * (grid * 0.35 * wake + band * 1.2) + uEdge * edge * 0.4;
-  float a = clamp((grid * 0.35 * wake + band + edge * 0.4) * envelope * uLevel, 0.0, 1.0);
-  gl_FragColor = vec4(colour * a, a);
+  vec2 p = vWorld;
+  if (p.x < uRoom.x || p.y < uRoom.y || p.x > uRoom.z || p.y > uRoom.w) discard;
+  vec2 rel = p - uOrigin;
+  float d = length(rel);
+  if (d > uRadius + uRing * 3.0) discard;
+  float ring = exp(-pow((d - uRadius) / uRing, 2.0));
+  float behind = d < uRadius ? exp(-(uRadius - d) / uWake) : 0.0;
+  vec2 cell = fract(p / uDots) - 0.5;
+  float dots = smoothstep(0.09, 0.05, length(cell));
+  float a = atan(rel.x, rel.y);
+  float lag = mod(uTurn - a, 6.2831853);
+  float sweep = d < uRadius ? exp(-lag * 2.5) * (1.0 - d / max(uReach, 0.001)) : 0.0;
+  vec2 e = min(p - uRoom.xy, uRoom.zw - p);
+  float edge = d < uRadius ? smoothstep(0.05, 0.0, min(e.x, e.y)) * behind : 0.0;
+  float glow = ring * 0.9 + dots * behind * 0.45 + sweep * 0.35 + edge * 0.6;
+  float alpha = clamp(glow * uEnvelope * uLevel, 0.0, 1.0);
+  vec3 colour = mix(uSlice, uEdge, clamp(edge + sweep * 0.3, 0.0, 1.0));
+  gl_FragColor = vec4(colour * alpha, alpha);
 }`;
 
-export type Scan = { mesh: THREE.Mesh; material: THREE.ShaderMaterial; column: THREE.Mesh };
+export type Scan = { mesh: THREE.Mesh; material: THREE.ShaderMaterial };
+
+export function scanEnvelope(progress: number): number {
+  const t = Math.min(1, Math.max(0, progress));
+  return Math.min(1, t / 0.12) * Math.min(1, (1 - t) / 0.3);
+}
 
 export function makeScan(): Scan {
+  const S = MOP_FX.scan;
   const material = new THREE.ShaderMaterial({
     vertexShader: SCAN_VERT,
     fragmentShader: SCAN_FRAG,
     uniforms: {
-      uProgress: { value: 0 },
-      uLevel: { value: MOP_FX.scan.level },
-      uSize: { value: new THREE.Vector2(1, 1) },
+      uOrigin: { value: new THREE.Vector2() },
+      uRoom: { value: new THREE.Vector4() },
+      uRadius: { value: 0 },
+      uReach: { value: 1 },
+      uTurn: { value: 0 },
+      uEnvelope: { value: 0 },
+      uLevel: { value: S.level },
+      uRing: { value: S.ring },
+      uDots: { value: S.dots },
+      uWake: { value: S.wake },
       uSlice: { value: new THREE.Color(TONES.holo.slice) },
       uEdge: { value: new THREE.Color(TONES.holo.accent) },
-      uGrid: { value: MOP_FX.scan.grid },
-      uBand: { value: MOP_FX.scan.band * 4 },
     },
     transparent: true,
     depthWrite: false,
@@ -67,31 +87,34 @@ export function makeScan(): Scan {
   mesh.renderOrder = 3;
   mesh.visible = false;
   mesh.frustumCulled = false;
-  const C = MOP_FX.column;
-  const column = new THREE.Mesh(G.facet(C.r * 0.35, C.r, C.h, 12, true), new THREE.MeshBasicMaterial({ color: TONES.holo.beam, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }));
-  column.name = "fx.mop.column";
-  column.renderOrder = 3;
-  column.visible = false;
-  return { mesh, material, column };
+  return { mesh, material };
+}
+
+export function scanReach(room: [number, number, number, number], at: { x: number; y: number }): number {
+  const xs = [room[0], room[2]];
+  const ys = [room[1], room[3]];
+  return Math.max(...xs.flatMap((x) => ys.map((y) => Math.hypot(x - at.x, y - at.y))));
 }
 
 export function showScan(s: Scan, room: [number, number, number, number] | null, progress: number, at: { x: number; y: number } | null): void {
   if (!room || !at) {
     s.mesh.visible = false;
-    s.column.visible = false;
     return;
   }
-  const inset = MOP_FX.scan.inset;
-  const w = Math.max(0.1, room[2] - room[0] - 2 * inset);
-  const d = Math.max(0.1, room[3] - room[1] - 2 * inset);
+  const S = MOP_FX.scan;
+  const inner: [number, number, number, number] = [room[0] + S.inset, room[1] + S.inset, room[2] - S.inset, room[3] - S.inset];
+  const reach = scanReach(inner, at);
+  const t = Math.min(1, Math.max(0, progress));
+  const u = s.material.uniforms;
   s.mesh.visible = true;
-  s.mesh.position.set((room[0] + room[2]) / 2, MOP_FX.scan.y, (room[1] + room[3]) / 2);
-  s.mesh.scale.set(w, d, 1);
-  s.material.uniforms.uSize.value.set(w, d);
-  s.material.uniforms.uProgress.value = progress;
-  s.column.visible = true;
-  s.column.position.set(at.x, MOP_FX.column.y + MOP_FX.column.h / 2, at.y);
-  (s.column.material as THREE.MeshBasicMaterial).opacity = MOP_FX.column.level * Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
+  s.mesh.position.set((inner[0] + inner[2]) / 2, S.y, (inner[1] + inner[3]) / 2);
+  s.mesh.scale.set(Math.max(0.1, inner[2] - inner[0]), Math.max(0.1, inner[3] - inner[1]), 1);
+  u.uOrigin.value.set(at.x, at.y);
+  u.uRoom.value.set(inner[0], inner[1], inner[2], inner[3]);
+  u.uReach.value = reach;
+  u.uRadius.value = reach * (1 - Math.pow(1 - t, 2));
+  u.uTurn.value = t * S.turns * Math.PI * 2;
+  u.uEnvelope.value = scanEnvelope(t);
 }
 
 const TRAIL_VERT = `
@@ -109,8 +132,8 @@ uniform float uWet;
 varying vec2 vUv;
 varying float vLife;
 void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float blob = smoothstep(1.0, 0.25, length(p));
+  float across = abs(vUv.x * 2.0 - 1.0);
+  float blob = smoothstep(1.0, 0.35, across);
   float wet = blob * vLife * uWet;
   gl_FragColor = vec4(mix(vec3(1.0), uTint, wet), 1.0);
 }`;

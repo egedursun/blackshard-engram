@@ -476,3 +476,55 @@ fn the_mop_robots_never_touch_the_chore_ledger_and_a_handed_sweep_clears_it_exac
         "the mop chore is untouched by the mop robots"
     );
 }
+
+#[test]
+fn a_mop_crosses_a_door_line_only_through_the_open_doorway_with_room_on_both_sides() {
+    let mut st = stage();
+    let half = BODY_MM as f64 / 2000.0;
+    let mut crossings = 0;
+    let mut t = 0;
+    let mut seen: Vec<i64> = Vec::new();
+    while t < 6 * 60 * MIN {
+        run(&mut st, t, t + MIN, true, &mut Out::default());
+        t += MIN;
+        for m in &st.mops.robots {
+            let Some(first) = m.legs.first() else { continue };
+            if seen.contains(&first.start) {
+                continue;
+            }
+            seen.push(first.start);
+            for l in m.legs.iter().filter(|l| l.path.len() > 1) {
+                for w in l.path.windows(2) {
+                    for (a, b) in &house().doors {
+                        let along_x = (a.y - b.y).abs() < 1e-9;
+                        let (line, p, q) = if along_x { (a.y, w[0].y, w[1].y) } else { (a.x, w[0].x, w[1].x) };
+                        if (p - line) * (q - line) >= 0.0 {
+                            continue;
+                        }
+                        let f = (line - p) / (q - p);
+                        let cross = if along_x {
+                            w[0].x + (w[1].x - w[0].x) * f
+                        } else {
+                            w[0].y + (w[1].y - w[0].y) * f
+                        };
+                        let (lo, hi) = if along_x {
+                            (a.x.min(b.x), a.x.max(b.x))
+                        } else {
+                            (a.y.min(b.y), a.y.max(b.y))
+                        };
+                        if cross < lo - 1.0 || cross > hi + 1.0 {
+                            continue;
+                        }
+                        crossings += 1;
+                        assert!(
+                            cross >= lo + half - 1e-6 && cross <= hi - half + 1e-6,
+                            "{:?} crosses a door line at {cross:.2} outside the opening {lo:.2}..{hi:.2}",
+                            l.kind
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(crossings > 20, "the robots pass through doorways: {crossings}");
+}
