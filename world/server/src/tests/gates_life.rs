@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 95] = [
+const PASTIMES: [(&str, &str, u64); 108] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -119,9 +119,22 @@ const PASTIMES: [(&str, &str, u64); 95] = [
     ("steam_room", "steam_room", 600),
     ("jacuzzi", "jacuzzi", 720),
     ("massage", "massage_table", 900),
+    ("park_walk", "park_trail", 180),
+    ("park_bench", "park_bench", 60),
+    ("park_lawn", "park_lawn", 120),
+    ("park_sketch", "park_bench", 120),
+    ("park_yoga", "park_mat", 120),
+    ("park_meditation", "park_mat", 120),
+    ("park_music", "park_bench", 120),
+    ("park_pond", "park_jetty", 90),
+    ("plaj_sunbathe", "plaj_lounger", 900),
+    ("plaj_towel", "plaj_towel", 900),
+    ("plaj_sandcastle", "plaj_sandcastle", 660),
+    ("plaj_sunset", "plaj_sunset_bench", 660),
+    ("plaj_skip", "plaj_skip", 360),
 ];
 
-const MANY: [&str; 12] = [
+const MANY: [&str; 21] = [
     "showcase",
     "gallery",
     "window_seat",
@@ -134,6 +147,15 @@ const MANY: [&str; 12] = [
     "dance_practice",
     "bar",
     "poolside",
+    "park_bench",
+    "park_lawn",
+    "park_sketch",
+    "park_yoga",
+    "park_meditation",
+    "park_music",
+    "plaj_sunbathe",
+    "plaj_towel",
+    "plaj_sunset",
 ];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
@@ -445,6 +467,9 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
     let mut t = sim.t;
     for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
+        // Each pastime is asked from the house: after one at a station venue, a pastime the venue also serves (a
+        // coffee from the park's thermos) would be had there, on the venue's item and clock.
+        sim.on(|st| st.stand_agent_at(house().home_door()));
         sim.step(t, Some("j"), true, &[]);
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
         let act = sim.running().filter(|a| a.id == id).unwrap_or_else(|| panic!("{kind} did not start"));
@@ -452,7 +477,13 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
             panic!("{kind} is not walking")
         };
         assert!(arrive > t, "{kind}: the walk takes time");
-        assert_eq!(act.copy.unwrap().item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
+        let copy = act.copy.unwrap();
+        // Music in the park has two kinds of place, a bench or the lawn; every other pastime runs on its item.
+        if kind == crate::park::MUSIC {
+            assert!(crate::park::SEATS.contains(&copy.item.as_str()), "{kind}: {}", copy.item);
+        } else {
+            assert_eq!(copy.item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
+        }
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
         match life::span_ms(kind) {
@@ -580,7 +611,8 @@ async fn a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at
         assert!(sim.running().is_none(), "no forced drink while an activity is still pending");
         assert_eq!(sim.on(|st| st.life.queue.len()), 1);
     }
-    t += 1000;
+    // The engine's pastime may have been at a station venue, whose walk back keeps the body busy a while longer.
+    t = sim.free_at().max(t + 1000);
     sim.tick(t, None);
     let slept = sim.running().unwrap();
     assert_eq!((slept.kind.name, slept.forced), ("sleep", false), "the pending sleep goes first");

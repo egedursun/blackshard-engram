@@ -78,6 +78,7 @@ export type FrameScene = {
   focused: boolean;
   follow: boolean;
   warming: boolean;
+  restores: number;
   panels: string[];
 };
 
@@ -112,6 +113,7 @@ export function frameReport(s: FrameStats, now: number, scene: FrameScene): Fram
     focused: scene.focused,
     follow: scene.follow,
     warming: scene.warming,
+    restores: scene.restores,
     panels: scene.panels,
   };
 }

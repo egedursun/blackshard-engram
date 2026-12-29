@@ -5,6 +5,7 @@ import type { Placement } from "../items/spec";
 import type { Piece } from "../scene/instancer";
 import { station } from "./layout";
 import { GROUPS } from "./models";
+import { parkFloors } from "./park/floors";
 import { registerStation, type StationBrief } from "./registry";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
@@ -12,6 +13,7 @@ import "./kafe";
 import "./plaj";
 import { seeThroughAll } from "./seethrough";
 export { seeThroughAll, updateSeeThrough } from "./seethrough";
+import "./park";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 import type { SkyInput } from "../scene/daylight";
@@ -51,7 +53,7 @@ export type StationLayer = StationScene & { placements: Placement[]; pieces: Pie
 /// What the rest of the screen needs to know about the station: its outline, items, placements and walk blockers.
 export function stationBrief(placements: Placement[] = stationPlacements()): StationBrief {
   const blockers = [...station.walls.map((w) => w.box), ...station.obstacles.map((o) => o.box), ...station.items.filter((i) => !WALK_IN.has(i.item)).map((i) => i.box)];
-  return { hull: station.hull, site: station.site, items: station.items, placements, blockers };
+  return { hull: station.hull, site: station.site, items: station.items, placements, blockers, floors: parkFloors() };
 }
 
 export function loadStation(options: { reducedMotion?: boolean } = {}): StationLayer {

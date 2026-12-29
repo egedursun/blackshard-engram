@@ -14,6 +14,7 @@ import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
 import { footPlants, pathOf, pathTrack, standing, walkAlong, WALK } from "./kits/kit";
 import { BOUNDARY } from "./boundary";
+import { CATCH_UP } from "../live/catchup";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
@@ -237,6 +238,14 @@ function joined(p: Point, pts: Point[]): Point[] {
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
 
+// The shortest time a walk of `metres` may take for a server walk `e`: its planned pace times CATCH_UP.squeeze.
+function paceFloor(e: Extract<ActorEvent, { type: "actor_move" }>, metres: number): number {
+  const planned = e.path.length >= 2 ? pathOf(e.path).length : 0;
+  const walking = e.duration - (e.hold ?? 0);
+  if (metres < 1e-3 || planned < 1e-3 || walking <= 0) return 0;
+  return Math.max((walking * (metres / planned)) / CATCH_UP.squeeze, metres / CATCH_UP.fastest);
+}
+
 // Memo keys for the frame a bridge walk arrives with (below every event's own keys, i and -1 - i).
 const BRIDGED = -1e9;
 
@@ -408,8 +417,10 @@ export class Actor {
   push(e: ActorEvent): void {
     const from = this.fold?.count ?? 0;
     if (e.type === "animation_stop") {
-      const ahead = this.events.findIndex((x, i) => i >= from && x.type === "animation_start" && x.animation === e.animation && x.start > e.at);
-      const early = ahead < 0 && from > 0 ? this.events.findIndex((x, i) => i < from && x.type === "animation_start" && x.animation === e.animation && x.start > e.at) : -1;
+      // A stop at or before its play's start removes the play: it never shows, and an exit from its first frame
+      // would pop (the segment boundary rule).
+      const ahead = this.events.findIndex((x, i) => i >= from && x.type === "animation_start" && x.animation === e.animation && x.start >= e.at);
+      const early = ahead < 0 && from > 0 ? this.events.findIndex((x, i) => i < from && x.type === "animation_start" && x.animation === e.animation && x.start >= e.at) : -1;
       const hit = ahead >= 0 ? ahead : early;
       if (hit >= 0) {
         if (hit < from) this.fold = null;
@@ -532,6 +543,9 @@ export class Actor {
         }
         const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
         const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : this.join(i, from, pts), teleport: !!e.teleport, carry: null, brisk };
+        // The catch-up rule: a walk squeezed behind an exit that ends late, or told late, never plays faster than
+        // CATCH_UP.squeeze times the pace the server planned (and never above the fastest walk); it ends late instead.
+        if (!e.teleport) walk.t1 = Math.max(walk.t1, walk.t0 + paceFloor(e, pathOf(walk.points).length));
         let r: Replan | null = null;
         if (prev.kind === "walk") {
           const c = this.carries.get(i);
@@ -592,7 +606,7 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        let ctx = { ...buildCtx(m, e.item, (same || seated) && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0 };
+        let ctx = { ...buildCtx(m, e.item, (same || seated) && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0, ...(this.robot ? {} : { body: this.fitBody, build: this.build }) };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };

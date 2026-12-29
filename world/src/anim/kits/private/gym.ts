@@ -114,7 +114,7 @@ function hangingAt(st: Stopped | null): boolean {
   return false;
 }
 
-function pullFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+export function pullFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const g = pullGeo(ctx);
   if (phase === "loop") return pullLoop(g, t);
   const st = stand(g.s.stand, g.s.look, t);

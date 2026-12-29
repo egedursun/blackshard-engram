@@ -381,6 +381,15 @@ impl Actor {
 }
 
 impl Stage {
+    /// Tests outside the body module: stand the engram still at a point between activities (no walk drawn).
+    #[cfg(test)]
+    pub(crate) fn stand_agent_at(&mut self, p: Point) {
+        if let Some(a) = self.actors.get_mut(AGENT) {
+            a.at = p;
+            a.walk = None;
+        }
+    }
+
     fn new(rules: Rules, settings: Settings) -> Stage {
         let kinds = item_kinds();
         let mut copies = Vec::new();
@@ -497,16 +506,11 @@ impl Stage {
         self.walked.retain(|id, _| actors.contains_key(id));
     }
 
-    /// Adds a walk to the actor's chain, keeping only the walks and halts it takes over while they are under way.
+    /// Adds a walk to the actor's chain, keeping the walks and halts it takes over while they are under way or that it
+    /// directly follows (a walk planned ahead to start where the current one ends).
     fn walked_on(&mut self, m: ActorMove) {
         let chain = self.walked.entry(m.actor.clone()).or_default();
-        let mut kept: Vec<ActorMove> = chain
-            .drain(..)
-            .filter(|w| m.start < w.start + w.duration_ms || (w.duration_ms == 0 && w.start == m.start))
-            .collect();
-        if kept.last().is_some_and(|w| w.duration_ms > 0 && m.start >= w.start + w.duration_ms) {
-            kept.clear();
-        }
+        let mut kept: Vec<ActorMove> = chain.drain(..).filter(|w| m.start <= w.start + w.duration_ms).collect();
         kept.push(m);
         *chain = kept;
     }

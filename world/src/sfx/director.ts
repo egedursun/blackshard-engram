@@ -1,6 +1,8 @@
+import { stationSoftAt } from "../station/registry";
 import type { AudioEngine, Source } from "../audio/engine";
 import { COOK_CUES, cookCues, eatCueShift, shiftCues } from "./cooking";
 import { KAFE_CUE_SOUNDS, kafeCues } from "./kafe";
+import { PARK_CUE_SOUNDS, parkCues } from "./park";
 import { kafeMove } from "../anim/kits/kafe/plan";
 import type { LegTime } from "../anim/kits/types";
 import { hearingDistance, type Point } from "../audio/mix";
@@ -44,7 +46,7 @@ export function variantCues(move: string): Cue[] | null {
 
 export function cuesFor(move: string | null, program?: string | null, walkMms: number | null = null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? kafeCues(move) ?? cookCues(move, walkMms);
+  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? kafeCues(move) ?? parkCues(move, walkMms) ?? cookCues(move, walkMms);
   const score = program && MOVE_CUES[move] && !move.includes(".") ? CINEMA_SCORE[program] : undefined;
   const shift = eatCueShift(move, walkMms, (animations.find((x) => x.id === "eat") as { legs?: LegTime[] } | undefined)?.legs);
   if (own && score) return shiftCues([...own, ...score], shift);
@@ -63,6 +65,7 @@ export function cueSounds(): string[] {
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
   for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const s of KAFE_CUE_SOUNDS) out.add(s);
+  for (const s of PARK_CUE_SOUNDS) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);
   for (const c of [...FOOD.crunchy, ...FOOD.softly]) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const g of Object.values(GAME_SOUNDS)) if (typeof g === "object" && "sounds" in g) for (const s of [...g.sounds, ...g.layer]) out.add(s);
@@ -78,6 +81,9 @@ export function cueSounds(): string[] {
 }
 
 export function surfaceAt(x: number, y: number): "wood" | "tile" | "carpet" {
+  // The station's raised floors: the park's rubber lanes, fitness rubber and turf are soft underfoot, its paths hard.
+  const soft = stationSoftAt(x, y);
+  if (soft !== null) return soft ? "carpet" : "tile";
   if (RUGS.some((r) => r.kind !== "platform" && inside(x, y, r.box))) return "carpet";
   const room = Object.entries(house.rooms).find(([, r]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)?.[0];
   const kind = room ? FLOOR_PATTERNS[room]?.kind ?? "tile" : "tile";

@@ -301,6 +301,15 @@ fn scenarios() -> Vec<Scenario> {
     let all: Vec<Kind> = life::kinds().collect();
     let home = house().home_door();
     let cafe = crate::kafe::tables().first().map(|t| point(t.stand)).unwrap_or(home);
+    // The park's kinds also start in the park (on its loop by the buffet), where their walks are the park's own.
+    let park = house().item("park_kiosk_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_park = |name: &str| {
+        name == life::EXERCISE
+            || name == life::READ
+            || crate::park::serves(name)
+            || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("park_"))
+    };
+    let park_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_park(x.name)).collect();
     // The beach's kinds also start at the beach (on the shore walk by a sunset bench), where their walks, their
     // stops and their changes of clothes are the beach's own.
     let beach = house().item("plaj_sunset_bench_1").map(|t| point(t.stand)).unwrap_or(home);
@@ -315,6 +324,8 @@ fn scenarios() -> Vec<Scenario> {
         let from = |p: Point| {
             if crate::kafe::serves(k.name) && p == cafe {
                 "cafe"
+            } else if p == park {
+                "park"
             } else if p == beach {
                 "beach"
             } else {
@@ -325,6 +336,9 @@ fn scenarios() -> Vec<Scenario> {
         if crate::kafe::serves(k.name) {
             starts.push(cafe);
         }
+        if in_park(k.name) {
+            starts.push(park);
+        }
         if in_beach(k.name) {
             starts.push(beach);
         }
@@ -334,13 +348,17 @@ fn scenarios() -> Vec<Scenario> {
             // At the café a served order chains into the next served kind (a latte, then an omelette).
             let served: Vec<Kind> = all.iter().copied().filter(|x| crate::kafe::serves(x.name)).collect();
             let order = served.iter().position(|x| x.name == k.name).map(|p| served[(p + 1) % served.len()]);
-            // At the beach a kind chains into the next beach kind (a sunbathe, then a sandcastle, then a swim).
+            // In the park a kind chains into the next park kind (a bench, then the jetty, then a run), at the beach into
+            // the next beach kind (a sunbathe, then a sandcastle, then a swim).
+            let park_next = park_kinds.iter().position(|x| x.name == k.name).map(|p| park_kinds[(p + 1) % park_kinds.len()]);
             let beach_next = beach_kinds
                 .iter()
                 .position(|x| x.name == k.name)
                 .map(|p| beach_kinds[(p + 1) % beach_kinds.len()]);
             let chained = if start == cafe {
                 order.unwrap_or(next)
+            } else if start == park {
+                park_next.unwrap_or(next)
             } else if start == beach {
                 beach_next.unwrap_or(next)
             } else {
@@ -370,15 +388,36 @@ fn scenarios() -> Vec<Scenario> {
                 });
             }
         }
+        // Every kind also hands over to a kind that brings a robot along (a cinema partner, a game opponent, the
+        // dance watcher, karaoke listeners), chained and cut, rotating through them, so the robots' own walks out and
+        // back meet every kind of ending. The companions come by chance (their permille), so the rotation is wide.
+        let companions: Vec<Kind> = all.iter().copied().filter(|x| brings_robot(x.name)).collect();
+        if !companions.is_empty() {
+            let p = companions.len();
+            for (mode, with) in [(Mode::Chain, companions[i % p]), (Mode::Cut(At::Loop), companions[(i + 3) % p])] {
+                out.push(Scenario {
+                    name: format!("{} from home {:?} then {} with its robot", k.name, mode, with.name),
+                    start: home,
+                    first: request(*k, None, None),
+                    second: Some(request(with, None, None)),
+                    mode,
+                });
+            }
+        }
         let vs: Vec<&'static str> = life::variants(k.name).into_iter().flatten().collect();
         for (j, v) in vs.iter().enumerate() {
             // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
             // variant's exit and another's enter). A third of the café's are ordered at the café (its routes are
             // the costly ones), the rest at home; each kind's natural-end chain runs in the per-kind pass above.
+            let parked = (k.name == life::EXERCISE && crate::park::EXERCISES.iter().any(|(e, _)| e == v))
+                || (crate::park::serves(k.name) && (crate::park::picnic_meal(v) || crate::park::thermos_drink(v)) && j % 3 == 1)
+                || crate::park::SEATS.contains(v) && k.name == life::READ;
             let beached = (k.name == life::EXERCISE && *v == crate::plaj::SWIM)
                 || (k.name == life::READ && *v == crate::plaj::LOUNGER)
                 || (crate::plaj::serves(k.name) && crate::plaj::serves_variant(k.name, v) && j % 3 == 1);
-            let start = if beached {
+            let start = if parked {
+                park
+            } else if beached {
                 beach
             } else if crate::kafe::serves(k.name) && j % 3 == 0 {
                 cafe
@@ -392,6 +431,8 @@ fn scenarios() -> Vec<Scenario> {
                     k.name,
                     if start == cafe {
                         "cafe"
+                    } else if start == park {
+                        "park"
                     } else if start == beach {
                         "beach"
                     } else {
@@ -410,6 +451,14 @@ fn scenarios() -> Vec<Scenario> {
 
 /// The streams are recorded in `CHUNKS` parts, scenario `n` in part `n % CHUNKS`, so the parts run side by side.
 const CHUNKS: usize = 8;
+
+fn brings_robot(name: &str) -> bool {
+    crate::cinema::is_watch(name)
+        || crate::games::is_duel(name)
+        || name == crate::rules::dance::DANCE
+        || name == crate::rules::karaoke::KARAOKE
+        || name == crate::rules::spa::MASSAGE
+}
 
 fn path(part: usize) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../tests/live/fixtures/boundary/{part}.json"))

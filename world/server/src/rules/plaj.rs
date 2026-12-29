@@ -15,12 +15,14 @@ pub const fn base_min(kind: usize) -> u64 {
 }
 
 /// The pastimes' weights in the four parts of the day (night, morning, afternoon, evening), as LEISURE_WEIGHTS reads them.
-/// The beach is an outing, so its pastimes weigh a little less than the house's: the day belongs to the lounger, the
-/// towel and the sandcastle (most in the afternoon), the evening to the sunset bench, and none is chosen at night.
+/// As the park's, they follow the real sky: the day belongs to the lounger, the towel and the sandcastle (most in the
+/// afternoon), the evening to the sunset bench, and the beach stays open at night with a small weight for each (the
+/// lagoon's stones a little more). A morning weight is never more than three times the night's, so no house
+/// pastime's share of the morning against the night moves past its bound; the sunset bench has neither.
 pub const WEIGHTS: [(&str, [u32; 4]); 5] = [
-    ("plaj_sunbathe", [0, 2, 5, 2]),
-    ("plaj_towel", [0, 2, 4, 1]),
-    ("plaj_sandcastle", [0, 2, 4, 1]),
-    ("plaj_sunset", [0, 0, 1, 8]),
-    ("plaj_skip", [0, 2, 4, 3]),
+    ("plaj_sunbathe", [1, 3, 6, 2]),
+    ("plaj_towel", [1, 3, 6, 2]),
+    ("plaj_sandcastle", [1, 3, 5, 2]),
+    ("plaj_sunset", [0, 0, 1, 9]),
+    ("plaj_skip", [2, 4, 5, 4]),
 ];

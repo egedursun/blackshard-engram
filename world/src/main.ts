@@ -74,6 +74,7 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { SPECK, cullSpecks, speckled, specksDue, unitsToPx } from "./scene/specks";
 import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
@@ -201,7 +202,7 @@ let cinema: import("./cinema/stage").CinemaStage | null = null;
 let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
 let seeThrough: Pick<typeof import("./station"), "updateSeeThrough"> | null = null;
-void lateItems
+const stationDone = lateItems
   .then(() => import("./station"))
   .then(({ loadStation, seeThroughAll, updateSeeThrough }) => {
     const layer = loadStation({ reducedMotion: opts.reducedMotion });
@@ -298,6 +299,7 @@ function warmUp(robots: () => void): Warm {
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
     .catch(() => {})
+    .then(() => stationDone)
     .then(() => drawnSoon(stage.scene, pause))
     .then((targets) => {
       under.settle();
@@ -373,7 +375,7 @@ if (live || mopsFixed) {
     })
     .catch(() => {});
 }
-const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.now());
+const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.smooth());
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 if (live) {
@@ -587,6 +589,7 @@ bus.onState((s) => {
 });
 watchVisibility(document, (v) => {
   if (v) returnedAt = performance.now();
+  live?.visibility(v);
 });
 const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
 const snaps = live
@@ -752,12 +755,42 @@ if (live)
       focused: !loop.blurred,
       follow: controls.follow,
       warming: !primed,
+      restores: restoresSeen(),
       panels: panelsOpen(document),
     }),
     () => document.visibilityState === "visible" && !loop.resting,
     postFrames(),
   );
-stage.restored(() => loop.wake());
+// A restored GPU context (the desktop app ends WebKit's GPU process on return, wake and unlock) holds no shader,
+// buffer or texture. The scene's shaders compile in parallel before the next draw, so no frame waits on them,
+// and the warm-up runs again for everything else.
+const specks = speckled();
+let restoring: Promise<void> | null = null;
+let restores = 0;
+let restoresTold = 0;
+function restoresSeen(): number {
+  const n = restores - restoresTold;
+  restoresTold = restores;
+  return n;
+}
+stage.restored(() => {
+  if (warm) {
+    warm.finish();
+    warm = null;
+  }
+  primed = false;
+  const n = ++restores;
+  restoring = stage.renderer
+    .compileAsync(stage.scene, stage.camera)
+    .catch(() => {})
+    .then(() => {
+      if (n !== restores) return;
+      restoring = null;
+      warmed = false;
+      loop.wake();
+    });
+  loop.wake();
+});
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
 let seenGhosts = "";
@@ -830,11 +863,12 @@ function render(): void {
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
+    live.drew();
     board?.update(live.lights());
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
-    drones?.update(bus.clock.now(), animTime);
+    drones?.update(bus.clock.smooth(), animTime);
     mops?.update(mopsNow());
     if (snaps) {
       const at = nowMs / 1000;
@@ -842,10 +876,11 @@ function render(): void {
       for (const [name, f] of frames) snaps.see(name, at, { x: f.x, y: f.y, opacity: f.opacity, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
       for (const h of mops?.heard ?? []) snaps.see(`mop:${h.robot}`, at, h);
       drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
-      for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, at, r);
     }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    // The venues' robots as drawn this frame (after their update, so a root is never one frame stale).
+    if (snaps) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, nowMs / 1000, r);
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);
@@ -886,7 +921,14 @@ function render(): void {
       loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
       return;
     }
+    if (restoring) {
+      frameCount(lead?.phase ?? "idle", frames, false);
+      loop.next(false);
+      return;
+    }
     warm?.primer.step();
+    const pxPerUnit = unitsToPx(stage.camera, canvas.width);
+    if (specksDue(specks, pxPerUnit)) cullSpecks(stage.scene, specks, pxPerUnit, SPECK.cssPx * stage.renderer.getPixelRatio());
     mirrorStep();
     viewsStep();
     draw(dt);
