@@ -1,0 +1,229 @@
+import * as THREE from "three";
+import { G, mat, put } from "../../items/kit";
+import { HOT, type Poured } from "../../items/beverages";
+import { PARK_DIMS } from "../../station/park/dims";
+import { FILL_STEPS } from "./beverages";
+import type { PropBuild } from "./core";
+import { addProps } from "./index";
+
+// The park buffet's props (anim/kits/park/buffet*.ts, station/park/buffet.ts): the picnic basket in its parts (body,
+// lid with the handle and the straps, the folded blanket), the blanket hanging and spread, the thermos and its cup.
+// Everything is square-cut like the house's furniture. Each prop's origin is where the moves hold or set it:
+// - basket body: the centre of its bottom; its front (+z) is the side away from the lid's hinge;
+// - basket lid: the hinge line's centre (the body's back top edge), the lid lying along +z; it opens by its x turn;
+// - folded blanket: the centre of its bottom;
+// - blanket drape and spread: the middle of the held (near) edge at the bottom of the sheet; the sheet runs along +z
+//   from that edge, up the hands' height H and then flat on the ground (H = 0 is the spread blanket);
+// - thermos: the centre of its bottom; cup: the centre of its bottom, upright.
+
+const B = PARK_DIMS.basket;
+const BL = PARK_DIMS.blanket;
+const TH = PARK_DIMS.thermos;
+
+export const PARK_TONES = {
+  wicker: "#b0814a",
+  weave: "#946a3a",
+  leather: "#5a3622",
+  buckle: "#c9a24a",
+  blanket: "#b5473a",
+  fringe: "#e2d3b0",
+  steel: "#8a9399",
+  flask: "#2f5b48",
+  cap: "#c4673f",
+};
+
+export const PARK_PROPS = {
+  // The basket's walls and floor, the lid's thickness and how far it overhangs, the handle's posts and bar.
+  basket: { wall: 0.012, floor: 0.012, body: B.h - 0.03, lid: 0.03, over: 0.006, post: 0.016, bar: 0.02, postX: 0.2, strap: { w: 0.022, t: 0.003, x: 0.1 } },
+  // The folded blanket strapped on the lid.
+  bundle: { w: B.blanket.w, d: B.blanket.d, h: B.blanket.h },
+  // The sheet hanging from the hands in two folds (half its width, half its depth, two layers), before it opens.
+  half: { w: BL.w / 2, d: BL.d / 2 },
+  // The drape's steps: the held edge's height above the ground, in `drape` metres a step, up to `drapes` steps.
+  drape: 0.05,
+  drapes: 24,
+  // The thermos: the flask's body, the neck the cup screws over, the cup (upright: its walls, its floor, its fill).
+  flask: { w: TH.w, body: TH.h - TH.cup.h + 0.012, neck: 0.05, neckH: 0.02, mouth: 0.036 },
+  cup: { w: TH.cup.w, h: TH.cup.h, wall: 0.004, floor: 0.005, fill: 0.8 },
+};
+
+const P = PARK_PROPS;
+
+function g(name: string): THREE.Group {
+  const o = new THREE.Group();
+  o.name = `prop.${name}`;
+  return o;
+}
+
+const wicker = () => mat(PARK_TONES.wicker, { rough: 0.85 });
+const weave = () => mat(PARK_TONES.weave, { rough: 0.9 });
+const leather = () => mat(PARK_TONES.leather, { rough: 0.6 });
+const brass = () => mat(PARK_TONES.buckle, { rough: 0.35, metal: 0.6 });
+const cloth = () => mat(PARK_TONES.blanket, { rough: 0.95, side: THREE.DoubleSide });
+const steel = () => mat(PARK_TONES.steel, { rough: 0.3, metal: 0.7 });
+const flask = () => mat(PARK_TONES.flask, { rough: 0.45, metal: 0.2 });
+const capTone = () => mat(PARK_TONES.cap, { rough: 0.5 });
+
+// The basket's open box: floor and four walls, with a darker weave band round its rim.
+function basketBody(): THREE.Group {
+  const o = g("park.basket.body");
+  const K = P.basket;
+  const h = K.body;
+  put(o, G.box(B.w, K.floor, B.d), wicker(), [0, K.floor / 2, 0], { name: "prop.basket.floor" });
+  for (const s of [-1, 1]) {
+    put(o, G.box(B.w, h - K.floor, K.wall), wicker(), [0, K.floor + (h - K.floor) / 2, s * (B.d / 2 - K.wall / 2)], { name: "prop.basket.wall" });
+    put(o, G.box(K.wall, h - K.floor, B.d - 2 * K.wall), wicker(), [s * (B.w / 2 - K.wall / 2), K.floor + (h - K.floor) / 2, 0], { name: "prop.basket.wall" });
+  }
+  // The rim band stands 1 mm proud of the walls so its faces never lie on theirs.
+  const band = 0.03;
+  for (const s of [-1, 1]) {
+    put(o, G.box(B.w + 0.002, band, K.wall + 0.002), weave(), [0, h - band / 2 - 0.004, s * (B.d / 2 - K.wall / 2)], { name: "prop.basket.band" });
+    put(o, G.box(K.wall + 0.002, band, B.d - 2 * K.wall - 0.002), weave(), [s * (B.w / 2 - K.wall / 2), h - band / 2 - 0.004, 0], { name: "prop.basket.band" });
+  }
+  return o;
+}
+
+// The lid, hinged at the origin and lying along +z, with the carrying handle across its middle and the two straps
+// that hold the folded blanket: buckled round it, or lying open on the lid.
+function basketLid(buckled: boolean): THREE.Group {
+  const o = g(buckled ? "park.basket.lid" : "park.basket.lid.open");
+  const K = P.basket;
+  const w = B.w + 2 * K.over;
+  const d = B.d + K.over;
+  put(o, G.edged(w, K.lid, d), wicker(), [0, K.lid / 2, d / 2], { name: "prop.basket.lid" });
+  const zc = B.d / 2;
+  const top = K.lid;
+  const rise = B.handle;
+  for (const s of [-1, 1]) put(o, G.box(K.post, rise, K.post), leather(), [s * K.postX, top + rise / 2, zc], { name: "prop.basket.handle" });
+  put(o, G.box(2 * K.postX + K.post, K.bar, K.bar), leather(), [0, top + rise - K.bar / 2, zc], { name: "prop.basket.handle" });
+  const S = K.strap;
+  const N = P.bundle;
+  for (const s of [-1, 1]) {
+    const x = s * S.x;
+    if (buckled) {
+      // Over the bundle and down its front and back to the lid, with the buckle on top.
+      put(o, G.box(S.w, S.t, N.d + 2 * S.t), leather(), [x, top + N.h + S.t / 2, zc], { name: "prop.basket.strap" });
+      for (const e of [-1, 1]) put(o, G.box(S.w, N.h, S.t), leather(), [x, top + N.h / 2, zc + e * (N.d / 2 + S.t / 2)], { name: "prop.basket.strap" });
+      put(o, G.box(S.w + 0.008, 0.006, 0.03), brass(), [x, top + N.h + S.t + 0.003, zc], { name: "prop.basket.buckle" });
+    } else {
+      // Unbuckled: each strap lies flat on the lid, its two ends folded open to the front and the back.
+      for (const e of [-1, 1]) put(o, G.box(S.w, S.t, N.d / 2 - 0.02), leather(), [x, top + S.t / 2, zc + e * (N.d / 4 + 0.03)], { name: "prop.basket.strap" });
+      put(o, G.box(S.w + 0.008, 0.006, 0.03), brass(), [x, top + S.t + 0.003, zc + N.d / 2 + 0.02], { name: "prop.basket.buckle" });
+    }
+  }
+  return o;
+}
+
+// The blanket folded into a flat bundle, its fold lines showing as a lighter band.
+function bundle(): THREE.Group {
+  const o = g("park.blanket.folded");
+  const N = P.bundle;
+  put(o, G.edged(N.w, N.h, N.d), cloth(), [0, N.h / 2, 0], { name: "prop.blanket" });
+  put(o, G.box(N.w + 0.002, 0.012, 0.004), mat(PARK_TONES.fringe, { rough: 0.95 }), [0, N.h / 2, N.d / 2 + 0.001], { name: "prop.blanket.fold" });
+  return o;
+}
+
+// Hanging in its last two folds from the hands, before it opens to its full width.
+function halfSheet(): THREE.Group {
+  const o = g("park.blanket.half");
+  const H = P.half;
+  put(o, G.box(H.w, H.d, BL.thick * 2), cloth(), [0, -H.d / 2, 0], { name: "prop.blanket" });
+  return o;
+}
+
+// The sheet held by its near edge `up` metres over the ground: down from the hands to the ground, then flat along
+// +z. The hanging part stops a sheet's thickness short of the ground and the flat part starts beyond its face, so no
+// two faces lie on each other at the fold.
+function drape(step: number): THREE.Group {
+  const up = step * P.drape;
+  const o = g(drapeKind(step));
+  const t = BL.thick;
+  const hang = Math.min(up, BL.d);
+  const flat = BL.d - hang;
+  if (hang > t) put(o, G.box(BL.w, hang - t, t), cloth(), [0, t + (hang - t) / 2 + Math.max(0, up - BL.d), t / 2], { name: "prop.blanket" });
+  if (flat > 1e-4) put(o, G.box(BL.w, t, flat), cloth(), [0, t / 2, t + flat / 2], { name: "prop.blanket" });
+  // Light fringes on the spread blanket's two short ends, lying 1 mm over its top.
+  if (step === 0) for (const s of [-1, 1]) put(o, G.box(0.03, 0.002, BL.d - 0.04), mat(PARK_TONES.fringe, { rough: 0.95 }), [s * (BL.w / 2 - 0.04), t + 0.002, t + BL.d / 2], { name: "prop.blanket.fringe" });
+  return o;
+}
+
+export function drapeKind(step: number): string {
+  const n = Math.max(0, Math.min(P.drapes, Math.round(step)));
+  return n === 0 ? "park.blanket" : `park.blanket.drape.${n}`;
+}
+
+// The thermos: a square flask, its neck and, when closed, its cup screwed on upside down as the cap.
+function thermos(closed: boolean): THREE.Group {
+  const o = g(closed ? "park.thermos" : "park.thermos.open");
+  const F = P.flask;
+  put(o, G.edged(F.w, F.body, F.w), flask(), [0, F.body / 2, 0], { name: "prop.thermos.body" });
+  put(o, G.box(F.w + 0.002, 0.012, F.w + 0.002), steel(), [0, 0.03, 0], { name: "prop.thermos.band" });
+  put(o, G.box(F.neck, F.neckH, F.neck), steel(), [0, F.body + F.neckH / 2, 0], { name: "prop.thermos.neck" });
+  if (closed) {
+    const c = cupShell("prop.thermos.cap");
+    c.rotation.x = Math.PI;
+    c.position.y = F.body - 0.012 + P.cup.h;
+    o.add(c);
+  } else put(o, G.box(F.mouth, 0.002, F.mouth), mat("#141414", { rough: 0.9 }), [0, F.body + F.neckH + 0.001, 0], { name: "prop.thermos.mouth" });
+  return o;
+}
+
+// The cup's shell: a square open cup, its walls named as the vessel so the liquid checks know its interior.
+function cupShell(name: string): THREE.Group {
+  const o = new THREE.Group();
+  o.name = name;
+  const C = P.cup;
+  put(o, G.box(C.w, C.floor, C.w), capTone(), [0, C.floor / 2, 0], { name: "prop.vessel" });
+  for (const s of [-1, 1]) {
+    put(o, G.box(C.w, C.h - C.floor, C.wall), capTone(), [0, C.floor + (C.h - C.floor) / 2, s * (C.w / 2 - C.wall / 2)], { name: "prop.vessel" });
+    put(o, G.box(C.wall, C.h - C.floor, C.w - 2 * C.wall), capTone(), [s * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0], { name: "prop.vessel" });
+  }
+  return o;
+}
+
+export function cupKind(id: string | null, level: number): string {
+  const n = Math.max(0, Math.min(FILL_STEPS, Math.round(level * FILL_STEPS)));
+  return !id || n === 0 ? "park.cup" : `park.cup.${id}.f${n}`;
+}
+
+// The cup's liquid surface height over the cup's bottom at a level.
+export function cupSurface(level: number): number {
+  const C = P.cup;
+  return C.floor + (C.h * C.fill - C.floor) * Math.max(0, Math.min(1, level));
+}
+
+function cup(b: Poured | null, n: number): THREE.Group {
+  const o = g(cupKind(b?.id ?? null, n / FILL_STEPS));
+  o.add(cupShell("prop.cup"));
+  const C = P.cup;
+  if (b && n > 0) {
+    const top = cupSurface(n / FILL_STEPS);
+    const inner = C.w - 2 * C.wall - 0.004;
+    const h = top - C.floor - 0.001;
+    put(o, G.box(inner, h, inner), mat(b.colour, { rough: 0.15 }), [0, C.floor + 0.001 + h / 2, 0], { name: "prop.fill" });
+  }
+  return o;
+}
+
+// The hot drinks a thermos is filled with (anim/kits/park/buffet-plan.ts THERMOS_DRINKS picks them).
+export function thermosDrinks(ids: readonly string[]): Poured[] {
+  return HOT.filter((b) => ids.includes(b.id));
+}
+
+export const PROPS: Record<string, PropBuild> = {
+  "park.basket.body": basketBody,
+  "park.basket.lid": () => basketLid(true),
+  "park.basket.lid.open": () => basketLid(false),
+  "park.blanket.folded": bundle,
+  "park.blanket.half": halfSheet,
+  "park.thermos": () => thermos(true),
+  "park.thermos.open": () => thermos(false),
+  "park.cup": () => cup(null, 0),
+  ...Object.fromEntries(Array.from({ length: P.drapes + 1 }, (_, n) => [drapeKind(n), () => drape(n)])),
+};
+
+export function addThermosCups(drinks: Poured[]): void {
+  addProps(Object.fromEntries(drinks.flatMap((b) => Array.from({ length: FILL_STEPS }, (_, k) => [cupKind(b.id, (k + 1) / FILL_STEPS), () => cup(b, k + 1)]))));
+}
+
+addProps(PROPS);
