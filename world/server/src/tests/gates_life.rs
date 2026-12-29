@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 95] = [
+const PASTIMES: [(&str, &str, u64); 103] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -119,9 +119,17 @@ const PASTIMES: [(&str, &str, u64); 95] = [
     ("steam_room", "steam_room", 600),
     ("jacuzzi", "jacuzzi", 720),
     ("massage", "massage_table", 900),
+    ("park_walk", "park_trail", 180),
+    ("park_bench", "park_bench", 60),
+    ("park_lawn", "park_lawn", 120),
+    ("park_sketch", "park_bench", 120),
+    ("park_yoga", "park_mat", 120),
+    ("park_meditation", "park_mat", 120),
+    ("park_music", "park_bench", 120),
+    ("park_pond", "park_jetty", 90),
 ];
 
-const MANY: [&str; 12] = [
+const MANY: [&str; 18] = [
     "showcase",
     "gallery",
     "window_seat",
@@ -134,6 +142,13 @@ const MANY: [&str; 12] = [
     "dance_practice",
     "bar",
     "poolside",
+    // The park's benches, lawn places and mat places.
+    "park_bench",
+    "park_lawn",
+    "park_sketch",
+    "park_yoga",
+    "park_meditation",
+    "park_music",
 ];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;
@@ -446,13 +461,30 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
     for (kind, item, secs) in apart_by_item(&PASTIMES) {
         t = sim.free_at().max(t) + 1;
         sim.step(t, Some("j"), true, &[]);
+        // Asked in the park (after one of its pastimes), a kind the park serves is had there: a coffee is a thermos on a
+        // park bench. Anywhere else, at the kind's own item.
+        let in_park = sim.on(|st| crate::park::here(st.seen(t).at));
         let id = sim.ask(t, "j", true, Some("j"), true, &[req(kind)], false)[0].id;
         let act = sim.running().filter(|a| a.id == id).unwrap_or_else(|| panic!("{kind} did not start"));
         let Phase::Walking { arrive } = act.phase else {
             panic!("{kind} is not walking")
         };
         assert!(arrive > t, "{kind}: the walk takes time");
-        assert_eq!(act.copy.unwrap().item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
+        // A thermos is fetched from the buffet first: its time is the table time plus the buffet's walk and preparation
+        // in place of the house machine's (the café's served orders count the same way).
+        let mut served_ms = 0;
+        if in_park && crate::park::serves(kind) {
+            assert!(
+                crate::park::served(kind, act.variant, act.copy),
+                "{kind}: asked in the park, had from the park's buffet"
+            );
+            assert_eq!(act.copy.unwrap().item, crate::park::BENCH, "{kind}");
+            let (variant, copy, speed) = (act.variant, act.copy.unwrap(), act.walk_mms.unwrap_or(RULES.walk_speed_mms));
+            served_ms = sim.on(|st| st.meal_enter_delta(kind, variant, copy, speed));
+            assert!(served_ms > 0, "{kind}: the buffet's walk and preparation take time");
+        } else {
+            assert_eq!(act.copy.unwrap().item, life::item_of(kind, act.variant).unwrap_or(item), "{kind}");
+        }
         let (now, start, end) = sim.until_running(t, id, Some("j"), true);
         assert_eq!(start, arrive, "{kind}: the time starts on arrival");
         match life::span_ms(kind) {
@@ -466,7 +498,7 @@ async fn every_pastime_runs_on_its_item_for_its_table_time_counted_from_arrival(
                 crate::karaoke::planned_ms(&crate::karaoke::sample()),
                 "{kind}: the walk up and the song, counted from arrival"
             ),
-            None => assert_eq!(end - start, secs as i64 * 1000, "{kind}: the walk is not counted"),
+            None => assert_eq!(end - start, secs as i64 * 1000 + served_ms, "{kind}: the walk is not counted"),
         }
         if act.stops.len() > 1 {
             let apart = act.stops.windows(2).map(|w| crate::path::distance(w[0], w[1])).fold(0.0, f64::max);

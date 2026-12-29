@@ -2322,6 +2322,28 @@ impl Stage {
             .collect()
     }
 
+    /// A variant for a kind asked at a named place (an item or a room): one that place has. The house's menus, and a
+    /// venue's own (the park's thermos drinks and equipment), are all candidates, so a drink asked at a park bench is
+    /// a thermos there, not a drink somewhere else. When the place offers no variant of its own, the usual pick.
+    fn place_variant(&mut self, kind: Kind, place: &str, now: i64) -> Option<&'static str> {
+        let mut offered = self.offered(kind, now);
+        if kind.name == life::EXERCISE || crate::park::serves(kind.name) {
+            for v in self.park_offered(kind, now) {
+                if !offered.iter().any(|(o, _)| *o == v.0) {
+                    offered.push(v);
+                }
+            }
+        }
+        let fits: Vec<(&'static str, u64)> = offered
+            .into_iter()
+            .filter(|(v, _)| !life::at_place(kind.name, Some(v), place).is_empty())
+            .collect();
+        if fits.is_empty() {
+            return self.random_variant(kind, now);
+        }
+        self.life.rng.weighted(&fits)
+    }
+
     /// A variant the park serves at this copy (asked for the park by name from elsewhere).
     fn park_variant(&mut self, kind: Kind, copy: &Item, now: i64) -> Option<&'static str> {
         let fits: Vec<(&'static str, u64)> = self
@@ -2586,11 +2608,10 @@ impl Stage {
             let variant = match r.variant {
                 Some(v) => Some(v),
                 None if crate::cooking::is_meal(r.kind.name) && r.place.is_some_and(crate::cooking::studio_place) => self.cook_variant(now),
-                None if r.place == Some(crate::park::ROOM) && (r.kind.name == life::EXERCISE || crate::park::serves(r.kind.name)) => {
-                    let offered = self.park_offered(r.kind, now);
-                    self.life.rng.weighted(&offered)
-                }
-                None => self.random_variant(r.kind, now),
+                None => match r.place {
+                    Some(place) => self.place_variant(r.kind, place, now),
+                    None => self.random_variant(r.kind, now),
+                },
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
             self.choose_book(&mut act, r.book.as_ref(), now);

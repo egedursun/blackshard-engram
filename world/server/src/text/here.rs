@@ -263,7 +263,7 @@ pub const ITEMS: [(&str, &str, &str); 155] = [
     ("park_mat_rack", "minder rafı", "mat rack"),
     ("park_kiosk", "park büfesi", "park buffet"),
     ("park_book_shelf", "kitap değişim rafı", "book-exchange shelf"),
-    ("park_pull_up_bar", "barfiks", "pull-up bar"),
+    ("park_pull_up_bar", "park barfiksi", "park pull-up bar"),
     ("park_parallel_bars", "paralel bar", "parallel bars"),
     ("park_stretch", "esneme barı", "stretching rail"),
     ("park_track", "koşu parkuru", "running track"),
