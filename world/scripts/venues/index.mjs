@@ -7,7 +7,17 @@
 //   sections: [{ id, box, pending? }]; a pending section gets the station's "coming soon" dressing.
 //
 // A venue without a recipe is a finished empty shell: floor, edges, gate, lighting and the "coming soon" island.
+import { bar } from "./bar.mjs";
 import { kafe } from "./kafe.mjs";
 import { park } from "./park.mjs";
+import { restoran } from "./restoran.mjs";
 
-export const RECIPES = { kafe, park };
+// Kafe sokak: the café's recipe (with the gate street and the venue's sections), then the restaurant and the bar.
+export function kafeSokak(v, at) {
+  const out = kafe(v, at);
+  restoran(v, at, out);
+  bar(v, at, out);
+  return out;
+}
+
+export const RECIPES = { kafe: kafeSokak, park };

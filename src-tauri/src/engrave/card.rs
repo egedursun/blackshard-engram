@@ -136,33 +136,6 @@ pub fn parse_for(text: &str, section: &Section, strict: bool, mask: &std::collec
     Ok(section.fields.iter().zip(values).map(|(f, v)| if mask.contains(&f.id) { v } else { Value::Null }).collect())
 }
 
-pub const TEXT_WORDS: usize = 35;
-pub const ITEM_WORDS: usize = 25;
-pub const MAX_ITEMS: usize = 3;
-pub const WIDE_ITEMS: usize = 6;
-
-fn words(text: &str) -> usize {
-    text.split_whitespace().count()
-}
-
-pub fn overflow(section: &Section, values: &[Value]) -> Vec<String> {
-    section
-        .fields
-        .iter()
-        .zip(values)
-        .filter(|(field, value)| match value {
-            Value::String(text) => words(text) > if field.kind.is_text() { TEXT_WORDS } else { ITEM_WORDS },
-            Value::Array(items) => field.kind.cap().is_some_and(|cap| items.len() > cap) || items.iter().filter_map(Value::as_str).any(|item| words(item) > ITEM_WORDS),
-            _ => false,
-        })
-        .map(|(field, _)| key(field))
-        .collect()
-}
-
-pub fn keeps_every_field(before: &[Value], after: &[Value]) -> bool {
-    before.len() == after.len() && before.iter().zip(after).all(|(b, a)| b.is_null() || !a.is_null())
-}
-
 pub fn keyed(section: &Section, values: &[Value]) -> serde_json::Map<String, Value> {
     section.fields.iter().zip(values).map(|(f, v)| (key(f), v.clone())).collect()
 }
@@ -334,38 +307,13 @@ mod tests {
     }
 
     #[test]
-    fn long_text_long_items_and_too_many_items_are_flagged_by_field_type() {
+    fn fields_are_keyed_by_their_permanent_ids_and_read_back_whole() {
         let s = section("C05.01");
-        let long = |n: usize| vec!["söz"; n].join(" ");
         let mut values = vec![Value::Null; s.fields.len()];
-        values[0] = json!(long(TEXT_WORDS));
-        values[1] = json!([long(ITEM_WORDS), "a", "b"]);
-        assert!(overflow(s, &values).is_empty(), "limits are inclusive");
-        values[0] = json!(long(TEXT_WORDS + 1));
-        values[1] = json!(["a", "b", "c", "d"]);
-        values[3] = json!(["kısa", long(ITEM_WORDS + 1)]);
-        assert_eq!(overflow(s, &values), vec!["f100", "f101", "f103"]);
-        let mut shorter = values.clone();
-        shorter[1] = json!(["a"]);
-        assert!(keeps_every_field(&values, &shorter));
-        shorter[3] = Value::Null;
-        assert!(!keeps_every_field(&values, &shorter), "a shortened answer may not drop a field");
+        values[0] = json!(vec!["söz"; 80].join(" "));
+        values[1] = json!(["a", "b", "c", "d", "e"]);
         assert_eq!(keyed(s, &values).keys().cloned().collect::<Vec<_>>(), (100..=105).map(|i| format!("f{i}")).collect::<Vec<_>>(), "keys are permanent field ids");
-        assert_eq!(stored(s, &Value::Object(keyed(s, &values))), Some(values.clone()));
-
-        let weights = schema::sections().iter().find(|s| s.fields.iter().any(|f| f.kind == schema::Kind::Distribution)).unwrap();
-        let at = weights.fields.iter().position(|f| f.kind == schema::Kind::Distribution).unwrap();
-        let mut values = vec![Value::Null; weights.fields.len()];
-        values[at] = json!(["aile %30", "iş %20", "sağlık %20", "özgürlük %15", "para %15"]);
-        assert!(overflow(weights, &values).is_empty(), "a distribution keeps all of its shares");
-
-        let family = section("C01.02");
-        assert_eq!(family.fields[0].kind, schema::Kind::People);
-        let mut values = vec![Value::Null; family.fields.len()];
-        values[0] = json!(vec!["kişi"; WIDE_ITEMS]);
-        assert!(overflow(family, &values).is_empty(), "people and timelines may hold more items");
-        values[0] = json!(vec!["kişi"; WIDE_ITEMS + 1]);
-        assert_eq!(overflow(family, &values), vec![key(&family.fields[0])]);
+        assert_eq!(stored(s, &Value::Object(keyed(s, &values))), Some(values.clone()), "nothing is cut, however long");
     }
 
     #[test]

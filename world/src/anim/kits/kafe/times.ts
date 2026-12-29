@@ -1,7 +1,9 @@
 import { BEVERAGES, type Poured } from "../../../items/beverages";
 import { SERVED, type Meal } from "../../../items/meals";
-import type { Order } from "./order";
-import { KAFE_DRINK, KAFE_EAT, SERVE } from "./plan";
+import type { AnyOrder, Order } from "./order";
+import { tableTimes } from "../barsokak/times";
+import { drinkOfBar } from "../barsokak/plan";
+import { KAFE_DRINK, KAFE_EAT, SERVE, servedOf } from "./plan";
 
 // What each order needs in the kitchen and how long the whole served visit takes. Kept apart from the robots'
 // frames so the guest's moves and the robots read the same times.
@@ -45,6 +47,7 @@ export function cookingOf(m: Pick<Meal, "family">): Cooking {
   return m.family === "bowl" || m.family === "pot" ? "pot" : "pan";
 }
 
+// What the kitchen makes an order with. A bar order is made by the bartender, never in a kitchen.
 export function prepKind(o: Order): PrepKind {
   return o.kind === "meal" ? cookingOf(o.meal) : stationOf(o.drink);
 }
@@ -56,13 +59,15 @@ export function prepSeconds(k: PrepKind): number {
   return core + P.carry + P.step + P.put;
 }
 
-// The whole served visit for an order, from the moment the guest begins to sit.
+// The whole served visit for an order, from the moment the guest begins to sit. `reach` is the place's longest rail
+// (the café's SERVE.reach, the restaurant's own): every order there arrives that long after it is taken off the pass.
 export type Times = { prep: number; ready: number; arrive: number; set: number; handed: number; enter: number };
 
-export function timesOf(o: Order): Times {
+export function timesOf(o: AnyOrder, reach: number = SERVE.reach): Times {
+  if (o.kind === "bar") return tableTimes(o.drink, reach);
   const prep = SERVE.sit;
   const ready = prep + prepSeconds(prepKind(o));
-  const arrive = ready + SERVE.load + SERVE.reach;
+  const arrive = ready + SERVE.load + reach;
   // The service robot picks the order up at `arrive - walk - load`, never before it is on the pass.
   const set = arrive + SERVE.set;
   const handed = arrive + SERVE.hand;
@@ -77,24 +82,30 @@ export function kafeDrinkMove(b: Pick<Poured, "id">): string {
   return `${KAFE_DRINK}${b.id}`;
 }
 
+// The meal or the drink of a served move, at the café or the restaurant.
 export function mealOfKafe(move: string | null | undefined): Meal | undefined {
-  return move?.startsWith(KAFE_EAT) ? SERVED.find((m) => kafeMealMove(m) === move) : undefined;
+  const v = servedOf(move);
+  return v && move!.startsWith(v.eat) ? SERVED.find((m) => `${v.eat}${m.id}` === move) : undefined;
 }
 
 export function drinkOfKafe(move: string | null | undefined): Poured | undefined {
-  return move?.startsWith(KAFE_DRINK) ? BEVERAGES.find((b) => kafeDrinkMove(b) === move) : undefined;
+  const v = servedOf(move);
+  return v && move!.startsWith(v.drink) ? BEVERAGES.find((b) => `${v.drink}${b.id}` === move) : undefined;
 }
 
-export function orderOf(move: string | null | undefined): Order | null {
+export function orderOf(move: string | null | undefined): AnyOrder | null {
   const meal = mealOfKafe(move);
   if (meal) return { kind: "meal", meal };
   const drink = drinkOfKafe(move);
-  return drink ? { kind: "drink", drink } : null;
+  if (drink) return { kind: "drink", drink };
+  const bar = drinkOfBar(move);
+  return bar ? { kind: "bar", drink: bar } : null;
 }
 
-// The served visit of a café move (its enter, set and hand-over moments), for the guest, the sounds and the tests.
+// The served visit of a café or restaurant move (its enter, set and hand-over moments), for the guest, the sounds and
+// the tests.
 export function timesOfMove(move: string): Times {
   const o = orderOf(move);
   if (!o) throw new Error(`not a café move: ${move}`);
-  return timesOf(o);
+  return timesOf(o, servedOf(move)!.reach);
 }

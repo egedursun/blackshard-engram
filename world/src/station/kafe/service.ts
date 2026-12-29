@@ -1,9 +1,13 @@
 import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
-import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
 import { orderOf, timesOf } from "../../anim/kits/kafe/times";
+import type { AnyOrder } from "../../anim/kits/kafe/order";
+import { barLeft } from "../../anim/kits/bar/moves";
+import type { Spot as SeatSpot } from "../../anim/kits/types";
+import type { Vec3 } from "../../character/pose";
 import { baristaFrame, cookFrame, homeFrame, kitchenIdle, kitchenMoments, restTools, type Kitchen, type KitchenFrame, type Spot } from "../../anim/kits/kafe/kitchen";
 import { itemHeld } from "../../anim/kits/kafe/order";
 import { loadAt } from "../../anim/kits/kafe/robot";
@@ -34,9 +38,9 @@ export function isKitchen(e: ServiceEntry): e is KitchenEntry {
 }
 
 type Job =
-  | { kind: "serve"; table: string; order: Order; started: number; cut: number | null; handed: boolean; left: number | null }
-  | { kind: "abort"; table: string; order: Order; started: number; cut: number }
-  | { kind: "clear"; table: string; order: Order; from: number };
+  | { kind: "serve"; table: string; order: AnyOrder; started: number; cut: number | null; handed: boolean; left: number | null }
+  | { kind: "abort"; table: string; order: AnyOrder; started: number; cut: number }
+  | { kind: "clear"; table: string; order: AnyOrder; from: number };
 
 type Bot = {
   id: string;
@@ -56,9 +60,9 @@ type Bot = {
   sounds: { sound: string; gain: number }[];
 };
 
-type Leftover = { table: string; order: Order; since: number; until: number | null };
+type Leftover = { table: string; order: AnyOrder; since: number; until: number | null };
 
-const placeOf = (table: string, o: Order) => `${table}:${o.kind === "meal" ? "plate" : "cup"}`;
+const placeOf = (table: string, o: AnyOrder) => `${table}:${o.kind === "meal" ? "plate" : "cup"}`;
 
 // The clock a café move runs on: its start less the offset it began at (a seated hand-over starts at `seated`).
 const clockOf = (st: FxState) => st.origin ?? st.started!;
@@ -79,12 +83,12 @@ export function toWorld(held: Held[], heading: number): Held[] {
 
 export { orderOf } from "../../anim/kits/kafe/times";
 
-function dress(rig: RobotRig, livery = LIVERY): void {
+function dress(rig: RobotRig, livery: Record<string, string> = LIVERY): void {
   for (const m of rig.materials as THREE.MeshStandardMaterial[]) {
     const c = livery[m.name];
     if (c) m.color.set(c);
   }
-  rig.setEyes(1, T.lamp);
+  rig.setEyes(1, livery.eyes ?? T.lamp);
 }
 
 // The moments a robot's job sounds (the guest-side sounds come from the guest's move): taking the order off the
@@ -99,7 +103,7 @@ function moments(job: Job, rail: Rail): { at: number; sound: string; gain: numbe
         at:
           departOf(
             rail.route.map((p) => [p.x, p.y]),
-            timesOf(job.order).arrive,
+            timesOf(job.order, rail.reach).arrive,
           ) -
           SERVE.load * (1 - LOAD.reach),
         sound: S.set.sound,
@@ -133,22 +137,39 @@ export type Service = {
 };
 
 // Leftovers are cleared once nobody is in the café (`zone`): the guest's old table is bussed after it has left,
-// so a robot is never asked to serve while it is still clearing.
-export function buildService(entries: ServiceEntry[], options: { reducedMotion?: boolean; zone?: Box } = {}): Service {
+// so a robot is never asked to serve while it is still clearing. The restaurant runs the same service with its own
+// name, liveries and longest rail (`reach`); the bar's waiter with its own seats and orders.
+export type ServiceOptions = {
+  reducedMotion?: boolean;
+  zone?: Box;
+  name?: string;
+  reach?: number;
+  livery?: Record<string, string>;
+  kitchenLivery?: Record<string, string>;
+  // Which guest moves this service answers (the café's and the restaurant's served moves by default).
+  serves?: (move: string | null | undefined) => boolean;
+  // Where an order lands at a seat and which way its guest faces (the café table's plate and cup by default).
+  seat?: (sp: SeatSpot) => { plate: Vec3; cup: Vec3; guest: number };
+};
+
+export function buildService(entries: ServiceEntry[], options: ServiceOptions = {}): Service {
   const still = options.reducedMotion ?? false;
+  const name = options.name ?? "kafe";
+  const reach = options.reach ?? SERVE.reach;
   const robots = entries.filter((e): e is ServiceRobot => !isKitchen(e));
   const kitchenData = entries.find(isKitchen)?.kitchen ?? null;
   const group = new THREE.Group();
-  group.name = "kafe.service";
+  group.name = `${name}.service`;
   const bots: Bot[] = robots.map((r) => {
     const rig = buildRobotRig({ merged: true });
-    dress(rig);
+    dress(rig, options.livery);
     const held = heldLayer();
     group.add(rig.root, held.group);
     const rails = new Map<string, Rail>();
     for (const s of r.seats) {
       const sp = spot(s.item);
-      rails.set(s.item, railOf(s.route, r.pass, platePoint(sp), cupBase(sp), guestHeading(sp)));
+      const at = options.seat ? options.seat(sp) : { plate: platePoint(sp), cup: cupBase(sp), guest: guestHeading(sp) };
+      rails.set(s.item, railOf(s.route, r.pass, at.plate, at.cup, at.guest, reach));
     }
     const home = rails.get(r.seats[0].item)!;
     return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, idle: false, clock: null, sounds: [] };
@@ -187,15 +208,16 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
     return out;
   };
 
-  const active = (st: FxState | undefined) => !!st && kafeMove(st.move) && st.phase !== "idle" && st.started !== undefined;
+  const serves = options.serves ?? servedMove;
+  const active = (st: FxState | undefined) => !!st && serves(st.move) && st.phase !== "idle" && st.started !== undefined;
 
-  const begin = (b: Bot, table: string, order: Order, started: number, time: number) => {
+  const begin = (b: Bot, table: string, order: AnyOrder, started: number, time: number) => {
     const prev = b.job;
     // A second order at the same table while the guest stays seated: the first one stays on the table.
-    if (prev && prev.kind === "serve" && prev.table === table && prev.cut === null && time - prev.started >= timesOf(prev.order).set) b.leftovers.set(placeOf(table, prev.order), { table, order: prev.order, since: time, until: null });
+    if (prev && prev.kind === "serve" && prev.table === table && prev.cut === null && time - prev.started >= timesOf(prev.order, reach).set) b.leftovers.set(placeOf(table, prev.order), { table, order: prev.order, since: time, until: null });
     // Whatever stands where the new order goes is taken away as the robot arrives with it.
     const old = b.leftovers.get(placeOf(table, order));
-    if (old) old.until = Math.max(time, started + timesOf(order).arrive);
+    if (old) old.until = Math.max(time, started + timesOf(order, reach).arrive);
     if (prev && prev.kind === "clear") {
       const s = time - prev.from;
       const f = clearFrame(b.rails.get(prev.table)!, prev.order, s, time).frame;
@@ -215,12 +237,14 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
         if (!order) continue;
         if (!mine || mine.started !== clockOf(st!)) begin(b, table, order, clockOf(st!), time);
         const j = b.job;
+        // A bar glass keeps what the guest left in it.
+        if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && j.order.kind === "bar" && j.order.left === undefined) j.order = { ...j.order, left: barLeft(st!.stopped, st!.cycle) };
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && st!.cut && j.cut === null) {
           const at = time - st!.t;
-          if (at - j.started < timesOf(j.order).set) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
+          if (at - j.started < timesOf(j.order, reach).set) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
           else j.cut = at;
         }
-      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= timesOf(mine.order).set) mine.left = time;
+      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= timesOf(mine.order, reach).set) mine.left = time;
     }
   };
 
@@ -243,7 +267,7 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
     const rail = b.rails.get(job.table)!;
     if (job.kind === "serve") {
       const since = time - job.started;
-      const f = serveFrame(rail, job.order, still ? Math.max(since, timesOf(job.order).arrive + SERVE.place + 60) : since, time);
+      const f = serveFrame(rail, job.order, still ? Math.max(since, timesOf(job.order, reach).arrive + SERVE.place + 60) : since, time);
       if (job.left !== null && !f.busy) {
         b.leftovers.set(placeOf(job.table, job.order), { table: job.table, order: job.order, since: job.left, until: null });
         b.job = null;
@@ -285,10 +309,10 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
   const cooks: Cook[] = K
     ? (["barista", "chef"] as const).map((who) => {
         const rig = buildRobotRig({ merged: true });
-        dress(rig, KITCHEN_LIVERY);
+        dress(rig, options.kitchenLivery ?? KITCHEN_LIVERY);
         const held = heldLayer();
         group.add(rig.root, held.group);
-        return { id: `kafe_${who}`, who, rig, held, fading: [], glide: null, shown: null, sounds: [], job: null, seen: new Set(), clock: null, idle: false, last: null };
+        return { id: `${name}_${who}`, who, rig, held, fading: [], glide: null, shown: null, sounds: [], job: null, seen: new Set(), clock: null, idle: false, last: null };
       })
     : [];
 
@@ -335,7 +359,7 @@ export function buildService(entries: ServiceEntry[], options: { reducedMotion?:
     c.job = null;
   };
 
-  const mineKind = (c: Cook, o: Order) => (o.kind === "drink") === (c.who === "barista");
+  const mineKind = (c: Cook, o: AnyOrder): o is Order => o.kind !== "bar" && (o.kind === "drink") === (c.who === "barista");
   const jobOf = (table: string, rail: Rail, order: Order, move: string, started: number, serve: number | null, planned: number | null): KJob => ({ table, order, move, started, serve, planned, rail, spot: { at: rail.pass, yaw: passYaw(rail) } });
 
   const observeKitchen = (time: number) => {

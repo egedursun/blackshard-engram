@@ -113,7 +113,7 @@ pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 151] = [
+pub const ITEMS: [(&str, &str, &str); 155] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -252,6 +252,10 @@ pub const ITEMS: [(&str, &str, &str); 151] = [
     ("fryer", "fritöz", "fryer"),
     ("studio_oven", "atölye fırını", "studio oven"),
     ("studio_table", "atölye yemek masası", "studio dining table"),
+    ("restoran_table", "restoran masası", "restaurant table"),
+    ("bar_stool", "bar taburesi", "bar stool"),
+    ("bar_high_table", "bar masası", "high bar table"),
+    ("bar_station", "barmen istasyonu", "bartender's station"),
     ("park_bench", "park bankı", "park bench"),
     ("park_lawn", "ağaç altında çimen", "lawn under a tree"),
     ("park_picnic", "piknik çimeni", "picnic lawn"),
@@ -570,10 +574,11 @@ pub enum HereWords {
     VenueOpen,
     VenueParts,
     PartSoon,
+    InPart,
     WayHome,
 }
 
-pub const ALL: [HereWords; 48] = [
+pub const ALL: [HereWords; 49] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -621,6 +626,7 @@ pub const ALL: [HereWords; 48] = [
     HereWords::VenueOpen,
     HereWords::VenueParts,
     HereWords::PartSoon,
+    HereWords::InPart,
     HereWords::WayHome,
 ];
 
@@ -688,6 +694,7 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: the {venue}."),
         HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: the {venue}; its parts: {parts}."),
         HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
+        HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: the {part}."),
         HereWords::WayHome => (
             "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",
             "The way home: a {metres} m walk through the airlock.",

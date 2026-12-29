@@ -74,33 +74,33 @@ export function barLeft(stopped: Stopped | null, cycle: number): number {
   return stopped?.phase === "loop" ? barLevel(stopped.t, cycle) : 1;
 }
 
-function drinkKind(d: Drink, level = 1): string {
+export function drinkKind(d: Drink, level = 1): string {
   return levelKind(d, level);
 }
 
-function glassHold(f: Frame, d: Drink, hand: Vec3): Hold {
+export function glassHold(f: Frame, d: Drink, hand: Vec3): Hold {
   return inHand(glassGrip(d.glass), hand, f.heading, [0, 0, 0]);
 }
 
-function inHandHeld(f: Frame, d: Drink, h: Hold, level = 1): Held {
+export function inHandHeld(f: Frame, d: Drink, h: Hold, level = 1): Held {
   return { kind: drinkKind(d, level), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) };
 }
 
-function mix(a: Vec3, b: Vec3, k: number): Vec3 {
+export function mix(a: Vec3, b: Vec3, k: number): Vec3 {
   const q = smooth(clamp01(k));
   return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q];
 }
 
-function carryPoint(f: Frame): Vec3 {
+export function carryPoint(f: Frame): Vec3 {
   const C = BAR_MOVE.carry;
   return near(f, C.side, C.out, C.up);
 }
 
-function putAt(g: BarGeo, d: Drink): Vec3 {
+export function putAt(g: BarGeo, d: Drink): Vec3 {
   return [g.guest[0], g.guest[1] + glassGrip(d.glass).grip[1], g.guest[2]];
 }
 
-function restAt(g: BarGeo, d: Drink): Vec3 {
+export function restAt(g: BarGeo, d: Drink): Vec3 {
   return [g.guest[0], g.guest[1] + Math.max(glassGrip(d.glass).grip[1], BAR_MOVE.rest.hand), g.guest[2]];
 }
 
@@ -112,7 +112,7 @@ export function onStool(g: BarGeo, t: number, turn = 1): Frame {
   return f;
 }
 
-function sipping(g: BarGeo, d: Drink, t: number, cycle = 0): Frame {
+export function sipping(g: BarGeo, d: Drink, t: number, cycle = 0): Frame {
   const f = onStool(g, t);
   const q = seg(t, BAR_MOVE.loopMarks);
   const rest = glassHold(f, d, restAt(g, d));
@@ -135,13 +135,13 @@ export const SIP_WINDOW: [number, number] = [BAR_MOVE.loopMarks[3], BAR_MOVE.loo
 
 export const BAR_SIPS = GLASSES.map((g) => DRINKS.find((d) => d.glass === g)!.id);
 
-function mounted(g: BarGeo, t: number, k: number): Frame {
+export function mounted(g: BarGeo, t: number, k: number): Frame {
   const S = BAR_MOVE.swivelAt;
   if (k < S) return step(stand(g.aside, g.front, t), onStool(g, t, 0), k / S);
   return onStool(g, t, smooth((k - S) / (1 - S)));
 }
 
-function dismounted(g: BarGeo, t: number, k: number): Frame {
+export function dismounted(g: BarGeo, t: number, k: number): Frame {
   const S = 1 - BAR_MOVE.swivelAt;
   if (k < S) return onStool(g, t, 1 - smooth(k / S));
   return step(onStool(g, t, 0), stand(g.aside, g.front, t), (k - S) / (1 - S));

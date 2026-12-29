@@ -1,5 +1,8 @@
+import { bedRun } from "./beds.mjs";
+
 // Kafe sokak: the café section (south-west block beside the gate street), its terrace and street frontage,
-// and the gate street dressing. The restaurant and bar sections are returned as pending shells.
+// and the gate street dressing. The restaurant (restoran.mjs) and the bar (bar.mjs) fill the venue's other two
+// sections (index.mjs puts the three together); `pending` keeps the name their boxes had while they were to come.
 // Every coordinate below is venue-local (origin at the venue's top-left corner, x right, y down, metres);
 // `at()` turns a local box into world coordinates.
 
@@ -118,8 +121,8 @@ export function kafe(v, at) {
   const feature = (kind, name, b) => out.features.push({ kind, name, box: bx(b) });
 
   out.sections.push({ id: "kafe", box: bx(KAFE.section) });
-  out.sections.push({ id: "restoran", box: bx(KAFE.pending.restoran), pending: true });
-  out.sections.push({ id: "bar", box: bx(KAFE.pending.bar), pending: true });
+  out.sections.push({ id: "restoran", box: bx(KAFE.pending.restoran) });
+  out.sections.push({ id: "bar", box: bx(KAFE.pending.bar) });
 
   const [X0, Y0, X1, Y1] = KAFE.building;
   const w = KAFE.wall;
@@ -196,31 +199,55 @@ export function kafe(v, at) {
   // the awning is cantilevered from the facade.
   deco("kafe servis istasyonu", [7.45, 29.42, 8.35, 29.82], "south");
   deco("kafe ayakli menu", [5.0, 29.5, 5.4, 29.78], "south");
-  for (const [a, b] of [
-    [0.5, 4.9],
-    [5.3, 9.7],
-    [10.1, 14.3],
+  // The terrace's road edge and its street side are low layered beds in the station's streetscape language.
+  for (const [a, b, scheme] of [
+    [0.5, 4.9, "gul"],
+    [5.3, 9.7, "kar"],
+    [10.1, 14.3, "gul"],
   ])
-    deco("kafe teras saksisi", [a, 34.6, b, 35.05], "north");
+    bedRun(out, bx, [[`istasyon tarhi:${scheme}`, a, b]], [34.6, 35.05], "north");
   deco("kafe teras citi", [0.5, 29.55, 0.76, 34.45], "east");
-  deco("kafe sokak saksisi", [14.4, 29.55, 14.85, 30.6], "west");
-  deco("kafe sokak saksisi", [14.4, 32.6, 14.85, 34.5], "west");
+  bedRun(out, bx, [["istasyon tarhi:gul", 29.55, 30.6]], [14.4, 14.85], "west");
+  bedRun(out, bx, [["istasyon tarhi:altin", 32.6, 34.5]], [14.4, 14.85], "west");
   deco("kafe isitici", [13.95, 29.6, 14.3, 29.95], "south");
   // The terrace in front of the door: a heater in the middle of the door aisle and a tree planter by the road rail,
   // leaving the lane along the facade and the walk between the two table rows open.
   deco("kafe isitici", [6.2, 31.2, 6.6, 31.6], "south");
-  deco("kafe teras agaci", [5.6, 32.95, 7.2, 34.45], "south");
+  deco("istasyon ornek agaci:cinar", [5.69, 32.95, 7.11, 34.45], "north");
+  for (const x of [5.6, 7.11]) out.walls.push({ box: bx([x, 32.95, x + 0.09, 34.45]), kind: "verge", side: "north" });
 
-  // Street side of the building: planters against the wall, a bench, a newspaper stand and a menu board, with the
-  // street-edge planters (with their lamps) bounding a 1.1 m walk.
-  deco("kafe cephe saksisi", [12.65, 17.75, 13.2, 20.9], "east");
+  // Street side of the building: layered beds against the wall, a bench, a newspaper stand and a menu board, with the
+  // street-edge beds (and their lamps) bounding a 1.1 m walk.
+  bedRun(out, bx, [["istasyon tarhi:gun", 17.75, 20.9]], [12.65, 13.2], "east");
   deco("kafe sokak banki", [12.65, 21.3, 13.15, 23.3], "east");
-  deco("kafe cephe saksisi", [12.65, 23.7, 13.2, 25.1], "east");
+  bedRun(out, bx, [["istasyon tarhi:kar", 23.7, 25.1]], [12.65, 13.2], "east");
   deco("kafe gazete standi", [12.65, 25.5, 13.15, 27.4], "east");
-  deco("kafe cephe saksisi", [12.65, 27.8, 13.2, 29.3], "east");
-  deco("kafe sokak saksisi", [14.4, 17.75, 14.85, 22.4], "west");
+  bedRun(out, bx, [["istasyon tarhi:gul", 27.8, 29.3]], [12.65, 13.2], "east");
+  bedRun(
+    out,
+    bx,
+    [
+      ["istasyon tarhi:altin", 17.75, 19.6],
+      ["istasyon lambasi", 19.6, 20.5],
+      ["istasyon tarhi:gun", 20.5, 22.4],
+    ],
+    [14.4, 14.85],
+    "west",
+  );
+  bedRun(
+    out,
+    bx,
+    [
+      ["istasyon tarhi:gul", 23.8, 26.0],
+      ["istasyon lambasi", 26.0, 26.9],
+      ["istasyon tarhi:kar", 26.9, 29.15],
+    ],
+    [14.4, 14.85],
+    "west",
+  );
+  // Each lamp bed lights the walk at night.
+  for (const y of [20.05, 26.45]) out.lights.push({ at: pt([14.625, y]), height: 3.4, kind: "lamp" });
   deco("kafe menu panosu", [14.4, 22.8, 14.85, 23.4], "west");
-  deco("kafe sokak saksisi", [14.4, 23.8, 14.85, 29.15], "west");
 
   // Gate street: a planted median in the station's streetscape language. A flowering cherry at its north tip,
   // facing the restaurant's entrance and echoing the two at the café gate; two-sided layered beds; a seat wall facing

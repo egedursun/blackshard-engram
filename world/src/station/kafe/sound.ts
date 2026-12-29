@@ -30,12 +30,14 @@ export class KafeSound {
   private readonly player: Player;
   private readonly tracks = new Map<string, Track>();
 
+  // `extra`: the sounds a place's own robots add to the café set (the bartender's ritual sounds).
   constructor(
     private readonly engine: AudioEngine,
     bank: SoundBank,
+    extra: string[] = [],
   ) {
     this.player = new Player(engine, bank, (run, ms) => void setTimeout(run, ms), Math.random);
-    for (const id of kafeRobotSounds()) void bank.load(id);
+    for (const id of new Set([...kafeRobotSounds(), ...extra])) void bank.load(id);
   }
 
   update(robots: RobotHeard[], time: number): void {

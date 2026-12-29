@@ -126,7 +126,7 @@ fn at_the_cafe_a_meal_is_served_at_a_cafe_table_with_the_cafe_move_and_leaves_no
     let enter = st.scaled((anims::get("kafe_eat.ramen").unwrap().enter.unwrap() * 1000.0).round() as i64);
     assert!(e - s > enter, "the meal lasts past the served order: {} vs {enter}", e - s);
     let seen = st.seen(at + 1000);
-    assert_eq!(seen.doing, Doing::Kafe("eat", "ramen"));
+    assert_eq!(seen.doing, Doing::Kafe("eat", "ramen", "kafe"));
     let row = finish(&mut st, at, &mut out);
     let event = crate::chores::event_of(&row).unwrap();
     assert_eq!(event.activity, "eat.kafe");
@@ -227,6 +227,108 @@ fn every_cafe_table_and_the_cafe_toilet_is_walked_to_from_the_house_and_back_on_
             let clear = crate::body::path_clearance(&path, &boxes);
             assert!(clear >= radius - 1e-3, "{}: the walk comes {clear:.3} m from a wall or piece", c.id);
             assert!(crate::kafe::here(stand), "{}: its stand counts as being at the café", c.id);
+        }
+    }
+}
+
+fn at_seat(id: &str) -> Point {
+    point(house().item(id).unwrap_or_else(|| panic!("{id} is in the station layout")).stand)
+}
+
+#[test]
+fn at_the_restaurant_a_meal_and_a_drink_are_served_at_a_restaurant_table_under_the_restaurant_moves() {
+    for (kind, variant, want, event) in [
+        ("eat", "ramen", "restoran_eat.ramen", "eat.restoran"),
+        ("coffee", "latte", "restoran_drink.latte", "coffee.restoran"),
+    ] {
+        let mut st = stage();
+        place_at(&mut st, at_seat("restoran_table_8"));
+        let mut out = Out::default();
+        ask(&mut st, kind, Some(variant), None, &mut out);
+        let at = arrive(&mut st, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(crate::kafe::RESTORAN_TABLE), "{kind}");
+        assert_eq!(started(&out).animation, want);
+        let (s, e) = match act.phase {
+            Phase::Running { start, end } => (start, end),
+            _ => unreachable!(),
+        };
+        let enter = st.scaled((anims::get(want).unwrap().enter.unwrap() * 1000.0).round() as i64);
+        assert!(e - s > enter, "{want}: the visit lasts past the served order");
+        if kind == "eat" {
+            assert_eq!(st.seen(at + 1000).doing, Doing::Kafe("eat", "ramen", "restoran"));
+        }
+        let row = finish(&mut st, at, &mut out);
+        assert_eq!(crate::chores::event_of(&row).unwrap().activity, event, "no dishes or table to wipe at home");
+    }
+}
+
+#[test]
+fn at_the_bar_a_bar_drink_is_served_at_a_stool_or_a_high_table_and_counts_towards_drunkenness() {
+    for (seat, item, prefix) in [
+        ("bar_stool_3", crate::kafe::STOOL, "barsokak_drink."),
+        ("bar_table_2", crate::kafe::HIGH_TABLE, "barsokak_table."),
+    ] {
+        let mut st = stage();
+        place_at(&mut st, at_seat(seat));
+        let mut out = Out::default();
+        ask(&mut st, "bar", Some("negroni"), None, &mut out);
+        let at = arrive(&mut st, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(item), "{seat}");
+        assert_eq!(started(&out).animation, format!("{prefix}negroni"));
+        assert_eq!(st.drunk_level(at), 0);
+        let row = finish(&mut st, at, &mut out);
+        assert_eq!(row.status, LifeStatus::Done);
+        assert_eq!(st.life.drunk.level, 1, "{seat}: a drink at the bar counts like one at home");
+    }
+}
+
+#[test]
+fn at_home_a_bar_drink_is_still_made_at_the_house_bar() {
+    let mut st = stage();
+    place_at(&mut st, house().home_door());
+    let mut out = Out::default();
+    ask(&mut st, "bar", Some("negroni"), None, &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.copy.map(|c| c.item.as_str()), Some("bar_counter"));
+    assert_eq!(started(&out).animation, "bar.negroni");
+}
+
+#[test]
+fn every_restaurant_table_bar_stool_and_high_table_is_walked_to_from_the_house_and_back_on_free_floor() {
+    let h = house();
+    let home = h.home_door();
+    let radius = RULES.actor_radius_mm as f64 / 1000.0;
+    let boxes: Vec<Rect> = h
+        .raw
+        .walls
+        .iter()
+        .map(|w| w.rect)
+        .chain(h.raw.items.iter().map(|i| i.rect))
+        .chain(h.raw.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.walls.iter().map(|w| w.rect))
+        .chain(h.outdoor.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.items.iter().map(|i| i.rect))
+        .collect();
+    let mine: Vec<&Item> = [crate::kafe::RESTORAN_TABLE, crate::kafe::STOOL, crate::kafe::HIGH_TABLE]
+        .iter()
+        .flat_map(|k| life::copies(k))
+        .collect();
+    assert_eq!(
+        mine.len(),
+        40 + 8 + 6,
+        "40 restaurant tables (24 in the hall, 16 in the garden), 8 stools and 6 high tables"
+    );
+    for c in mine {
+        let stand = point(c.stand);
+        assert!(h.grid.is_free(stand), "{}: its stand is free floor", c.id);
+        for (from, to) in [(home, stand), (stand, home)] {
+            let path = h.grid.route(from, to).unwrap_or_else(|| panic!("{}: no route", c.id));
+            let clear = crate::body::path_clearance(&path, &boxes);
+            assert!(clear >= radius - 1e-3, "{}: the walk comes {clear:.3} m from a wall or piece", c.id);
+            assert!(crate::kafe::here(stand), "{}: its stand counts as being at Kafe sokak", c.id);
         }
     }
 }
@@ -355,4 +457,68 @@ fn a_cafe_meal_walks_to_its_table_never_by_way_of_home() {
     assert!(last.0.starts_with("kafe_eat."), "{ev:?}");
     let here = st.actors.get(AGENT).unwrap().position(last.2);
     assert!(distance(here, table) < 1e-3, "the move starts where the engram stands: {ev:?}");
+}
+
+// A second order at the restaurant or the bar, asked while the engram sits there: served at the same seat the moment
+// the first ends (no exit, no walk); one the seat does not serve (a meal at a bar stool) is served at a table.
+fn chained(seat: &str, first: (&str, &'static str), second: (&str, &'static str)) -> (Vec<Ev>, i64, Option<String>, Option<String>) {
+    let mut st = stage();
+    place_at(&mut st, at_seat(seat));
+    let mut out = Out::default();
+    ask(&mut st, first.0, Some(first.1), None, &mut out);
+    let at = arrive(&mut st, &mut out);
+    let first_copy = st.life.running.as_ref().and_then(|a| a.copy).map(|c| c.id.clone());
+    let end = match st.life.running.as_ref().unwrap().phase {
+        Phase::Running { end, .. } => end,
+        _ => unreachable!(),
+    };
+    let mut t = at + 5_000;
+    st.life_tick(&tick(t), &mut out);
+    ask_at(&mut st, second.0, Some(second.1), None, t, &mut out);
+    let mut second_copy = None;
+    while t < end + 180_000 {
+        t += 250;
+        st.life_tick(&tick(t), &mut out);
+        if let Some(a) = st
+            .life
+            .running
+            .as_ref()
+            .filter(|a| a.kind.name == second.0 && matches!(a.phase, Phase::Running { .. }))
+        {
+            second_copy = a.copy.map(|c| c.id.clone());
+        }
+    }
+    (agent_events(&out), end, first_copy, second_copy)
+}
+
+#[test]
+fn a_second_order_at_the_restaurant_or_the_bar_is_served_at_the_same_seat_without_standing_up() {
+    for (seat, first, second, prefix) in [
+        ("restoran_table_8", ("coffee", "latte"), ("eat", "omelette"), "restoran_eat."),
+        ("bar_stool_3", ("bar", "beer"), ("bar", "negroni"), "barsokak_drink."),
+        ("bar_table_2", ("bar", "beer"), ("bar", "mojito"), "barsokak_table."),
+    ] {
+        let (ev, end, a, b) = chained(seat, first, second);
+        assert_eq!(a.as_deref(), Some(seat));
+        assert_eq!(b.as_deref(), Some(seat), "{seat}: the second order at the same seat");
+        let s = starts(&ev);
+        let next = s
+            .iter()
+            .find(|(m, _, t)| m.starts_with(prefix) && *t >= end)
+            .unwrap_or_else(|| panic!("{seat}: {ev:?}"));
+        assert_eq!(next.2, end, "{seat}: the second starts the moment the first ends");
+        assert!(
+            !ev.iter().any(|e| matches!(e, Ev::Move(_, _, s, _) if *s >= end - 1 && *s <= next.2)),
+            "{seat}: no walk between the two"
+        );
+    }
+}
+
+#[test]
+fn a_meal_asked_at_a_bar_stool_is_served_at_a_table_not_at_the_stool() {
+    let (_, _, a, b) = chained("bar_stool_3", ("bar", "beer"), ("eat", "omelette"));
+    assert_eq!(a.as_deref(), Some("bar_stool_3"));
+    let b = b.expect("the meal is served");
+    let item = house().item(&b).unwrap();
+    assert!(crate::kafe::seat_serves(item, "eat"), "{b}: a seat that serves meals");
 }

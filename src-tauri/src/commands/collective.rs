@@ -421,6 +421,7 @@ mod tests {
 
         #[tokio::test(flavor = "multi_thread")]
         async fn the_collective_commands_take_a_profile_from_no_key_to_a_synced_copy() {
+            let _session = crate::collective::recovery::own_session().await;
             let sim = Sim::start().await;
             let p = testkit::profile("commands-collective");
             let app = p.app();
@@ -486,6 +487,7 @@ mod tests {
 
         #[tokio::test(flavor = "multi_thread")]
         async fn the_key_recovery_email_and_payout_commands_pass_through_to_collective() {
+            let _session = crate::collective::recovery::own_session().await;
             let fake = testkit::Fake::current().await;
             let p = testkit::profile("commands-wrappers");
             let app = p.app();

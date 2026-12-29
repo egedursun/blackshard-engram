@@ -23,11 +23,24 @@ const COLD = kafeDrinkMove(BEVERAGES.find((b) => b.served === "cold")!);
 const base = { cycle: 0, k: 0, after: 0, lit: 0, flash: 0, lock: 0, actor: null, robot: false, stopped: null, cut: false };
 
 describe("café robots in the snap log", () => {
-  it("names every café robot in the venue layer's roots", () => {
+  it("names every Kafe sokak robot in the venue layer's roots: the café's, the restaurant's and the bar's", () => {
     const layer = kafeScene(station.venues.find((v) => v.id === "kafe")!);
     layer.update?.(0, 0, []);
     const ids = (layer.roots?.() ?? []).map((r) => r.id).sort();
-    expect(ids).toEqual(["kafe_barista", "kafe_chef", "kafe_robot_east", "kafe_robot_terrace", "kafe_robot_west"]);
+    expect(ids).toEqual([
+      "bar_robot",
+      "bar_tender",
+      "kafe_barista",
+      "kafe_chef",
+      "kafe_robot_east",
+      "kafe_robot_terrace",
+      "kafe_robot_west",
+      "restoran_barista",
+      "restoran_chef",
+      "restoran_robot_garden",
+      "restoran_robot_hall",
+      "restoran_robot_west",
+    ]);
   });
 
   it("never sees a café robot jump through chained orders, a cut and the clearing", () => {

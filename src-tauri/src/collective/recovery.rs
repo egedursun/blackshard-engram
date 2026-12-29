@@ -175,6 +175,16 @@ pub async fn reveal(password: &str) -> AppResult<Vec<Revealed>> {
 
 
 #[cfg(test)]
+static SESSION_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+#[cfg(test)]
+pub(crate) async fn own_session() -> tokio::sync::MutexGuard<'static, ()> {
+    let held = SESSION_TESTS.lock().await;
+    finish();
+    held
+}
+
+#[cfg(test)]
 mod tests {
     mod integration {
         use super::super::*;
@@ -188,6 +198,7 @@ mod tests {
 
         #[tokio::test]
         async fn the_recovery_email_lists_the_keys_and_marks_the_one_in_this_profile() {
+            let _session = own_session().await;
             let fake = Fake::current().await;
             let p = testkit::profile("recovery-keys");
             testkit::started(&p);
@@ -223,6 +234,7 @@ mod tests {
 
         #[tokio::test]
         async fn a_renewed_key_is_never_lost_even_when_entering_it_here_fails() {
+            let _session = own_session().await;
             let fake = Fake::current().await;
             let p = testkit::profile("recovery-rotate");
             fake.json("POST", paths::RECOVERY_VERIFY, json!({ "token": "t", "expires_at": 9 }));
@@ -255,6 +267,7 @@ mod tests {
 
         #[tokio::test]
         async fn the_recovery_email_changes_with_a_code_to_the_old_and_the_new_address() {
+            let _session = own_session().await;
             let fake = Fake::current().await;
             let p = testkit::profile("recovery-email");
             assert!(recovery_email(&p.state, &p.data.vault).await.unwrap().is_none());
@@ -280,6 +293,7 @@ mod tests {
 
         #[tokio::test(flavor = "multi_thread")]
         async fn the_password_names_the_copies_it_opens_and_a_wrong_one_just_opens_nothing() {
+            let _session = own_session().await;
             let sim = Sim::start().await;
             let p = testkit::profile("recovery-reveal");
             testkit::started(&p);

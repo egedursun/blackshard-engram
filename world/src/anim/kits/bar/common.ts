@@ -137,15 +137,16 @@ export function shelfOf(s: Spot): Placement | null {
 
 const geoCache = new Map<string, BarGeo>();
 
-export function geoOf(s: Spot): BarGeo {
-  const hit = geoCache.get(s.id);
-  if (hit && hit.s === s) return hit;
+// The working side of a counter: its height, its stations, the shelf behind under the bartender's reach and the
+// bottle slots on it nearest the stand first. Shared by the house bar (geoOf) and Kafe sokak's bartender.
+export type CounterGeo = Pick<BarGeo, "H" | "station" | "under" | "counter" | "slot">;
+
+export function counterGeo(s: Spot, shelf: Placement | null): CounterGeo {
   const H = BAR.counterH;
   const st = localOf(s, s.stand);
   const station = (k: keyof typeof BAR.station, dy = 0, dx = 0, dz = 0): Vec3 => s.model(BAR.station[k].x + dx, H + dy, BAR.station[k].z + dz);
   const under = (dx: number): Vec3 => s.model(BAR.station.serve.x + dx, BAR.under.y, BAR.under.z);
   const counter = (dx = 0): Root => ({ p: worldOf(s, st.x + dx, st.z), heading: s.look });
-  const shelf = shelfOf(s);
   const slots: Slot[] = (shelf ? shelfSlots(shelf.w, shelf.d) : []).map((b, index) => {
     const w = placeToWorld(shelf!, b.x, b.z);
     const front = placeToWorld(shelf!, b.x, shelf!.d / 2 + BAR_MOVE.shelfGap);
@@ -158,6 +159,15 @@ export function geoOf(s: Spot): BarGeo {
     const fit = slots.filter((x) => x.kind === kind);
     return fit.length ? fit[n % Math.min(fit.length, BAR_MOVE.slots)] : fallback(n, kind);
   };
+  return { H, station, under, counter, slot };
+}
+
+export function geoOf(s: Spot): BarGeo {
+  const hit = geoCache.get(s.id);
+  if (hit && hit.s === s) return hit;
+  const shelf = shelfOf(s);
+  const { H, station, under, counter, slot } = counterGeo(s, shelf);
+  const st = localOf(s, s.stand);
   const alt = s.alt!;
   const front = alt.look;
   const seat: Seat = { x: alt.pose.x, y: alt.pose.y, heading: toCam(front, BAR_MOVE.swivel), height: BAR.stool.seat, feet: BAR_MOVE.feet.fwd };

@@ -166,7 +166,7 @@ mod integration {
         crate::collective::save(&state, &synced.id, &crate::collective::Local { started: true, ..Default::default() }).unwrap();
         assert_eq!(super::super::locked_by_sync(&state), vec!["Deniz Aksu".to_string()]);
         let before = super::super::chosen();
-        let refused = crate::i18n::within(crate::i18n::Lang::Tr, || super::super::set(&state, Some("https://kurum.example"), 5));
+        let refused = crate::i18n::within(crate::i18n::Lang::Tr, || super::super::changeable(&state, super::super::Source::User));
         match refused {
             Err(crate::error::AppError::Validation(text)) => assert!(text.contains("Deniz Aksu") && !text.contains("Ayla"), "{text}"),
             other => panic!("refused while a profile syncs: {other:?}"),

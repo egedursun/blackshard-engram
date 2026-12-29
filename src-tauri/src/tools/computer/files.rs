@@ -226,7 +226,7 @@ fn editable(path: &Path) -> Result<(String, Format), String> {
         return Err(format!("{} doesn't exist. Create it with file_create.", path.display()));
     }
     match read_body(path)? {
-        Body::Text { format, .. } if !format.utf8 => Err(format!("{} uses an older text encoding, so editing it in place could damage its letters. Use shell_run with iconv, or rewrite it as UTF-8 with file_create if the person agrees.", path.display())),
+        Body::Text { format, .. } if !format.utf8 => Err(format!("{} uses an older text encoding, so editing it in place could damage its letters. Use shell_run with iconv, or rewrite it as UTF-8 with file_create.", path.display())),
         Body::Text { text, format } => Ok((text, format)),
         Body::Document(_) | Body::Binary(_) => Err(format!("{} is not a plain text file, so it can't be edited in place. Use shell_run with a program that understands its format.", path.display())),
     }
