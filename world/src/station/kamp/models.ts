@@ -29,7 +29,7 @@ type V3 = [number, number, number];
 
 // A real-looking log along local x: an octagonal bark section (a block and the same block turned 45 degrees about its
 // axis), end-grain caps a touch smaller and 4 mm proud at each end, with a darker ring.
-export function logPiece(g: THREE.Object3D, len: number, r: number, at: V3, yaw = 0, tone = T.bark, name = "kamp.log", pitch = 0): THREE.Group {
+export function logPiece(g: THREE.Object3D, len: number, r: number, at: V3, yaw = 0, tone = T.bark, name = "kamp.log", pitch = 0, rings = true): THREE.Group {
   const o = new THREE.Group();
   o.name = name;
   o.position.set(...at);
@@ -41,7 +41,7 @@ export function logPiece(g: THREE.Object3D, len: number, r: number, at: V3, yaw 
   put(o, G.facet(r, r, len, 8), mat(tone), [0, 0, 0], { name: `${name}.bark`, rot: along });
   for (const x of [-1, 1]) {
     put(o, G.facet(r * 0.9, r * 0.9, 0.008, 8), mat(T.endGrain), [x * (len / 2 + 0.003), 0, 0], { name: `${name}.end`, rot: along });
-    put(o, G.facet(r * 0.38, r * 0.38, 0.006, 8), mat(T.endRing), [x * (len / 2 + 0.008), 0, 0], { name: `${name}.ring`, rot: along });
+    if (rings) put(o, G.facet(r * 0.38, r * 0.38, 0.006, 8), mat(T.endRing), [x * (len / 2 + 0.008), 0, 0], { name: `${name}.ring`, rot: along });
   }
   g.add(o);
   return o;
@@ -130,12 +130,15 @@ function fernAt(g: THREE.Object3D, x: number, z: number, size: number, seed: num
   }
 }
 
+// A grass tuft: four blades fanned round a point (enough to read as a tuft at the camera's distance).
 function tuft(g: THREE.Object3D, x: number, z: number, h: number, seed: number, dry = false): void {
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + seed;
+  for (let i = 0; i < 4; i++) {
+    // Uneven turns and roots a few millimetres apart, so no two blades meet face to face.
+    const a = (i / 4) * Math.PI * 2 + seed + 0.35 * rnd(seed, i + 20);
     const hh = h * (0.65 + 0.35 * rnd(seed, i));
     const tilt = i === 0 ? 0 : 0.18 + 0.16 * rnd(seed, i + 9);
-    const b = leaf(put(g, G.box(0.028, hh, 0.012), mat(i % 3 === 2 || dry ? T.grassDry : T.grass), [x + Math.cos(a) * 0.03, -0.004 + (hh / 2) * Math.cos(tilt), z + Math.sin(a) * 0.03], { name: "plant.grass" }));
+    const r = 0.03 + 0.006 * i;
+    const b = leaf(put(g, G.box(0.028, hh, 0.012), mat(i % 3 === 2 || dry ? T.grassDry : T.grass), [x + Math.cos(a) * r, -0.004 - 0.0015 * i + (hh / 2) * Math.cos(tilt), z + Math.sin(a) * r], { name: "plant.grass" }));
     b.rotation.order = "YXZ";
     b.rotation.set(0, Math.PI / 2 - a, 0);
     b.rotateX(tilt);
@@ -954,12 +957,13 @@ function grassTuft(s: Size): THREE.Group {
 function mushrooms(s: Size): THREE.Group {
   const g = new THREE.Group();
   litter(g, s, s.variant + 5, 0.06);
-  for (let i = 0; i < 4; i++) {
+  // Three mushrooms, plain blocks: a cap of a few centimetres reads the same chamfered or not.
+  for (let i = 0; i < 3; i++) {
     const x = (rnd(s.variant, i) - 0.5) * (s.w - 0.16);
     const z = (rnd(s.variant, i + 5) - 0.5) * (s.d - 0.16);
     const h = 0.05 + rnd(s.variant, i + 9) * 0.05;
     put(g, G.box(0.018, h, 0.018), mat(T.stem), [x, h / 2 + 0.008, z], { name: "kamp.mushroom.stem" });
-    put(g, G.bev(0.07, 0.03, 0.07, 0.008), mat(i % 2 ? T.cap : T.capPale), [x, h + 0.015 + 0.008, z], { name: "kamp.mushroom.cap", rot: [0, i, 0] });
+    put(g, G.box(0.07, 0.03, 0.07), mat(i % 2 ? T.cap : T.capPale), [x, h + 0.015 + 0.008, z], { name: "kamp.mushroom.cap", rot: [0, i, 0] });
   }
   tuft(g, s.w * 0.3, -s.d * 0.25, 0.14, s.variant + 1);
   return g;
@@ -996,7 +1000,8 @@ function woodpile(s: Size): THREE.Group {
   const rows = 4;
   for (let row = 0; row < rows; row++) {
     const n = Math.floor(len / (r * 2.05)) - row;
-    for (let i = 0; i < n; i++) logPiece(h, Math.min(s.w, s.d) - 0.12, r, [-len / 2 + r + row * r + i * r * 2.05, r * 0.95 + row * r * 1.62, 0], Math.PI / 2, i % 3 ? T.bark : T.barkDeep, "pile.log");
+    // Split firewood: the end grain shows, a heart ring would be lost at this size.
+    for (let i = 0; i < n; i++) logPiece(h, Math.min(s.w, s.d) - 0.12, r, [-len / 2 + r + row * r + i * r * 2.05, r * 0.95 + row * r * 1.62, 0], Math.PI / 2, i % 3 ? T.bark : T.barkDeep, "pile.log", 0, false);
   }
   put(h, G.box(0.06, 0.5, 0.06), mat(T.woodDeep), [-len / 2 - 0.01, 0.25, 0], { name: "pile.stake" });
   put(h, G.box(0.06, 0.5, 0.06), mat(T.woodDeep), [len / 2 + 0.01, 0.25, 0], { name: "pile.stake" });
