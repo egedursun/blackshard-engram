@@ -9,7 +9,7 @@ import { BAR_MOVE, type BarGeo } from "../bar/common";
 import { nudge } from "../../stance";
 import { spotOf } from "../kit";
 import { sm } from "../salon/common";
-import { clamp01 as clamp, lookTo, reachTo, smooth, stand, step } from "../private/util";
+import { clamp01 as clamp, fadeHeld, lookTo, reachTo, smooth, stand, step } from "../private/util";
 import type { Allow, Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { SEAT_BAR, STREET_BAR, counterMove, tableMove } from "./plan";
 import { stoolTimes, tableTimes, type BarTimes } from "./times";
@@ -169,6 +169,11 @@ const TABLE_ALLOW: Allow[] = [
 ];
 
 function moveOf(id: string, item: string, d: Drink, at: BarSeat, T: BarTimes): MoveDef {
+  const faded = fadeHeld((ctx: Ctx, phase: Phase, t: number, info: Info) => {
+    const g = seatGeo(spotOf(ctx), at);
+    if (phase === "loop") return sipping(g, d, t, info.cycle);
+    return exitFrame(g, d, T, t, info);
+  });
   return {
     id,
     group: "activity",
@@ -182,12 +187,9 @@ function moveOf(id: string, item: string, d: Drink, at: BarSeat, T: BarTimes): M
     // A second drink at the same seat is handed over seated, as at the café's tables.
     seated: SEAT_BAR.mount,
     allow: at === "counter" ? BAR_ALLOW : TABLE_ALLOW,
-    frame: (ctx: Ctx, phase: Phase, t: number, info: Info) => {
-      const g = seatGeo(spotOf(ctx), at);
-      if (phase === "enter") return enterFrame(g, d, T, t);
-      if (phase === "loop") return sipping(g, d, t, info.cycle);
-      return exitFrame(g, d, T, t, info);
-    },
+    // The glass's level steps down a sip at a time: the house bar's cross-fade between levels (fadeHeld) while the
+    // guest sips and puts it down; in the enter the glass fades in on its own as it is set down.
+    frame: (ctx: Ctx, phase: Phase, t: number, info: Info) => (phase === "enter" ? enterFrame(seatGeo(spotOf(ctx), at), d, T, t) : faded(ctx, phase, t, info)),
   };
 }
 

@@ -243,9 +243,16 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
           fading.push({ held: [{ kind: drinkKind(old.drink, old.level), hand: null, opacity: 1, at: old.del.at, rot: [0, old.del.yaw, 0] }], from: time });
           leftovers.delete(seat);
         }
-        if (clearing && clearing.left.seat === seat) clearing = null;
+        // A new order while the bartender is clearing a glass: the glass it carries goes, and it glides from where it
+        // was into the new order's work. From its post it simply starts (the ritual starts from the post).
+        if (clearing) {
+          if (shown) {
+            fading.push({ held: toWorld(shown.held, shown.heading), from: time });
+            glide = { from: { ...shown, held: [] }, at: time };
+          }
+          clearing = null;
+        }
         const { del, rail } = deliveryFor(seat, counter);
-        if (shown && !job) glide = { from: { ...shown, held: [] }, at: time };
         job = { seat, drink: d, started: clock, counter, del, rail, dropped: null };
       } else {
         const l = leftovers.get(seat);

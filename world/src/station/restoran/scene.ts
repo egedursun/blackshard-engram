@@ -226,7 +226,7 @@ function canopy(parts: Parts, f: RestoranFeature): void {
 function signs(parts: Parts, features: RestoranFeature[]): void {
   for (const f of features.filter((x) => x.kind === "fascia")) {
     const cx = (f.box[0] + f.box[2]) / 2;
-    word(parts, "RESTORAN", cx, S.head + 0.185, f.box[3] + CANOPY - 0.08, S.letter.h, tone.sign());
+    word(parts, "RESTORAN", cx, S.head + 0.155, f.box[3] + CANOPY - 0.08, S.letter.h, tone.sign());
   }
 }
 

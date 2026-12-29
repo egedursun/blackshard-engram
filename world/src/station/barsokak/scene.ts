@@ -177,9 +177,10 @@ function canopy(parts: Parts, f: BarFeature): void {
 }
 
 function signs(parts: Parts, features: BarFeature[]): void {
-  for (const f of features.filter((x) => x.kind === "fascia")) {
+  // The lit BAR letters stand on the door canopy's front edge, where nothing hides them from the road.
+  for (const f of features.filter((x) => x.kind === "canopy")) {
     const cx = (f.box[0] + f.box[2]) / 2;
-    word(parts, "BAR", cx, S.head + 0.07, f.box[3] + 0.02, S.letter.h, tone.sign());
+    word(parts, "BAR", cx, S.head + 0.155, f.box[3] - 0.08, S.letter.h, tone.sign());
   }
   for (const f of features.filter((x) => x.kind === "blade")) {
     const [x0, z0, x1, z1] = f.box;
