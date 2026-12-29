@@ -145,7 +145,7 @@ pub const LEISURE: [(&str, &str); 111] = [
     ("park_meditation", "park_mat"),
     ("park_music", "park_bench"),
     ("park_pond", "park_jetty"),
-    // The gallery (galeri.rs): only the gallery has these copies, so they always happen there.
+    // The gallery, named in galeri.rs: only the gallery has these copies, so they always happen there.
     ("galeri_painting", "galeri_artwork"),
     ("galeri_drawing", "galeri_drawing"),
     ("galeri_sculpture", "galeri_sculpture"),

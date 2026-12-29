@@ -125,7 +125,9 @@ fn every_gallery_pastime_runs_at_a_gallery_copy_and_every_walk_stays_in_the_gall
                 assert!(in_gallery(*a) && in_gallery(*b), "{kind}: walks only inside the gallery: {ev:?}");
             }
         }
-        let Some(Ev::Start(anim, at, t)) = ev.iter().rev().find(|e| matches!(e, Ev::Start(..))) else { panic!("{kind}: no start") };
+        let Some(Ev::Start(anim, at, t)) = ev.iter().rev().find(|e| matches!(e, Ev::Start(..))) else {
+            panic!("{kind}: no start")
+        };
         assert_eq!(anim, kind, "{kind}: its own move");
         assert_eq!(at.as_deref(), Some(copy.id.as_str()));
         let here = st.actors.get(AGENT).unwrap().position(*t);
@@ -156,7 +158,12 @@ fn a_chain_of_gallery_pastimes_walks_from_copy_to_copy_inside_the_gallery_and_ne
     st.set_hung(Some(vec!["d1".into()]), 0);
     place_at(&mut st, pool_seat());
     let mut out = Out::default();
-    ask_at(&mut st, &[galeri::PAINTING, galeri::SCULPTURE, galeri::POOL, galeri::BENCH, galeri::DRAWING], 0, &mut out);
+    ask_at(
+        &mut st,
+        &[galeri::PAINTING, galeri::SCULPTURE, galeri::POOL, galeri::BENCH, galeri::DRAWING],
+        0,
+        &mut out,
+    );
     run_until(&mut st, 0, 5, &mut out);
     let ev = agent_events(&out);
     let mut seen = Vec::new();
@@ -172,7 +179,11 @@ fn a_chain_of_gallery_pastimes_walks_from_copy_to_copy_inside_the_gallery_and_ne
             }
             Ev::Start(anim, item, _) if galeri::is_kind(anim) => {
                 let copy = house().item(item.as_deref().unwrap()).unwrap();
-                assert!(distance(at, point(copy.stand)) < 1e-3, "{anim} at {}: starts where the body stands: {ev:?}", copy.id);
+                assert!(
+                    distance(at, point(copy.stand)) < 1e-3,
+                    "{anim} at {}: starts where the body stands: {ev:?}",
+                    copy.id
+                );
                 seen.push(anim.clone());
             }
             _ => {}
@@ -245,9 +256,21 @@ fn in_the_gallery_the_engram_reads_where_it_is_its_parts_and_what_it_does_and_no
     let lines = crate::here::lines(&seen, &look, &crate::here::tests::today(), &RULES);
     let has = |l: &[String], s: &str| l.iter().any(|x| x.contains(s));
     assert!(has(&lines.tr, "İstasyonda, galerideyim."), "{:?}", lines.tr);
-    assert!(has(&lines.tr, "Mekân: galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."), "{:?}", lines.tr);
-    assert!(has(&lines.en, "The venue: the gallery; its parts: gallery hall, reflection pool, sculpture garden."), "{:?}", lines.en);
-    assert!(has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"), "{:?}", lines.en);
+    assert!(
+        has(&lines.tr, "Mekân: galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."),
+        "{:?}",
+        lines.tr
+    );
+    assert!(
+        has(&lines.en, "The venue: the gallery; its parts: gallery hall, reflection pool, sculpture garden."),
+        "{:?}",
+        lines.en
+    );
+    assert!(
+        has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"),
+        "{:?}",
+        lines.en
+    );
     assert!(has(&lines.en, "The way home:"), "{:?}", lines.en);
     for l in lines.tr.iter().chain(lines.en.iter()) {
         for word in ["should", "try ", "you could", "meli", "malısın"] {
