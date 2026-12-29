@@ -1,11 +1,17 @@
-import { KAFE_DRINK, KAFE_EAT, SERVE } from "../anim/kits/kafe/plan";
+import { SERVE, servedOf } from "../anim/kits/kafe/plan";
 import { timesOfMove } from "../anim/kits/kafe/times";
+import { BAR_MOVE } from "../anim/kits/bar/common";
+import { barSeatMove } from "../anim/kits/barsokak/plan";
+import { barTimesOfMove } from "../anim/kits/barsokak/times";
 import { beverage } from "../items/beverages";
-import { every, once, type Cue } from "./rules";
+import { BAR, beats, every, once, type Cue } from "./rules";
 
-// The guest's sounds at the café, all from the house sound set: the chair as the guest sits and rises, the order
-// set down on the table at the moment the robot lets go, cutlery and chewing or sips while eating or drinking.
-// The robots' own steps, servos and pass set-downs are station/kafe/sound.ts.
+// The guest's sounds at the café and the restaurant, all from the house sound set: the chair as the guest sits and
+// rises, the order set down on the table at the moment the robot lets go, cutlery and chewing or sips while eating or
+// drinking. At the bar: the glass set down in front of the guest as the bartender or the waiter lets go, the house
+// bar's sip on every sip and its set-down as the guest puts the glass back; mounting and leaving the stool are
+// silent, as at the house bar. The robots' own steps, servos, set-downs and the bartender's ritual are
+// station/kafe/sound.ts and station/barsokak/service.ts.
 export const KAFE_SOUND = {
   sit: 2.1,
   rise: 0.9,
@@ -28,13 +34,18 @@ export function kafeCues(move: string): Cue[] | null {
   return BUILT.get(move)!;
 }
 
+const barSip = beats(BAR.sip.sounds, BAR_MOVE.loopMarks[BAR_MOVE.loopMarks.length - 1], [BAR_MOVE.loopMarks[3]], BAR.sip.gain);
+
 function build(move: string): Cue[] | null {
-  if (move.startsWith(KAFE_EAT)) {
+  if (barSeatMove(move)) return [once("glass-set", "enter", barTimesOfMove(move).handed, KAFE_SOUND.set.glass.gain), barSip, once(BAR.put.sounds, "exit", BAR.put.at, BAR.put.gain)];
+  const v = servedOf(move);
+  if (!v) return null;
+  if (move.startsWith(v.eat)) {
     const S = KAFE_SOUND.set.plate;
     return [sit, once(S.sound, "enter", timesOfMove(move).handed, S.gain), clinks, chew, once("cutlery-1", "exit", 0.2, 0.3), rise];
   }
-  if (move.startsWith(KAFE_DRINK)) {
-    const b = beverage(move.slice(KAFE_DRINK.length));
+  if (move.startsWith(v.drink)) {
+    const b = beverage(move.slice(v.drink.length));
     const S = b?.served === "hot" ? KAFE_SOUND.set.cup : KAFE_SOUND.set.glass;
     return [sit, once(S.sound, "enter", timesOfMove(move).handed, S.gain), sips, rise];
   }

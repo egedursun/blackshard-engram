@@ -6,13 +6,13 @@ const recipe = installKafe();
 
 describe("the café in the station layout", () => {
   it("is in the generated station exactly as its recipe builds it", () => {
-    const mine = station.items.filter((i) => i.room === "kafe").map((i) => i.id);
+    const mine = station.items.filter((i) => i.room === "kafe" && i.id.startsWith("kafe_")).map((i) => i.id);
     expect(mine.sort()).toEqual(recipe.items.map((i) => i.id).sort());
     const venue = station.venues.find((v) => v.id === "kafe")!;
     expect(venue.sections.map((s) => [s.id, s.pending])).toEqual([
       ["kafe", false],
-      ["restoran", true],
-      ["bar", true],
+      ["restoran", false],
+      ["bar", false],
     ]);
   });
 

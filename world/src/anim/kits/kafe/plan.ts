@@ -34,7 +34,27 @@ export const SERVE = {
 
 export const KAFE_TABLE = "cafe_table";
 
+import { KAFE_DRINK, KAFE_EAT, RESTORAN_DRINK, RESTORAN_EAT } from "../../../live/kafe-orders";
+
 export { KAFE_DRINK, KAFE_EAT, kafeMove } from "../../../live/kafe-orders";
+
+// The table-served places of Kafe sokak: the café and the restaurant serve the same menus on the same timeline, each
+// under its own move names, at its own guest table, with its own longest rail (`reach`, seconds at SERVE.speed).
+export type Served = { id: "kafe" | "restoran"; eat: string; drink: string; item: string; reach: number };
+
+export const KAFE_SERVED: Served = { id: "kafe", eat: KAFE_EAT, drink: KAFE_DRINK, item: KAFE_TABLE, reach: SERVE.reach };
+
+export const RESTORAN_SERVED: Served = { id: "restoran", eat: RESTORAN_EAT, drink: RESTORAN_DRINK, item: "restoran_table", reach: 18.5 };
+
+export const SERVED_PLACES: Served[] = [KAFE_SERVED, RESTORAN_SERVED];
+
+export function servedOf(move: string | null | undefined): Served | null {
+  return (move && SERVED_PLACES.find((v) => move.startsWith(v.eat) || move.startsWith(v.drink))) || null;
+}
+
+export function servedMove(move: string | null | undefined): boolean {
+  return servedOf(move) !== null;
+}
 
 export function walkSeconds(length: number): number {
   return length / SERVE.speed;

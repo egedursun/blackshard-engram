@@ -177,6 +177,28 @@ fn the_engram_reads_where_it_is_what_the_venue_holds_and_how_far_home_is() {
     assert!(lines.tr.iter().any(|l| l.starts_with("Eve uzaklık:") && l.contains(&metres)), "{:?}", lines.tr);
     assert!(lines.en.iter().any(|l| l.starts_with("The way home:") && l.contains(&metres)), "{:?}", lines.en);
     assert!(lines.en.iter().any(|l| l == "There are no robots in the station."), "{:?}", lines.en);
+    assert!(
+        lines.en.iter().any(|l| l == "The venue: the café street; its parts: café, restaurant, bar."),
+        "every part is open: {:?}",
+        lines.en
+    );
+    // Standing in a part of the street, the engram reads which one; only facts, no advice.
+    for (seat, tr, en) in [
+        ("restoran_table_8", "Bulunduğum bölüm: restoran.", "The part I am in: the restaurant."),
+        ("bar_stool_3", "Bulunduğum bölüm: bar.", "The part I am in: the bar."),
+        ("kafe_table_6", "Bulunduğum bölüm: kafe.", "The part I am in: the café."),
+    ] {
+        let s = h.item(seat).unwrap().stand;
+        let at = Point { x: s[0], y: s[1] };
+        let lines = crate::here::lines(
+            &crate::here::Seen { at, ..seen.clone() },
+            &crate::wardrobe::legacy(crate::protocol::Physique::Female),
+            &crate::here::tests::today(),
+            &RULES,
+        );
+        assert!(lines.tr.iter().any(|l| l == tr), "{seat}: {:?}", lines.tr);
+        assert!(lines.en.iter().any(|l| l == en), "{seat}: {:?}", lines.en);
+    }
 }
 
 #[test]

@@ -96,7 +96,7 @@
       31.337,
       -26.33
      ],
-     "pending": true
+     "pending": false
     },
     {
      "id": "bar",
@@ -106,24 +106,11 @@
       31.337,
       -8.66
      ],
-     "pending": true
+     "pending": false
     }
    ],
    "pending": false,
-   "soon": [
-    [
-     -3.283,
-     -43.28,
-     31.337,
-     -26.33
-    ],
-    [
-     16.867,
-     -26.18,
-     31.337,
-     -8.66
-    ]
-   ]
+   "soon": []
   },
   {
    "id": "park",
@@ -950,6 +937,248 @@
   },
   {
    "box": [
+    -3.233,
+    -9.13,
+    -3.143,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    1.077,
+    -9.13,
+    1.167,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    1.567,
+    -9.13,
+    1.657,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    5.877,
+    -9.13,
+    5.967,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    6.367,
+    -9.13,
+    6.457,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.477,
+    -9.13,
+    10.567,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -14.18,
+    11.117,
+    -14.09
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -13.22,
+    11.117,
+    -13.13
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -11.13,
+    11.117,
+    -11.04
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -9.32,
+    11.117,
+    -9.23
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    1.867,
+    -10.78,
+    1.957,
+    -9.28
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    3.377,
+    -10.78,
+    3.467,
+    -9.28
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -25.98,
+    9.467,
+    -25.89
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -22.92,
+    9.467,
+    -22.83
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -20.03,
+    9.467,
+    -19.94
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -18.72,
+    9.467,
+    -18.63
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -15.93,
+    9.467,
+    -15.84
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    8.917,
+    -14.52,
+    9.467,
+    -14.43
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -25.98,
+    11.117,
+    -25.89
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -21.42,
+    11.117,
+    -21.33
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -19.93,
+    11.117,
+    -19.84
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    10.667,
+    -14.67,
+    11.117,
+    -14.58
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
     13.217,
     -25.73,
     14.817,
@@ -972,10 +1201,140 @@
   },
   {
    "box": [
-    9.727,
-    -40.005,
-    9.817,
-    -39.105
+    -3.283,
+    -43.28,
+    18.617,
+    -43.13
+   ],
+   "kind": "building",
+   "height": "full",
+   "side": "north",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    -3.283,
+    -43.13,
+    -3.133,
+    -26.33
+   ],
+   "kind": "building",
+   "height": "full",
+   "side": "west",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    -3.133,
+    -26.48,
+    11.167,
+    -26.33
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "back",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    11.167,
+    -26.48,
+    12.417,
+    -26.33
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "front",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    15.617,
+    -26.48,
+    16.867,
+    -26.33
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "front",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    16.867,
+    -26.48,
+    18.467,
+    -26.33
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "back",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    18.467,
+    -43.13,
+    18.617,
+    -40.28
+   ],
+   "kind": "building",
+   "height": "full",
+   "side": "kitchen",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    18.467,
+    -38.53,
+    18.617,
+    -26.48
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "garden",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    10.317,
+    -43.13,
+    10.467,
+    -40.28
+   ],
+   "kind": "building",
+   "height": "full",
+   "side": "kitchen",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    10.467,
+    -40.43,
+    18.467,
+    -40.28
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "partition",
+   "venue": "kafe",
+   "part": "restoran"
+  },
+  {
+   "box": [
+    18.767,
+    -43.08,
+    18.857,
+    -42.16
    ],
    "kind": "verge",
    "side": "south",
@@ -983,10 +1342,10 @@
   },
   {
    "box": [
-    18.237,
-    -40.005,
-    18.327,
-    -39.105
+    31.167,
+    -43.08,
+    31.257,
+    -41.48
    ],
    "kind": "verge",
    "side": "south",
@@ -994,98 +1353,75 @@
   },
   {
    "box": [
-    9.727,
-    -30.505,
-    9.817,
-    -29.605
+    19.187,
+    -26.18,
+    31.337,
+    -26.03
    ],
-   "kind": "verge",
+   "kind": "building",
+   "height": "full",
    "side": "north",
-   "venue": "kafe"
+   "venue": "kafe",
+   "part": "bar"
   },
   {
    "box": [
-    18.237,
-    -30.505,
-    18.327,
-    -29.605
+    19.187,
+    -26.03,
+    19.337,
+    -14.33
    ],
-   "kind": "verge",
-   "side": "north",
-   "venue": "kafe"
-  },
-  {
-   "box": [
-    8.827,
-    -39.105,
-    9.727,
-    -39.015
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "kafe"
-  },
-  {
-   "box": [
-    8.827,
-    -30.595,
-    9.727,
-    -30.505
-   ],
-   "kind": "verge",
-   "side": "east",
-   "venue": "kafe"
-  },
-  {
-   "box": [
-    18.327,
-    -39.105,
-    19.227,
-    -39.015
-   ],
-   "kind": "verge",
+   "kind": "building",
+   "height": "full",
    "side": "west",
-   "venue": "kafe"
+   "venue": "kafe",
+   "part": "bar"
   },
   {
    "box": [
-    18.327,
-    -30.595,
-    19.227,
-    -30.505
+    31.187,
+    -26.03,
+    31.337,
+    -14.48
    ],
-   "kind": "verge",
-   "side": "west",
-   "venue": "kafe"
+   "kind": "building",
+   "height": "cut",
+   "side": "east",
+   "venue": "kafe",
+   "part": "bar"
   },
   {
    "box": [
-    19.802,
-    -22.62,
-    19.892,
-    -21.72
+    19.337,
+    -14.48,
+    24.567,
+    -14.33
    ],
-   "kind": "verge",
+   "kind": "building",
+   "height": "cut",
    "side": "south",
-   "venue": "kafe"
+   "venue": "kafe",
+   "part": "bar"
   },
   {
    "box": [
-    28.312,
-    -22.62,
-    28.402,
-    -21.72
+    26.167,
+    -14.48,
+    31.187,
+    -14.33
    ],
-   "kind": "verge",
+   "kind": "building",
+   "height": "cut",
    "side": "south",
-   "venue": "kafe"
+   "venue": "kafe",
+   "part": "bar"
   },
   {
    "box": [
-    19.802,
-    -13.12,
-    19.892,
-    -12.22
+    16.917,
+    -9.13,
+    17.007,
+    -8.68
    ],
    "kind": "verge",
    "side": "north",
@@ -1093,10 +1429,10 @@
   },
   {
    "box": [
-    28.312,
-    -13.12,
-    28.402,
-    -12.22
+    21.577,
+    -9.13,
+    21.667,
+    -8.68
    ],
    "kind": "verge",
    "side": "north",
@@ -1104,32 +1440,54 @@
   },
   {
    "box": [
-    18.902,
-    -21.72,
-    19.802,
-    -21.63
+    21.867,
+    -9.13,
+    21.957,
+    -8.68
    ],
    "kind": "verge",
-   "side": "east",
+   "side": "north",
    "venue": "kafe"
   },
   {
    "box": [
-    18.902,
-    -13.21,
-    19.802,
-    -13.12
+    26.377,
+    -9.13,
+    26.467,
+    -8.68
    ],
    "kind": "verge",
-   "side": "east",
+   "side": "north",
    "venue": "kafe"
   },
   {
    "box": [
-    28.402,
-    -21.72,
-    29.302,
-    -21.63
+    26.667,
+    -9.13,
+    26.757,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    31.177,
+    -9.13,
+    31.267,
+    -8.68
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    30.827,
+    -14.18,
+    31.267,
+    -14.09
    ],
    "kind": "verge",
    "side": "west",
@@ -1137,13 +1495,145 @@
   },
   {
    "box": [
-    28.402,
-    -13.21,
-    29.302,
-    -13.12
+    30.827,
+    -12.97,
+    31.267,
+    -12.88
    ],
    "kind": "verge",
    "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -12.53,
+    17.367,
+    -12.44
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -9.37,
+    17.367,
+    -9.28
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -25.98,
+    19.137,
+    -25.89
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -22.92,
+    19.137,
+    -22.83
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -20.03,
+    19.137,
+    -19.94
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -18.72,
+    19.137,
+    -18.63
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -15.93,
+    19.137,
+    -15.84
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    18.587,
+    -14.52,
+    19.137,
+    -14.43
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -25.98,
+    17.367,
+    -25.89
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -21.42,
+    17.367,
+    -21.33
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -19.93,
+    17.367,
+    -19.84
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "kafe"
+  },
+  {
+   "box": [
+    16.917,
+    -14.67,
+    17.367,
+    -14.58
+   ],
+   "kind": "verge",
+   "side": "east",
    "venue": "kafe"
   },
   {
@@ -4416,33 +4906,33 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe teras saksisi",
+   "name": "istasyon tarhi:gul",
    "box": [
-    -3.233,
+    -3.143,
     -9.13,
-    1.167,
+    1.077,
     -8.68
    ],
    "face": "north",
    "venue": "kafe"
   },
   {
-   "name": "kafe teras saksisi",
+   "name": "istasyon tarhi:kar",
    "box": [
-    1.567,
+    1.657,
     -9.13,
-    5.967,
+    5.877,
     -8.68
    ],
    "face": "north",
    "venue": "kafe"
   },
   {
-   "name": "kafe teras saksisi",
+   "name": "istasyon tarhi:gul",
    "box": [
-    6.367,
+    6.457,
     -9.13,
-    10.567,
+    10.477,
     -8.68
    ],
    "face": "north",
@@ -4460,23 +4950,23 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe sokak saksisi",
+   "name": "istasyon tarhi:gul",
    "box": [
     10.667,
-    -14.18,
+    -14.09,
     11.117,
-    -13.13
+    -13.22
    ],
    "face": "west",
    "venue": "kafe"
   },
   {
-   "name": "kafe sokak saksisi",
+   "name": "istasyon tarhi:altin",
    "box": [
     10.667,
-    -11.13,
+    -11.04,
     11.117,
-    -9.23
+    -9.32
    ],
    "face": "west",
    "venue": "kafe"
@@ -4504,23 +4994,23 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe teras agaci",
+   "name": "istasyon ornek agaci:cinar",
    "box": [
-    1.867,
+    1.957,
     -10.78,
-    3.467,
+    3.377,
     -9.28
    ],
-   "face": "south",
+   "face": "north",
    "venue": "kafe"
   },
   {
-   "name": "kafe cephe saksisi",
+   "name": "istasyon tarhi:gun",
    "box": [
     8.917,
-    -25.98,
+    -25.89,
     9.467,
-    -22.83
+    -22.92
    ],
    "face": "east",
    "venue": "kafe"
@@ -4537,12 +5027,12 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe cephe saksisi",
+   "name": "istasyon tarhi:kar",
    "box": [
     8.917,
-    -20.03,
+    -19.94,
     9.467,
-    -18.63
+    -18.72
    ],
    "face": "east",
    "venue": "kafe"
@@ -4559,23 +5049,78 @@
    "venue": "kafe"
   },
   {
-   "name": "kafe cephe saksisi",
+   "name": "istasyon tarhi:gul",
    "box": [
     8.917,
-    -15.93,
+    -15.84,
     9.467,
-    -14.43
+    -14.52
    ],
    "face": "east",
    "venue": "kafe"
   },
   {
-   "name": "kafe sokak saksisi",
+   "name": "istasyon tarhi:altin",
    "box": [
     10.667,
-    -25.98,
+    -25.89,
     11.117,
-    -21.33
+    -24.13
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    10.667,
+    -24.13,
+    11.117,
+    -23.23
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gun",
+   "box": [
+    10.667,
+    -23.23,
+    11.117,
+    -21.42
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    10.667,
+    -19.84,
+    11.117,
+    -17.73
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    10.667,
+    -17.73,
+    11.117,
+    -16.83
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    10.667,
+    -16.83,
+    11.117,
+    -14.67
    ],
    "face": "west",
    "venue": "kafe"
@@ -4587,17 +5132,6 @@
     -20.93,
     11.117,
     -20.33
-   ],
-   "face": "west",
-   "venue": "kafe"
-  },
-  {
-   "name": "kafe sokak saksisi",
-   "box": [
-    10.667,
-    -19.93,
-    11.117,
-    -14.58
    ],
    "face": "west",
    "venue": "kafe"
@@ -4702,316 +5236,1203 @@
    "venue": "kafe"
   },
   {
-   "name": "istasyon yakinda adasi:kafe",
+   "name": "restoran icecek istasyonu",
    "box": [
-    11.527,
-    -37.305,
-    16.527,
-    -32.305
+    10.567,
+    -43.08,
+    13.767,
+    -42.38
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:altin",
+   "name": "restoran ocak istasyonu",
    "box": [
-    9.817,
-    -40.005,
-    13.577,
-    -39.105
+    13.817,
+    -43.08,
+    17.467,
+    -42.38
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "restoran bulasik hatti",
    "box": [
-    13.577,
-    -40.005,
-    14.477,
-    -39.105
+    17.517,
+    -43.08,
+    18.367,
+    -42.38
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:mercan",
+   "name": "restoran mutfak adasi",
    "box": [
-    14.477,
-    -40.005,
-    18.237,
-    -39.105
-   ],
-   "face": "south",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:mercan",
-   "box": [
-    9.817,
-    -30.505,
-    13.577,
-    -29.605
+    11.867,
+    -41.55,
+    16.767,
+    -41.28
    ],
    "face": "north",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "restoran mutfak rafi",
    "box": [
-    13.577,
-    -30.505,
-    14.477,
-    -29.605
-   ],
-   "face": "north",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    14.477,
-    -30.505,
-    18.237,
-    -29.605
-   ],
-   "face": "north",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    8.827,
-    -39.015,
-    9.727,
-    -35.255
+    10.567,
+    -42.23,
+    11.017,
+    -40.53
    ],
    "face": "east",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "restoran sogutucu",
    "box": [
-    8.827,
-    -35.255,
-    9.727,
-    -34.355
-   ],
-   "face": "east",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:mercan",
-   "box": [
-    8.827,
-    -34.355,
-    9.727,
-    -30.595
-   ],
-   "face": "east",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:mercan",
-   "box": [
-    18.327,
-    -39.015,
-    19.227,
-    -35.255
+    17.617,
+    -42.23,
+    18.367,
+    -41.48
    ],
    "face": "west",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "restoran sarap duvari",
    "box": [
-    18.327,
-    -35.255,
-    19.227,
-    -34.355
-   ],
-   "face": "west",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    18.327,
-    -34.355,
-    19.227,
-    -30.595
-   ],
-   "face": "west",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon yakinda adasi:kafe",
-   "box": [
-    21.602,
-    -19.92,
-    26.602,
-    -14.92
+    -3.083,
+    -43.08,
+    1.167,
+    -42.58
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:altin",
+   "name": "restoran sarap duvari",
    "box": [
-    19.892,
-    -22.62,
-    23.652,
-    -21.72
+    1.267,
+    -43.08,
+    5.517,
+    -42.58
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "restoran sarap duvari",
    "box": [
-    23.652,
-    -22.62,
-    24.552,
-    -21.72
+    5.617,
+    -43.08,
+    9.867,
+    -42.58
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:mercan",
+   "name": "restoran kanepe",
    "box": [
-    24.552,
-    -22.62,
-    28.312,
-    -21.72
+    -3.033,
+    -41.98,
+    -2.533,
+    -39.78
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sehpa",
+   "box": [
+    -1.983,
+    -41.38,
+    -1.183,
+    -40.38
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran koltuk",
+   "box": [
+    -0.683,
+    -41.33,
+    0.017,
+    -40.43
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sarap kasasi",
+   "box": [
+    0.617,
+    -42.13,
+    1.417,
+    -41.33
    ],
    "face": "south",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:mercan",
+   "name": "restoran koltuk",
    "box": [
-    19.892,
-    -13.12,
-    23.652,
-    -12.22
+    2.067,
+    -42.13,
+    2.767,
+    -41.43
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran koltuk",
+   "box": [
+    2.067,
+    -40.48,
+    2.767,
+    -39.78
    ],
    "face": "north",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sehpa",
+   "box": [
+    2.017,
+    -41.28,
+    2.817,
+    -40.63
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran piyano",
+   "box": [
+    3.267,
+    -41.83,
+    5.367,
+    -40.33
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran piyano taburesi",
+   "box": [
+    5.667,
+    -41.33,
+    6.117,
+    -40.83
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sarap kasasi",
+   "box": [
+    6.717,
+    -42.13,
+    7.517,
+    -41.33
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran koltuk",
+   "box": [
+    8.217,
+    -42.13,
+    8.917,
+    -41.43
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran koltuk",
+   "box": [
+    8.217,
+    -40.48,
+    8.917,
+    -39.78
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sehpa",
+   "box": [
+    8.167,
+    -41.28,
+    8.967,
+    -40.63
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran saksi",
+   "box": [
+    9.617,
+    -40.43,
+    10.167,
+    -39.78
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran saksi",
+   "box": [
+    9.617,
+    -42.38,
+    10.167,
+    -41.83
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran servis dolabi",
+   "box": [
+    -3.083,
+    -38.53,
+    -2.633,
+    -36.13
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran servis dolabi",
+   "box": [
+    -3.083,
+    -35.38,
+    -2.633,
+    -32.98
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran servis dolabi",
+   "box": [
+    -3.083,
+    -32.23,
+    -2.633,
+    -29.83
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran saksi",
+   "box": [
+    -3.083,
+    -28.83,
+    -2.583,
+    -28.33
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran saksi",
+   "box": [
+    -3.083,
+    -27.23,
+    -2.583,
+    -26.73
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran karsilama kursusu",
+   "box": [
+    11.617,
+    -27.78,
+    12.217,
+    -27.28
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran vestiyer",
+   "box": [
+    16.217,
+    -27.28,
+    16.617,
+    -26.88
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cicek masasi",
+   "box": [
+    13.417,
+    -38.38,
+    14.617,
+    -37.18
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cicek masasi",
+   "box": [
+    13.417,
+    -35.28,
+    14.617,
+    -34.08
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cicek masasi",
+   "box": [
+    13.417,
+    -32.18,
+    14.617,
+    -30.98
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sarap kulesi",
+   "box": [
+    13.617,
+    -29.43,
+    14.417,
+    -28.63
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran parapet saksisi",
+   "box": [
+    -0.783,
+    -26.88,
+    1.267,
+    -26.53
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran parapet saksisi",
+   "box": [
+    2.317,
+    -26.88,
+    4.367,
+    -26.53
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran parapet saksisi",
+   "box": [
+    5.417,
+    -26.88,
+    7.467,
+    -26.53
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran parapet saksisi",
+   "box": [
+    8.517,
+    -26.88,
+    10.567,
+    -26.53
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran parapet saksisi",
+   "box": [
+    17.617,
+    -26.88,
+    18.417,
+    -26.53
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cam paravan",
+   "box": [
+    18.217,
+    -36.13,
+    18.417,
+    -35.03
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cam paravan",
+   "box": [
+    18.217,
+    -32.98,
+    18.417,
+    -31.88
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran cam paravan",
+   "box": [
+    18.217,
+    -29.83,
+    18.417,
+    -28.73
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    18.857,
+    -43.08,
+    22.967,
+    -42.16
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon pergola banki",
+   "box": [
+    22.967,
+    -43.08,
+    25.367,
+    -42.16
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    25.367,
+    -43.08,
+    29.567,
+    -42.16
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    29.567,
+    -43.08,
+    31.167,
+    -41.48
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sarap kasasi",
+   "box": [
+    19.267,
+    -41.38,
+    20.067,
+    -40.58
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran bahce kanepesi",
+   "box": [
+    20.867,
+    -41.73,
+    23.267,
+    -41.03
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sehpa",
+   "box": [
+    21.467,
+    -40.68,
+    22.667,
+    -39.88
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran bahce kanepesi",
+   "box": [
+    24.367,
+    -41.73,
+    26.767,
+    -41.03
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran sehpa",
+   "box": [
+    24.967,
+    -40.68,
+    26.167,
+    -39.88
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran ates masasi",
+   "box": [
+    27.617,
+    -41.23,
+    28.817,
+    -40.03
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran saksi",
+   "box": [
+    29.867,
+    -40.53,
+    30.467,
+    -39.93
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon su kanali",
+   "box": [
+    30.717,
+    -39.13,
+    31.217,
+    -32.88
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon su kanali",
+   "box": [
+    30.717,
+    -32.73,
+    31.217,
+    -26.53
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    18.817,
+    -38.78,
+    18.997,
+    -38.6
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    18.817,
+    -32.87,
+    18.997,
+    -32.69
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    18.817,
+    -26.96,
+    18.997,
+    -26.78
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    30.287,
+    -38.78,
+    30.467,
+    -38.6
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    30.287,
+    -32.87,
+    30.467,
+    -32.69
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "restoran pergola dikmesi",
+   "box": [
+    30.287,
+    -26.96,
+    30.467,
+    -26.78
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak arka rafi",
+   "box": [
+    22.867,
+    -25.98,
+    27.667,
+    -25.53
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak sise dolabi",
+   "box": [
+    19.467,
+    -25.98,
+    22.717,
+    -25.53
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak sise dolabi",
+   "box": [
+    27.817,
+    -25.98,
+    31.067,
+    -25.53
+   ],
+   "face": "south",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak tezgahi",
+   "box": [
+    20.467,
+    -24.48,
+    23.267,
+    -23.88
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak tezgahi",
+   "box": [
+    27.267,
+    -24.48,
+    30.067,
+    -23.88
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak banket",
+   "box": [
+    30.567,
+    -22.33,
+    31.117,
+    -16.13
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak yan sehpa",
+   "box": [
+    29.917,
+    -21.13,
+    30.367,
+    -20.68
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak yan sehpa",
+   "box": [
+    29.917,
+    -17.78,
+    30.367,
+    -17.33
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak duvar rafi",
+   "box": [
+    19.367,
+    -22.33,
+    19.717,
+    -20.13
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak saksi",
+   "box": [
+    19.367,
+    -19.73,
+    19.867,
+    -19.23
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak duvar rafi",
+   "box": [
+    19.367,
+    -18.83,
+    19.717,
+    -16.63
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak kanepe",
+   "box": [
+    19.417,
+    -15.28,
+    22.417,
+    -14.58
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak sehpa",
+   "box": [
+    20.267,
+    -16.18,
+    21.567,
+    -15.58
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak koltuk",
+   "box": [
+    22.867,
+    -16.23,
+    23.567,
+    -15.53
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak koltuk",
+   "box": [
+    27.167,
+    -16.23,
+    27.867,
+    -15.53
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak kanepe",
+   "box": [
+    28.317,
+    -15.28,
+    31.117,
+    -14.58
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak sehpa",
+   "box": [
+    29.067,
+    -16.18,
+    30.367,
+    -15.58
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak saksi",
+   "box": [
+    19.417,
+    -25.18,
+    19.917,
+    -24.68
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak saksi",
+   "box": [
+    30.617,
+    -24.73,
+    31.117,
+    -24.23
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras grubu",
+   "box": [
+    17.717,
+    -12.73,
+    20.917,
+    -9.73
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras grubu",
+   "box": [
+    28.017,
+    -12.73,
+    30.817,
+    -9.73
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras masasi",
+   "box": [
+    21.567,
+    -12.98,
+    22.767,
+    -11.78
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras masasi",
+   "box": [
+    21.567,
+    -10.88,
+    22.767,
+    -9.68
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras masasi",
+   "box": [
+    26.467,
+    -12.98,
+    27.667,
+    -11.78
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak teras masasi",
+   "box": [
+    26.467,
+    -10.88,
+    27.667,
+    -9.68
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak ates masasi",
+   "box": [
+    23.867,
+    -12.13,
+    25.367,
+    -10.63
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak pergola dikmesi",
+   "box": [
+    17.717,
+    -13.38,
+    17.897,
+    -13.2
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak pergola dikmesi",
+   "box": [
+    17.717,
+    -9.56,
+    17.897,
+    -9.38
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak pergola dikmesi",
+   "box": [
+    30.637,
+    -13.38,
+    30.817,
+    -13.2
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak pergola dikmesi",
+   "box": [
+    30.637,
+    -9.56,
+    30.817,
+    -9.38
+   ],
+   "face": "none",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gun",
+   "box": [
+    17.007,
+    -9.13,
+    21.577,
+    -8.68
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    21.957,
+    -9.13,
+    26.377,
+    -8.68
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gun",
+   "box": [
+    26.757,
+    -9.13,
+    31.177,
+    -8.68
+   ],
+   "face": "north",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    30.827,
+    -14.09,
+    31.267,
+    -12.97
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:altin",
+   "box": [
+    16.917,
+    -12.44,
+    17.367,
+    -9.37
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gun",
+   "box": [
+    18.587,
+    -25.89,
+    19.137,
+    -22.92
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak sokak banki",
+   "box": [
+    18.637,
+    -22.43,
+    19.137,
+    -20.43
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    18.587,
+    -19.94,
+    19.137,
+    -18.72
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "barsokak kokteyl panosu",
+   "box": [
+    18.637,
+    -18.23,
+    19.137,
+    -16.33
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    18.587,
+    -15.84,
+    19.137,
+    -14.52
+   ],
+   "face": "west",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:gun",
+   "box": [
+    16.917,
+    -25.89,
+    17.367,
+    -24.13
+   ],
+   "face": "east",
+   "venue": "kafe"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    23.652,
-    -13.12,
-    24.552,
-    -12.22
-   ],
-   "face": "north",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    24.552,
-    -13.12,
-    28.312,
-    -12.22
-   ],
-   "face": "north",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    18.902,
-    -21.63,
-    19.802,
-    -17.87
+    16.917,
+    -24.13,
+    17.367,
+    -23.23
    ],
    "face": "east",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:altin",
+   "box": [
+    16.917,
+    -23.23,
+    17.367,
+    -21.42
+   ],
+   "face": "east",
+   "venue": "kafe"
+  },
+  {
+   "name": "istasyon tarhi:kar",
+   "box": [
+    16.917,
+    -19.84,
+    17.367,
+    -17.73
+   ],
+   "face": "east",
+   "venue": "kafe"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    18.902,
-    -17.87,
-    19.802,
-    -16.97
+    16.917,
+    -17.73,
+    17.367,
+    -16.83
    ],
    "face": "east",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:mercan",
+   "name": "istasyon tarhi:gun",
    "box": [
-    18.902,
-    -16.97,
-    19.802,
-    -13.21
+    16.917,
+    -16.83,
+    17.367,
+    -14.67
    ],
    "face": "east",
-   "venue": "kafe",
-   "soon": true
+   "venue": "kafe"
   },
   {
-   "name": "istasyon ada tarhi:mercan",
+   "name": "barsokak menu panosu",
    "box": [
-    28.402,
-    -21.63,
-    29.302,
-    -17.87
+    16.917,
+    -20.93,
+    17.367,
+    -20.33
    ],
-   "face": "west",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon lambasi",
-   "box": [
-    28.402,
-    -17.87,
-    29.302,
-    -16.97
-   ],
-   "face": "west",
-   "venue": "kafe",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:altin",
-   "box": [
-    28.402,
-    -16.97,
-    29.302,
-    -13.21
-   ],
-   "face": "west",
-   "venue": "kafe",
-   "soon": true
+   "face": "east",
+   "venue": "kafe"
   },
   {
    "name": "istasyon yakinda adasi:park",
@@ -6170,6 +7591,1546 @@
     9.467,
     -9.03
    ]
+  },
+  {
+   "id": "restoran_table_1",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    -1.683,
+    -38.27,
+    -0.983,
+    -36.59
+   ],
+   "stand": [
+    -0.633,
+    -38.04
+   ],
+   "look": [
+    -1.333,
+    -37.43
+   ],
+   "pose": [
+    -1.333,
+    -38.04
+   ],
+   "pose_look": [
+    -1.333,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_2",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    1.417,
+    -38.27,
+    2.117,
+    -36.59
+   ],
+   "stand": [
+    2.467,
+    -38.04
+   ],
+   "look": [
+    1.767,
+    -37.43
+   ],
+   "pose": [
+    1.767,
+    -38.04
+   ],
+   "pose_look": [
+    1.767,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_3",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    4.517,
+    -38.27,
+    5.217,
+    -36.59
+   ],
+   "stand": [
+    5.567,
+    -38.04
+   ],
+   "look": [
+    4.867,
+    -37.43
+   ],
+   "pose": [
+    4.867,
+    -38.04
+   ],
+   "pose_look": [
+    4.867,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_4",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    7.617,
+    -38.27,
+    8.317,
+    -36.59
+   ],
+   "stand": [
+    8.667,
+    -38.04
+   ],
+   "look": [
+    7.967,
+    -37.43
+   ],
+   "pose": [
+    7.967,
+    -38.04
+   ],
+   "pose_look": [
+    7.967,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_5",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    10.717,
+    -38.27,
+    11.417,
+    -36.59
+   ],
+   "stand": [
+    11.767,
+    -38.04
+   ],
+   "look": [
+    11.067,
+    -37.43
+   ],
+   "pose": [
+    11.067,
+    -38.04
+   ],
+   "pose_look": [
+    11.067,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_6",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    16.767,
+    -38.27,
+    17.467,
+    -36.59
+   ],
+   "stand": [
+    17.817,
+    -38.04
+   ],
+   "look": [
+    17.117,
+    -37.43
+   ],
+   "pose": [
+    17.117,
+    -38.04
+   ],
+   "pose_look": [
+    17.117,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_7",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    -1.683,
+    -35.12,
+    -0.983,
+    -33.44
+   ],
+   "stand": [
+    -0.633,
+    -34.89
+   ],
+   "look": [
+    -1.333,
+    -34.28
+   ],
+   "pose": [
+    -1.333,
+    -34.89
+   ],
+   "pose_look": [
+    -1.333,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_8",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    1.417,
+    -35.12,
+    2.117,
+    -33.44
+   ],
+   "stand": [
+    2.467,
+    -34.89
+   ],
+   "look": [
+    1.767,
+    -34.28
+   ],
+   "pose": [
+    1.767,
+    -34.89
+   ],
+   "pose_look": [
+    1.767,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_9",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    4.517,
+    -35.12,
+    5.217,
+    -33.44
+   ],
+   "stand": [
+    5.567,
+    -34.89
+   ],
+   "look": [
+    4.867,
+    -34.28
+   ],
+   "pose": [
+    4.867,
+    -34.89
+   ],
+   "pose_look": [
+    4.867,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_10",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    7.617,
+    -35.12,
+    8.317,
+    -33.44
+   ],
+   "stand": [
+    8.667,
+    -34.89
+   ],
+   "look": [
+    7.967,
+    -34.28
+   ],
+   "pose": [
+    7.967,
+    -34.89
+   ],
+   "pose_look": [
+    7.967,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_11",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    10.717,
+    -35.12,
+    11.417,
+    -33.44
+   ],
+   "stand": [
+    11.767,
+    -34.89
+   ],
+   "look": [
+    11.067,
+    -34.28
+   ],
+   "pose": [
+    11.067,
+    -34.89
+   ],
+   "pose_look": [
+    11.067,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_12",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    16.767,
+    -35.12,
+    17.467,
+    -33.44
+   ],
+   "stand": [
+    17.817,
+    -34.89
+   ],
+   "look": [
+    17.117,
+    -34.28
+   ],
+   "pose": [
+    17.117,
+    -34.89
+   ],
+   "pose_look": [
+    17.117,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_13",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    -1.683,
+    -31.97,
+    -0.983,
+    -30.29
+   ],
+   "stand": [
+    -0.633,
+    -31.74
+   ],
+   "look": [
+    -1.333,
+    -31.13
+   ],
+   "pose": [
+    -1.333,
+    -31.74
+   ],
+   "pose_look": [
+    -1.333,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_14",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    1.417,
+    -31.97,
+    2.117,
+    -30.29
+   ],
+   "stand": [
+    2.467,
+    -31.74
+   ],
+   "look": [
+    1.767,
+    -31.13
+   ],
+   "pose": [
+    1.767,
+    -31.74
+   ],
+   "pose_look": [
+    1.767,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_15",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    4.517,
+    -31.97,
+    5.217,
+    -30.29
+   ],
+   "stand": [
+    5.567,
+    -31.74
+   ],
+   "look": [
+    4.867,
+    -31.13
+   ],
+   "pose": [
+    4.867,
+    -31.74
+   ],
+   "pose_look": [
+    4.867,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_16",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    7.617,
+    -31.97,
+    8.317,
+    -30.29
+   ],
+   "stand": [
+    8.667,
+    -31.74
+   ],
+   "look": [
+    7.967,
+    -31.13
+   ],
+   "pose": [
+    7.967,
+    -31.74
+   ],
+   "pose_look": [
+    7.967,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_17",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    10.717,
+    -31.97,
+    11.417,
+    -30.29
+   ],
+   "stand": [
+    11.767,
+    -31.74
+   ],
+   "look": [
+    11.067,
+    -31.13
+   ],
+   "pose": [
+    11.067,
+    -31.74
+   ],
+   "pose_look": [
+    11.067,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_18",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    16.767,
+    -31.97,
+    17.467,
+    -30.29
+   ],
+   "stand": [
+    17.817,
+    -31.74
+   ],
+   "look": [
+    17.117,
+    -31.13
+   ],
+   "pose": [
+    17.117,
+    -31.74
+   ],
+   "pose_look": [
+    17.117,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_19",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    -1.683,
+    -28.82,
+    -0.983,
+    -27.14
+   ],
+   "stand": [
+    -0.633,
+    -28.59
+   ],
+   "look": [
+    -1.333,
+    -27.98
+   ],
+   "pose": [
+    -1.333,
+    -28.59
+   ],
+   "pose_look": [
+    -1.333,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_20",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    1.417,
+    -28.82,
+    2.117,
+    -27.14
+   ],
+   "stand": [
+    2.467,
+    -28.59
+   ],
+   "look": [
+    1.767,
+    -27.98
+   ],
+   "pose": [
+    1.767,
+    -28.59
+   ],
+   "pose_look": [
+    1.767,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_21",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    4.517,
+    -28.82,
+    5.217,
+    -27.14
+   ],
+   "stand": [
+    5.567,
+    -28.59
+   ],
+   "look": [
+    4.867,
+    -27.98
+   ],
+   "pose": [
+    4.867,
+    -28.59
+   ],
+   "pose_look": [
+    4.867,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_22",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    7.617,
+    -28.82,
+    8.317,
+    -27.14
+   ],
+   "stand": [
+    8.667,
+    -28.59
+   ],
+   "look": [
+    7.967,
+    -27.98
+   ],
+   "pose": [
+    7.967,
+    -28.59
+   ],
+   "pose_look": [
+    7.967,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_23",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    10.717,
+    -28.82,
+    11.417,
+    -27.14
+   ],
+   "stand": [
+    11.767,
+    -28.59
+   ],
+   "look": [
+    11.067,
+    -27.98
+   ],
+   "pose": [
+    11.067,
+    -28.59
+   ],
+   "pose_look": [
+    11.067,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_24",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    16.767,
+    -28.82,
+    17.467,
+    -27.14
+   ],
+   "stand": [
+    17.817,
+    -28.59
+   ],
+   "look": [
+    17.117,
+    -27.98
+   ],
+   "pose": [
+    17.117,
+    -28.59
+   ],
+   "pose_look": [
+    17.117,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_25",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    20.217,
+    -38.27,
+    20.917,
+    -36.59
+   ],
+   "stand": [
+    21.267,
+    -38.04
+   ],
+   "look": [
+    20.567,
+    -37.43
+   ],
+   "pose": [
+    20.567,
+    -38.04
+   ],
+   "pose_look": [
+    20.567,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_26",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    23.117,
+    -38.27,
+    23.817,
+    -36.59
+   ],
+   "stand": [
+    24.167,
+    -38.04
+   ],
+   "look": [
+    23.467,
+    -37.43
+   ],
+   "pose": [
+    23.467,
+    -38.04
+   ],
+   "pose_look": [
+    23.467,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_27",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    26.017,
+    -38.27,
+    26.717,
+    -36.59
+   ],
+   "stand": [
+    27.067,
+    -38.04
+   ],
+   "look": [
+    26.367,
+    -37.43
+   ],
+   "pose": [
+    26.367,
+    -38.04
+   ],
+   "pose_look": [
+    26.367,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_28",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    28.917,
+    -38.27,
+    29.617,
+    -36.59
+   ],
+   "stand": [
+    29.967,
+    -38.04
+   ],
+   "look": [
+    29.267,
+    -37.43
+   ],
+   "pose": [
+    29.267,
+    -38.04
+   ],
+   "pose_look": [
+    29.267,
+    -36.43
+   ]
+  },
+  {
+   "id": "restoran_table_29",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    20.217,
+    -35.12,
+    20.917,
+    -33.44
+   ],
+   "stand": [
+    21.267,
+    -34.89
+   ],
+   "look": [
+    20.567,
+    -34.28
+   ],
+   "pose": [
+    20.567,
+    -34.89
+   ],
+   "pose_look": [
+    20.567,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_30",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    23.117,
+    -35.12,
+    23.817,
+    -33.44
+   ],
+   "stand": [
+    24.167,
+    -34.89
+   ],
+   "look": [
+    23.467,
+    -34.28
+   ],
+   "pose": [
+    23.467,
+    -34.89
+   ],
+   "pose_look": [
+    23.467,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_31",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    26.017,
+    -35.12,
+    26.717,
+    -33.44
+   ],
+   "stand": [
+    27.067,
+    -34.89
+   ],
+   "look": [
+    26.367,
+    -34.28
+   ],
+   "pose": [
+    26.367,
+    -34.89
+   ],
+   "pose_look": [
+    26.367,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_32",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    28.917,
+    -35.12,
+    29.617,
+    -33.44
+   ],
+   "stand": [
+    29.967,
+    -34.89
+   ],
+   "look": [
+    29.267,
+    -34.28
+   ],
+   "pose": [
+    29.267,
+    -34.89
+   ],
+   "pose_look": [
+    29.267,
+    -33.28
+   ]
+  },
+  {
+   "id": "restoran_table_33",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    20.217,
+    -31.97,
+    20.917,
+    -30.29
+   ],
+   "stand": [
+    21.267,
+    -31.74
+   ],
+   "look": [
+    20.567,
+    -31.13
+   ],
+   "pose": [
+    20.567,
+    -31.74
+   ],
+   "pose_look": [
+    20.567,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_34",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    23.117,
+    -31.97,
+    23.817,
+    -30.29
+   ],
+   "stand": [
+    24.167,
+    -31.74
+   ],
+   "look": [
+    23.467,
+    -31.13
+   ],
+   "pose": [
+    23.467,
+    -31.74
+   ],
+   "pose_look": [
+    23.467,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_35",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    26.017,
+    -31.97,
+    26.717,
+    -30.29
+   ],
+   "stand": [
+    27.067,
+    -31.74
+   ],
+   "look": [
+    26.367,
+    -31.13
+   ],
+   "pose": [
+    26.367,
+    -31.74
+   ],
+   "pose_look": [
+    26.367,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_36",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    28.917,
+    -31.97,
+    29.617,
+    -30.29
+   ],
+   "stand": [
+    29.967,
+    -31.74
+   ],
+   "look": [
+    29.267,
+    -31.13
+   ],
+   "pose": [
+    29.267,
+    -31.74
+   ],
+   "pose_look": [
+    29.267,
+    -30.13
+   ]
+  },
+  {
+   "id": "restoran_table_37",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    20.217,
+    -28.82,
+    20.917,
+    -27.14
+   ],
+   "stand": [
+    21.267,
+    -28.59
+   ],
+   "look": [
+    20.567,
+    -27.98
+   ],
+   "pose": [
+    20.567,
+    -28.59
+   ],
+   "pose_look": [
+    20.567,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_38",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    23.117,
+    -28.82,
+    23.817,
+    -27.14
+   ],
+   "stand": [
+    24.167,
+    -28.59
+   ],
+   "look": [
+    23.467,
+    -27.98
+   ],
+   "pose": [
+    23.467,
+    -28.59
+   ],
+   "pose_look": [
+    23.467,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_39",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    26.017,
+    -28.82,
+    26.717,
+    -27.14
+   ],
+   "stand": [
+    27.067,
+    -28.59
+   ],
+   "look": [
+    26.367,
+    -27.98
+   ],
+   "pose": [
+    26.367,
+    -28.59
+   ],
+   "pose_look": [
+    26.367,
+    -26.98
+   ]
+  },
+  {
+   "id": "restoran_table_40",
+   "item": "restoran_table",
+   "room": "kafe",
+   "name": "restoran masası",
+   "box": [
+    28.917,
+    -28.82,
+    29.617,
+    -27.14
+   ],
+   "stand": [
+    29.967,
+    -28.59
+   ],
+   "look": [
+    29.267,
+    -27.98
+   ],
+   "pose": [
+    29.267,
+    -28.59
+   ],
+   "pose_look": [
+    29.267,
+    -26.98
+   ]
+  },
+  {
+   "id": "barsokak_station",
+   "item": "bar_station",
+   "room": "kafe",
+   "name": "bar istasyonu",
+   "box": [
+    23.267,
+    -24.48,
+    27.267,
+    -23.88
+   ],
+   "stand": [
+    24.167,
+    -24.82
+   ],
+   "look": [
+    24.167,
+    -24.18
+   ],
+   "pose": [
+    24.167,
+    -24.82
+   ],
+   "pose_look": [
+    24.167,
+    -24.18
+   ]
+  },
+  {
+   "id": "bar_stool_1",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    21.747,
+    -23.64,
+    22.187,
+    -23.2
+   ],
+   "stand": [
+    21.417,
+    -23.42
+   ],
+   "look": [
+    21.967,
+    -24.18
+   ],
+   "pose": [
+    21.967,
+    -23.42
+   ],
+   "pose_look": [
+    21.967,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_2",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    22.847,
+    -23.64,
+    23.287,
+    -23.2
+   ],
+   "stand": [
+    22.517,
+    -23.42
+   ],
+   "look": [
+    23.067,
+    -24.18
+   ],
+   "pose": [
+    23.067,
+    -23.42
+   ],
+   "pose_look": [
+    23.067,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_3",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    23.947,
+    -23.64,
+    24.387,
+    -23.2
+   ],
+   "stand": [
+    23.617,
+    -23.42
+   ],
+   "look": [
+    24.167,
+    -24.18
+   ],
+   "pose": [
+    24.167,
+    -23.42
+   ],
+   "pose_look": [
+    24.167,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_4",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    25.047,
+    -23.64,
+    25.487,
+    -23.2
+   ],
+   "stand": [
+    24.717,
+    -23.42
+   ],
+   "look": [
+    25.267,
+    -24.18
+   ],
+   "pose": [
+    25.267,
+    -23.42
+   ],
+   "pose_look": [
+    25.267,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_5",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    26.147,
+    -23.64,
+    26.587,
+    -23.2
+   ],
+   "stand": [
+    25.817,
+    -23.42
+   ],
+   "look": [
+    26.367,
+    -24.18
+   ],
+   "pose": [
+    26.367,
+    -23.42
+   ],
+   "pose_look": [
+    26.367,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_6",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    27.247,
+    -23.64,
+    27.687,
+    -23.2
+   ],
+   "stand": [
+    26.917,
+    -23.42
+   ],
+   "look": [
+    27.467,
+    -24.18
+   ],
+   "pose": [
+    27.467,
+    -23.42
+   ],
+   "pose_look": [
+    27.467,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_7",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    28.347,
+    -23.64,
+    28.787,
+    -23.2
+   ],
+   "stand": [
+    28.017,
+    -23.42
+   ],
+   "look": [
+    28.567,
+    -24.18
+   ],
+   "pose": [
+    28.567,
+    -23.42
+   ],
+   "pose_look": [
+    28.567,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_stool_8",
+   "item": "bar_stool",
+   "room": "kafe",
+   "name": "bar taburesi",
+   "box": [
+    29.447,
+    -23.64,
+    29.887,
+    -23.2
+   ],
+   "stand": [
+    29.117,
+    -23.42
+   ],
+   "look": [
+    29.667,
+    -24.18
+   ],
+   "pose": [
+    29.667,
+    -23.42
+   ],
+   "pose_look": [
+    29.667,
+    -24.42
+   ]
+  },
+  {
+   "id": "bar_table_1",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    21.517,
+    -21.57,
+    22.217,
+    -19.89
+   ],
+   "stand": [
+    22.567,
+    -21.34
+   ],
+   "look": [
+    21.867,
+    -20.73
+   ],
+   "pose": [
+    21.867,
+    -21.34
+   ],
+   "pose_look": [
+    21.867,
+    -19.73
+   ]
+  },
+  {
+   "id": "bar_table_2",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    24.517,
+    -21.57,
+    25.217,
+    -19.89
+   ],
+   "stand": [
+    25.567,
+    -21.34
+   ],
+   "look": [
+    24.867,
+    -20.73
+   ],
+   "pose": [
+    24.867,
+    -21.34
+   ],
+   "pose_look": [
+    24.867,
+    -19.73
+   ]
+  },
+  {
+   "id": "bar_table_3",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    27.517,
+    -21.57,
+    28.217,
+    -19.89
+   ],
+   "stand": [
+    28.567,
+    -21.34
+   ],
+   "look": [
+    27.867,
+    -20.73
+   ],
+   "pose": [
+    27.867,
+    -21.34
+   ],
+   "pose_look": [
+    27.867,
+    -19.73
+   ]
+  },
+  {
+   "id": "bar_table_4",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    21.517,
+    -18.37,
+    22.217,
+    -16.69
+   ],
+   "stand": [
+    22.567,
+    -18.14
+   ],
+   "look": [
+    21.867,
+    -17.53
+   ],
+   "pose": [
+    21.867,
+    -18.14
+   ],
+   "pose_look": [
+    21.867,
+    -16.53
+   ]
+  },
+  {
+   "id": "bar_table_5",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    24.517,
+    -18.37,
+    25.217,
+    -16.69
+   ],
+   "stand": [
+    25.567,
+    -18.14
+   ],
+   "look": [
+    24.867,
+    -17.53
+   ],
+   "pose": [
+    24.867,
+    -18.14
+   ],
+   "pose_look": [
+    24.867,
+    -16.53
+   ]
+  },
+  {
+   "id": "bar_table_6",
+   "item": "bar_high_table",
+   "room": "kafe",
+   "name": "bar masası",
+   "box": [
+    27.517,
+    -18.37,
+    28.217,
+    -16.69
+   ],
+   "stand": [
+    28.567,
+    -18.14
+   ],
+   "look": [
+    27.867,
+    -17.53
+   ],
+   "pose": [
+    27.867,
+    -18.14
+   ],
+   "pose_look": [
+    27.867,
+    -16.53
+   ]
   }
  ],
  "features": [
@@ -6313,6 +9274,215 @@
     -23.33,
     3.267,
     -23.18
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "restoran mutfak",
+   "box": [
+    10.467,
+    -43.13,
+    18.467,
+    -40.43
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "restoran salon",
+   "box": [
+    -3.133,
+    -43.13,
+    10.317,
+    -26.48
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "restoran salon",
+   "box": [
+    10.317,
+    -40.28,
+    18.467,
+    -26.48
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "restoran bahce",
+   "box": [
+    18.617,
+    -43.28,
+    31.337,
+    -26.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "restoran esik",
+   "box": [
+    18.467,
+    -40.28,
+    18.617,
+    -38.53
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "door",
+   "name": "restoran kapi",
+   "box": [
+    12.417,
+    -26.48,
+    15.617,
+    -26.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "canopy",
+   "name": "restoran kapi sacagi",
+   "box": [
+    11.167,
+    -26.35,
+    16.867,
+    -26.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "fascia",
+   "name": "restoran tabelasi",
+   "box": [
+    11.167,
+    -26.48,
+    16.867,
+    -26.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "pass",
+   "name": "restoran servis penceresi",
+   "box": [
+    12.367,
+    -40.43,
+    16.867,
+    -40.28
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "pergola",
+   "name": "restoran pergola",
+   "box": [
+    18.817,
+    -38.78,
+    30.467,
+    -26.78
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "blade",
+   "name": "restoran bayrak tabela",
+   "box": [
+    31.277,
+    -41.13,
+    31.337,
+    -40.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "bar salon",
+   "box": [
+    19.337,
+    -26.03,
+    31.187,
+    -14.48
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "bar teras",
+   "box": [
+    16.867,
+    -14.33,
+    31.337,
+    -8.66
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "floor",
+   "name": "bar kaldirim",
+   "box": [
+    16.867,
+    -26.18,
+    19.187,
+    -14.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "door",
+   "name": "bar kapi",
+   "box": [
+    24.567,
+    -14.48,
+    26.167,
+    -14.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "canopy",
+   "name": "bar kapi sacagi",
+   "box": [
+    24.167,
+    -14.33,
+    26.567,
+    -13.43
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "fascia",
+   "name": "bar tabelasi",
+   "box": [
+    19.337,
+    -14.48,
+    31.187,
+    -14.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "blade",
+   "name": "bar bayrak tabela",
+   "box": [
+    19.127,
+    -20.53,
+    19.187,
+    -19.73
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "pergola",
+   "name": "bar pergola",
+   "box": [
+    17.717,
+    -13.38,
+    30.817,
+    -9.38
    ],
    "venue": "kafe"
   }
@@ -7144,6 +10314,24 @@
   },
   {
    "at": [
+    10.892,
+    -23.68
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    10.892,
+    -17.28
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "kafe"
+  },
+  {
+   "at": [
     -0.683,
     -18.03
    ],
@@ -7270,62 +10458,152 @@
   },
   {
    "at": [
-    14.027,
-    -34.805
+    0.267,
+    -35.83
    ],
    "height": 2.6,
-   "kind": "soon",
+   "kind": "feature",
    "venue": "kafe"
   },
   {
    "at": [
-    14.027,
-    -39.555
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "kafe"
-  },
-  {
-   "at": [
-    14.027,
-    -30.055
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "kafe"
-  },
-  {
-   "at": [
-    9.277,
-    -34.805
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "kafe"
-  },
-  {
-   "at": [
-    18.777,
-    -34.805
-   ],
-   "height": 3.4,
-   "kind": "lamp",
-   "venue": "kafe"
-  },
-  {
-   "at": [
-    24.102,
-    -17.42
+    6.467,
+    -35.83
    ],
    "height": 2.6,
-   "kind": "soon",
+   "kind": "feature",
    "venue": "kafe"
   },
   {
    "at": [
-    24.102,
-    -22.17
+    0.267,
+    -29.53
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.467,
+    -29.53
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    14.017,
+    -34.33
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    17.117,
+    -31.13
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    14.467,
+    -41.73
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    14.467,
+    -39.73
+   ],
+   "height": 2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    0.267,
+    -41.13
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.767,
+    -41.13
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    14.017,
+    -27.13
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    22.267,
+    -35.83
+   ],
+   "height": 2.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    28.267,
+    -35.83
+   ],
+   "height": 2.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    22.267,
+    -29.53
+   ],
+   "height": 2.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    28.267,
+    -29.53
+   ],
+   "height": 2.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    24.867,
+    -40.73
+   ],
+   "height": 1.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    17.142,
+    -23.68
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -7333,8 +10611,8 @@
   },
   {
    "at": [
-    24.102,
-    -12.67
+    17.142,
+    -17.28
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -7342,20 +10620,110 @@
   },
   {
    "at": [
-    19.352,
-    -17.42
+    25.267,
+    -25.33
    ],
-   "height": 3.4,
-   "kind": "lamp",
+   "height": 2.4,
+   "kind": "feature",
    "venue": "kafe"
   },
   {
    "at": [
-    28.852,
-    -17.42
+    21.867,
+    -24.13
    ],
-   "height": 3.4,
-   "kind": "lamp",
+   "height": 2.3,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    25.267,
+    -24.13
+   ],
+   "height": 2.3,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    28.667,
+    -24.13
+   ],
+   "height": 2.3,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    21.867,
+    -19.13
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    27.867,
+    -19.13
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    20.867,
+    -15.53
+   ],
+   "height": 1.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    29.667,
+    -15.53
+   ],
+   "height": 1.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    19.267,
+    -11.73
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    29.267,
+    -11.73
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    24.867,
+    -12.13
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    17.967,
+    -19.73
+   ],
+   "height": 2.2,
+   "kind": "feature",
    "venue": "kafe"
   },
   {
@@ -8230,6 +11598,1508 @@
       }
      ]
     }
+   },
+   "venue": "kafe"
+  },
+  {
+   "id": "restoran_robot_west",
+   "post": [
+    12.967,
+    -39.83
+   ],
+   "pass": [
+    12.967,
+    -40.355,
+    1.11
+   ],
+   "seats": [
+    {
+     "item": "restoran_table_1",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       -2.133,
+       -39.13
+      ],
+      [
+       -2.133,
+       -37.43
+      ],
+      [
+       -1.833,
+       -37.43
+      ]
+     ],
+     "table": [
+      -1.333,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_2",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -37.43
+      ],
+      [
+       1.267,
+       -37.43
+      ]
+     ],
+     "table": [
+      1.767,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_3",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       4.067,
+       -39.13
+      ],
+      [
+       4.067,
+       -37.43
+      ],
+      [
+       4.367,
+       -37.43
+      ]
+     ],
+     "table": [
+      4.867,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_7",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       -2.133,
+       -39.13
+      ],
+      [
+       -2.133,
+       -34.28
+      ],
+      [
+       -1.833,
+       -34.28
+      ]
+     ],
+     "table": [
+      -1.333,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_8",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -34.28
+      ],
+      [
+       1.267,
+       -34.28
+      ]
+     ],
+     "table": [
+      1.767,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_9",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       4.067,
+       -39.13
+      ],
+      [
+       4.067,
+       -34.28
+      ],
+      [
+       4.367,
+       -34.28
+      ]
+     ],
+     "table": [
+      4.867,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_13",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       -2.133,
+       -39.13
+      ],
+      [
+       -2.133,
+       -31.13
+      ],
+      [
+       -1.833,
+       -31.13
+      ]
+     ],
+     "table": [
+      -1.333,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_14",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -31.13
+      ],
+      [
+       1.267,
+       -31.13
+      ]
+     ],
+     "table": [
+      1.767,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_15",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       4.067,
+       -39.13
+      ],
+      [
+       4.067,
+       -31.13
+      ],
+      [
+       4.367,
+       -31.13
+      ]
+     ],
+     "table": [
+      4.867,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_19",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       -2.133,
+       -39.13
+      ],
+      [
+       -2.133,
+       -27.98
+      ],
+      [
+       -1.833,
+       -27.98
+      ]
+     ],
+     "table": [
+      -1.333,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_20",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -39.13
+      ],
+      [
+       0.967,
+       -27.98
+      ],
+      [
+       1.267,
+       -27.98
+      ]
+     ],
+     "table": [
+      1.767,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_21",
+     "route": [
+      [
+       12.967,
+       -39.83
+      ],
+      [
+       12.967,
+       -39.13
+      ],
+      [
+       4.067,
+       -39.13
+      ],
+      [
+       4.067,
+       -27.98
+      ],
+      [
+       4.367,
+       -27.98
+      ]
+     ],
+     "table": [
+      4.867,
+      -27.98
+     ]
+    }
+   ],
+   "venue": "kafe"
+  },
+  {
+   "id": "restoran_robot_hall",
+   "post": [
+    14.617,
+    -39.83
+   ],
+   "pass": [
+    14.617,
+    -40.355,
+    1.11
+   ],
+   "seats": [
+    {
+     "item": "restoran_table_4",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       7.167,
+       -39.13
+      ],
+      [
+       7.167,
+       -37.43
+      ],
+      [
+       7.467,
+       -37.43
+      ]
+     ],
+     "table": [
+      7.967,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_5",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       10.267,
+       -39.13
+      ],
+      [
+       10.267,
+       -37.43
+      ],
+      [
+       10.567,
+       -37.43
+      ]
+     ],
+     "table": [
+      11.067,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_6",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       16.317,
+       -39.13
+      ],
+      [
+       16.317,
+       -37.43
+      ],
+      [
+       16.617,
+       -37.43
+      ]
+     ],
+     "table": [
+      17.117,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_10",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       7.167,
+       -39.13
+      ],
+      [
+       7.167,
+       -34.28
+      ],
+      [
+       7.467,
+       -34.28
+      ]
+     ],
+     "table": [
+      7.967,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_11",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       10.267,
+       -39.13
+      ],
+      [
+       10.267,
+       -34.28
+      ],
+      [
+       10.567,
+       -34.28
+      ]
+     ],
+     "table": [
+      11.067,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_12",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       16.317,
+       -39.13
+      ],
+      [
+       16.317,
+       -34.28
+      ],
+      [
+       16.617,
+       -34.28
+      ]
+     ],
+     "table": [
+      17.117,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_16",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       7.167,
+       -39.13
+      ],
+      [
+       7.167,
+       -31.13
+      ],
+      [
+       7.467,
+       -31.13
+      ]
+     ],
+     "table": [
+      7.967,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_17",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       10.267,
+       -39.13
+      ],
+      [
+       10.267,
+       -31.13
+      ],
+      [
+       10.567,
+       -31.13
+      ]
+     ],
+     "table": [
+      11.067,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_18",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       16.317,
+       -39.13
+      ],
+      [
+       16.317,
+       -31.13
+      ],
+      [
+       16.617,
+       -31.13
+      ]
+     ],
+     "table": [
+      17.117,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_22",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       7.167,
+       -39.13
+      ],
+      [
+       7.167,
+       -27.98
+      ],
+      [
+       7.467,
+       -27.98
+      ]
+     ],
+     "table": [
+      7.967,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_23",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       10.267,
+       -39.13
+      ],
+      [
+       10.267,
+       -27.98
+      ],
+      [
+       10.567,
+       -27.98
+      ]
+     ],
+     "table": [
+      11.067,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_24",
+     "route": [
+      [
+       14.617,
+       -39.83
+      ],
+      [
+       14.617,
+       -39.13
+      ],
+      [
+       16.317,
+       -39.13
+      ],
+      [
+       16.317,
+       -27.98
+      ],
+      [
+       16.617,
+       -27.98
+      ]
+     ],
+     "table": [
+      17.117,
+      -27.98
+     ]
+    }
+   ],
+   "venue": "kafe"
+  },
+  {
+   "id": "restoran_robot_garden",
+   "post": [
+    16.267,
+    -39.83
+   ],
+   "pass": [
+    16.267,
+    -40.355,
+    1.11
+   ],
+   "seats": [
+    {
+     "item": "restoran_table_25",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       19.767,
+       -39.13
+      ],
+      [
+       19.767,
+       -37.43
+      ],
+      [
+       20.067,
+       -37.43
+      ]
+     ],
+     "table": [
+      20.567,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_26",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       22.667,
+       -39.13
+      ],
+      [
+       22.667,
+       -37.43
+      ],
+      [
+       22.967,
+       -37.43
+      ]
+     ],
+     "table": [
+      23.467,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_27",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       25.567,
+       -39.13
+      ],
+      [
+       25.567,
+       -37.43
+      ],
+      [
+       25.867,
+       -37.43
+      ]
+     ],
+     "table": [
+      26.367,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_28",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       28.467,
+       -39.13
+      ],
+      [
+       28.467,
+       -37.43
+      ],
+      [
+       28.767,
+       -37.43
+      ]
+     ],
+     "table": [
+      29.267,
+      -37.43
+     ]
+    },
+    {
+     "item": "restoran_table_29",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       19.767,
+       -39.13
+      ],
+      [
+       19.767,
+       -34.28
+      ],
+      [
+       20.067,
+       -34.28
+      ]
+     ],
+     "table": [
+      20.567,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_30",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       22.667,
+       -39.13
+      ],
+      [
+       22.667,
+       -34.28
+      ],
+      [
+       22.967,
+       -34.28
+      ]
+     ],
+     "table": [
+      23.467,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_31",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       25.567,
+       -39.13
+      ],
+      [
+       25.567,
+       -34.28
+      ],
+      [
+       25.867,
+       -34.28
+      ]
+     ],
+     "table": [
+      26.367,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_32",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       28.467,
+       -39.13
+      ],
+      [
+       28.467,
+       -34.28
+      ],
+      [
+       28.767,
+       -34.28
+      ]
+     ],
+     "table": [
+      29.267,
+      -34.28
+     ]
+    },
+    {
+     "item": "restoran_table_33",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       19.767,
+       -39.13
+      ],
+      [
+       19.767,
+       -31.13
+      ],
+      [
+       20.067,
+       -31.13
+      ]
+     ],
+     "table": [
+      20.567,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_34",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       22.667,
+       -39.13
+      ],
+      [
+       22.667,
+       -31.13
+      ],
+      [
+       22.967,
+       -31.13
+      ]
+     ],
+     "table": [
+      23.467,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_35",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       25.567,
+       -39.13
+      ],
+      [
+       25.567,
+       -31.13
+      ],
+      [
+       25.867,
+       -31.13
+      ]
+     ],
+     "table": [
+      26.367,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_36",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       28.467,
+       -39.13
+      ],
+      [
+       28.467,
+       -31.13
+      ],
+      [
+       28.767,
+       -31.13
+      ]
+     ],
+     "table": [
+      29.267,
+      -31.13
+     ]
+    },
+    {
+     "item": "restoran_table_37",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       19.767,
+       -39.13
+      ],
+      [
+       19.767,
+       -27.98
+      ],
+      [
+       20.067,
+       -27.98
+      ]
+     ],
+     "table": [
+      20.567,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_38",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       22.667,
+       -39.13
+      ],
+      [
+       22.667,
+       -27.98
+      ],
+      [
+       22.967,
+       -27.98
+      ]
+     ],
+     "table": [
+      23.467,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_39",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       25.567,
+       -39.13
+      ],
+      [
+       25.567,
+       -27.98
+      ],
+      [
+       25.867,
+       -27.98
+      ]
+     ],
+     "table": [
+      26.367,
+      -27.98
+     ]
+    },
+    {
+     "item": "restoran_table_40",
+     "route": [
+      [
+       16.267,
+       -39.83
+      ],
+      [
+       16.267,
+       -39.13
+      ],
+      [
+       28.467,
+       -39.13
+      ],
+      [
+       28.467,
+       -27.98
+      ],
+      [
+       28.767,
+       -27.98
+      ]
+     ],
+     "table": [
+      29.267,
+      -27.98
+     ]
+    }
+   ],
+   "venue": "kafe"
+  },
+  {
+   "id": "restoran_kitchen",
+   "kitchen": {
+    "drinks": [
+     10.567,
+     -43.08,
+     13.767,
+     -42.38
+    ],
+    "cook": [
+     13.817,
+     -43.08,
+     17.467,
+     -42.38
+    ],
+    "island": [
+     11.867,
+     -41.55,
+     16.767,
+     -41.28
+    ],
+    "barista": [
+     12.167,
+     -41.93
+    ],
+    "chef": [
+     15.467,
+     -41.93
+    ],
+    "work": -41.93,
+    "walk": -40.9,
+    "west": 11.447,
+    "east": 17.197,
+    "pass": {
+     "y": -40.355,
+     "top": 1.11,
+     "spots": [
+      {
+       "robot": "restoran_robot_west",
+       "x": 12.967
+      },
+      {
+       "robot": "restoran_robot_hall",
+       "x": 14.617
+      },
+      {
+       "robot": "restoran_robot_garden",
+       "x": 16.267
+      }
+     ]
+    }
+   },
+   "venue": "kafe"
+  },
+  {
+   "id": "bar_robot",
+   "post": [
+    20.667,
+    -23.46
+   ],
+   "pass": [
+    20.667,
+    -24.11,
+    1.06
+   ],
+   "seats": [
+    {
+     "item": "bar_table_1",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       21.067,
+       -22.43
+      ],
+      [
+       21.067,
+       -20.73
+      ],
+      [
+       21.367,
+       -20.73
+      ]
+     ],
+     "table": [
+      21.867,
+      -20.73
+     ]
+    },
+    {
+     "item": "bar_table_2",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       24.067,
+       -22.43
+      ],
+      [
+       24.067,
+       -20.73
+      ],
+      [
+       24.367,
+       -20.73
+      ]
+     ],
+     "table": [
+      24.867,
+      -20.73
+     ]
+    },
+    {
+     "item": "bar_table_3",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       27.067,
+       -22.43
+      ],
+      [
+       27.067,
+       -20.73
+      ],
+      [
+       27.367,
+       -20.73
+      ]
+     ],
+     "table": [
+      27.867,
+      -20.73
+     ]
+    },
+    {
+     "item": "bar_table_4",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       21.067,
+       -22.43
+      ],
+      [
+       21.067,
+       -17.53
+      ],
+      [
+       21.367,
+       -17.53
+      ]
+     ],
+     "table": [
+      21.867,
+      -17.53
+     ]
+    },
+    {
+     "item": "bar_table_5",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       24.067,
+       -22.43
+      ],
+      [
+       24.067,
+       -17.53
+      ],
+      [
+       24.367,
+       -17.53
+      ]
+     ],
+     "table": [
+      24.867,
+      -17.53
+     ]
+    },
+    {
+     "item": "bar_table_6",
+     "route": [
+      [
+       20.667,
+       -23.46
+      ],
+      [
+       20.667,
+       -22.43
+      ],
+      [
+       27.067,
+       -22.43
+      ],
+      [
+       27.067,
+       -17.53
+      ],
+      [
+       27.367,
+       -17.53
+      ]
+     ],
+     "table": [
+      27.867,
+      -17.53
+     ]
+    }
+   ],
+   "venue": "kafe"
+  },
+  {
+   "id": "bar_tender",
+   "bar": {
+    "station": "barsokak_station",
+    "shelf": [
+     22.867,
+     -25.98,
+     27.667,
+     -25.53
+    ],
+    "line": -24.82,
+    "front": -24.63,
+    "pass": [
+     20.667,
+     -24.11,
+     1.06
+    ],
+    "stools": [
+     {
+      "item": "bar_stool_1",
+      "x": 21.967
+     },
+     {
+      "item": "bar_stool_2",
+      "x": 23.067
+     },
+     {
+      "item": "bar_stool_3",
+      "x": 24.167
+     },
+     {
+      "item": "bar_stool_4",
+      "x": 25.267
+     },
+     {
+      "item": "bar_stool_5",
+      "x": 26.367
+     },
+     {
+      "item": "bar_stool_6",
+      "x": 27.467
+     },
+     {
+      "item": "bar_stool_7",
+      "x": 28.567
+     },
+     {
+      "item": "bar_stool_8",
+      "x": 29.667
+     }
+    ]
    },
    "venue": "kafe"
   }

@@ -1,0 +1,21 @@
+import type { Box, P2, Venue } from "./kafe.mjs";
+import type { KafeSokak } from "./index.mjs";
+export declare const RESTORAN: {
+  section: Box;
+  building: Box;
+  terrace: Box;
+  wall: number;
+  table: { half: number; chair: number; reach: number; side: number; serve: number };
+  hall: { cols: number[]; rows: number[] };
+  garden: { cols: number[]; rows: number[] };
+  door: P2;
+  front: P2;
+  opening: P2;
+  pergola: Box;
+  lanes: { pass: number; step: number };
+  kitchen: { floor: Box; drinks: Box; cook: Box; dish: Box; island: Box; rack: Box; cold: Box; barista: P2; chef: P2; work: number; walk: number; west: number; east: number; wall: P2; partition: number };
+  pass: Box;
+  robots: { id: string; post: P2; pass: [number, number, number]; cols: number[] }[];
+};
+export declare function restoranTableOf(cx: number, cy: number): { box: Box; stand: P2; look: P2; pose: P2; pose_look: P2; serve: P2 };
+export declare function restoran(v: Venue, at: (b: Box) => Box, out: KafeSokak): KafeSokak;

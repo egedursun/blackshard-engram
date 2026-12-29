@@ -11,10 +11,13 @@ import { sm } from "../salon/common";
 import { cutSeconds } from "../../play";
 import { deskFrame, rise, type ChairPlan } from "../seat";
 import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
-import { KAFE_TABLE, SERVE } from "./plan";
-import { kafeDrinkMove, kafeMealMove, timesOf, type Times } from "./times";
+import { KAFE_SERVED, RESTORAN_SERVED, SERVE, type Served } from "./plan";
+import { timesOf, type Times } from "./times";
 
 export { drinkOfKafe, kafeDrinkMove, kafeMealMove, mealOfKafe } from "./times";
+
+export const restoranMealMove = (m: Pick<Meal, "id">): string => `${RESTORAN_SERVED.eat}${m.id}`;
+export const restoranDrinkMove = (b: Pick<Poured, "id">): string => `${RESTORAN_SERVED.drink}${b.id}`;
 import { cupAt, cupBase, guestHeading, kafePlan, platePoint, serveSpot } from "./table";
 
 // The guest's side of a café order: sit with the house desk sitting, wait (looking round at the street and the
@@ -179,11 +182,11 @@ function guestFrame(o: Serving) {
 }
 
 // Meals: the house meal style, with the dish on the house plate spot.
-function mealOrder(m: Meal): Serving {
+function mealOrder(m: Meal, reach: number): Serving {
   const style = mealStyle(m);
   const still = (s: Spot) => ({ heading: guestHeading(s) }) as Frame;
   return {
-    times: timesOf({ kind: "meal", meal: m }),
+    times: timesOf({ kind: "meal", meal: m }, reach),
     work: style.work,
     laid: (f, s, q) => style.laid({ ...f, heading: guestHeading(s) }, kafePlan(s), 0.85 + 0.15 * sm(q, 0, 1)),
     left: (s) => style.whole(still(s), platePoint(s), 1, 1),
@@ -223,10 +226,10 @@ function sipWork(b: Poured): Work {
   };
 }
 
-function drinkOrder(b: Poured): Serving {
+function drinkOrder(b: Poured, reach: number): Serving {
   const work = sipWork(b);
   return {
-    times: timesOf({ kind: "drink", drink: b }),
+    times: timesOf({ kind: "drink", drink: b }, reach),
     work: (f, t, plan) => work(f, t, plan),
     laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
     left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
@@ -273,12 +276,12 @@ function drinkOrder(b: Poured): Serving {
   };
 }
 
-function moveOf(id: string, held: string, o: Serving, loop: number): MoveDef {
+function moveOf(id: string, item: string, held: string, o: Serving, loop: number): MoveDef {
   const frame = guestFrame(o);
   return {
     id,
     group: "activity",
-    item: KAFE_TABLE,
+    item,
     held,
     enter: o.times.enter,
     loop,
@@ -291,6 +294,20 @@ function moveOf(id: string, held: string, o: Serving, loop: number): MoveDef {
   };
 }
 
-export const KAFE_MEALS: MoveDef[] = SERVED.map((m) => moveOf(kafeMealMove(m), "meal", mealOrder(m), SERVE.loop.eat));
+// Every served move of a place: one per meal and one per drink, at its guest table, on its own timeline.
+export function servedMeals(v: Served): MoveDef[] {
+  return SERVED.map((m) => moveOf(`${v.eat}${m.id}`, v.item, "meal", mealOrder(m, v.reach), SERVE.loop.eat));
+}
 
-export const KAFE_DRINKS: MoveDef[] = BEVERAGES.map((b) => moveOf(kafeDrinkMove(b), `bev.${b.id}`, drinkOrder(b), SERVE.loop.sip));
+export function servedDrinks(v: Served): MoveDef[] {
+  return BEVERAGES.map((b) => moveOf(`${v.drink}${b.id}`, v.item, `bev.${b.id}`, drinkOrder(b, v.reach), SERVE.loop.sip));
+}
+
+export const KAFE_MEALS: MoveDef[] = servedMeals(KAFE_SERVED);
+
+export const KAFE_DRINKS: MoveDef[] = servedDrinks(KAFE_SERVED);
+
+// The restaurant: the same moves, at its own linen-laid table, on its own longer rails.
+export const RESTORAN_MEALS: MoveDef[] = servedMeals(RESTORAN_SERVED);
+
+export const RESTORAN_DRINKS: MoveDef[] = servedDrinks(RESTORAN_SERVED);

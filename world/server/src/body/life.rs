@@ -1921,7 +1921,8 @@ impl Stage {
     /// right after it, without standing up in between (life_finish hands it over seated).
     fn chain_seated(&self, act: &mut Act) {
         let Some(cur) = self.life.running.as_ref() else { return };
-        if cur.engine || !crate::kafe::served_seat(cur.copy) || !crate::kafe::serves(act.kind.name) {
+        // Only an order this seat serves is chained there: a meal asked at a bar stool is served at a table.
+        if cur.engine || !crate::kafe::served_seat(cur.copy) || !cur.copy.is_some_and(|c| crate::kafe::seat_serves(c, act.kind.name)) {
             return;
         }
         if act.copy.is_some_and(|c| cur.copy.is_none_or(|k| k.id != c.id)) {
@@ -2235,9 +2236,7 @@ impl Stage {
         let here: Vec<(&'static str, u64)> = self
             .offered(kind, now)
             .into_iter()
-            .filter(|(id, _)| {
-                crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()) || (crate::kafe::is_table(spot) && crate::kafe::serves(kind.name))
-            })
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()) || crate::kafe::seat_serves(spot, kind.name))
             .collect();
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }

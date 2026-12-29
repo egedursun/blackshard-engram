@@ -19,7 +19,7 @@ pub enum Doing {
     Eating(&'static str),
     Cooking(&'static str, bool),
     Drinking(&'static str, &'static str),
-    Kafe(&'static str, &'static str),
+    Kafe(&'static str, &'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -177,6 +177,13 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 })
                 .collect();
             out.push(fill(w(lang, HereWords::VenueParts), &[("venue", name), ("parts", &parts.join(", "))]));
+            let inside = v
+                .sections
+                .iter()
+                .find(|s| !s.pending && seen.at.x >= s.rect[0] && seen.at.x <= s.rect[2] && seen.at.y >= s.rect[1] && seen.at.y <= s.rect[3]);
+            if let Some(part) = inside.map(|s| section_name(&s.id).map(|n| lang.pick(n)).unwrap_or(s.id.as_str())) {
+                out.push(fill(w(lang, HereWords::InPart), &[("part", part)]));
+            }
         }
     }
     if let Some(metres) = way_home(seen.at) {
@@ -469,10 +476,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             }
             _ => w(lang, HereWords::Standing).to_string(),
         },
-        Doing::Kafe(kind, id) => {
+        Doing::Kafe(kind, id, section) => {
             let words = match crate::rules::meals::meal_of(id).filter(|_| *kind == crate::choices::EAT) {
-                Some(m) => Some(crate::text::kafe::said(crate::text::kafe::KafeWords::Eating, m)),
-                None => crate::text::kafe::drinking(id),
+                Some(m) => Some(crate::text::kafe::said(crate::text::kafe::KafeWords::Eating, section, m)),
+                None => crate::text::kafe::drinking(section, id),
             };
             match words {
                 Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),

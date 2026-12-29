@@ -1,0 +1,22 @@
+import type { Box, P2, Venue } from "./kafe.mjs";
+import type { KafeSokak } from "./index.mjs";
+export declare const BAR: {
+  section: Box;
+  building: Box;
+  wall: number;
+  door: P2;
+  shelf: Box;
+  station: Box;
+  counter: Box[];
+  cabinets: Box[];
+  stools: number[];
+  seat: { out: number; half: number; aside: number };
+  pass: [number, number, number];
+  post: P2;
+  table: { half: number; chair: number; reach: number; side: number; serve: number };
+  tables: { cols: number[]; rows: number[] };
+  lanes: { aisle: number; step: number };
+};
+export declare function highTableOf(cx: number, cy: number): { box: Box; stand: P2; look: P2; pose: P2; pose_look: P2; serve: P2 };
+export declare function stoolOf(x: number): { box: Box; stand: P2; look: P2; pose: P2; pose_look: P2 };
+export declare function bar(v: Venue, at: (b: Box) => Box, out: KafeSokak): KafeSokak;
