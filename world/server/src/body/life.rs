@@ -3038,6 +3038,8 @@ mod kafe_tests;
 #[cfg(test)]
 #[path = "life_kamp.rs"]
 mod kamp_tests;
+
+#[cfg(test)]
 #[path = "life_park.rs"]
 mod park_tests;
 

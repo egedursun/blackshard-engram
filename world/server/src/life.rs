@@ -1769,22 +1769,39 @@ mod tests {
             book: None,
             copy: house().copies_of(item).next().map(|c| c.id.clone()),
         };
-        let line = |t: Told| told_lines(&t, None).into_iter().map(|(tr, en)| format!("{tr} | {en}")).collect::<Vec<_>>().join(" / ");
+        let line = |t: Told| {
+            told_lines(&t, None)
+                .into_iter()
+                .map(|(tr, en)| format!("{tr} | {en}"))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        };
         for (t, want) in [
             (at("drink", Some("cola"), crate::kamp::CHAIR), "from the cooler at the camp"),
             (at("coffee", Some("espresso"), crate::kamp::CHAIR), "in the cezve on the camp stove"),
             (at("turkish_coffee", None, crate::kamp::CHAIR), "in the cezve on the camp stove"),
             (at(choices::EAT, Some("kofte"), crate::kamp::CHAIR), "at the camp"),
-            (at(choices::EAT, Some(crate::kamp::TROUT), crate::kamp::FISHING), "caught a trout in the camp's pond"),
+            (
+                at(choices::EAT, Some(crate::kamp::TROUT), crate::kamp::FISHING),
+                "caught a trout in the camp's pond",
+            ),
             (at(SLEEP, None, crate::kamp::TENT), "in a tent at the camp"),
         ] {
             let said = line(t);
             assert!(said.contains(want), "{said}");
-            assert!(!said.contains("kitchen") && !said.contains("mutfakta") && !said.contains("coffee machine"), "{said}");
+            assert!(
+                !said.contains("kitchen") && !said.contains("mutfakta") && !said.contains("coffee machine"),
+                "{said}"
+            );
         }
         // At home the same kinds keep the house's words.
         assert!(line(at("drink", Some("cola"), "synthesizer_food")).contains("kitchen"));
-        for (kind, variant) in [("drink", Some("cola")), ("turkish_coffee", None), (SLEEP, None), (choices::EAT, Some(crate::kamp::TROUT))] {
+        for (kind, variant) in [
+            ("drink", Some("cola")),
+            ("turkish_coffee", None),
+            (SLEEP, None),
+            (choices::EAT, Some(crate::kamp::TROUT)),
+        ] {
             let (tr, en) = crate::text::kamp::doing(kind, variant).unwrap();
             assert!(tr.starts_with("kamp") && en.contains("camp"), "{kind}: {tr} / {en}");
         }
