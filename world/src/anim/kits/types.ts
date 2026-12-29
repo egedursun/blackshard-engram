@@ -83,6 +83,9 @@ export type MoveDef = {
   grips?: string[];
   exitBlend?: number;
   walkOut?: boolean;
+  // Where the body rests after a stop at each `step` seconds of the move's enter and first loop (the park's laps,
+  // which halt where they were stopped): written into animations.json for the server, computed only when asked.
+  halts?: () => { step: number; points: [number, number][] };
   // A served move (the café's): how far into its enter the guest is seated. An order chained at the same seat
   // starts its move here, so the guest never stands up between two orders (actor.ts, server life_finish).
   seated?: number;

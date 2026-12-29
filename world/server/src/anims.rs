@@ -72,6 +72,16 @@ pub struct Anim {
     pub legs: Vec<Leg>,
     #[serde(default)]
     pub paced: Vec<PacedRow>,
+    #[serde(default)]
+    pub halts: Option<Halts>,
+}
+
+/// Where a move that halts where it was stopped (the park's laps) leaves the body: one point per `step` seconds of its
+/// enter and first loop, written by the screen's kit (src/anim/kits/park/exercise-lap.ts haltTable).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Halts {
+    pub step: f64,
+    pub points: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -205,6 +215,23 @@ pub fn general(id: &str) -> bool {
 
 pub fn seat_of(id: &str) -> Option<&'static str> {
     get(id).filter(|a| a.group == "general").and_then(|a| a.item.as_deref())
+}
+
+/// Where the body of `id` rests after a stop `seconds` (unscaled) into the move, for a move with a halt table: the
+/// screen's own reading of the stop (the enter, or a time in the loop) and a straight line between the two rows round it.
+pub fn halt_at(id: &str, seconds: f64) -> Option<(f64, f64)> {
+    let a = get(id)?;
+    let h = a.halts.as_ref().filter(|h| h.step > 0.0 && !h.points.is_empty())?;
+    let enter = a.enter.unwrap_or(0.0);
+    let cycle = a.cycle.unwrap_or(0.0);
+    let t = seconds.max(0.0);
+    let t = if t < enter || cycle <= 0.0 { t } else { enter + (t - enter) % cycle };
+    let k = t / h.step;
+    let i = (k.floor() as usize).min(h.points.len() - 1);
+    let j = (i + 1).min(h.points.len() - 1);
+    let f = (k - i as f64).clamp(0.0, 1.0);
+    let (p, q) = (h.points[i], h.points[j]);
+    Some((p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))
 }
 
 pub fn walks_out(id: &str) -> bool {

@@ -20,8 +20,9 @@ function placeOf(kind: string): Place {
   return { id: i.id, stand, lookAt, look: headingOf(lookAt.x - stand.x, lookAt.y - stand.y) };
 }
 
-// The exits are the longest way back from anywhere on the lap; park-exercise.test.ts keeps them equal to exitSeconds.
-export const LAP_EXIT = { walk: 31.2, run: 29.1 };
+// The exits are the longest halt from anywhere on the lap plus the breather; park-exercise.test.ts keeps them equal
+// to exitSeconds.
+export const LAP_EXIT = { walk: 4.1, run: 4.5 };
 
 export const MOVES: MoveDef[] = [
   lapMove(WALK_LAP, "park_trail", "idle_time", placeOf("park_trail"), LAP_EXIT.walk),
