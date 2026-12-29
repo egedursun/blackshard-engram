@@ -3,7 +3,7 @@ import { solve, type Frame, type Held, type Solved } from "../../anim/frame";
 import { drawnRoot, type DrawnRoot } from "../../live/hitch";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
-import { TABLE_CLOCK, TABLE_STATES } from "../../anim/kits/kafe/plan";
+import { TABLE_STATES, readTableClock } from "../../anim/kits/kafe/plan";
 import { loadAt, passYaw, railOf, type Rail } from "../../anim/kits/kafe/robot";
 import { barLeft, barLevel } from "../../anim/kits/bar/moves";
 import { sampleAt, type Beat } from "../../anim/kits/bar/common";
@@ -51,7 +51,7 @@ export type TenderState = { job: string | null; seat: string | null; frame: Fram
 export type BarService = {
   group: THREE.Group;
   waiter: Service;
-  update(time: number, actors?: { x: number; y: number }[]): void;
+  update(time: number, actors?: { x: number; y: number }[], seats?: number): void;
   moving(): boolean;
   tender(): TenderState;
   // The waiter's and the bartender's floor positions after the last update, for the screen's snap log.
@@ -274,13 +274,13 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   return {
     group,
     waiter,
-    update(animTime, actors = []) {
+    update(animTime, actors = [], seats) {
       guests = actors;
-      // The seats' clock, read before the waiter's service moves the frame count on.
-      const time = TABLE_CLOCK.frame === TABLE_CLOCK.now ? TABLE_CLOCK.time : animTime;
+      // The seats' clock, read once: the bartender and the waiter run on it together.
+      const time = seats ?? readTableClock(animTime);
       before = drawnAt;
       drawnAt = time;
-      waiter.update(animTime, actors);
+      waiter.update(animTime, actors, time);
       if (!rig || !geo) return;
       observe(time);
       let frame: Frame;

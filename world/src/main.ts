@@ -75,6 +75,7 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { SPECK, cullSpecks, speckled, specksDue, unitsToPx } from "./scene/specks";
 import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
@@ -200,12 +201,16 @@ let cinema: import("./cinema/stage").CinemaStage | null = null;
 // The station around the house loads after the house is on screen; until then the house is the whole map.
 let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
-void lateItems
+let seeThrough: Pick<typeof import("./station"), "updateSeeThrough"> | null = null;
+const stationDone = lateItems
   .then(() => import("./station"))
-  .then(({ loadStation }) => {
+  .then(({ loadStation, seeThroughAll, updateSeeThrough }) => {
     const layer = loadStation({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     items.extend(layer.pieces);
+    // The station's own surfaces carry the see-through cut from loadStation; the batches its pieces join get it here.
+    seeThroughAll(items.group);
+    seeThrough = { updateSeeThrough };
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
@@ -293,6 +298,7 @@ function warmUp(robots: () => void): Warm {
     .then(() => moves)
     .then((t) => litCopies(t.MOVES, add, pause))
     .catch(() => {})
+    .then(() => stationDone)
     .then(() => drawnSoon(stage.scene, pause))
     .then((targets) => {
       under.settle();
@@ -749,12 +755,42 @@ if (live)
       focused: !loop.blurred,
       follow: controls.follow,
       warming: !primed,
+      restores: restoresSeen(),
       panels: panelsOpen(document),
     }),
     () => document.visibilityState === "visible" && !loop.resting,
     postFrames(),
   );
-stage.restored(() => loop.wake());
+// A restored GPU context (the desktop app ends WebKit's GPU process on return, wake and unlock) holds no shader,
+// buffer or texture. The scene's shaders compile in parallel before the next draw, so no frame waits on them,
+// and the warm-up runs again for everything else.
+const specks = speckled();
+let restoring: Promise<void> | null = null;
+let restores = 0;
+let restoresTold = 0;
+function restoresSeen(): number {
+  const n = restores - restoresTold;
+  restoresTold = restores;
+  return n;
+}
+stage.restored(() => {
+  if (warm) {
+    warm.finish();
+    warm = null;
+  }
+  primed = false;
+  const n = ++restores;
+  restoring = stage.renderer
+    .compileAsync(stage.scene, stage.camera)
+    .catch(() => {})
+    .then(() => {
+      if (n !== restores) return;
+      restoring = null;
+      warmed = false;
+      loop.wake();
+    });
+  loop.wake();
+});
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
 let seenGhosts = "";
@@ -803,6 +839,14 @@ function stepScreen(time: number): void {
   screen.step(time, view);
   gameScreen.step(time, view);
   cinema?.step(time, view);
+}
+
+// Draws the frame. While the engram is on the station floor, station surfaces between it and the camera turn to a
+// screen-door so it stays visible (scene/seethrough.ts); the cut eases in and out, which keeps frames coming.
+function draw(dt: number): void {
+  const at = outdoor && outdoorAt && onStationFloor(outdoorAt) ? { x: outdoorAt.x, z: outdoorAt.y } : null;
+  if (seeThrough?.updateSeeThrough(stage.camera, at, opts.frozenAt === null ? dt : 1) && opts.frozenAt === null) loop.wake();
+  stage.renderer.render(stage.scene, stage.camera);
 }
 
 function render(): void {
@@ -886,10 +930,17 @@ function render(): void {
       loop.next(true, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
       return;
     }
+    if (restoring) {
+      frameCount(lead?.phase ?? "idle", frames, false);
+      loop.next(false);
+      return;
+    }
     warm?.primer.step();
+    const pxPerUnit = unitsToPx(stage.camera, canvas.width);
+    if (specksDue(specks, pxPerUnit)) cullSpecks(stage.scene, specks, pxPerUnit, SPECK.cssPx * stage.renderer.getPixelRatio());
     mirrorStep();
     viewsStep();
-    stage.renderer.render(stage.scene, stage.camera);
+    draw(dt);
     if (!warmed) {
       warmed = true;
       warm = warmUp(world.warm(spot("robot_station_1").stand));
@@ -906,7 +957,7 @@ function render(): void {
     return;
   }
   if (opts.demo && world && !demo) {
-    stage.renderer.render(stage.scene, stage.camera);
+    draw(dt);
     if (opts.frozenAt === null) loop.next();
     return;
   }
@@ -934,7 +985,7 @@ function render(): void {
     stepScreen(time);
     mirrorStep();
     viewsStep();
-    stage.renderer.render(stage.scene, stage.camera);
+    draw(dt);
     frameCount(lead?.phase ?? "idle");
     if (opts.frozenAt === null) loop.next();
     return;
@@ -982,7 +1033,7 @@ function render(): void {
   items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
   stepScreen(time);
   viewsStep();
-  stage.renderer.render(stage.scene, stage.camera);
+  draw(dt);
   frameCount(state.phase);
   if (opts.frozenAt === null) loop.next();
 }
