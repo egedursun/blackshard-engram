@@ -2,7 +2,7 @@ import type { Box } from "../../house";
 import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { buildKamp, type KampData, type KampFeature } from "./scene";
-import { CAMP, fireParam } from "./fire";
+import { CAMP, STILL, fireParam } from "./fire";
 import { buildFlaps, type Flaps } from "./flaps";
 import { stationPlacements } from "../registry";
 
@@ -35,6 +35,6 @@ export function kampScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   };
 }
 
-if (typeof window !== "undefined") CAMP.still = fireParam(window.location.search);
+if (typeof window !== "undefined") STILL.fire = fireParam(window.location.search);
 
 VENUE_SCENES.kamp = (v) => kampScene(v, { reducedMotion: typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });

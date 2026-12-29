@@ -1421,6 +1421,7 @@ impl Stage {
             let chosen = !act.engine || self.life.camp.chosen;
             crate::kamp::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here, act.kind.name, act.variant, chosen)
         };
+        let copies: Vec<&'static Item> = copies.into_iter().filter(|c| crate::kamp::usable(act.kind.name, c)).collect();
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
             let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
@@ -2555,6 +2556,8 @@ impl Stage {
             let variant = match r.variant {
                 Some(v) => Some(v),
                 None if crate::cooking::is_meal(r.kind.name) && r.place.is_some_and(crate::cooking::studio_place) => self.cook_variant(now),
+                // The camp asked for by name: what the camp serves (a grill dish, the trout at the deck, a cooler drink).
+                None if r.place.is_some_and(crate::kamp::is_place) && crate::kamp::serves(r.kind.name, None) => self.kamp_pick(r.kind.name, r.place),
                 None => self.random_variant(r.kind, now),
             };
             let mut act = self.new_act(r.kind, variant, r.minutes, now);
@@ -2910,6 +2913,10 @@ mod cooked;
 #[cfg(test)]
 #[path = "life_kafe.rs"]
 mod kafe_tests;
+
+#[cfg(test)]
+#[path = "life_kamp.rs"]
+mod kamp_tests;
 
 #[cfg(test)]
 #[path = "boundary.rs"]

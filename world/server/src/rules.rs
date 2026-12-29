@@ -577,8 +577,8 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 98] = [
     ("jacuzzi", [0, 1, 3, 5]),
     ("massage", [0, 1, 3, 4]),
     ("kamp_marshmallow", [3, 0, 2, 8]),
-    ("kamp_guitar", [3, 1, 3, 7]),
-    ("kamp_hammock", [1, 4, 7, 4]),
+    ("kamp_guitar", [3, 0, 3, 7]),
+    ("kamp_hammock", [1, 2, 7, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [

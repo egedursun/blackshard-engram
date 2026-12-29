@@ -43,10 +43,13 @@ async fn drained(sc: &mut Scene) {
 async fn done_at(sc: &mut Scene, job: &Value, kind: &str, place: &str) -> (String, Value) {
     let ran = |a: &crate::store::ActivityRow| a.name == kind && (a.status == "done" || a.status == "cut");
     let before = sc.w.activity(sc.world).iter().filter(|a| ran(a)).count();
-    let (failed, answer) = sc
-        .fake
-        .world_tool("live", json!({ "activities": [{ "type": kind, PLACE_KEY: place }], "now": true }), job)
-        .await;
+    // A kind with a length of its own (sleep, now that it has places: the bed and the camp's tents) is asked for its
+    // shortest, so the call can be followed to its end.
+    let mut activity = json!({ "type": kind, PLACE_KEY: place });
+    if let Some((least, _)) = life::minutes_range(kind, &RULES) {
+        activity["minutes"] = json!(least);
+    }
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [activity], "now": true }), job).await;
     assert!(!failed, "{kind} at {place}: {answer}");
     eventually(&format!("{kind} at {place} to run"), || {
         sc.w.activity(sc.world).iter().filter(|a| ran(a)).count() > before
