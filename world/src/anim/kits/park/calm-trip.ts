@@ -70,12 +70,16 @@ export function tripFrame(trip: TripTimes, st: Stages) {
     const slack = Math.max(0, budget - w);
     if (phase === "enter") {
       if (t < trip.core) return st.take(ctx, src, s, t, t);
-      if (t < trip.core + slack) return st.wait(ctx, src, s, t - trip.core, slack, t);
-      const a = trip.core + slack;
+      // The walk's spare time is spent at the source before setting off, or at the spot on arrival.
+      const before = trip.slackAt === "spot" ? 0 : slack;
+      if (t < trip.core + before) return st.wait(ctx, src, s, t - trip.core, slack, t);
+      const a = trip.core + before;
       if (t < a + trip.pivot) return st.carry(ctx, pivot(upAt(src.stand, src.look, t), src.look, headingOut(there.path), (t - a) / trip.pivot));
       const b = a + trip.pivot;
       if (t < b + w) return st.carry(ctx, stroll(there.path, (t - b) / w, w, t, s.look));
-      return st.settle(ctx, s, clamp01((t - b - w) / trip.settle), t);
+      const c = b + w + (slack - before);
+      if (t < c) return st.carry(ctx, upAt(s.stand, s.look, t));
+      return st.settle(ctx, s, clamp01((t - c) / trip.settle), t);
     }
     const exit = tripExit(trip, ctx.walk);
     const f = info.cut ? cutExit(trip, st, ctx, src, s, t, info, exit, scale) : backHome(trip, st, ctx, src, s, t, slack, w, info.cycle);
@@ -132,7 +136,7 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
     const stp = info.stopped;
     const settleStart = tripEnter(trip, ctx.walk) - trip.settle;
     const q0 = stp && stp.phase === "enter" ? 1 - clamp01((stp.t - settleStart) / trip.settle) : 0;
-    const up = (trip.leave - TURN_BACK) * CUT.rise;
+    const up = (trip.leave - TURN_BACK) * (trip.cutRise ?? CUT.rise);
     if (t < up) {
       const f = st.leave(ctx, s, q0 + (1 - q0) * (t / up), t);
       return q0 > 0 ? f : ease(f);

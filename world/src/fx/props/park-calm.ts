@@ -109,17 +109,18 @@ export function sketchPencil(): THREE.Group {
 
 export const MAT_PROPS = { colour: "#5e8f7c", inner: "#4c7867", band: "#2f3a40" };
 
-// The rolled mat: a square-sectioned roll along x, centred on the origin, a strap round its middle, the spiral of
-// the rolled layers on its ends.
+// The rolled mat: a square-sectioned roll along y, centred on the origin, a strap round its middle, the spiral of the
+// rolled layers on its ends. Along y so a held copy can shrink its section (scale) while keeping its width (stretch)
+// as it unrolls.
 export function matRoll(): THREE.Group {
   const o = group("mat_roll");
   const r = MAT.roll;
-  put(o, G.box(MAT.w, r, r), mat(MAT_PROPS.colour, { rough: 0.85 }), [0, 0, 0], { name: "prop.roll" });
-  for (const sx of [-1, 1]) {
-    put(o, G.box(0.002, r * 0.6, r * 0.6), mat(MAT_PROPS.inner, { rough: 0.85 }), [sx * (MAT.w / 2 + 0.001), 0, 0], { name: "prop.roll.end" });
-    put(o, G.box(0.0025, r * 0.25, r * 0.25), mat(MAT_PROPS.colour, { rough: 0.85 }), [sx * (MAT.w / 2 + 0.0022), 0, 0], { name: "prop.roll.end" });
+  put(o, G.box(r, MAT.w, r), mat(MAT_PROPS.colour, { rough: 0.85 }), [0, 0, 0], { name: "prop.roll" });
+  for (const sy of [-1, 1]) {
+    put(o, G.box(r * 0.6, 0.002, r * 0.6), mat(MAT_PROPS.inner, { rough: 0.85 }), [0, sy * (MAT.w / 2 + 0.001), 0], { name: "prop.roll.end" });
+    put(o, G.box(r * 0.25, 0.0025, r * 0.25), mat(MAT_PROPS.colour, { rough: 0.85 }), [0, sy * (MAT.w / 2 + 0.0022), 0], { name: "prop.roll.end" });
   }
-  put(o, G.box(0.03, r + 0.004, r + 0.004), mat(MAT_PROPS.band, { rough: 0.7 }), [0, 0, 0], { name: "prop.strap" });
+  put(o, G.box(r + 0.004, 0.03, r + 0.004), mat(MAT_PROPS.band, { rough: 0.7 }), [0, 0, 0], { name: "prop.strap" });
   return o;
 }
 

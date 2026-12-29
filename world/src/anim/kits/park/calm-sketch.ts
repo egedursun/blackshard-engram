@@ -40,26 +40,26 @@ export const SKETCH = {
 
 // ---- the pad's world transform -------------------------------------------------------------------------------------
 
-type Pose3 = { at: Vec3; q: THREE.Quaternion };
+export type Pose3 = { at: Vec3; q: THREE.Quaternion };
 
 const Y = new THREE.Vector3(0, 1, 0);
 
-function quatOf(f: Pick<Frame, "heading">, rel: Vec3): THREE.Quaternion {
+export function quatOf(f: Pick<Frame, "heading">, rel: Vec3): THREE.Quaternion {
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(rel[0], f.heading + rel[1], rel[2], "YXZ"));
 }
 
-function rotOf(f: Pick<Frame, "heading">, q: THREE.Quaternion): Vec3 {
+export function rotOf(f: Pick<Frame, "heading">, q: THREE.Quaternion): Vec3 {
   const e = new THREE.Euler().setFromQuaternion(q, "YXZ");
   const yaw = e.y - f.heading;
   return [e.x, Math.atan2(Math.sin(yaw), Math.cos(yaw)), e.z];
 }
 
-function point(p: Pose3, local: Vec3): Vec3 {
+export function point(p: Pose3, local: Vec3): Vec3 {
   const v = new THREE.Vector3(...local).applyQuaternion(p.q);
   return [p.at[0] + v.x, p.at[1] + v.y, p.at[2] + v.z];
 }
 
-function heldAt(f: Pick<Frame, "heading">, kind: string, p: Pose3, pose?: number): Held {
+export function heldAt(f: Pick<Frame, "heading">, kind: string, p: Pose3, pose?: number): Held {
   return held(kind, null, 1, { at: p.at, rot: rotOf(f, p.q), ...(pose === undefined ? {} : { pose }) });
 }
 
@@ -91,7 +91,7 @@ function sideCarry(f: Frame): { pad: Pose3; hand: Vec3 } {
   return { pad, hand };
 }
 
-function mixPose(a: Pose3, b: Pose3, k: number): Pose3 {
+export function mixPose(a: Pose3, b: Pose3, k: number): Pose3 {
   return { at: lerp3(a.at, b.at, k), q: a.q.clone().slerp(b.q, k) };
 }
 
