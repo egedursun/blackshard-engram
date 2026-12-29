@@ -173,7 +173,11 @@ function loopFrame(s: Spot, t: number): Frame {
     if (t >= K.grip) f.held = f.held.map((h) => ({ ...h, opacity: Math.min(1, (t - K.grip) / HANDOVER) }));
     return withStone(f);
   }
-  if (t < K.rise[1]) return withStone(atBasket(s, t, 1 - sm(t, K.rise[0], K.rise[1]), true));
+  if (t < K.rise[1]) {
+    const f = atBasket(s, t, 1 - sm(t, K.rise[0], K.rise[1]), true);
+    f.held = f.held.map((h) => ({ ...h, opacity: Math.min(1, (t - K.grip) / HANDOVER) }));
+    return withStone(f);
+  }
   if (t < K.turn[1]) {
     const k = sm(t, K.turn[0], K.turn[1]);
     const f = pivot(throwing(s, t, 0, 0, true), s.look, west(s), k);

@@ -62,6 +62,8 @@ export type Stages = {
   leave(ctx: Ctx, s: Spot, q: number, t: number): Frame;
   // 0..put at the source's stand: the hand lets go at trip.release; ends standing at the stand facing the source.
   put(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame;
+  // The thing carried on the way back, when it is carried differently from the way out (default: carry).
+  back?(ctx: Ctx, f: Frame): Frame;
 };
 
 const routes = new Map<string, { path: Path; seconds: number }>();
@@ -252,7 +254,8 @@ export const TURN_BACK = 0.5;
 
 // The exit, from wherever the play was stopped (exitShape). Its first half second eases from the frame the play
 // was stopped on, so a stop between two of the move's own frames never jumps.
-function goBack(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info): Frame {
+function goBack(trip: TripTimes, stages: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info): Frame {
+  const st: Stages = stages.back ? { ...stages, carry: stages.back } : stages;
   const stp = info.stopped;
   const from = info.from;
   const ease = (f: Frame) => (from && t < 0.5 ? blend(from, f, smooth(t / 0.5)) : f);

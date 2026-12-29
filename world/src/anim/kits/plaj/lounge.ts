@@ -1,10 +1,11 @@
+import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
-import { blend, dirToWorld, type Frame } from "../../frame";
+import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { add3, body, clamp01, held, lerp3, seated, sitPhase } from "../kit";
-import { bookAt, dropOf, halves, kindsIn, lookIn, openHands, turnPage } from "../salon/book";
+import { BOOK, bookAt, dropOf, halves, kindsIn, lookIn, openHands, turnPage } from "../salon/book";
 import { bow, grip, sm } from "../salon/common";
 import { carrying, openFrom, upright } from "../salon/multistop";
 import { loungeSeat, poolside, reclined, LOUNGE } from "../spa/rest";
@@ -67,6 +68,29 @@ function atShelf(ctx: Ctx, src: Spot, t: number, d: number, r: number, u: number
   f.hands.R = grip(hand, { w: 1, elbow: [-0.8, -0.8, -0.2], wrist: [-0.3 + 0.5 * smooth(clamp01(u - 1)), 0, 0] });
   f.look = { p: slot.at, w: 0.7 * (1 - clamp01(u - 1)) };
   if (u > 0 || inHand) f.held = [held(kindsIn(ctx).book, null, 1, { at: add3(hand, [0, -dropOf(lookIn(ctx)), 0]) })];
+  return f;
+}
+
+// The closed book as its two shut halves, posed exactly where the closed book would be (the house's bookAt shows
+// the closed book at Euler(tilt, 0, π/2) and the shut halves at Euler(±tilt, 0|π, π/2), so one maps onto the other).
+// In the exit the book stays in its halves, so after a stop held things only ever fade: the shelf's copy takes over
+// from them at the put.
+const Q_BOOK = new THREE.Quaternion().setFromEuler(new THREE.Euler(BOOK.tilt, 0, Math.PI / 2, "YXZ"));
+const Q_HALVES = [new THREE.Euler(BOOK.tilt, 0, Math.PI / 2, "YXZ"), new THREE.Euler(-BOOK.tilt, Math.PI, Math.PI / 2, "YXZ")].map((e) => Q_BOOK.clone().invert().multiply(new THREE.Quaternion().setFromEuler(e)));
+const eu = new THREE.Euler(0, 0, 0, "YXZ");
+
+function shut(ctx: Ctx, h: Held): Held[] {
+  if (h.kind !== kindsIn(ctx).book) return [h];
+  const r = h.rot ?? [0, 0, 0];
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2], "YXZ"));
+  return Q_HALVES.map((qh) => {
+    eu.setFromQuaternion(q.clone().multiply(qh), "YXZ");
+    return held(kindsIn(ctx).half, null, h.opacity, { at: h.at, rot: [eu.x, eu.y, eu.z] });
+  });
+}
+
+function shutAll(ctx: Ctx, f: Frame): Frame {
+  f.held = f.held.flatMap((h) => shut(ctx, h));
   return f;
 }
 
@@ -143,7 +167,7 @@ function settleBook(ctx: Ctx, s: Spot, q: number, t: number, closing = false): F
   // Opening, the closed book gives way to its two halves (the house's crossfade). Closing after a stop, held things
   // may only fade: the halves fold shut, and the shut halves become the closed book on the frame they close.
   if (!closing) f.held = bookAt(ctx, c, open);
-  else f.held = open > 0 ? halves(ctx, c, 1, 1 - open) : [held(kindsIn(ctx).book, null, 1, { at: c, rot: openFrom(1) })];
+  else f.held = halves(ctx, c, 1, 1 - open);
   f.look = { p: c, w: 0.9 };
   return f;
 }
@@ -156,8 +180,9 @@ const READ_STAGES: Stages = {
   settle: settleBook,
   work: (ctx, s, t) => readingOn(ctx, s, t % READ_LOOP),
   linger: (ctx, s, t) => readingOn(ctx, s, t % READ_LOOP, false),
-  leave: (ctx, s, q, t) => settleBook(ctx, s, 1 - q, t, true),
-  put: putBook,
+  leave: (ctx, s, q, t) => shutAll(ctx, settleBook(ctx, s, 1 - q, t, true)),
+  put: (ctx, src, s, lt, t) => shutAll(ctx, putBook(ctx, src, s, lt, t)),
+  back: (ctx, f) => shutAll(ctx, carrying(ctx, f)),
 };
 
 const LOUNGER_ALLOW = [
