@@ -9,7 +9,7 @@
  "venue_edge": 0.3,
  "gate": 3.6,
  "threshold": { "name": "istasyon kapi citi", "len": 0.35 },
- "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1 },
+ "bridge": { "between": ["kutuphane", "komuta"], "door": 1.4, "width": 2.4, "rail": 0.1, "clear": 0.2 },
  "north": [
   { "id": "kafe", "kind": "street" },
   { "id": "park", "kind": "pavilion" }
