@@ -27,6 +27,7 @@ import {
   lidFront,
   orderHeld,
   placeSpot,
+  kioskStrips,
   restHeld,
   robotFrame,
   robotMoments,
@@ -39,13 +40,13 @@ import { PLAJ_CLOCK, PLAJ_STATES } from "../../anim/kits/plaj/states";
 import type { FxState } from "../../anim/kits/types";
 import { applyPose } from "../../character/pose";
 import { buildRobotRig, type RobotRig } from "../../character/robot";
+import { cloneMaterials, fade } from "../../fx/glow";
 import { heldLayer, type HeldLayer } from "../../fx/held";
 import { TRAY, TRAY_FOOD } from "../../fx/props/plaj-buffet";
 import { M, mat } from "../../items/kit";
 import { buildProp } from "../../fx/props";
 import { materialClass } from "../../scene/instancer";
 import { station, type Venue } from "../layout";
-import { add, cube, merged, type Parts } from "../kafe/scene";
 import { KafeSound } from "../kafe/sound";
 import { toWorld } from "../kafe/service";
 import type { PlajPart } from "./part";
@@ -88,14 +89,15 @@ const tone = {
 const cz = (b: [number, number, number, number]) => (b[1] + b[3]) / 2;
 const cx = (b: [number, number, number, number]) => (b[0] + b[2]) / 2;
 
-// The static equipment, merged per surface class (a handful of draws for the whole kiosk).
-export type Piece = { name: string; box: [number, number, number, number, number, number] };
+// The static equipment as boxes, each named for what it is, with its surface class and colour: the kiosk draws them
+// in one mesh per surface class (KioskMeshes).
+export type Surface = "matte" | "metal" | "glass" | "frosted" | "lit";
+export type Piece = { name: string; cls: Surface; color: string; box: [number, number, number, number, number, number] };
 
-function equipment(parts: Parts, k: Kiosk, out: Piece[] = []): void {
+function equipment(k: Kiosk, out: Piece[] = []): void {
   let name = "plaj.buffet.kit";
   const cub = (p: ReturnType<typeof tone.steel>, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
-    cube(parts, p, x0, y0, z0, x1, y1, z1);
-    out.push({ name, box: [x0, y0, z0, x1, y1, z1] });
+    out.push({ name, cls: p.surface, color: p.color, box: [x0, y0, z0, x1, y1, z1] });
   };
   const named = (n: string) => (name = `plaj.buffet.kit.${n}`);
   const D = k.drinks;
@@ -126,7 +128,8 @@ function equipment(parts: Parts, k: Kiosk, out: Piece[] = []): void {
   box(tone.brass(), fx, 0.03, 1.25, 0.1, zd + 0.16, 0.02);
   named("grate");
   box(tone.ink(), fx, 0.2, y, 0.012, zd + 0.1, 0.16);
-  box(tone.lamp(), fx, 0.26, 1.3, 0.03, zd + 0.021, 0.01);
+  // Its lit panel: drawn with the back fitting (buffet-models.ts), in the station's own batches.
+  cub(tone.lamp(), ...kioskStrips(k).fountain);
   named("bin");
   // The dish return: a steel box with a slot in its front.
   const B = k.bin;
@@ -197,89 +200,213 @@ function equipment(parts: Parts, k: Kiosk, out: Piece[] = []): void {
     for (const dz of [0.1, 0.24]) box(tone.stock(i + (dz > 0.2 ? 1 : 0)), x, 0.07, CABINET.snack.y + 0.001, 0.12 + 0.03 * (i % 2), back + 0.015 + dz, 0.06);
   }
   named("cabinet");
-  cub(tone.lamp(), C[0] + W + 0.02, y + ch - W - 0.018, back + 0.06, C[2] - W - 0.02, y + ch - W - 0.004, back + 0.09);
+  // The lit strip under its top: drawn with the back fitting, as the fountain's panel.
+  cub(tone.lamp(), ...kioskStrips(k).cabinet);
   // The door tracks along the cabinet's foot and head.
   cub(tone.steelDeep(), C[0] + W, y + 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + 0.045, C[3] - 0.004);
   cub(tone.steelDeep(), C[0] + W, y + ch - W - 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + ch - W - 0.003, C[3] - 0.004);
-  void add;
-}
-
-// A sliding door: a steel frame round a glass (west, the trays) or frosted (east, the snacks) pane, with its pull
-// bar on its outer edge. Built about its own centre, drawn at its slide (a matrix per frame).
-function doorMesh(k: Kiosk, side: "west" | "east"): THREE.Group {
-  const C = k.cabinet.box;
-  const D = CABINET.door;
-  const w = side === "west" ? k.cabinet.split - C[0] - CABINET.wall + 0.01 : C[2] - k.cabinet.split - CABINET.wall + 0.01;
-  const h = D.h;
-  const t = D.t;
-  const g = new THREE.Group();
-  g.name = `plaj.buffet.door.${side}`;
-  const parts: Parts = new Map();
-  const f = 0.035;
-  cube(parts, tone.steel(), -w / 2, 0, -t / 2, w / 2, f, t / 2);
-  cube(parts, tone.steel(), -w / 2, h - f, -t / 2, w / 2, h, t / 2);
-  cube(parts, tone.steel(), -w / 2, f, -t / 2, -w / 2 + f, h - f, t / 2);
-  cube(parts, tone.steel(), w / 2 - f, f, -t / 2, w / 2, h - f, t / 2);
-  const bar = side === "west" ? -w / 2 + D.pull : w / 2 - D.pull;
-  cube(parts, tone.brass(), bar - 0.01, D.bar - KIT.top - 0.16, t / 2, bar + 0.01, D.bar - KIT.top + 0.16, t / 2 + 0.03);
-  cube(parts, side === "west" ? tone.glass() : tone.frosted(), -w / 2 + f, f, -0.003, w / 2 - f, h - f, 0.003);
-  for (const m of merged(parts, `plaj.buffet.door.${side}`)) g.add(m);
-  return g;
 }
 
 // The kiosk's equipment as boxes, each named for what it is (for the tests that keep the robot clear of it).
 export function kioskPieces(k: Kiosk): Piece[] {
   const out: Piece[] = [];
-  equipment(new Map(), k, out);
+  equipment(k, out);
   return out;
 }
 
-// The well's glass lid, sliding back over the tubs.
-function lidMesh(): THREE.Mesh {
-  const geo = new THREE.BoxGeometry(0.44, 0.014, ICE.lid);
-  const mesh = new THREE.Mesh(geo, M.glass());
-  mesh.name = "plaj.buffet.ice.lid";
-  return mesh;
+type Box6 = [number, number, number, number, number, number];
+
+// A sliding door's boxes about its own foot centre: a steel frame, its pull bar on its outer edge, and its pane (the
+// west door glazed so the trays show through it, the east one frosted over the snacks).
+function doorBoxes(k: Kiosk, side: "west" | "east"): Piece[] {
+  const C = k.cabinet.box;
+  const D = CABINET.door;
+  const w = side === "west" ? k.cabinet.split - C[0] - CABINET.wall + 0.01 : C[2] - k.cabinet.split - CABINET.wall + 0.01;
+  const h = D.h;
+  const t = D.t;
+  const f = 0.035;
+  const name = `plaj.buffet.door.${side}`;
+  const steel = tone.steel();
+  const bar = side === "west" ? -w / 2 + D.pull : w / 2 - D.pull;
+  const out: Piece[] = [
+    { name, cls: "metal", color: steel.color, box: [-w / 2, 0, -t / 2, w / 2, f, t / 2] },
+    { name, cls: "metal", color: steel.color, box: [-w / 2, h - f, -t / 2, w / 2, h, t / 2] },
+    { name, cls: "metal", color: steel.color, box: [-w / 2, f, -t / 2, -w / 2 + f, h - f, t / 2] },
+    { name, cls: "metal", color: steel.color, box: [w / 2 - f, f, -t / 2, w / 2, h - f, t / 2] },
+    { name, cls: "metal", color: tone.brass().color, box: [bar - 0.01, D.bar - KIT.top - 0.16, t / 2, bar + 0.01, D.bar - KIT.top + 0.16, t / 2 + 0.03] },
+  ];
+  out.push({ name, cls: side === "west" ? "glass" : "frosted", color: side === "west" ? T.glass : T.white, box: [-w / 2 + f, f, -0.003, w / 2 - f, h - f, 0.003] });
+  return out;
 }
 
-// The cold trays standing in their slots: one instanced steel tray and one instanced food fill (each meal its colour),
-// a slot drawn empty while its tray is out in the robot's hands.
-function trayMeshes(k: Kiosk): { trays: THREE.InstancedMesh; food: THREE.InstancedMesh; show(out: string | null): void } {
-  const prop = buildProp("plaj.tray");
-  prop.updateMatrixWorld(true);
-  const geos: THREE.BufferGeometry[] = [];
-  prop.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh) geos.push(m.geometry.clone().applyMatrix4(m.matrixWorld).toNonIndexed());
-  });
-  for (const g of geos) for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal") g.deleteAttribute(a);
-  const trayGeo = mergeGeometries(geos, false)!;
-  const n = BEACH_MEAL_IDS.length;
-  const trays = new THREE.InstancedMesh(trayGeo, materialClass(mat(T.steel, { rough: 0.3, metal: 0.55 }))!, n);
-  const top = TRAY.h - TRAY.food;
-  const foodGeo = new THREE.BoxGeometry(TRAY.w - TRAY.wall * 2 - 0.002, top - TRAY.wall, TRAY.d - TRAY.wall * 2 - 0.002).translate(0, TRAY.wall + (top - TRAY.wall) / 2, 0);
-  const food = new THREE.InstancedMesh(foodGeo, materialClass(mat("#ffffff", { rough: 0.7 }))!, n);
-  trays.name = "plaj.buffet.trays";
-  food.name = "plaj.buffet.trays.food";
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, COUNTER_YAW, 0));
-  BEACH_MEAL_IDS.forEach((id, i) => food.setColorAt(i, new THREE.Color(TRAY_FOOD[id])));
-  const show = (out: string | null) => {
-    BEACH_MEAL_IDS.forEach((id, i) => {
-      const at = traySlot(k, id);
-      const s = id === out ? 0 : 1;
-      m4.compose(new THREE.Vector3(at[0], at[1], at[2]), q, new THREE.Vector3(s, s, s));
-      trays.setMatrixAt(i, m4);
-      food.setMatrixAt(i, m4);
+// A cold tray's boxes about its base (the prop plaj.tray's shape as boxes: floor, walls, ears) and its food fill.
+function trayBoxes(id: string): Piece[] {
+  const T0 = TRAY;
+  const name = "plaj.buffet.trays";
+  const steel = tone.steel().color;
+  const m = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Piece => ({ name, cls: "metal", color: steel, box: [x0, y0, z0, x1, y1, z1] });
+  const top = T0.h - T0.food;
+  const ex = T0.w / 2 + T0.ear.w;
+  return [
+    // (the floor inside the walls, so no two faces of one tray lie on each other)
+    m(-T0.w / 2 + T0.wall, 0, -T0.d / 2 + T0.wall, T0.w / 2 - T0.wall, T0.wall, T0.d / 2 - T0.wall),
+    m(-T0.w / 2, 0, -T0.d / 2, T0.w / 2, T0.h, -T0.d / 2 + T0.wall),
+    m(-T0.w / 2, 0, T0.d / 2 - T0.wall, T0.w / 2, T0.h, T0.d / 2),
+    m(-T0.w / 2, 0, -T0.d / 2 + T0.wall, -T0.w / 2 + T0.wall, T0.h, T0.d / 2 - T0.wall),
+    m(T0.w / 2 - T0.wall, 0, -T0.d / 2 + T0.wall, T0.w / 2, T0.h, T0.d / 2 - T0.wall),
+    m(-ex, T0.h - T0.ear.h, -T0.ear.d / 2, -T0.w / 2, T0.h, T0.ear.d / 2),
+    m(T0.w / 2, T0.h - T0.ear.h, -T0.ear.d / 2, ex, T0.h, T0.ear.d / 2),
+    { name: `${name}.food`, cls: "matte", color: TRAY_FOOD[id], box: [-T0.w / 2 + T0.wall + 0.001, T0.wall, -T0.d / 2 + T0.wall + 0.001, T0.w / 2 - T0.wall - 0.001, top, T0.d / 2 - T0.wall - 0.001] },
+  ];
+}
+
+// The kiosk's whole equipment, still and moving, as one mesh per surface class (the house's class materials, coloured
+// per vertex, as the café's merged shell): the fittings, the cabinet, its two doors, the ice cream well's lid, the ten
+// cold trays, and the blender jar's base parts and the scoop at rest. Five meshes; the matte and metal ones cast the
+// kiosk's shadow, the sheer ones and the lit strips cast none (as the merged shell's). A moving box (a door, the lid,
+// a tray) is written again into its mesh when it moves; a tray out of its slot and the tools off their rest are drawn
+// by the robot instead, and the jar's glass, a material of its own, is its own small mesh.
+const UNIT = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+const UNIT_N = UNIT.getAttribute("position").count;
+
+class KioskMeshes {
+  readonly meshes: THREE.Mesh[] = [];
+  private readonly by = new Map<Surface, { mesh: THREE.Mesh; pos: Float32Array; boxes: number; rest: number }>();
+  private readonly slots: { cls: Surface; at: number }[] = [];
+  private readonly dirty = new Set<Surface>();
+  private restShown = true;
+
+  constructor(pieces: Piece[], rest: Map<Surface, THREE.BufferGeometry[]>) {
+    const list = new Map<Surface, Piece[]>();
+    for (const p of pieces) list.set(p.cls, [...(list.get(p.cls) ?? []), p]);
+    for (const cls of new Set<Surface>([...list.keys(), ...rest.keys()])) {
+      const boxes = list.get(cls) ?? [];
+      const extra = rest.get(cls) ?? [];
+      const restN = extra.reduce((a, g) => a + g.getAttribute("position").count, 0);
+      const n = boxes.length * UNIT_N + restN;
+      const pos = new Float32Array(n * 3);
+      const nor = new Float32Array(n * 3);
+      const col = new Float32Array(n * 3);
+      const un = UNIT.getAttribute("normal").array as Float32Array;
+      boxes.forEach((p, i) => {
+        nor.set(un, i * UNIT_N * 3);
+        const c = new THREE.Color(cls === "glass" || cls === "frosted" ? "#ffffff" : p.color);
+        for (let v = 0; v < UNIT_N; v++) col.set([c.r, c.g, c.b], (i * UNIT_N + v) * 3);
+        this.slots.push({ cls, at: i * UNIT_N });
+      });
+      let o = boxes.length * UNIT_N * 3;
+      for (const g of extra) {
+        pos.set(g.getAttribute("position").array as Float32Array, o);
+        nor.set(g.getAttribute("normal").array as Float32Array, o);
+        col.set(g.getAttribute("color").array as Float32Array, o);
+        o += g.getAttribute("position").count * 3;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const mesh = new THREE.Mesh(geo, KioskMeshes.material(cls));
+      mesh.name = `plaj.buffet.${cls}`;
+      mesh.castShadow = cls === "matte" || cls === "metal";
+      mesh.receiveShadow = true;
+      this.by.set(cls, { mesh, pos, boxes: boxes.length * UNIT_N, rest: restN });
+      this.meshes.push(mesh);
+    }
+    pieces.forEach((p, i) => this.place(i, p.box));
+    this.settle();
+    // The doors slide and the trays come out within the kiosk: one bound, taken with everything in place.
+    for (const { mesh } of this.by.values()) {
+      mesh.geometry.computeBoundingSphere();
+      mesh.geometry.boundingSphere!.radius += 0.5;
+    }
+  }
+
+  private static material(cls: Surface): THREE.Material {
+    if (cls === "glass") return M.glass();
+    if (cls === "frosted") return M.frosted();
+    if (cls === "lit") return materialClass(mat(T.lamp, { rough: 0.4, glow: 1.0 }))!;
+    if (cls === "metal") return materialClass(mat(T.steel, { rough: 0.3, metal: 0.55 }))!;
+    return materialClass(mat(T.white, { rough: 0.6 }))!;
+  }
+
+  // The n-th piece passed in, set to a box (or folded away to nothing).
+  place(n: number, b: Box6 | null): void {
+    const s = this.slots[n];
+    const e = this.by.get(s.cls)!;
+    const u = UNIT.getAttribute("position").array as Float32Array;
+    const c = b ? [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2] : [0, 0, 0];
+    const k = b ? [Math.max(1e-4, b[3] - b[0]), Math.max(1e-4, b[4] - b[1]), Math.max(1e-4, b[5] - b[2])] : [0, 0, 0];
+    for (let v = 0; v < UNIT_N; v++) for (let a = 0; a < 3; a++) e.pos[(s.at + v) * 3 + a] = c[a] + u[v * 3 + a] * k[a];
+    this.dirty.add(s.cls);
+  }
+
+  // The tools at rest drawn (or left to the robot's copies).
+  rest(shown: boolean): void {
+    if (shown === this.restShown) return;
+    this.restShown = shown;
+    for (const e of this.by.values()) if (e.rest) e.mesh.geometry.setDrawRange(0, shown ? e.boxes + e.rest : e.boxes);
+  }
+
+  settle(): void {
+    for (const cls of this.dirty) this.by.get(cls)!.mesh.geometry.getAttribute("position").needsUpdate = true;
+    this.dirty.clear();
+  }
+}
+
+const shift = (b: Box6, x: number, y: number, z: number): Box6 => [b[0] + x, b[1] + y, b[2] + z, b[3] + x, b[4] + y, b[5] + z];
+
+// The blender jar on its base and the ice cream scoop in its cup, as the props themselves (fx/props) where they rest:
+// their solid parts by the kiosk class nearest their own material (to merge into the kiosk's meshes), their glass
+// apart with its own material. No shadow: they are small and stand in the kiosk's own shadow.
+function restParts(k: Kiosk): { solid: Map<Surface, THREE.BufferGeometry[]>; glass: { geo: THREE.BufferGeometry; material: THREE.Material }[] } {
+  const solid = new Map<Surface, THREE.BufferGeometry[]>();
+  const glass: { geo: THREE.BufferGeometry; material: THREE.Material }[] = [];
+  for (const h of restHeld(k, 0)) {
+    const o = buildProp(h.kind);
+    const r = h.rot ?? [0, 0, 0];
+    o.position.set(h.at![0], h.at![1], h.at![2]);
+    o.rotation.set(r[0], r[1], r[2], "YXZ");
+    o.updateMatrixWorld(true);
+    o.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const mt = m.material as THREE.MeshStandardMaterial;
+      const g0 = m.geometry.clone().applyMatrix4(m.matrixWorld);
+      const g = g0.index ? g0.toNonIndexed() : g0;
+      for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal") g.deleteAttribute(a);
+      if (mt.transparent) {
+        glass.push({ geo: g, material: mt });
+        return;
+      }
+      const n = g.getAttribute("position").count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([mt.color.r, mt.color.g, mt.color.b], i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const cls: Surface = mt.emissiveIntensity > 0 && mt.emissive.getHex() !== 0 ? "lit" : mt.metalness >= 0.25 ? "metal" : "matte";
+      solid.set(cls, [...(solid.get(cls) ?? []), g]);
     });
-    trays.instanceMatrix.needsUpdate = true;
-    food.instanceMatrix.needsUpdate = true;
-    trays.computeBoundingSphere();
-    food.computeBoundingSphere();
-  };
-  show(null);
-  if (food.instanceColor) food.instanceColor.needsUpdate = true;
-  return { trays, food, show };
+  }
+  return { solid, glass };
+}
+
+// The same tools as props of their own, drawn only over a hand-over: fading out under the robot's copies as one is
+// taken up, and in over them as both are set back (HANDOVER), the kiosk's still copy hidden meanwhile.
+function restCopy(k: Kiosk): { group: THREE.Group; fade(q: number): void } {
+  const group = new THREE.Group();
+  group.name = "plaj.buffet.rest";
+  for (const h of restHeld(k, 0)) {
+    const o = buildProp(h.kind);
+    cloneMaterials(o);
+    const r = h.rot ?? [0, 0, 0];
+    o.position.set(h.at![0], h.at![1], h.at![2]);
+    o.rotation.set(r[0], r[1], r[2], "YXZ");
+    o.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) c.castShadow = false;
+    });
+    group.add(o);
+  }
+  group.visible = false;
+  return { group, fade: (q: number) => fade(group, q) };
 }
 
 // --- the robot's jobs ----------------------------------------------------------------------------------------------
@@ -306,27 +433,73 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   if (!entry) return { group, update: () => {}, moving: () => false, listen: () => {}, roots: () => [] };
   const still = options.reducedMotion ?? false;
   const k = entry.kiosk;
-  const parts: Parts = new Map();
-  equipment(parts, k);
-  for (const m of merged(parts, "plaj.buffet.kit")) group.add(m);
-  const doors = { west: doorMesh(k, "west"), east: doorMesh(k, "east") };
-  const lid = lidMesh();
-  const trays = trayMeshes(k);
-  group.add(doors.west, doors.east, lid, trays.trays, trays.food);
   const C = k.cabinet.box;
   const D = CABINET.door;
-  const placeDoors = (west: number, east: number) => {
-    doors.west.position.set(doorX(k, "west", west), KIT.top + 0.03, C[3] - D.back);
-    doors.east.position.set(doorX(k, "east", east), KIT.top + 0.03, C[3] - D.front);
+  // Every box: the fittings, then the doors' boxes about their foot centres, the lid, the trays about their bases.
+  // (the lit strips are the back fitting's, drawn in the station's batches: buffet-models.ts)
+  const pieces = kioskPieces(k).filter((p) => p.cls !== "lit");
+  const doorAt = { west: pieces.length, east: 0 };
+  const west = doorBoxes(k, "west");
+  doorAt.east = doorAt.west + west.length;
+  const east = doorBoxes(k, "east");
+  const lidAt = doorAt.east + east.length;
+  const lidBox: Box6 = [-0.22, 0, -ICE.lid / 2, 0.22, 0.014, ICE.lid / 2];
+  const trayAt = lidAt + 1;
+  const trayPieces = BEACH_MEAL_IDS.map(trayBoxes);
+  const parts = restParts(k);
+  const boxes = new KioskMeshes([...pieces, ...west, ...east, { name: "plaj.buffet.ice.lid", cls: "glass", color: T.glass, box: lidBox }, ...trayPieces.flat()], parts.solid);
+  for (const m of boxes.meshes) group.add(m);
+  // The jar's glass at rest: its own material, faded with the hand-over itself (no still copy to hide).
+  const jarGlass = [...new Set(parts.glass.map((p) => p.material))].map((material) => {
+    const mesh = new THREE.Mesh(mergeGeometries(parts.glass.filter((p) => p.material === material).map((p) => p.geo), false)!, material.clone());
+    mesh.name = "plaj.buffet.rest.glass";
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  });
+  const rest = restCopy(k);
+  group.add(rest.group);
+  // Each moving box is written into its mesh only when it has moved (no upload while the kiosk stands still).
+  let doorsShown = "";
+  let lidShown = -1;
+  const placeDoors = (w: number, e: number) => {
+    const key = `${w}|${e}`;
+    if (key === doorsShown) return;
+    doorsShown = key;
+    const wx = doorX(k, "west", w);
+    const ex = doorX(k, "east", e);
+    west.forEach((p, i) => boxes.place(doorAt.west + i, shift(p.box, wx, KIT.top + 0.03, C[3] - D.back)));
+    east.forEach((p, i) => boxes.place(doorAt.east + i, shift(p.box, ex, KIT.top + 0.03, C[3] - D.front)));
   };
   const placeLid = (open: number) => {
+    if (open === lidShown) return;
+    lidShown = open;
     const p = lidFront(k, open);
-    lid.position.set(k.ice.x, KIT.top + ICE.hood + 0.007, p[2] - ICE.lid / 2);
+    boxes.place(lidAt, shift(lidBox, k.ice.x, KIT.top + ICE.hood, p[2] - ICE.lid / 2));
+  };
+  let trayShown: string | null | undefined;
+  const placeTrays = (out: string | null) => {
+    if (out === trayShown) return;
+    trayShown = out;
+    let n = trayAt;
+    BEACH_MEAL_IDS.forEach((id, i) => {
+      const at = traySlot(k, id);
+      for (const p of trayPieces[i]) boxes.place(n++, id === out ? null : shift(p.box, at[0], at[1], at[2]));
+    });
   };
   placeDoors(0, 0);
   placeLid(0);
+  placeTrays(null);
+  boxes.settle();
+  // The rest tools' static copy and the robot's own: crossfaded over HANDOVER when one is taken up or both are back.
+  let toolsOut = false;
+  let toolsSince = -Infinity;
 
   const rig: RobotRig = buildRobotRig({ merged: true });
+  // The visor, the eyes and the core are small and inside the head's own shadow: they cast none of their own.
+  rig.root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && /visor|eyes|core/.test(o.name)) o.castShadow = false;
+  });
   for (const m of rig.materials as THREE.MeshStandardMaterial[]) {
     const c = ({ plate: T.sea, shade: T.white, joint: T.ink, visor: "#141a17", eyes: T.lamp, core: T.lamp } as Record<string, string>)[m.name];
     if (c) m.color.set(c);
@@ -405,7 +578,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   };
 
   // The robot's frame and what it draws at `time`, and what stands on the counter.
-  const step = (time: number): { frame: Frame; extra: Held[]; doors: { west: number; east: number }; lid: number; tray: string | null } => {
+  const step = (time: number): { frame: Frame; extra: Held[]; doors: { west: number; east: number }; lid: number; tray: string | null; toolsOut: boolean } => {
     const none = { west: 0, east: 0 };
     const shown = (l: Left): Held[] => {
       const a = l.fade ? Math.min(1, (time - (l.from - HANDOVER)) / HANDOVER) : time >= l.from ? 1 : 0;
@@ -424,7 +597,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       if (made && s >= 0 && s < prep) {
         const r = robotFrame(k, j.order, still ? prep + 1 : s, time);
         busy = true;
-        return { frame: r.frame, extra: counter, doors: r.doors, lid: r.lid, tray: r.trayOut };
+        return { frame: r.frame, extra: counter, doors: r.doors, lid: r.lid, tray: r.trayOut, toolsOut: r.toolsOut };
       }
       // The order on the counter until the engram's hand closes on it.
       const taken = !j.stopped || j.stopped.phase !== "enter" || j.stopped.t >= T.grab;
@@ -433,27 +606,27 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       const onCounter = made && s >= prep && (!taken || handed < HANDOVER) && !(j.done && !taken) ? orderHeld(j.order, counterSpot(k), COUNTER_YAW, 0, 1, taken && handed > 0 ? 1 - handed / HANDOVER : 1) : [];
       if (made && s >= prep && s < prep + homeSeconds(k)) {
         busy = true;
-        return { frame: homeFrame(k, s - prep, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null };
+        return { frame: homeFrame(k, s - prep, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null, toolsOut: false };
       }
       if (j.done) {
         retire(j, time);
         job = null;
       } else if (s < prep + homeSeconds(k)) {
         busy = true;
-        return { frame: idleFrame(k, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null };
+        return { frame: idleFrame(k, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null, toolsOut: false };
       } else {
         // The engram has the order (or it waits on the counter): the robot is free to clear.
         const extra = [...counter, ...onCounter];
         const c = clearStep(time);
         if (c) return { ...c, extra: [...extra, ...c.extra] };
         busy = false;
-        return { frame: idleFrame(k, time), extra, doors: none, lid: 0, tray: null };
+        return { frame: idleFrame(k, time), extra, doors: none, lid: 0, tray: null, toolsOut: false };
       }
     }
     const c = clearStep(time);
     if (c) return { ...c, extra: [...counter, ...c.extra] };
     busy = false;
-    return { frame: idleFrame(k, time), extra: counter, doors: none, lid: 0, tray: null };
+    return { frame: idleFrame(k, time), extra: counter, doors: none, lid: 0, tray: null, toolsOut: false };
   };
 
   // Clearing what was left, oldest first, once it has stood there a moment and while no order is being made.
@@ -474,7 +647,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
     }
     busy = true;
     const r = clearFrame(k, c.left.order, c.left.fill, c.left.place, s, time, c.left.empty);
-    return { frame: r.frame, extra: [] as Held[], doors: none, lid: 0, tray: null as string | null };
+    return { frame: r.frame, extra: [] as Held[], doors: none, lid: 0, tray: null as string | null, toolsOut: false };
   };
 
   const draw = (f: Frame, extra: Held[], time: number) => {
@@ -495,9 +668,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
     lastDrawn = time;
   };
 
-  const first = idleFrame(k, 0);
-  first.held = restHeld(k, first.heading);
-  draw(first, [], 0);
+  draw(idleFrame(k, 0), [], 0);
 
   return {
     group,
@@ -507,7 +678,21 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       const at = step(time);
       placeDoors(at.doors.west, at.doors.east);
       placeLid(at.lid);
-      trays.show(at.tray);
+      placeTrays(at.tray);
+      if (at.toolsOut !== toolsOut) {
+        toolsOut = at.toolsOut;
+        toolsSince = time;
+      }
+      const q = still ? 1 : Math.min(1, (time - toolsSince) / HANDOVER);
+      // Over a hand-over the props' own copy fades (its glass with it); else the kiosk draws them in its meshes.
+      const over = q < 1;
+      boxes.rest(!toolsOut && !over);
+      boxes.settle();
+      rest.group.visible = over;
+      if (over) rest.fade(toolsOut ? 1 - q : q);
+      for (const g of jarGlass) g.visible = !toolsOut && !over;
+      if (toolsOut && q < 1) at.frame.held = at.frame.held.map((h) => (h.kind === "bev.jar" || h.kind.startsWith("ice_cream_scoop") ? { ...h, opacity: h.opacity * q } : h));
+      if (!toolsOut && q < 1) at.extra = [...at.extra, ...restHeld(k, 0).map((h) => ({ ...h, opacity: 1 - q }))];
       // The robot's sounds: the order's beats while it is made, the clearing's while it clears.
       const key = job && time - job.origin >= timesOf(job.order, job.walk).start ? `job:${job.origin}` : clearing ? `clear:${clearing.from}` : null;
       if (key) {
