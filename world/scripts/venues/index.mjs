@@ -8,5 +8,6 @@
 //
 // A venue without a recipe is a finished empty shell: floor, edges, gate, lighting and the "coming soon" island.
 import { kafe } from "./kafe.mjs";
+import { park } from "./park.mjs";
 
-export const RECIPES = { kafe };
+export const RECIPES = { kafe, park };
