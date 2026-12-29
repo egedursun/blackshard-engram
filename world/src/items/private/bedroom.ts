@@ -322,10 +322,10 @@ function wineCorner(s: Size): THREE.Group {
     [0.03, 0.004],
     [0.004, 0.01],
     [0.004, 0.08],
-    [0.032, 0.1],
-    [0.036, 0.15],
-    [0.034, 0.17],
-  ], 16), mat(TONES.bedroom.wineGlass, { rough: 0.05, opacity: 0.55 }), [WINE_GLASS.x, WINE_COUNTER + 0.03, WINE_GLASS.z], { name: "wine.myglass" });
+    [0.03, 0.1],
+    [0.036, 0.14],
+    [0.032, 0.17],
+  ], 20), mat(TONES.bedroom.wineGlass, { rough: 0.05, opacity: 0.55 }), [WINE_GLASS.x, WINE_COUNTER + 0.03, WINE_GLASS.z], { name: "wine.myglass" });
   return g;
 }
 

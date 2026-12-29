@@ -10,6 +10,8 @@ import { spot } from "../../spots";
 import { easedWalk, pathOf, seated } from "../kit";
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { BAR_LIPS, BAR_MOVE, barGeo, geoOf, glassGrip, prepFrame, restHand, sampleAt, standingOn, timeline, type BarGeo, type Beat } from "./common";
+import { drinkKind as levelKind } from "../../../fx/props/bar";
+import type { Stopped } from "../types";
 import { prepBeats } from "./rituals";
 import { angleLerp, sample } from "../../path";
 import { pivot } from "../salon/common";
@@ -60,16 +62,28 @@ export function enterSeconds(d: Drink): number {
 
 export const BAR_EXIT = BAR_MOVE.place + BAR_MOVE.rise + BAR_MOVE.back;
 
-function drinkKind(d: Drink): string {
-  return `bar.drink.${d.id}`;
+export const BAR_SIP = { per: 0.2, low: 0.4, away: 0.25 };
+
+export function barLevel(t: number, cycle: number): number {
+  const q = seg(t, BAR_MOVE.loopMarks);
+  const done = cycle + (q.i > 4 || (q.i === 4 && q.k > BAR_SIP.away) ? 1 : 0);
+  return Math.max(BAR_SIP.low, 1 - BAR_SIP.per * done);
+}
+
+export function barLeft(stopped: Stopped | null, cycle: number): number {
+  return stopped?.phase === "loop" ? barLevel(stopped.t, cycle) : 1;
+}
+
+function drinkKind(d: Drink, level = 1): string {
+  return levelKind(d, level);
 }
 
 function glassHold(f: Frame, d: Drink, hand: Vec3): Hold {
   return inHand(glassGrip(d.glass), hand, f.heading, [0, 0, 0]);
 }
 
-function inHandHeld(f: Frame, d: Drink, h: Hold): Held {
-  return { kind: drinkKind(d), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) };
+function inHandHeld(f: Frame, d: Drink, h: Hold, level = 1): Held {
+  return { kind: drinkKind(d, level), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) };
 }
 
 function mix(a: Vec3, b: Vec3, k: number): Vec3 {
@@ -98,7 +112,7 @@ export function onStool(g: BarGeo, t: number, turn = 1): Frame {
   return f;
 }
 
-function sipping(g: BarGeo, d: Drink, t: number): Frame {
+function sipping(g: BarGeo, d: Drink, t: number, cycle = 0): Frame {
   const f = onStool(g, t);
   const q = seg(t, BAR_MOVE.loopMarks);
   const rest = glassHold(f, d, restAt(g, d));
@@ -113,7 +127,7 @@ function sipping(g: BarGeo, d: Drink, t: number): Frame {
   const away = q.i === 1 ? 1 - smooth(q.k) : q.i === 4 ? smooth(q.k) : q.i === 0 || q.i === 5 ? 1 : 0;
   lookTo(f, [g.guest[0], g.guest[1] + 0.2 + gaze * 0.3, g.guest[2]], (0.5 + 0.3 * gaze) * away);
   reachTo(f, "R", h.grip, 1, { elbow: BAR_MOVE.elbowR });
-  f.held = [inHandHeld(f, d, h)];
+  f.held = [inHandHeld(f, d, h, barLevel(t, cycle))];
   return f;
 }
 
@@ -193,7 +207,8 @@ function exitFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number, 
     f.held = from.held.map((x) => ({ ...x, opacity: x.opacity * (1 - smooth(k)) }));
     return f;
   }
-  const glassDown = standingOn(drinkKind(d), g.guest, g.seat.heading);
+  const left = barLeft(info.stopped, info.cycle);
+  const glassDown = standingOn(drinkKind(d, left), g.guest, g.seat.heading);
   if (t < M.place) {
     const k = t / M.place;
     const base = blend(info.from ?? sipping(g, d, 0), onStool(g, t), smooth(Math.min(1, k * 2)));
@@ -203,7 +218,7 @@ function exitFrame(g: BarGeo, d: Drink, prep: number, beats: Beat[], t: number, 
     const p = k < 0.7 ? mix(from, putAt(g, d), k / 0.6) : mix(putAt(g, d), lapHand.p, (k - 0.7) / 0.3);
     const e = clamp01((k - 0.7) / 0.3);
     reachTo(base, "R", p, 1, { elbow: mix(M.elbowR, lapHand.elbow ?? M.elbowR, e), wrist: mix([0, 0, 0], lapHand.wrist ?? [0, 0, 0], e) });
-    base.held = [k < 0.7 ? inHandHeld(base, d, glassHold(base, d, p)) : glassDown];
+    base.held = [k < 0.7 ? inHandHeld(base, d, glassHold(base, d, p), left) : glassDown];
     return base;
   }
   const lt = t - M.place;
@@ -243,7 +258,7 @@ function barFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const d = drinkOfMove(ctx.move);
   const { beats, prep } = planOf(g, d);
   if (phase === "enter") return t < prep ? prepFrame(beats, t) : serveFrame(g, d, prep, beats, t);
-  if (phase === "loop") return sipping(g, d, t);
+  if (phase === "loop") return sipping(g, d, t, info.cycle);
   return exitFrame(g, d, prep, beats, t, info);
 }
 

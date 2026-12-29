@@ -237,7 +237,7 @@ function coffeeMachine(s: { w: number; d: number }): THREE.Group {
     [0.036, 0.022],
     [0, 0.014],
   ], 20), M.white(), [0, y + 0.02, 0.13], { name: "coffee.cup" });
-  put(g, G.torus(0.018, 0.005, 14), M.white(), [0.046, y + 0.06, 0.13], { name: "coffee.cuphandle" });
+  put(g, G.torus(0.012, 0.004, 14), M.white(), [0.054, y + 0.06, 0.13], { name: "coffee.cuphandle" });
   put(g, G.cyl(0.006, 0.006, 0.16, 8), chrome, [0.15, y + 0.2, 0.1], { rot: [0.25, 0, 0.15], name: "coffee.wand" });
   put(g, G.plane(0.2, 0.07), P.screen(), [0, y + 0.27, 0.0761], { name: "screen.coffee" });
   for (let k = 0; k < 3; k++) put(g, G.bev(0.024, 0.012, 0.006, 0.002), (k === 1 ? M.glow(SALON.bloom[1], 1.1) : P.glow()), [-0.05 + k * 0.05, y + 0.2, 0.077], { name: "coffee.button" });
@@ -303,7 +303,7 @@ function foodSynth(s: { w: number; d: number }): THREE.Group {
     [0.031, 0.012],
     [0, 0.012],
   ], 18), mat(H.edge, { rough: 0.08, opacity: 0.45 }), [gx, y + 0.088, gz], { name: "synth.glass" });
-  put(g, G.cyl(0.035, 0.031, 0.085, 18), P.glow(), [gx, y + 0.131, gz], { name: "synth.water" });
+  put(g, G.cyl(0.031, 0.0276, 0.085, 18), P.glow(), [gx, y + 0.143, gz], { rot: [0, Math.PI / 8, 0], name: "synth.water" });
   put(g, G.cyl(0.008, 0.008, 0.05, 10), M.chrome(), [gx, 1.5 - 0.025, gz], { name: "synth.tap" });
   put(g, G.circle(0.05, 20), P.glow(), [gx, 1.5 - 0.002, gz - 0.02], { rot: [Math.PI / 2, 0, 0], name: "glow.tap" });
   put(g, G.plane(0.34, 0.1), P.screen(), [nx, 1.64, front + 0.0056], { name: "screen.synth" });

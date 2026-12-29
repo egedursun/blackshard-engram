@@ -23,20 +23,23 @@ function g(name: string): THREE.Group {
 
 const glassMat = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
 
+export function tallGlass(name: string, level: number): THREE.Group {
+  const o = g(name);
+  const q = SALON_PROPS.glass;
+  const h = q.water * level;
+  put(o, G.cyl(q.rt, q.rb, q.h, 20, true), glassMat(), [0, 0, 0], { name: "prop.vessel" });
+  put(o, G.cyl(q.rb, q.rb, 0.004, 20), glassMat(), [0, -q.h / 2 + 0.002, 0]);
+  put(o, G.cyl(q.rb + ((q.rt - q.rb) * (h + 0.004)) / q.h - 0.005, q.rb - 0.003, h, 20), mat(C.water, { rough: 0.1, opacity: 0.75 }), [0, -q.h / 2 + h / 2 + 0.004, 0], { name: "prop.fill" });
+  return o;
+}
+
 export const PROPS: Record<string, PropBuild> = {
   remote: () => {
     const o = g("remote");
     o.add(remoteModel());
     return o;
   },
-  tall_glass: () => {
-    const o = g("tall_glass");
-    const q = SALON_PROPS.glass;
-    put(o, G.cyl(q.rt, q.rb, q.h, 20, true), glassMat(), [0, 0, 0], { name: "prop.vessel" });
-    put(o, G.cyl(q.rb, q.rb, 0.004, 20), glassMat(), [0, -q.h / 2 + 0.002, 0]);
-    put(o, G.cyl(q.rt - 0.005, q.rb - 0.003, q.water, 20), mat(C.water, { rough: 0.1, opacity: 0.75 }), [0, -q.h / 2 + q.water / 2 + 0.004, 0], { name: "prop.fill" });
-    return o;
-  },
+  tall_glass: () => tallGlass("tall_glass", 1),
   espresso: () => {
     const o = g("espresso");
     put(
@@ -54,8 +57,8 @@ export const PROPS: Record<string, PropBuild> = {
       [0, -SALON_PROPS.cup.base, 0],
       { name: "prop.vessel" },
     );
-    put(o, G.torus(0.018, 0.005, 14), M.white(), [0.046, 0.005, 0]);
-    put(o, G.cyl(0.036, 0.036, 0.004, 20), mat("#5a3a26", { rough: 0.3 }), [0, 0.022, 0]);
+    put(o, G.torus(0.012, 0.004, 14), M.white(), [0.054, 0.005, 0]);
+    put(o, G.cyl(0.036, 0.036, 0.004, 20), mat("#5a3a26", { rough: 0.3 }), [0, 0.022, 0], { name: "prop.fill" });
     return o;
   },
   meal: () => {
@@ -130,7 +133,7 @@ export const PROPS: Record<string, PropBuild> = {
     const o = g("spray");
     const q = SALON_PROPS.spray;
     put(o, G.cyl(q.r, q.r, q.h, 18), mat(C.sky, { rough: 0.3, opacity: 0.8 }), [0, 0, 0]);
-    put(o, G.cyl(q.r - 0.004, q.r - 0.004, q.h * 0.6, 18), mat(C.water, { rough: 0.1, opacity: 0.7 }), [0, -q.h * 0.18, 0]);
+    put(o, G.cyl(q.r - 0.004, q.r - 0.004, q.h * 0.6, 18), mat(C.water, { rough: 0.1, opacity: 0.7 }), [0, -q.h * 0.18, 0], { name: "prop.fill" });
     put(o, G.cyl(0.012, 0.016, 0.03, 12), M.white(), [0, q.h / 2 + 0.015, 0]);
     put(o, G.box(0.02, 0.022, 0.04), M.white(), [0, q.h / 2 + 0.04, 0.012]);
     put(o, G.box(0.012, 0.04, 0.012), M.white(), [0, q.h / 2 + 0.01, 0.03], { rot: [0.3, 0, 0] });

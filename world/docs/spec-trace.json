@@ -7330,7 +7330,7 @@
      "has": "wine: [\"wine_corner\","
     },
     {
-     "at": "src/anim/kits/private/wine.ts:407",
+     "at": "src/anim/kits/private/wine.ts:428",
      "has": "stops:"
     }
    ],
@@ -19128,7 +19128,7 @@
      "has": "\"id\": \"drink\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:257",
+     "at": "src/anim/kits/salon/kitchen.ts:274",
      "has": "id: \"drink\","
     }
    ],
@@ -19161,7 +19161,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:271",
+     "at": "src/anim/kits/salon/kitchen.ts:288",
      "has": "id: \"coffee\","
     }
    ],
@@ -19518,7 +19518,7 @@
      "has": "\"id\": \"wine\""
     },
     {
-     "at": "src/anim/kits/private/wine.ts:400",
+     "at": "src/anim/kits/private/wine.ts:421",
      "has": "id: \"wine\","
     }
    ],
