@@ -5,11 +5,11 @@ import { SERVED, type Meal } from "../../../items/meals";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace } from "../../face";
 import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
-import { add3, bump, clamp01, seated, spotOf, type Seat } from "../kit";
+import { add3, atStand, bump, clamp01, seated, spotOf, standing, stepBetween, type Seat } from "../kit";
 import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
-import { deskFrame, type ChairPlan } from "../seat";
-import type { Allow, Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
+import { deskFrame, rise, type ChairPlan } from "../seat";
+import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
 import { KAFE_DRINK, KAFE_EAT, KAFE_ENTER, KAFE_HANDED, KAFE_TABLE, SERVE } from "./plan";
 import { cupAt, cupBase, guestHeading, kafePlan, platePoint, serveSpot } from "./table";
 
@@ -24,7 +24,7 @@ export const WAIT = {
   out: 0.3,
 };
 
-export const SETTLE = { down: 0.18 };
+export const SETTLE = { down: 0.18, release: 0.15 };
 
 export const SIP_K = {
   marks: [0.35, 1.25, 2.35, 3.05],
@@ -40,6 +40,30 @@ export function deskStop(st: Stopped | null): Stopped | null {
   if (!st) return null;
   if (st.phase === "enter" && st.t >= SERVE.sit) return { phase: "loop", t: 0 };
   return st;
+}
+
+// A cut while seated: the house desk cut rises sideways, which on a narrow café table sweeps the knees through a
+// table leg. Here the guest rises back out of the table, steps aside and then to the stand, and the chair is
+// pushed in only once the guest has cleared it.
+export const CUT = { rise: 0.42, side: 0.74, out: 0.36, tuck: 0.76 };
+
+export function seatedCut(cut: boolean, st: Stopped | null): boolean {
+  return cut && (!st || st.phase !== "enter" || st.t >= SERVE.sit);
+}
+
+export function cutChair(plan: ChairPlan, k: number): Origin {
+  const lerp = (a: Origin, b: Origin, q: number): Origin => ({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, heading: a.heading });
+  if (k < CUT.out) return lerp(plan.work, plan.out, sm(k, 0, CUT.out));
+  return lerp(plan.out, plan.tucked, sm(k, CUT.tuck, 1));
+}
+
+function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
+  const front = standing(s.pose.x, s.pose.y, plan.work.heading, t);
+  const side = standing(plan.side.x, plan.side.y, plan.side.heading, t);
+  const stand = atStand(s, t);
+  if (k < CUT.rise) return rise(seated(seatOf(plan), t), front, k / CUT.rise);
+  if (k < CUT.side) return stepBetween(front, side, (k - CUT.rise) / (CUT.side - CUT.rise));
+  return stepBetween(side, stand, (k - CUT.side) / (1 - CUT.side));
 }
 
 function served(st: Stopped | null): boolean {
@@ -90,7 +114,7 @@ function guestFrame(o: Order) {
       return f;
     }
     const stopped = info.stopped;
-    const f = deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
+    const f = seatedCut(info.cut, stopped) ? cutFrame(s, plan, clamp01(t / SERVE.exit), t) : deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
     if (!served(stopped)) {
       f.held = [];
       return f;
@@ -177,13 +201,15 @@ function drinkOrder(b: Poured): Order {
       const rest = standingVessel(b, cupBase(s), guestHeading(s));
       if (!lifted?.at || !rest.at) return;
       const q = sm(k, 0, SETTLE.down);
-      const gone = Math.hypot(lifted.at[0] - rest.at[0], lifted.at[1] - rest.at[1], lifted.at[2] - rest.at[2]);
-      if (gone < 1e-4 || q >= 1) return;
       const at: Vec3 = [lifted.at[0] + (rest.at[0] - lifted.at[0]) * q, lifted.at[1] + (rest.at[1] - lifted.at[1]) * q, lifted.at[2] + (rest.at[2] - lifted.at[2]) * q];
       const r = lifted.rot ?? [0, 0, 0];
       const rot: Vec3 = [r[0] * (1 - q), r[1] * (1 - q), r[2] * (1 - q)];
       f.held = f.held.map((h) => (h.kind === rest.kind ? { ...h, at, rot } : h));
-      f.hands.R = { p: at, w: 1, elbow: SIP_K.elbow, wrist: [-0.3, 0, 0.3] };
+      const under = f.hands.R;
+      const let_go = sm(k, SETTLE.down, SETTLE.down + SETTLE.release);
+      const w = 1 + ((under?.w ?? 0) - 1) * let_go;
+      const p: Vec3 = under && let_go > 0 ? [at[0] + (under.p[0] - at[0]) * let_go, at[1] + (under.p[1] - at[1]) * let_go, at[2] + (under.p[2] - at[2]) * let_go] : at;
+      f.hands.R = { p, w, elbow: under?.elbow ?? SIP_K.elbow, wrist: under?.wrist ?? [-0.3, 0, 0.3] };
     },
     allow: [
       { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(cushion|seat)$/ },

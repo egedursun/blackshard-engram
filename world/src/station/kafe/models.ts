@@ -67,9 +67,12 @@ function kafeTable(): THREE.Group {
   put(g, G.bev(w, 0.035, w, 0.008), walnut(), [0, top - 0.0175, 0], { name: "table.top" });
   put(g, G.bev(w - 0.06, 0.004, w - 0.06, 0.002), stone(), [0, top + 0.001, 0], { name: "table.top" });
   put(g, G.bev(w - 0.1, 0.05, w - 0.1, 0.006), walnutDeep(), [0, top - 0.06, 0], { name: "table.apron" });
-  put(g, G.bev(0.09, top - 0.1, 0.09, 0.01), iron(), [0, (top - 0.1) / 2 + 0.03, 0], { name: "table.leg" });
-  put(g, G.bev(0.46, 0.03, 0.46, 0.008), iron(), [0, 0.015, 0], { name: "table.foot" });
-  put(g, G.bev(0.5, 0.008, 0.5, 0.003), brass(), [0, 0.034, 0], { name: "table.foot" });
+  const leg = w / 2 - 0.05;
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      put(g, G.bev(0.04, top - 0.035, 0.04, 0.006), iron(), [sx * leg, (top - 0.035) / 2, sz * leg], { name: "table.leg" });
+      put(g, G.bev(0.05, 0.02, 0.05, 0.004), brass(), [sx * leg, 0.01, sz * leg], { name: "table.leg" });
+    }
   const vase = [0.22, top, 0.22] as V3;
   put(g, G.bev(0.06, 0.11, 0.06, 0.008), mat(T.ceramic, { rough: 0.3 }), [vase[0], top + 0.055, vase[2]], { name: "table.vase" });
   blooms(g, [vase[0], top + 0.11, vase[2]], 0.025, 3, 2, flowers(), 0.08);
@@ -274,8 +277,10 @@ function serviceStation(s: Size): THREE.Group {
   block(h, len, 0.98, dep, greenDeep(), [0, 0, 0], { name: "kafe.station.body" });
   block(h, len + 0.04, 0.04, dep + 0.04, stone(), [0, 0.98, 0], { name: "kafe.station.top" });
   for (const x of [-len / 3, 0, len / 3]) block(h, len / 3 - 0.06, 0.26, 0.012, walnut(), [x, 0.6, dep / 2], { name: "kafe.station.drawer" });
-  for (const x of [-len / 2 + 0.2, len / 2 - 0.2]) block(h, 0.16, 0.05, 0.12, brass(), [x, 1.02, 0], { name: "kafe.station.tray" });
-  block(h, 0.18, 0.12, 0.12, mat(T.ceramic, { rough: 0.3 }), [0, 1.02, 0], { name: "kafe.station.napkins" });
+  // The middle of the top is the pass where the terrace robot picks up and returns orders; the trays and the
+  // napkins stand at the ends.
+  block(h, 0.12, 0.05, 0.16, brass(), [-len / 2 + 0.09, 1.02, 0], { name: "kafe.station.tray" });
+  block(h, 0.1, 0.12, 0.12, mat(T.ceramic, { rough: 0.3 }), [len / 2 - 0.08, 1.02, 0], { name: "kafe.station.napkins" });
   return g;
 }
 

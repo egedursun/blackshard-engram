@@ -18,7 +18,7 @@ import { KAFE_TONES as T } from "./theme";
 // robots never come here.
 
 export type ServiceSeat = { item: string; route: P2[]; table: P2 };
-export type ServiceRobot = { id: string; post: P2; pass: P2; seats: ServiceSeat[] };
+export type ServiceRobot = { id: string; post: P2; pass: [number, number, number]; seats: ServiceSeat[] };
 
 type Job =
   | { kind: "serve"; table: string; order: Order; started: number; cut: number | null; handed: boolean; left: number | null }

@@ -22,11 +22,13 @@ export const KAFE = {
     [9.55, 21.6, 10.4, 22.3],
   ],
   // Service rails: the robots always walk the same fixed lanes.
-  lanes: { aisle: 22.95, front: 30.1, step: 0.3 },
+  lanes: { aisle: 22.95, front: 30.15, step: 0.3, join: 0.4 },
+  // Each robot waits 0.4 m in front of its pass: the stone ledge on the kitchen partition (1.11 m) for the hall
+  // robots, the top of the service station (1.02 m) for the terrace robot.
   robots: [
-    { id: "kafe_robot_west", post: [3.1, 21.08], pass: [3.1, 20.58], zone: "hall", cols: [0, 1] },
-    { id: "kafe_robot_east", post: [9.2, 21.08], pass: [9.2, 20.58], zone: "hall", cols: [2, 3] },
-    { id: "kafe_robot_terrace", post: [7.9, 30.1], pass: [7.9, 29.6], zone: "terrace", cols: [0, 1, 2, 3, 4] },
+    { id: "kafe_robot_west", post: [3.1, 21.0], pass: [3.1, 20.6, 1.11], zone: "hall", cols: [0, 1] },
+    { id: "kafe_robot_east", post: [9.2, 21.0], pass: [9.2, 20.6, 1.11], zone: "hall", cols: [2, 3] },
+    { id: "kafe_robot_terrace", post: [7.9, 30.15], pass: [7.9, 29.7, 1.02], zone: "terrace", cols: [0, 1, 2, 3, 4] },
   ],
   awnings: [
     [0.6, 29.4, 5.55, 31.9],
@@ -50,11 +52,19 @@ export function tableOf(cx, cy) {
   };
 }
 
+// A lane 0.3 m short of the serve spot keeps the robot clear of its own table until a last sideways step; a lane
+// that would start within 0.4 m of the post starts at the post instead, so the rail never begins with a jink.
+function laneOf(px, sx) {
+  const L = KAFE.lanes;
+  const lane = sx - L.step;
+  return Math.abs(lane - px) < L.join && px <= sx - 0.15 ? px : lane;
+}
+
 function hallRoute(robot, cx, cy) {
   const L = KAFE.lanes;
   const s = [cx - KAFE.table.serve, cy];
   const [px, py] = robot.post;
-  const lane = s[0] - L.step;
+  const lane = laneOf(px, s[0]);
   return [[px, py], [px, L.aisle], [lane, L.aisle], [lane, cy], s];
 }
 
@@ -62,7 +72,7 @@ function terraceRoute(robot, cx, cy) {
   const L = KAFE.lanes;
   const s = [cx - KAFE.table.serve, cy];
   const [px, py] = robot.post;
-  const lane = s[0] - L.step;
+  const lane = laneOf(px, s[0]);
   return [[px, py], [lane, L.front], [lane, cy], s];
 }
 
@@ -163,7 +173,7 @@ export function kafe(v, at) {
   // Terrace frontage: a slim service station by the door, a planter rail on the road side, a hedge on the
   // west end and a planter line on the street side with an opening for the entrance. No posts on the floor:
   // the awning is cantilevered from the facade.
-  deco("kafe servis istasyonu", [7.45, 29.42, 8.35, 29.75], "south");
+  deco("kafe servis istasyonu", [7.45, 29.42, 8.35, 29.82], "south");
   deco("kafe ayakli menu", [5.0, 29.5, 5.4, 29.78], "south");
   for (const [a, b] of [
     [0.5, 4.9],
@@ -208,7 +218,7 @@ export function kafe(v, at) {
     const seats = tables
       .filter((t) => t.zone === r.zone && r.cols.includes((r.zone === "hall" ? KAFE.hall.cols : KAFE.terrace.cols).indexOf(t.cx)))
       .map((t) => ({ item: t.id, route: dedupe(r.zone === "hall" ? hallRoute(r, t.cx, t.cy) : terraceRoute(r, t.cx, t.cy)).map(pt), table: pt([t.cx, t.cy]) }));
-    out.service.push({ id: r.id, post: pt(r.post), pass: pt(r.pass), seats });
+    out.service.push({ id: r.id, post: pt(r.post), pass: [...pt(r.pass), r.pass[2]], seats });
   }
   return out;
 }

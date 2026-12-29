@@ -1,6 +1,6 @@
 import { chairAt, placeChair } from "./seat";
 import { spot } from "../spots";
-import { KAFE_DRINKS, KAFE_MEALS, deskStop } from "./kafe/guest";
+import { KAFE_DRINKS, KAFE_MEALS, cutChair, deskStop, seatedCut } from "./kafe/guest";
 import { KAFE_TABLE, SERVE, TABLE_STATES, kafeMove } from "./kafe/plan";
 import { kafePlan } from "./kafe/table";
 import type { FxState, Kit, Live } from "./types";
@@ -13,7 +13,11 @@ function tableFx(live: Live) {
   return (st: FxState) => {
     TABLE_STATES.set(live.id, st);
     const used = kafeMove(st.move) && st.phase !== "idle";
-    const at = used ? chairAt(plan, st.phase as "enter" | "loop" | "exit", st.t, SERVE.sit, SERVE.exit, { cut: st.cut, stopped: deskStop(st.stopped) }) : plan.tucked;
+    const at = !used
+      ? plan.tucked
+      : st.phase === "exit" && seatedCut(st.cut, st.stopped)
+        ? cutChair(plan, Math.min(1, st.t / SERVE.exit))
+        : chairAt(plan, st.phase as "enter" | "loop" | "exit", st.t, SERVE.sit, SERVE.exit, { cut: st.cut, stopped: deskStop(st.stopped) });
     placeChair(live, 0, at);
   };
 }
