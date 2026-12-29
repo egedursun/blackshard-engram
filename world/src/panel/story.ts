@@ -43,10 +43,15 @@ export const ROOMS: Record<string, Name> = {
   karaoke: { tr: "Karaoke odası", en: "Karaoke room" },
   mutfak: { tr: "Mutfak atölyesi", en: "Cooking studio" },
   koridor: { tr: "Koridor", en: "Corridor" },
+  kafe: { tr: "Kafe", en: "Café" },
 };
+
+// Items that only stand outside, in the station's venues (the station layout loads later than the house).
+const VENUE_ITEMS: Record<string, string> = { cafe_table: "kafe" };
 
 const ROOM_OF: Record<string, string> = {};
 for (const i of house.items) if (!ROOM_OF[i.item]) ROOM_OF[i.item] = i.room;
+for (const [item, room] of Object.entries(VENUE_ITEMS)) ROOM_OF[item] ??= room;
 
 export function roomOf(item: string | null | undefined): Name | null {
   if (!item) return null;
