@@ -251,7 +251,7 @@ function handForHead(head: Vec3, quat: THREE.Quaternion): Vec3 {
 
 // The flame's mark: beside the bundle's raised far half, low, where it lies on the log.
 function flameAt(p: Pit): Vec3 {
-  return onPose(p.nest, [-0.06, 0.02, 0.055]);
+  return onPose(p.nest, [-0.03, 0.04, 0.055]);
 }
 
 // The right hand's way with the match: into the box, out with a match, struck along the strip, the flame to the bundle,

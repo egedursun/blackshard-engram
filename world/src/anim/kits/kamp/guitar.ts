@@ -1,7 +1,7 @@
 import { blend, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
-import { clamp01, seated } from "../kit";
+import { clamp01, seated, standing } from "../kit";
 import { lookTo } from "../private/util";
 import { GUITAR_MOVE, bodyGrip, carryPose, guitarHands, heldOf, lapPose, neckGrip, onGuitar } from "../music/guitar";
 import { sway } from "../music/common";
@@ -287,7 +287,6 @@ export function guitarDef(light: boolean): TripDef {
       put: (c, from, lt, t) => {
         if (inFire(from)) {
           if (from.leg === fireLegCount) {
-            // Stopped shutting the chest: shut it, up.
             // Stopped shutting the chest: it goes on shutting it, and up.
             return closeFrame(c.spots[0], Math.min(CLOSE.dur, from.lt + lt));
           }
@@ -295,6 +294,12 @@ export function guitarDef(light: boolean): TripDef {
           return fireTidy({ ch, fp: fireOf(ch) }, fireAtCut(c, from), from.info.from, lt, t);
         }
         const ch = c.spots[light ? 3 : 2];
+        if (!hasGuitar(from) && enter[from.leg]?.kind !== "take") {
+          // On the way to the guitar chest, the chests already shut: it stands where it walked back to.
+          const f = standing(ch.stand.x, ch.stand.y, ch.look, t);
+          f.held = [];
+          return f;
+        }
         if (!hasGuitar(from)) {
           // At the guitar chest before the guitar was out: the lid comes down, up off the knee.
           const lid0 = guitarLid(from.lt);
