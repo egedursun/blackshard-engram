@@ -4,7 +4,7 @@ import type { Box } from "../house";
 import { G } from "../items/kit";
 import { TERRACE_FLOOR } from "../scene/exterior";
 import { station, type StationWall, type Venue } from "./layout";
-import { STATION } from "./rules";
+import { BED, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
 
 type P = { x: number; y: number };
@@ -313,15 +313,25 @@ function rail(k: Chunks, w: StationWall, m: Mats, height: number, base: number, 
   k.bevel(m.post, span(a1 - 0.06, a1, s0, s1), base, height, 0.01);
 }
 
-// A venue's road edge: a stone kerb with a clipped hedge on top, in lobes.
+// A venue's road edge: a stone kerb carrying a low clipped hedge in lobes, with taller clipped piers on the station's
+// 7.2 m rhythm, halfway between the road lamps, so the edge reads as a designed hedge rather than one long run.
 function kerb(k: Chunks, w: StationWall, m: Mats): void {
   const K = STATION.kerb;
-  const { a0, a1, s0, s1, span } = run(w);
+  const { a0, a1, s0, s1, span, horizontal } = run(w);
   k.bevel(m.kerb, w.box, 0, K.height, 0.015);
   k.box(m.kerbTop, span(a0 + 0.02, a1 - 0.02, s0 + 0.02, s1 - 0.02), K.height, K.height + 0.01);
-  const n = Math.max(1, Math.round((a1 - a0) / K.lobe));
-  const step = (a1 - a0) / n;
-  for (let i = 0; i < n; i++) k.bevel(i % 2 ? m.hedge : m.hedgeTop, span(a0 + i * step + 0.01, a0 + (i + 1) * step - 0.01, s0 + 0.03, s1 - 0.03), K.height, K.height + K.hedge, 0.04);
+  const origin = horizontal ? station.hull[0] : station.hull[1];
+  const half = K.pier.len / 2;
+  const piers: number[] = [];
+  for (let p = origin + Math.ceil((a0 - origin) / K.pier.step) * K.pier.step; p < a1; p += K.pier.step) if (p - half > a0 + K.pier.clear && p + half < a1 - K.pier.clear) piers.push(p);
+  for (const p of piers) k.bevel(m.hedge, span(p - half, p + half, s0 + 0.01, s1 - 0.01), K.height, K.height + K.pier.height, 0.04);
+  const cuts = [a0, ...piers.flatMap((p) => [p - half, p + half]), a1];
+  for (let c = 0; c < cuts.length; c += 2) {
+    const [p, q] = [cuts[c], cuts[c + 1]];
+    const n = Math.max(1, Math.round((q - p) / K.lobe));
+    const step = (q - p) / n;
+    for (let i = 0; i < n; i++) k.bevel(i % 2 ? m.hedge : m.hedgeTop, span(p + i * step + 0.01, p + (i + 1) * step - 0.01, s0 + 0.03, s1 - 0.03), K.height, K.height + K.hedge, 0.04);
+  }
 }
 
 // A gate: two square posts and a beam, the venue's colour lit along the beam's road face.
@@ -493,6 +503,7 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
     else if (w.kind === "near") rail(k, w, m, S.near.height, S.near.base, S.near.post);
     else if (w.kind === "parapet") rail(k, w, m, S.parapet.height, S.parapet.base, S.parapet.post);
     else if (w.kind === "venue") kerb(k, w, m);
+    else if (w.kind === "verge") k.bevel(m.kerb, w.box, 0, BED.rim, 0.012);
   }
   for (const v of station.venues) {
     for (const g of v.gates) gate(k, v, g, m);

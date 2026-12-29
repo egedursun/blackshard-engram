@@ -3,6 +3,7 @@ import { G, blades, blooms, foliage, hash, mat as kitMat, put, tree } from "../i
 import type { ModelSpec, Size } from "../items/spec";
 import { BED, STATION } from "./rules";
 import * as kafeModels from "./kafe/models";
+import * as landscape from "./landscape";
 import { STATION_TONES as T } from "./theme";
 
 // Street furniture and planting for the station roads. Every model is built from boxes, faces south (+z) and fills its footprint.
@@ -16,6 +17,7 @@ function mat(color: string, o: { glow?: number } = {}) {
 const curb = () => mat(T.curb);
 const soil = () => mat(T.soil);
 const lawn = () => mat(T.lawn);
+const mulch = () => mat(T.mulch);
 const bark = () => mat(T.bark);
 const stone = () => mat(T.stone);
 const stoneDeep = () => mat(T.stoneDeep);
@@ -34,57 +36,10 @@ const TOP = BED.base + BED.turf;
 
 function bed(g: THREE.Group, s: Size): number {
   put(g, G.box(s.w - 0.04, BED.base, s.d - 0.04), soil(), [0, BED.base / 2, 0], { name: "bed.soil" });
-  put(g, G.box(s.w - BED.curb * 2, BED.turf, s.d - BED.curb * 2), lawn(), [0, BED.base + BED.turf / 2, 0], { name: "bed.turf" }).userData.season = "ground";
+  put(g, G.box(s.w - BED.curb * 2, BED.turf, s.d - BED.curb * 2), mulch(), [0, BED.base + BED.turf / 2, 0], { name: "bed.turf" }).userData.season = "ground";
   for (const z of [-1, 1]) put(g, G.bev(s.w, BED.rim, BED.curb, 0.012), curb(), [0, BED.rim / 2, z * (s.d / 2 - BED.curb / 2)], { name: "bed.curb" });
   for (const x of [-1, 1]) put(g, G.bev(BED.curb, BED.rim, s.d - BED.curb * 2, 0.012), curb(), [x * (s.w / 2 - BED.curb / 2), BED.rim / 2, 0], { name: "bed.curb" });
   return TOP;
-}
-
-// A row of flower clumps; clumps whose centre falls within `clear` of an x in `skip` (a tree grate) are left out.
-function flowerRow(g: THREE.Group, w: number, z: number, seed: number, skip: number[] = [], clear = 0, spread = 0.16): void {
-  const colors = bloomTones();
-  const pick = [colors[seed % colors.length], colors[(seed + 2) % colors.length]];
-  const n = Math.max(1, Math.floor((w - 0.3) / BED.bloomStep));
-  for (let i = 0; i < n; i++) {
-    const x = -w / 2 + 0.2 + (i + 0.5) * ((w - 0.4) / n);
-    if (skip.some((s) => Math.abs(s - x) < clear)) continue;
-    blooms(g, [x, TOP, z], spread, 7, seed * 5 + i, pick, 0.2);
-  }
-}
-
-function shrubRow(g: THREE.Group, w: number, z: number, size: number, step: number, seed: number): void {
-  const n = Math.max(1, Math.round((w - 0.4) / step));
-  for (let i = 0; i < n; i++) foliage(g, [-w / 2 + 0.2 + (i + 0.5) * ((w - 0.4) / n), TOP, z], size, seed + i, { name: "plant.shrub", tones: leafTones() });
-}
-
-function clippedHedge(g: THREE.Group, w: number, z: number, depth: number, h: number, seed: number): void {
-  const n = Math.max(1, Math.round(w / BED.hedge.lobes));
-  const tones = hedgeTones();
-  for (let i = 0; i < n; i++) {
-    const hh = h * (0.96 + 0.08 * hash(seed + i));
-    put(g, G.bev(w / n + 0.01, hh, depth, 0.04), tones[(i + seed) % 2], [-w / 2 + (i + 0.5) * (w / n), TOP + hh / 2, z], { name: "plant.hedge" }).userData.season = "leaf";
-  }
-}
-
-function grate(g: THREE.Group, x: number, z: number, size: number): void {
-  put(g, G.bev(size, 0.03, size, 0.006), mat(T.grate), [x, TOP + 0.005, z], { name: "bed.grate" });
-}
-
-// Venue side: a lawn with a row of trees on grates in front of a clipped hedge, flowers along the curb.
-function treeBed(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  bed(g, s);
-  clippedHedge(g, s.w - 0.3, -s.d / 2 + 0.3, 0.34, BED.hedge.h, s.variant);
-  const n = Math.max(1, Math.round(s.w / BED.tree.step));
-  const trees: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const x = -s.w / 2 + (i + 0.5) * (s.w / n);
-    trees.push(x);
-    grate(g, x, s.d * 0.06, 0.56);
-    tree(g, [x, TOP, s.d * 0.06], BED.tree.height * (0.94 + 0.12 * hash(s.variant * 7 + i)), BED.tree.canopy, s.variant * 13 + i, { trunk: bark(), tones: leafTones() });
-  }
-  flowerRow(g, s.w - 0.2, s.d / 2 - 0.22, s.variant + 1, trees, 0.28 + 0.16 + 0.04);
-  return g;
 }
 
 // A square stone planter with one tree, under-planted; corners of the verge runs and the airlock landing.
@@ -111,47 +66,6 @@ function treePlanter(s: Size): THREE.Group {
   return g;
 }
 
-function flowerBed(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  bed(g, s);
-  shrubRow(g, s.w, -s.d * 0.22, BED.shrub, 0.8, s.variant * 5 + 9);
-  // Both rows keep their flowers inside the bed's curbs.
-  const spread = Math.min(0.14, s.d / 2 - BED.curb - s.d * 0.26 - 0.03);
-  flowerRow(g, s.w, s.d * 0.04, s.variant + 3, [], 0, spread);
-  flowerRow(g, s.w, s.d * 0.26, s.variant + 5, [], 0, spread);
-  return g;
-}
-
-function hedgeBed(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  bed(g, s);
-  clippedHedge(g, s.w - 0.3, 0, s.d - 0.4, BED.hedge.h * 0.8, s.variant);
-  return g;
-}
-
-// A bench in its bed, a bin at its side and low shrubs behind; it faces out over the house deck.
-function benchBed(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  bed(g, s);
-  const B = BED.bench;
-  const z = s.d / 2 - B.d / 2 - BED.curb - 0.04;
-  put(g, G.bev(s.w - 0.3, 0.03, B.d + 0.24, 0.008), stone(), [0, TOP + 0.015, z - 0.02], { name: "bench.pad" });
-  const bw = Math.min(B.w, s.w - 0.75);
-  const bx = -0.16;
-  for (const x of [-1, 1]) {
-    const lx = bx + x * (bw / 2 - B.legInset);
-    put(g, G.bev(0.06, B.seat, B.d * 0.88, 0.006), steel(), [lx, TOP + B.seat / 2, z], { name: "bench.leg" });
-    put(g, G.bev(0.06, B.back - B.seat, 0.06, 0.006), steel(), [lx, TOP + B.seat + (B.back - B.seat) / 2, z - B.d / 2 + 0.05], { name: "bench.leg" });
-  }
-  for (let k = 0; k < 4; k++) put(g, G.bev(bw, B.slat, 0.09, 0.006), wood(), [bx, TOP + B.seat, z - B.d / 2 + 0.08 + k * 0.105], { name: "bench.slat" });
-  for (let k = 0; k < 3; k++) put(g, G.bev(bw, 0.075, B.slat, 0.006), wood(), [bx, TOP + B.seat + 0.13 + k * 0.105, z - B.d / 2 + 0.03], { name: "bench.back" });
-  const binX = bx + bw / 2 + 0.24;
-  put(g, G.bev(0.3, 0.62, 0.3, 0.02), steel(), [binX, TOP + 0.31, z], { name: "bin.body" });
-  put(g, G.bev(0.34, 0.04, 0.34, 0.01), steelLight(), [binX, TOP + 0.64, z], { name: "bin.lid" });
-  shrubRow(g, s.w, -s.d * 0.3, BED.shrub * 0.85, 0.75, s.variant * 19 + 2);
-  return g;
-}
-
 // A post that stops under its diffuser, the diffuser, and a cap that overhangs both: no two tops on one plane.
 function lampHead(g: THREE.Group, at: number): void {
   const L = BED.lamp;
@@ -159,17 +73,6 @@ function lampHead(g: THREE.Group, at: number): void {
   put(g, G.bev(L.post * 2, L.height - glow, L.post * 2, 0.006), steel(), [0, at + (L.height - glow) / 2, 0], { name: "lamp.post" });
   put(g, G.box(L.head, glow, L.head), lampGlow(), [0, at + L.height - glow / 2, 0], { name: "glow.lamp.diffuser" });
   put(g, G.bev(L.head + 0.06, 0.05, L.head + 0.06, 0.008), steel(), [0, at + L.height + 0.025, 0], { name: "lamp.cap" });
-}
-
-// A slim square lamp post in a short bed; the head glows at night.
-function lampBed(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  bed(g, s);
-  put(g, G.bev(0.24, 0.22, 0.24, 0.01), steel(), [0, TOP + 0.11, 0], { name: "lamp.base" });
-  lampHead(g, TOP);
-  blades(g, [0.18, TOP, 0.18], 0.2, 0.08, s.variant + 2, { name: "plant.tuft", tones: [mat(T.leafDeep), mat(T.leafLight)] });
-  blades(g, [-0.18, TOP, -0.18], 0.2, 0.08, s.variant + 5, { name: "plant.tuft", tones: [mat(T.leafDeep), mat(T.leafLight)] });
-  return g;
 }
 
 // A venue's name pylon beside its gate, banded in the venue's colour.
@@ -254,18 +157,6 @@ function basin(s: Size): THREE.Group {
     put(g, G.box(0.06, 0.22, 0.06), mat(T.glass), [x * (w / 2 - 0.42), 0.53, z * (w / 2 - 0.42)], { name: "basin.jet" });
   put(g, G.box(0.12, 0.3, 0.12), mat(T.glass), [0, 0.77, 0], { name: "basin.jet" });
   put(g, G.box(w - 0.5, 0.012, 0.03), mat(T.hullLight, { glow: 1 }), [0, 0.09, w / 2 - 0.12], { name: "glow.basin.strip" });
-  return g;
-}
-
-// The vista at the north tee: a raised stone island with a large tree and a seat edge facing up the road.
-function treeIsland(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  put(g, G.bev(s.w, 0.46, s.d, 0.02), stone(), [0, 0.23, 0], { name: "island.wall" });
-  put(g, G.bev(s.w - 0.12, 0.04, 0.32, 0.01), wood(), [0, 0.48, s.d / 2 - 0.2], { name: "island.seat" });
-  put(g, G.box(s.w - 0.2, 0.02, s.d - 0.5), soil(), [0, 0.47, -0.1], { name: "island.soil" });
-  put(g, G.box(s.w - 0.3, 0.012, 0.03), lampGlow(), [0, 0.07, s.d / 2 + 0.005], { name: "glow.island.band" });
-  tree(g, [0, 0.48, -0.1], BED.edgeTree.height, BED.edgeTree.canopy, 5, { trunk: bark(), tones: leafTones() });
-  for (const x of [-1, 1]) foliage(g, [x * (s.w / 2 - 0.32), 0.48, -s.d / 2 + 0.3], BED.shrub * 0.7, 21 + x, { name: "plant.shrub", tones: leafTones() });
   return g;
 }
 
@@ -368,17 +259,11 @@ function soft(build: (s: Size) => THREE.Group): (s: Size) => THREE.Group {
 const VENUES = Object.keys(T.venues);
 
 const RAW: Record<string, ModelSpec> = {
-  "istasyon agac tarhi": { build: treeBed, front: "south", variants: 3 },
   "istasyon agac saksisi": { build: treePlanter, front: "south", variants: 3 },
-  "istasyon cicek tarhi": { build: flowerBed, front: "south", variants: 3 },
-  "istasyon citi tarhi": { build: hedgeBed, front: "south", variants: 2 },
-  "istasyon banki": { build: benchBed, front: "south", variants: 2 },
-  "istasyon lambasi": { build: lampBed, front: "south", variants: 2 },
   "istasyon yon panosu": { build: directory, front: "south" },
   "istasyon bisiklet parki": { build: bikeRack, front: "south" },
   "istasyon havuzu": { build: basin, front: "south" },
   "istasyon kapi citi": { build: gateHedge, front: "south" },
-  "istasyon agac adasi": { build: treeIsland, front: "south" },
   "istasyon heykeli": { build: sculpture, front: "south" },
   "istasyon seyir banki": { build: viewpoint, front: "south" },
   "istasyon yakinda lambasi": { build: soonLamp, front: "south" },
@@ -391,4 +276,4 @@ export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entrie
 export const ITEMS: Record<string, ModelSpec> = {};
 
 /// Model groups the station registers on load; a venue adds its own { ITEMS, DECOR } module here.
-export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, kafeModels];
+export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, landscape, kafeModels];
