@@ -2,6 +2,7 @@ import data from "../../protocol/drones.json";
 import type { DroneFlight } from "../../protocol/DroneFlight";
 import type { DroneView } from "../../protocol/DroneView";
 import type { DroneWork } from "../../protocol/DroneWork";
+import type { DroneWorkKind } from "../../protocol/DroneWorkKind";
 import type { DronesView } from "../../protocol/DronesView";
 
 export type P3 = [number, number, number];
@@ -22,6 +23,7 @@ export const DRONES = data as unknown as {
   tilt_max: number;
   charge_ms: number;
   door_heads: { room: string; head: number }[];
+  stops: { item: string; room: string; work: DroneWorkKind; at: P3; aim: P3 }[];
 };
 
 export const MOTION = {
@@ -31,6 +33,11 @@ export const MOTION = {
   bobM: 0.012,
   bobHz: 0.7,
   turnSpeed: 0.05,
+  turnMs: 1000,
+  turnSamples: 11,
+  dockYaw: 0,
+  bobSpeed: 0.12,
+  waveEase: 0.4,
   waveRoll: 0.2,
   waveHz: 1.6,
 };
@@ -67,16 +74,56 @@ function velocity(f: DroneFlight, t: number): P3 {
   return [(b[0] - a[0]) / s, (b[1] - a[1]) / s, (b[2] - a[2]) / s];
 }
 
-function headingBefore(f: DroneFlight, t: number): number | null {
+function nextMove(f: DroneFlight, t: number): { at: number; heading: number } | null {
   const { points, times } = f;
-  let i = times.findIndex((x) => x > t);
-  if (i < 0) i = times.length;
-  for (let k = Math.min(i, points.length - 1); k > 0; k--) {
+  for (let k = Math.max(1, times.findIndex((x) => x > t)); k > 0 && k < points.length; k++) {
     const a = points[k - 1];
     const b = points[k];
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.02) return Math.atan2(b[0] - a[0], b[1] - a[1]);
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.02) return { at: times[k - 1], heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
   }
   return null;
+}
+
+function aimFrom(f: DroneFlight, t: number, aim: [number, number, number]): number {
+  const p = pointAt(f, t);
+  return Math.atan2(aim[0] - p[0], aim[1] - p[1]);
+}
+
+export function targetHeading(f: DroneFlight, t: number): number {
+  const last = f.times.length - 1;
+  if (t < f.times[0] || t >= f.times[last]) return MOTION.dockYaw;
+  const work = workAt(f, t);
+  if (work) return aimFrom(f, t, work.aim);
+  const v = velocity(f, t);
+  if (Math.hypot(v[0], v[1]) > MOTION.turnSpeed) return Math.atan2(v[0], v[1]);
+  const move = nextMove(f, t);
+  const coming = f.works.find((w) => w.start >= t && (!move || w.start <= move.at));
+  if (coming) return aimFrom(f, t, coming.aim);
+  return move ? move.heading : MOTION.dockYaw;
+}
+
+export function headingAt(f: DroneFlight | null, t: number): number {
+  if (!f) return MOTION.dockYaw;
+  const step = MOTION.turnMs / (MOTION.turnSamples - 1);
+  const g0 = Math.floor(t / step) * step;
+  const a = (t - g0) / step;
+  let prev: number | null = null;
+  let sum = 0;
+  let weight = 0;
+  for (let k = MOTION.turnSamples - 1; k >= -1; k--) {
+    let h = targetHeading(f, g0 - k * step);
+    if (prev !== null) h = prev + Math.atan2(Math.sin(h - prev), Math.cos(h - prev));
+    prev = h;
+    const w = k === -1 ? a : k === MOTION.turnSamples - 1 ? 1 - a : 1;
+    sum += h * w;
+    weight += w;
+  }
+  return sum / weight;
+}
+
+function ease(x: number): number {
+  const k = Math.max(0, Math.min(1, x));
+  return k * k * (3 - 2 * k);
 }
 
 export function flying(f: DroneFlight | null, t: number): boolean {
@@ -91,13 +138,12 @@ export function workAt(f: DroneFlight | null, t: number): DroneWork | null {
 export function poseAt(d: DroneView, t: number, still = false): Pose {
   const dock = DRONES.docks[d.dock];
   const f = d.flight;
-  if (!f || !flying(f, t)) return { x: dock[0], y: dock[2], z: dock[1], heading: 0, pitch: 0, roll: 0, speed: 0, docked: true, work: null, workT: 0 };
+  if (!f || !flying(f, t)) return { x: dock[0], y: dock[2], z: dock[1], heading: f && !still ? headingAt(f, t) : MOTION.dockYaw, pitch: 0, roll: 0, speed: 0, docked: true, work: null, workT: 0 };
   const p = pointAt(f, t);
   const v = velocity(f, t);
   const speed = Math.hypot(v[0], v[1]);
   const work = workAt(f, t);
-  let heading = speed > MOTION.turnSpeed ? Math.atan2(v[0], v[1]) : (headingBefore(f, t) ?? 0);
-  if (work) heading = Math.atan2(work.aim[0] - p[0], work.aim[1] - p[1]);
+  const heading = still && work ? aimFrom(f, t, work.aim) : headingAt(f, t);
   const v0 = velocity(f, t - MOTION.probeMs);
   const v1 = velocity(f, t + MOTION.probeMs);
   const dt = (2 * MOTION.probeMs) / 1000;
@@ -110,10 +156,12 @@ export function poseAt(d: DroneView, t: number, still = false): Pose {
   let pitch = clamp(MOTION.lean * (speed / 0.9) + MOTION.leanAccel * along);
   let roll = clamp(MOTION.leanAccel * side);
   const workT = work ? (t - work.start) / 1000 : 0;
-  if (work?.kind === "wave" && !still) roll = clamp(roll + Math.sin(workT * Math.PI * 2 * MOTION.waveHz) * MOTION.waveRoll);
+  const swing = work ? ease(workT / MOTION.waveEase) * ease((work.end - t) / 1000 / MOTION.waveEase) : 0;
+  if (work?.kind === "wave" && !still) roll = clamp(roll + Math.sin(workT * Math.PI * 2 * MOTION.waveHz) * MOTION.waveRoll * swing);
   else if (work?.kind === "wave") roll = MOTION.waveRoll * 0.8;
-  const hovering = speed < MOTION.turnSpeed && Math.abs(v[2]) < MOTION.turnSpeed;
-  const bob = hovering && !still ? Math.sin((t / 1000) * Math.PI * 2 * MOTION.bobHz + d.dock) * MOTION.bobM : 0;
+  const calm = 1 - ease(Math.hypot(speed, v[2]) / MOTION.bobSpeed);
+  const settled = ease((t - f.times[0]) / 1000 / MOTION.waveEase) * ease((f.times[f.times.length - 1] - t) / 1000 / MOTION.waveEase);
+  const bob = still ? 0 : Math.sin((t / 1000) * Math.PI * 2 * MOTION.bobHz + d.dock) * MOTION.bobM * calm * settled;
   pitch = Number.isFinite(pitch) ? pitch : 0;
   roll = Number.isFinite(roll) ? roll : 0;
   return { x: p[0], y: p[2] + bob, z: p[1], heading, pitch, roll, speed: Math.hypot(v[0], v[1], v[2]), docked: false, work, workT };

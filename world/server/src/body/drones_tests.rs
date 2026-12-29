@@ -116,8 +116,11 @@ fn check_flight(k: usize, f: &Flight) {
     while t <= f.end() {
         let p = f.at(t);
         let here = xy(p);
-        let c = clearance(here);
-        assert!(c >= R::RADIUS_M, "drone {k} at {p:?} is {c:.3} m from a wall or a piece of furniture");
+        let c = drone_clearance(here);
+        assert!(
+            c >= R::CLEAR_M - 1e-6,
+            "drone {k} at {p:?} is {c:.3} m from a wall, a piece of furniture or a greenhouse basket or vine"
+        );
         assert!(p[2] >= R::MIN_Z - 1e-6, "drone {k} at {p:?} flies below head height");
         assert!(p[2] <= R::DOCK_Z + 1e-6, "drone {k} at {p:?} is above its dock");
         if distance(here, xy(docks()[k])) > 0.05 {
@@ -569,4 +572,96 @@ fn the_snapshot_and_events_carry_the_drones() {
     let (_, _, _, _, _, drones) = crate::body::life_in(&stages, 1);
     assert_eq!(drones, Some(view));
     assert_eq!(docked_view().drones.iter().filter(|d| d.flight.is_none()).count(), R::COUNT);
+}
+
+fn drawn_flights() -> serde_json::Value {
+    let mut out = Vec::new();
+    let mut push = |kind: &str, k: usize, f: &Flight| {
+        out.push(serde_json::json!({
+            "kind": kind,
+            "drone": k,
+            "points": f.points,
+            "times": f.times.iter().map(|t| t - f.start()).collect::<Vec<_>>(),
+            "works": f.works.iter().map(|w| serde_json::json!({ "kind": w.kind, "start": w.start - f.start(), "end": w.end - f.start(), "aim": w.aim })).collect::<Vec<_>>(),
+        }));
+    };
+    for (i, m) in missions().iter().enumerate() {
+        for k in 0..R::COUNT {
+            if let Some(f) = plan(k, m, Some(i), 0, None) {
+                push(&m.target, k, &f);
+            }
+        }
+    }
+    let spots: Vec<Point> = house()
+        .raw
+        .items
+        .iter()
+        .map(|i| point(i.stand))
+        .filter(|p| house().grid.is_free(*p) && room_of(*p) != crate::text::here::CORRIDOR)
+        .collect();
+    for (n, e) in spots.iter().enumerate().step_by(9) {
+        if let Some(m) = greeting(*e) {
+            let k = n % R::COUNT;
+            if let Some(f) = plan(k, &m, None, 0, Some(*e)) {
+                push("greet", k, &f);
+            }
+        }
+    }
+    serde_json::json!({ "flights": out })
+}
+
+#[test]
+fn the_screen_checks_these_flights_against_the_drawn_house() {
+    let file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("tests")
+        .join("fixtures")
+        .join("drone-flights.json");
+    let text = format!("{}\n", serde_json::to_string(&drawn_flights()).unwrap());
+    if std::env::var_os("ENGRAM_WORLD_WRITE_PROTOCOL").is_some() {
+        std::fs::write(&file, &text).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap_or_default(),
+        text,
+        "run `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test drones` in world/server"
+    );
+}
+
+#[test]
+fn a_drone_at_work_gives_way_when_the_engram_comes_close_and_flies_home_without_a_jump() {
+    let mut sim = Sim::new(T0 + 9 * H, 0);
+    let mut t = sim.now;
+    let (k, work) = loop {
+        t += 1_000;
+        sim.tick(t, true);
+        let found = sim.st.life.drones.drones.iter().enumerate().find_map(|(k, d)| {
+            let f = d.flight.as_ref()?;
+            let w = f.works.iter().find(|w| w.kind != DroneWorkKind::Wave && w.start <= t && t + 2_000 < w.end)?;
+            Some((k, w.clone()))
+        });
+        if let Some(found) = found {
+            break found;
+        }
+        assert!(t < T0 + 12 * H, "a drone at work");
+    };
+    let before = sim.st.life.drones.drones[k].flight.clone().unwrap();
+    let here = xy(before.at(t));
+    sim.place(Point { x: here.x + 0.5, y: here.y });
+    let next = t + 1_000;
+    sim.tick(next, true);
+    let after = sim.st.life.drones.drones[k].flight.clone().unwrap();
+    assert!(after.cut, "the drone gives way to the engram");
+    assert!(after.works.iter().all(|w| w.end <= next && w.start != work.start), "the job stops at once");
+    for s in (before.start()..=next).step_by(20) {
+        let (a, b) = (before.at(s), after.at(s));
+        assert!(len3(a, b) < 1e-6, "the path up to the cut is the same: {a:?} {b:?}");
+    }
+    let mut last = after.at(next);
+    for s in (next..after.end()).step_by(16) {
+        let p = after.at(s);
+        assert!(len3(p, last) < 0.03, "no jump after the cut");
+        last = p;
+    }
+    check_flight(k, &after);
 }
