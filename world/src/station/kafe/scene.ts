@@ -32,7 +32,7 @@ export const SHELL = {
   tile: 0.4,
   paver: 0.6,
   border: 0.3,
-  awning: { high: 2.75, low: 2.3, stripe: 0.5, valance: 0.22, fade: 0.18, rate: 6, behind: 3.6 },
+  awning: { high: 2.75, low: 2.3, stripe: 0.5, valance: 0.22, fade: 0.18, rate: 6, behind: 3.6, gap: 0.003, tuck: 0.01, proud: 0.045 },
   letter: { h: 0.26, t: 0.045, gap: 0.08, depth: 0.03 },
 };
 
@@ -113,7 +113,8 @@ const tone = {
 };
 
 function floors(parts: Parts, f: KafeFeature): void {
-  const [x0, z0, x1, z1] = f.box;
+  // Floors stop a millimetre short of the feature's edges, so their edges never share a plane with a wall face.
+  const [x0, z0, x1, z1] = [f.box[0] + FLOOR_INSET, f.box[1] + FLOOR_INSET, f.box[2] - FLOOR_INSET, f.box[3] - FLOOR_INSET];
   const y = SHELL.floor;
   if (f.name === "kafe salon") {
     let k = 0;
@@ -146,6 +147,9 @@ function floors(parts: Parts, f: KafeFeature): void {
   }
 }
 
+const FLOOR_INSET = 0.001;
+const TRIM_END = 0.002;
+
 function along(w: KafeWall): { a: number; b: number; c0: number; c1: number; x: boolean } {
   const [x0, z0, x1, z1] = w.box;
   return x1 - x0 >= z1 - z0 ? { a: x0, b: x1, c0: z0, c1: z1, x: true } : { a: z0, b: z1, c0: x0, c1: x1, x: false };
@@ -162,15 +166,16 @@ function walls(parts: Parts, list: KafeWall[], features: KafeFeature[]): void {
   for (const w of list) {
     const L = along(w);
     if (w.height === "full") {
+      // Skirting and cap stop a hair short of the plaster's ends, so no end face is shared with the wall's own.
       slab(parts, tone.plaster(), w, L.a, L.b, 0, SHELL.full);
-      slab(parts, tone.walnut(), w, L.a, L.b, 0, 0.12, 0.012);
-      slab(parts, tone.stone(), w, L.a, L.b, SHELL.full, SHELL.full + 0.04, 0.01);
+      slab(parts, tone.walnut(), w, L.a + TRIM_END, L.b - TRIM_END, 0, 0.12, 0.012);
+      slab(parts, tone.stone(), w, L.a + TRIM_END, L.b - TRIM_END, SHELL.full, SHELL.full + 0.04, 0.01);
       continue;
     }
     if (w.side === "partition") {
       slab(parts, tone.plaster(), w, L.a, L.b, 0, SHELL.partition);
-      slab(parts, tone.walnut(), w, L.a, L.b, 0, 0.12, 0.012);
-      slab(parts, tone.stone(), w, L.a, L.b, SHELL.partition, SHELL.partition + 0.04, 0.03);
+      slab(parts, tone.walnut(), w, L.a + TRIM_END, L.b - TRIM_END, 0, 0.12, 0.012);
+      slab(parts, tone.stone(), w, L.a + TRIM_END, L.b - TRIM_END, SHELL.partition, SHELL.partition + 0.04, 0.03);
       for (const p of passes) {
         if (!L.x || p.box[2] < L.a || p.box[0] > L.b || Math.abs(p.box[1] - L.c0) > 0.01) continue;
         cube(parts, tone.stone(), p.box[0], SHELL.partition, L.c0 - 0.12, p.box[2], SHELL.partition + 0.06, L.c1 + 0.12);
@@ -188,7 +193,8 @@ function walls(parts: Parts, list: KafeWall[], features: KafeFeature[]): void {
     for (let k = 0; k < n; k++) {
       const s0 = L.a + ((L.b - L.a) / n) * k;
       const s1 = L.a + ((L.b - L.a) / n) * (k + 1);
-      slab(parts, privateRun((s0 + s1) / 2) ? tone.frosted() : tone.glass(), w, s0 + 0.02, s1 - 0.02, SHELL.sill + 0.04, SHELL.head, -0.05);
+      // The pane runs up into the iron head so its top edge is hidden in the head rather than flush with it.
+      slab(parts, privateRun((s0 + s1) / 2) ? tone.frosted() : tone.glass(), w, s0 + 0.02, s1 - 0.02, SHELL.sill + 0.04, SHELL.head + 0.02, -0.05);
       slab(parts, tone.iron(), w, s0 - 0.02, s0 + 0.02, SHELL.sill, SHELL.head, -0.03);
     }
     slab(parts, tone.iron(), w, L.b - 0.02, L.b + 0.02, SHELL.sill, SHELL.head, -0.03);
@@ -273,7 +279,7 @@ function signs(parts: Parts, features: KafeFeature[]): void {
   }
   for (const f of features.filter((x) => x.kind === "screen")) {
     const [x0, z0, x1] = f.box;
-    for (const x of [x0 + 0.03, x1 - 0.03]) cube(parts, tone.iron(), x - 0.02, SHELL.partition, z0 - 0.02, x + 0.02, 2.25, z0 + 0.02);
+    for (const x of [x0 + 0.03, x1 - 0.03]) cube(parts, tone.iron(), x - 0.02, SHELL.partition, z0 - 0.025, x + 0.02, 2.25, z0 + 0.025);
     cube(parts, tone.iron(), x0, 1.62, z0 - 0.03, x1, 2.2, z0 + 0.01);
     cube(parts, tone.screen(), x0 + 0.04, 1.66, z0 + 0.01, x1 - 0.04, 2.16, z0 + 0.015);
     for (let k = 0; k < 5; k++) cube(parts, tone.cream(), x0 + 0.1, 2.05 - k * 0.08, z0 + 0.015, x0 + 0.1 + (x1 - x0 - 0.2) * (k % 2 ? 0.55 : 0.8), 2.07 - k * 0.08, z0 + 0.019);
@@ -310,20 +316,31 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
   const stripe = new THREE.Color(T.awningStripe);
   const base = new THREE.Color(T.awning);
   const n = Math.max(2, Math.round((x1 - x0) / A.stripe));
-  for (let k = 0; k < n; k++) {
-    const a = x0 + ((x1 - x0) / n) * k;
-    const b = x0 + ((x1 - x0) / n) * (k + 1);
-    const g = new THREE.BoxGeometry(b - a, 0.025, Math.hypot(deep, A.high - A.low)).toNonIndexed();
-    g.rotateX(outZ > fromZ ? slope : -slope);
-    g.translate((a + b) / 2, (A.high + A.low) / 2, (fromZ + outZ) / 2);
-    const c = k % 2 ? stripe : base;
-    for (let i = 0; i < g.getAttribute("position").count; i++) colors.push(c.r, c.g, c.b);
-    geos.push(g);
-    const v = new THREE.BoxGeometry(b - a, A.valance, 0.02).toNonIndexed();
-    v.translate((a + b) / 2, A.low - A.valance / 2, outZ);
-    for (let i = 0; i < v.getAttribute("position").count; i++) colors.push(c.r, c.g, c.b);
-    geos.push(v);
-  }
+  // One slab of fabric and one valance per bay, split into stripes along x: no inner faces between stripes, and the
+  // bay stops a few millimetres short of its neighbours and runs a centimetre into the fascia it hangs from.
+  const a0 = x0 + A.gap;
+  const a1 = x1 - A.gap;
+  const toward = Math.sign(outZ - fromZ);
+  const len = Math.hypot(deep, A.high - A.low) + A.tuck;
+  const paintStripes = (g: THREE.BufferGeometry) => {
+    const pos = g.getAttribute("position");
+    for (let t = 0; t < pos.count; t += 3) {
+      const cx = (pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3;
+      const k = Math.min(n - 1, Math.max(0, Math.floor(((cx - a0) / (a1 - a0)) * n)));
+      const c = k % 2 ? stripe : base;
+      for (let i = 0; i < 3; i++) colors.push(c.r, c.g, c.b);
+    }
+  };
+  const fabric = new THREE.BoxGeometry(a1 - a0, 0.025, len, n, 1, 1).toNonIndexed();
+  fabric.translate((a0 + a1) / 2, 0, -toward * (A.tuck / 2));
+  fabric.rotateX(outZ > fromZ ? slope : -slope);
+  fabric.translate(0, (A.high + A.low) / 2, (fromZ + outZ) / 2);
+  paintStripes(fabric);
+  geos.push(fabric);
+  const v = new THREE.BoxGeometry(a1 - a0, A.valance, 0.02, n, 1, 1).toNonIndexed();
+  v.translate((a0 + a1) / 2, A.low - A.valance / 2, outZ);
+  paintStripes(v);
+  geos.push(v);
   const geo = mergeGeometries(geos, false)!;
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 1, side: THREE.DoubleSide });
@@ -341,9 +358,11 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
     into.push(g);
   };
   bar(x0, A.low - 0.02, outZ, x1, A.low - 0.02, outZ, 0.05, frame);
+  // The folding arms stand just proud of the fascia and its green band, not flush with their faces.
+  const wall = fromZ + toward * A.proud;
   for (const x of [x0 + 0.15, (x0 + x1) / 2, x1 - 0.15]) {
-    bar(x, A.low - 0.55, fromZ, x, A.low - 0.02, outZ, 0.035, frame);
-    bar(x, A.high, fromZ, x, A.low - 0.55, fromZ, 0.04, frame);
+    bar(x, A.low - 0.55, wall, x, A.low - 0.02, outZ, 0.035, frame);
+    bar(x, A.high, wall, x, A.low - 0.55, wall, 0.04, frame);
   }
   bar(x0 + 0.1, A.low - 0.07, outZ - Math.sign(outZ - fromZ) * 0.03, x1 - 0.1, A.low - 0.07, outZ - Math.sign(outZ - fromZ) * 0.03, 0.025, glow);
   return { mesh, frame, glow, box: [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)] };
