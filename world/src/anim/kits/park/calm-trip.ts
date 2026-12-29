@@ -136,8 +136,9 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
   if (!took(trip, info)) return from ? blend(from, home, smooth(clamp01(t / CUT.take))) : home;
   const release = releaseAt(trip, ctx.walk, true);
   const putAt = release - trip.release;
-  const take = trip.cutTake ?? CUT.take;
+  // A stop at the spot eases out of the pose over the trip's own time; a stop on the way eases into the turn back.
   const ease = (f: Frame, fromPose = false) => {
+    const take = fromPose ? (trip.cutTake ?? CUT.take) : CUT.take;
     if (!from || t >= take) return f;
     const q = t / take;
     const g = blend(from, f, smooth(q));
