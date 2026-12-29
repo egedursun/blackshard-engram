@@ -9,6 +9,7 @@ import { smooth } from "../../sequence";
 import { calmBody, leanBody, nudge } from "../../stance";
 import { footPlants, pathTrack, spotOf, standing, walkTrack, WALK } from "../kit";
 import type { Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
+import { stepBlend } from "./exercise-steps";
 import { buildCourse, COURSE, GAITS, lapSlice, MIXED, parkLoop, type Course, type Gait, type Profile } from "./exercise-course";
 
 // The walking lap (park_walk, a pastime) and the running laps (exercise.park_run) on the park's rubber loop.
@@ -48,6 +49,8 @@ export const LAP = {
   gaze: { ahead: 6, height: 1.45, side: 3.2, runAhead: 9, runHeight: 1.3 },
   margin: 0.3,
   least: 0.6,
+  near: 1.0,
+  slow: 0.9,
 };
 
 export const WALK_LAP: LapMove = {
@@ -152,7 +155,7 @@ function gaitFrame(track: Track, map: PhaseMap, d: number, t: number, run: numbe
   return f;
 }
 
-function courseTrack(c: Course, feet: Track["feet"]): Track {
+export function courseTrack(c: Course, feet: Track["feet"]): Track {
   return { length: Infinity, feet, at: (d) => c.at(d) };
 }
 
@@ -189,7 +192,7 @@ function gaze(f: Frame, m: LapMove, glance: { w: number; side: number }): Frame 
 
 // ---- enter and loop ------------------------------------------------------------------------------------------------
 
-function startFeet(s: Place, c: Course): Track["feet"] {
+export function startFeet(s: Place, c: Course): Track["feet"] {
   return footPlants(turnInPlace(s.stand, s.look, c.at(0).heading, 1, 0));
 }
 
@@ -207,6 +210,11 @@ function loopDistance(c: Course, t: number): number {
 type Leg = { dur: number; frame(q: number, t: number): Frame };
 
 // Where a stopped body is: its distance on the course, its speed, how far round the lap it is, and its glance.
+// How far a stopped body carries on at its course speed: one gait cycle (none if it was still standing).
+function holdOf(m: LapMove, c: Course, stop: Stop): number {
+  return stop.v > 0.3 ? m.gait.stride(stop.v, m.profile.run) * c.factor : 0;
+}
+
 export type Stop = { d: number; v: number; u: number; glance: { w: number; side: number } };
 
 function stopOf(c: Course, loop: number, st: Stopped): Stop | null {
@@ -240,14 +248,20 @@ export function tailOf(m: LapMove, s: Place, c: Course, stop: Stop, points: Poin
   // A fresh track from the stop on, carrying the course's feet over (gait.ts carryAt, as a house walk carries into
   // the next): a foot in the air lands where the slower steps now put it, blending its aim over the rest of its swing.
   const here = c.at(stop.d);
-  const path = makePath([{ x: here.x, y: here.y }, ...points.filter((q, i) => i > 0 || Math.hypot(q.x - here.x, q.y - here.y) > 1e-3)]);
+  const rest = points.filter((q, i) => i > 0 || Math.hypot(q.x - here.x, q.y - here.y) > 1e-3);
+  if (!rest.length) rest.push({ x: here.x + Math.sin(here.heading) * 0.01, y: here.y + Math.cos(here.heading) * 0.01 });
+  const path = makePath([{ x: here.x, y: here.y }, ...rest]);
   const span = path.length;
   const v0 = Math.max(0.05, stop.v);
   const carry = carryAt(courseTrack(c, startFeet(s, c)), c.map, stop.d, v0, Math.min(0.35, stop.d), 0);
   const base = pathTrack(path, endHeading ?? undefined, undefined, undefined, carry);
   const track: Track & { length: number } = { ...base, length: span };
   const run0 = m.profile.run;
-  const vOf = (x: number) => tailSpeed(v0, pace, m.brake, m.brake, span, x);
+  // For one gait cycle the body goes on as on the course (the steps it has already set up land where they would),
+  // then it changes speed.
+  const hold = Math.min(holdOf(m, c, stop), Math.max(0, span - 0.5));
+  const vh = Math.max(0.05, c.speedAt(stop.d + hold));
+  const vOf = (x: number) => Math.min(x < hold ? Math.max(0.05, c.speedAt(stop.d + x)) : tailSpeed(vh, pace, m.brake, m.brake, span - hold, x - hold), Math.sqrt(2 * m.brake * Math.max(0, span - x)));
   const runOf = (x: number) => (v0 > pace ? run0 * clamp01((vOf(x) - pace) / Math.max(1e-6, v0 - pace)) : run0 * clamp01(vOf(x) / Math.max(1e-6, v0)));
   const n = Math.max(2, Math.ceil(span / step) + 1);
   const dx = span / (n - 1);
@@ -365,6 +379,14 @@ export function exitLegs(m: LapMove, s: Place, c: Course, loop: number, info: In
   const L = c.lap.length;
   const uS = standU(c);
   const end = s.stand;
+  // Barely under way, a step or two from the stand: step back onto it on planted feet.
+  const here = c.at(stop.d);
+  const gap = Math.hypot(here.x - end.x, here.y - end.y);
+  if (gap < LAP.near && stop.v < LAP.slow) {
+    const from = gaitFrame(courseTrack(c, startFeet(s, c)), c.map, stop.d, 0, m.profile.run);
+    const dur = Math.max(LAP.least * 1.5, gap / 0.5);
+    return [{ dur, frame: (q, t) => stepBlend(from, standing(end.x, end.y, s.look, t), q) }];
+  }
   // Forward: slow to the walking pace and walk on round the lap to the stand.
   const mod = (x: number) => ((x % L) + L) % L;
   // The lane run before the stand: up to `approach` short of its projection, then a diagonal step onto it.
@@ -376,7 +398,9 @@ export function exitLegs(m: LapMove, s: Place, c: Course, loop: number, info: In
     return [{ dur: tail.seconds, frame: (q, t) => tailFrame(m, tail, tail.at(q), t, fade(stop.glance, q * tail.seconds)) }];
   };
   // Backward: brake to a halt, turn round on the spot, walk back to the stand.
-  const brakeLen = (stop.v * stop.v) / (2 * m.brake) + 0.05 * Math.min(1, stop.v / 0.5);
+  const hold = holdOf(m, c, stop);
+  const vh = c.speedAt(stop.d + hold);
+  const brakeLen = hold + (vh * vh) / (2 * m.brake) + 0.05 * Math.min(1, vh / 0.5);
   const backward = (): Leg[] => {
     const pts = lapSlice(c.lap, stop.u, stop.u + brakeLen).slice(1);
     const tail = tailOf(m, s, c, stop, pts, 0, null);
@@ -472,7 +496,9 @@ export function lapMove(m: LapMove, item: string, group: MoveDef["group"], place
     exit,
     facing: "free",
     walkOut: true,
-    exitBlend: 0.001,
+    // The exit takes up the lap exactly where it was stopped, so there is nothing to blend (the blend window must stay
+    // under a frame of the long exit or the stopped frame would hold the body back for a few frames).
+    exitBlend: 1e-4,
     frame: lapFrameOf(m, exit),
   };
 }

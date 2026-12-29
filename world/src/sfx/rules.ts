@@ -53,7 +53,8 @@ export const SFX = {
 const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${base}-${i + 1}`);
 
 export const STEPS = {
-  moves: ["walk"],
+  // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface).
+  moves: ["walk", "park_walk", "exercise.park_run"],
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
@@ -228,6 +229,11 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   brush: [bed("tap-loop", 0.22, ["loop"], 0.4), bed("toothbrush", 0.3, ["loop"], 0.3)],
   toilet: [once("toilet-flush", "exit", 0.4, 0.4)],
   "exercise.pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
+  // The park's fitness corner: the house bar's cues on the park bar; a grip and a rustle on the parallel bars and the
+  // stretching rails, their steps heard by the footstep layer (STEPS).
+  "exercise.park_pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
+  "exercise.park_dips": [once("cloth", "enter", 1.75, 0.25), every("cloth", [2.4, 4], 0.18, 1.2), once("cloth", "exit", 1.3, 0.22)],
+  "exercise.park_stretch": [every("cloth", [5, 8], 0.16, 2.5)],
   "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
   "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],
   "exercise.punch_bag": [every("punch-bag", [0.7, 1.3], 0.34, 0.3)],

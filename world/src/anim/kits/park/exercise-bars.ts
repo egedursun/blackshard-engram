@@ -47,11 +47,13 @@ export const DIPS = {
   tuck: [0.09, 0.4, -0.36] as Vec3,
   hold: 0.6,
   hover: 0.06,
+  // The hands grip the rails a little ahead of the shoulders.
+  ahead: 0.02,
 };
 
 function railHand(b: Basis, side: "L" | "R", hover = 0): Vec3 {
   const sx = side === "L" ? -1 : 1;
-  const p = at(b, sx * (P.gap / 2), 0.02);
+  const p = at(b, sx * (P.gap / 2), DIPS.ahead);
   return [p.x, P.height + PALM_OVER + hover, p.y];
 }
 
@@ -64,10 +66,10 @@ function dipAt(t: number): number {
 }
 
 // The body on the bars. `lift` is the root's height (negative: knees bent on the floor before the push), `d` the dip.
-function onBars(b: Basis, t: number, lift: number, d: number, hands: number, hover = 0): Frame {
+function onBars(b: Basis, t: number, lift: number, d: number, hands: number, hover = 0, tucked = smooth(clamp01(lift / (DIPS.top * 0.6)))): Frame {
   const f = standing(b.o.x, b.o.y, b.heading, t, calmBody(t));
   f.rootY = lift;
-  const tuck = smooth(clamp01(lift / (DIPS.top * 0.6)));
+  const tuck = tucked;
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
     const floor: Vec3 = [sx * 0.105, ANKLE - lift, 0];
@@ -106,7 +108,7 @@ function walkIn(b: Basis, t: number, k: number): Frame {
   const w = smooth(clamp01(k / 0.35));
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
-    const p = toWorld(f, [sx * (P.gap / 2), 0, 0.12]);
+    const p = toWorld(f, [sx * (P.gap / 2), 0, DIPS.ahead]);
     reachTo(f, side, [p[0], P.height + DIPS.hover, p[2]], w, { elbow: [sx * 0.35, -0.2, -1], wrist: [0.2, 0, 0] });
   }
   return f;
@@ -114,7 +116,8 @@ function walkIn(b: Basis, t: number, k: number): Frame {
 
 function dipsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const b = basis(spotOf(ctx));
-  if (phase === "loop") return onBars(b, t, liftOf(1, dipAt(t)), dipAt(t), 1);
+  // On the bars the legs stay folded back, clear of the floor at the bottom of each dip.
+  if (phase === "loop") return onBars(b, t, liftOf(1, dipAt(t)), dipAt(t), 1, 0, 1);
   if (phase === "enter") {
     const q = seg(t / DIPS.enter, DIPS.enterMarks);
     if (q.i === 0) return walkIn(b, t, q.k);
@@ -147,7 +150,10 @@ function dipsFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const q = seg(t / DIPS.exit, DIPS.exitMarks);
   if (q.i === 0) {
     const e = smooth(q.k);
-    return onBars(b, t, up.lift + (0 - up.lift) * e, up.d * (1 - e), up.hands);
+    const lift = up.lift + (0 - up.lift) * e;
+    // Up on the bars the legs stay folded until the lowering nears the floor.
+    const tucked = up.lift > 0 || up.d > 0 ? smooth(clamp01((1 - e) / 0.6)) : undefined;
+    return onBars(b, t, lift, up.d * (1 - e), up.hands, 0, tucked);
   }
   if (q.i === 1) return onBars(b, t, 0, 0, up.hands, DIPS.hover * smooth(q.k));
   return walkOut(b, t, q.k, home);
@@ -160,7 +166,7 @@ function walkOut(b: Basis, t: number, k: number, home: Frame): Frame {
   const w = 1 - smooth(clamp01((k - 0.55) / 0.4));
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? 1 : -1;
-    const p = toWorld(f, [sx * (P.gap / 2), 0, 0.12]);
+    const p = toWorld(f, [sx * (P.gap / 2), 0, DIPS.ahead]);
     reachTo(f, side, [p[0], P.height + DIPS.hover, p[2]], w, { elbow: [sx * 0.35, -0.2, -1], wrist: [0.2, 0, 0] });
   }
   return f;

@@ -186,7 +186,8 @@ export function buildCourse(spec: CourseSpec): Course {
   let enterLength = 0;
   let enterPath = makePath([spec.stand, probe.proj]);
   let table = { dt: COURSE.dt, s: new Float64Array(0), v: new Float64Array(0), phi: new Float64Array(0) };
-  for (let pass = 0; pass < 4; pass++) {
+  const PASSES = 5;
+  for (let pass = 0; pass < PASSES; pass++) {
     const accelDist = (profile.top * accel * 2) / 3;
     const raw = accel + spec.cruise / profile.top;
     enterSeconds = Math.ceil(raw * 100 - 1e-9) / 100;
@@ -215,16 +216,19 @@ export function buildCourse(spec: CourseSpec): Course {
       S[i] = s;
       V[i] = v;
       F[i] = phi;
-      if (lapT0 < 0 && t >= enterSeconds - 1e-9) {
-        lapT0 = t;
-        lapStartPhi = phi;
-      }
       // Midpoint step for distance and phase.
       const tm = t + COURSE.dt / 2;
       const sm = s + (v * COURSE.dt) / 2;
       const vm = tm < enterSeconds ? enterSpeed(profile.top, accel, tm) : lapSpeed(lap, profile, sm - enterLength);
       const ds = vm * COURSE.dt;
-      phi += ds / (gait.stride(vm, profile.run) * factor);
+      const dphi = ds / (gait.stride(vm, profile.run) * factor);
+      // The lap starts where the distance passes the walk-in's length (between two samples).
+      if (lapT0 < 0 && s + ds >= enterLength) {
+        const k = (enterLength - s) / ds;
+        lapT0 = t + COURSE.dt * k;
+        lapStartPhi = phi + dphi * k;
+      }
+      phi += dphi;
       s += ds;
       if (lapT0 >= 0 && lapT1 < 0 && s - enterLength >= lap.length) {
         const over = s - enterLength - lap.length;
@@ -237,7 +241,8 @@ export function buildCourse(spec: CourseSpec): Course {
     const turns = (lapEndPhi - lapStartPhi);
     cycles = Math.max(1, Math.round(turns));
     // Next pass: stretch the stride so a lap is a whole number of gait cycles, and scale the speeds so a lap takes a
-    // whole number of hundredths of a second.
+    // whole number of hundredths of a second. The last pass keeps the table it built.
+    if (pass === PASSES - 1) break;
     factor *= turns / cycles;
     const want = Math.round(lapSeconds * 100) / 100;
     const k = lapSeconds / want;

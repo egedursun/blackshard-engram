@@ -21,7 +21,7 @@ function placeOf(kind: string): Place {
 }
 
 // The exits are the longest way back from anywhere on the lap; park-exercise.test.ts keeps them equal to exitSeconds.
-export const LAP_EXIT = { walk: 30.3, run: 28.4 };
+export const LAP_EXIT = { walk: 31.2, run: 29.1 };
 
 export const MOVES: MoveDef[] = [
   lapMove(WALK_LAP, "park_trail", "idle_time", placeOf("park_trail"), LAP_EXIT.walk),
