@@ -174,6 +174,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   game_chess: { tr: "Seninle satranç oynuyor", en: "Playing chess with you" },
   game_dama: { tr: "Seninle dama oynuyor", en: "Playing Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla oynuyor", en: "Playing backgammon with you" },
+  game_go: { tr: "Seninle Go oynuyor", en: "Playing Go with you" },
   game_darts: { tr: "Seninle dart oynuyor", en: "Playing darts with you" },
   game_pool: { tr: "Seninle bilardo oynuyor", en: "Playing pool with you" },
   game_bowling: { tr: "Seninle bowling oynuyor", en: "Bowling with you" },

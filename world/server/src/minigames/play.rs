@@ -457,6 +457,7 @@ impl App {
             Ok(out) => {
                 if out.is_ok() {
                     self.note("game_level", &[("world", Field::Num(world)), ("level", Field::Word(level.as_str()))]);
+                    self.life_go_level_refresh(world);
                 }
                 out
             }
@@ -577,6 +578,9 @@ impl App {
             );
         }
         drop(db);
+        if game.kind == GameKind::Go {
+            self.life_go_level_refresh(game.world);
+        }
         self.note("game_over", &[("world", Field::Num(game.world)), ("kind", Field::Word(game.kind.as_str()))]);
     }
 

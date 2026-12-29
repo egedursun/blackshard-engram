@@ -233,6 +233,7 @@ const LIFE_LINES: Record<string, Name> = {
   bowling_game: { tr: "Bowling salonunda seninle bowling oynadı", en: "Bowled with you in the bowling alley" },
   game_dama: { tr: "Seninle dama oynadı", en: "Played Turkish draughts with you" },
   game_tavla: { tr: "Seninle tavla oynadı", en: "Played backgammon with you" },
+  game_go: { tr: "Seninle Go oynadı", en: "Played Go with you" },
   game_darts: { tr: "Seninle dart oynadı", en: "Played darts with you" },
   game_pool: { tr: "Seninle bilardo oynadı", en: "Played pool with you" },
   game_bowling: { tr: "Seninle bowling oynadı", en: "Bowled with you" },

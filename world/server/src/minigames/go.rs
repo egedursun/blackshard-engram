@@ -863,8 +863,25 @@ mod tests {
         assert_eq!(dead, vec![parse_point("C7", 9).unwrap()], "{}", g.diagram());
         assert_eq!(estimate_dead(&g.cells(), 9, Color::Black), dead, "the guess is the same every time");
         assert!(estimate_dead(&Go::new(9).cells(), 9, Color::Black).is_empty());
-        let invaded = Go::from_rows(&["....X.O..", "....X.O..", "....X.O..", "....X.O..", "..O.X.O..", "....X.O..", "....X.O..", "....X.O..", "....X.O.."], Color::Black);
-        assert_eq!(estimate_dead(&invaded.cells(), 9, Color::Black), vec![parse_point("C5", 9).unwrap()], "a lone invader in an open area is guessed dead, the walls alive");
+        let invaded = Go::from_rows(
+            &[
+                "....X.O..",
+                "....X.O..",
+                "....X.O..",
+                "....X.O..",
+                "..O.X.O..",
+                "....X.O..",
+                "....X.O..",
+                "....X.O..",
+                "....X.O..",
+            ],
+            Color::Black,
+        );
+        assert_eq!(
+            estimate_dead(&invaded.cells(), 9, Color::Black),
+            vec![parse_point("C5", 9).unwrap()],
+            "a lone invader in an open area is guessed dead, the walls alive"
+        );
     }
 
     #[test]
