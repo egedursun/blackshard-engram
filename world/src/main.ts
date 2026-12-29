@@ -25,6 +25,7 @@ import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import { mopsIn, mopsParam } from "./live/mops";
+import { doorwayActors, passThroughDoors } from "./scene/doorway";
 import type { MopsView } from "./protocol/MopsView";
 import { dronesIn } from "./live/drones";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
@@ -72,8 +73,9 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
-import { Primer, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -266,7 +268,7 @@ let primed = false;
 const gpu = probe ? gpuWatch(stage.renderer) : null;
 
 function warmUp(robots: () => void): Warm {
-  const under = new THREE.Group();
+  const under = new StillGroup();
   under.name = "warm";
   under.position.y = WARM.under;
   under.visible = false;
@@ -291,6 +293,7 @@ function warmUp(robots: () => void): Warm {
     .catch(() => {})
     .then(() => drawnSoon(stage.scene, pause))
     .then((targets) => {
+      under.settle();
       primer.load(targets);
       loop.wake();
     });
@@ -354,6 +357,7 @@ if (live || mopsFixed) {
       layer.set(mopsFixed ? (await import("./items/mops/demo")).demoMops(mopsFixed) : mopsView);
       stage.scene.add(layer.group);
       mops = layer;
+      passThroughDoors("mops", () => layer.positions());
       if (opts.frozenAt === null) loop.wake();
       else render();
     })
@@ -485,6 +489,7 @@ void lateItems
     layer.set(dronesView);
     layer.setStation(stationView);
     drones = layer;
+    passThroughDoors("drones", () => layer.positions());
     hearDrones();
     if (opts.frozenAt === null) loop.wake();
     else render();
@@ -704,6 +709,27 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
+const frameStats = new FrameStats(performance.now());
+if (live)
+  reportFrames(
+    frameStats,
+    () => ({
+      geometries: stage.renderer.info.memory.geometries,
+      textures: stage.renderer.info.memory.textures,
+      programs: stage.renderer.info.programs?.length ?? 0,
+      heapMb: heapMb(performance),
+      width: canvas.width,
+      height: canvas.height,
+      pixelRatio: stage.renderer.getPixelRatio(),
+      quality,
+      focused: !loop.blurred,
+      follow: controls.follow,
+      warming: !primed,
+      panels: panelsOpen(document),
+    }),
+    () => document.visibilityState === "visible" && !loop.resting,
+    postFrames(),
+  );
 stage.restored(() => loop.wake());
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
@@ -757,6 +783,7 @@ function stepScreen(time: number): void {
 
 function render(): void {
   const nowMs = performance.now();
+  const gap = loop.steady && frames > 0 ? nowMs - last : null;
   const dt = Math.min((nowMs - last) / 1000, 0.1);
   if (frames > 0) {
     deltas.push(nowMs - last);
@@ -773,14 +800,14 @@ function render(): void {
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
     drones?.update(bus.clock.now(), animTime);
-    building.update(animTime, dt, [...[...frames.values()].map((f) => ({ x: f.x, y: f.y })), ...(drones?.positions() ?? [])]);
+    mops?.update(mopsNow());
+    building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);
   spa?.update(animTime);
     spa?.update(animTime);
-    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) frameFocus(focused);
     else {
@@ -799,7 +826,7 @@ function render(): void {
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
     if (outdoor) sfx?.director.airlock(outdoor.doorOpen(), outdoor.doorCentres());
-    sfx?.mops(mops?.heard ?? [], nowMs / 1000, mops?.quiet ?? false);
+    sfx?.mops(mops?.heard ?? [], mops?.quiet ?? false);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
@@ -831,6 +858,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
+    frameStats.frame(gap, performance.now() - nowMs, stage.renderer.info.render.calls, stage.renderer.info.render.triangles);
     loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
     return;
   }
@@ -844,13 +872,13 @@ function render(): void {
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(demo.cast[0].name);
     drones?.update(DRONE_STILL_MS + time * 1000, time);
-    building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    mops?.update(mopsNow());
+    building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
     spa?.update(opts.reducedMotion ? 0 : time);
-    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
@@ -877,12 +905,12 @@ function render(): void {
   lamps.follow([anchorOf(active.group)]);
   const animTime = opts.reducedMotion ? 0 : time;
   drones?.update(DRONE_STILL_MS + time * 1000, animTime);
-  building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  mops?.update(mopsNow());
+  building.update(animTime, opts.frozenAt === null ? dt : 1, doorwayActors([{ x: state.x, y: state.y }]));
   outdoor?.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
   outdoorAt = { x: state.x, y: state.y };
   items.update(animTime);
   station?.update(animTime);
-  mops?.update(mopsNow());
   updateGhosts(state.x, state.y, time);
 
   if (focused) frameFocus(focused);

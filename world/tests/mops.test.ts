@@ -10,7 +10,9 @@ import type { MopView, MopsView, ServerEnvelope } from "../src/protocol";
 import { mopsIn, mopsParam } from "../src/live/mops";
 import { MOP_PLAN, heldAt, legAt, mopDocks, nextChange, poseOf, trailOf } from "../src/items/mops/plan";
 import { MOP_BODY, MopFleet, buildMop, mopParts } from "../src/items/mops/model";
-import { MOP_FX } from "../src/items/mops/fx";
+import { MOP_FX, makeScan, scanEnvelope, scanReach, showScan } from "../src/items/mops/fx";
+import { DOOR_RATE, DOOR_TRIGGER, doorInfos, doorOpenTarget } from "../src/scene/building";
+import { doorwayActors, passThroughDoors } from "../src/scene/doorway";
 import { MopLayer } from "../src/items/mops/layer";
 import { demoMops } from "../src/items/mops/demo";
 import { ITEM_MODELS } from "../src/items/catalog";
@@ -114,14 +116,20 @@ describe("mop robot timeline", () => {
 });
 
 describe("mop robot looks and cost", () => {
-  it("is a small blocky robot under 0.36 m wide and 0.17 m tall with no coplanar faces", () => {
+  it("is a low blocky robot about 0.34 m wide and under 0.13 m tall, with its mop pad on the floor behind it and no coplanar faces", () => {
     const g = buildMop();
     g.updateMatrixWorld(true);
     const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
     expect(size.x).toBeLessThanOrEqual(0.36);
-    expect(size.z).toBeLessThanOrEqual(0.36);
-    expect(size.y).toBeLessThanOrEqual(0.17);
+    expect(size.z).toBeLessThanOrEqual(0.38);
+    expect(size.y).toBeLessThanOrEqual(0.13);
     expect(MOP_BODY.w).toBeGreaterThan(0.3);
+    const pad = new THREE.Box3().setFromObject(g.getObjectByName("mop.pad")!);
+    expect(pad.min.y).toBeLessThanOrEqual(0.003);
+    expect(pad.min.z).toBeLessThan(-MOP_BODY.w / 2);
+    const shell = new THREE.Box3().setFromObject(g.getObjectByName("mop.shell")!);
+    expect(pad.max.y).toBeLessThan(shell.min.y);
+    expect(g.getObjectByName("mop.brush")).toBeDefined();
     expect(clashes(facesOf([g]))).toEqual([]);
   });
 
@@ -152,8 +160,9 @@ describe("mop robot looks and cost", () => {
 });
 
 describe("mop robot sounds", () => {
-  it("plays a soft hum that fades with distance and drops in quiet hours, a dock chime, scan and undock blips and soft strokes, all CC0, and stays silent while waiting or docked", () => {
-    const ids = [MOPS.hum.sound, ...MOPS.chime.sounds, ...MOPS.undock.sounds, ...MOPS.scan.sounds, ...MOPS.stroke.sounds];
+  it("plays a soft motor hum that fades with distance and drops in quiet hours, a dock chime and undock and scan blips, all CC0, with no hand-mop strokes, and stays silent while waiting or docked", () => {
+    const ids = [MOPS.hum.sound, ...MOPS.chime.sounds, ...MOPS.undock.sounds, ...MOPS.scan.sounds];
+    expect("stroke" in MOPS).toBe(false);
     for (const id of ids) {
       const s = soundById(id);
       expect(s, id).not.toBeNull();
@@ -205,5 +214,83 @@ describe("mop robots on the screen and in the panel", () => {
       expect(isFree(houseGrid(), p)).toBe(true);
     }
     expect(d.robots).toHaveLength(6);
+  });
+});
+
+describe("mop robot doors and scan", () => {
+  const infos = doorInfos();
+
+  function crossing(door: (typeof infos)[number], speed: number, dt: number): { at: number; open: number; inside: boolean }[] {
+    const r = house.rooms[door.room];
+    const inward = door.horizontal ? (door.center.y < r.y + r.h / 2 ? 1 : -1) : door.center.x < r.x + r.w / 2 ? 1 : -1;
+    const from = -DOOR_TRIGGER - 1;
+    const out: { at: number; open: number; inside: boolean }[] = [];
+    let open = 0;
+    for (let s = from; s <= -from; s += speed * dt) {
+      const p = door.horizontal ? { x: door.center.x, y: door.center.y + inward * s } : { x: door.center.x + inward * s, y: door.center.y };
+      const target = doorOpenTarget(door, doorwayActors([]).concat([p]));
+      open += (target - open) * Math.min(1, dt * DOOR_RATE);
+      const band = MOP_BODY.w / 2 + 0.05;
+      out.push({ at: s, open, inside: Math.abs(s) <= band });
+    }
+    return out;
+  }
+
+  it("opens every door for a mop as it opens it for the engram, and keeps it open while the mop is in the doorway", () => {
+    expect(infos.length).toBeGreaterThan(20);
+    for (const speed of [0.15, 0.3, 0.33]) {
+      for (const door of infos) {
+        const steps = crossing(door, speed, 1 / 60);
+        const inside = steps.filter((s) => s.inside);
+        expect(inside.length, door.room).toBeGreaterThan(0);
+        expect(Math.min(...inside.map((s) => s.open)), `${door.room} door at ${speed} m/s`).toBeGreaterThan(0.98);
+      }
+    }
+  });
+
+  it("feeds every moving mop to the doors through the shared doorway helper, and leaves docked ones out", () => {
+    const layer = new MopLayer();
+    const dock = mopDocks().get(docks[0].id)!;
+    const door = infos.find((d) => d.room === "sera")!;
+    const out = robot([{ kind: "travel", path: [{ x: door.center.x, y: door.center.y - 1 }, { x: door.center.x, y: door.center.y + 1 }], start: 0, duration_ms: 6000, room: null }], 0, 0);
+    const home = robot([], 99_000, 1);
+    layer.set(view([out, home]));
+    layer.update(3000);
+    const off = passThroughDoors("mops-test", () => layer.positions());
+    expect(layer.positions()).toHaveLength(1);
+    expect(doorOpenTarget(door, doorwayActors([]))).toBe(1);
+    off();
+    expect(doorOpenTarget(door, doorwayActors([]))).toBe(0);
+    expect(dock).toBeDefined();
+    const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
+    expect(main).toMatch(/passThroughDoors\("mops", \(\) => layer\.positions\(\)\)/);
+    expect(main).toMatch(/passThroughDoors\("drones", \(\) => layer\.positions\(\)\)/);
+    const updates = [...main.matchAll(/building\.update\(([^;]*)\);/g)].map((m) => m[1]);
+    expect(updates.length).toBe(3);
+    for (const u of updates) expect(u, u).toMatch(/doorwayActors\(/);
+  });
+
+  it("scans a room as a lidar ping that starts at the robot, grows to the far corner inside the room and fades in and out", () => {
+    const s = makeScan();
+    const room: [number, number, number, number] = [30, 50, 40, 60];
+    const at = { x: 33, y: 52 };
+    showScan(s, room, 0, at);
+    expect(s.mesh.visible).toBe(true);
+    const u = s.material.uniforms;
+    expect(u.uOrigin.value.x).toBe(33);
+    expect(u.uRadius.value).toBe(0);
+    expect(u.uEnvelope.value).toBe(0);
+    showScan(s, room, 0.5, at);
+    const reach = scanReach([room[0] + MOP_FX.scan.inset, room[1] + MOP_FX.scan.inset, room[2] - MOP_FX.scan.inset, room[3] - MOP_FX.scan.inset], at);
+    expect(u.uRadius.value).toBeGreaterThan(reach / 2);
+    expect(u.uEnvelope.value).toBe(1);
+    showScan(s, room, 1, at);
+    expect(u.uRadius.value).toBeCloseTo(reach, 6);
+    expect(scanEnvelope(1)).toBe(0);
+    expect(s.mesh.position.y).toBe(MOP_FX.scan.y);
+    expect(s.mesh.scale.x).toBeCloseTo(10 - 2 * MOP_FX.scan.inset, 6);
+    showScan(s, null, 0.5, null);
+    expect(s.mesh.visible).toBe(false);
+    expect(u.uLevel.value).toBeLessThanOrEqual(0.7);
   });
 });

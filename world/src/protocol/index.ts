@@ -98,6 +98,7 @@ export type { ErrorAnswer } from "./ErrorAnswer";
 export type { FileKind } from "./FileKind";
 export type { FileView } from "./FileView";
 export type { Foul } from "./Foul";
+export type { FrameReport } from "./FrameReport";
 export type { GameKind } from "./GameKind";
 export type { GameMove } from "./GameMove";
 export type { GameOptions } from "./GameOptions";

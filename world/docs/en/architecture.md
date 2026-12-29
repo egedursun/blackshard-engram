@@ -116,6 +116,7 @@ world/src/
 ├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
 ├── sky/                          The space backdrop around the station, loaded after the scene starts
 ├── items/                        Furniture and the items tools are used at; items/mops/ draws the mop robots, loaded after startup
+├── scene/doorway.ts              The shared helper that opens doors for actors other than the engram (mop robots, drones)
 ├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
 ├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes
 ├── live/                         Live state, the clock, motion and visibility
@@ -127,7 +128,8 @@ world/src/
 
 - **One source of truth.** The server owns all state. The screen draws what the server sends and asks for a full `snapshot` when it misses an event.
 - **Drawing only when needed.** The scene stops drawing while the window is hidden or nothing moves. It draws at about 30 frames a second while the window is in the background. An open 3D game pane draws on its own canvas beside it, and the house keeps its full frame rate while anything in it moves.
-- **Warm-up in batches.** After the world opens, every shader the house can show is compiled and drawn once off screen, a batch at a time within the frame budget. Each batch touches only its own objects, so the warm-up ends within seconds and a first use never stalls a frame.
+- **Warm-up in batches.** After the world opens, every shader the house can show is compiled and drawn once off screen, a batch at a time within the frame budget. Each batch touches only its own objects, so the warm-up ends within seconds and a first use never stalls a frame. The hidden warm-up set (about 80,000 objects) is kept out of the scene's per-frame matrix update and settled once before the first batch, so waiting for a calm run of frames costs no frame time.
+- **Frame stats.** While the live screen is drawing, it posts its frame stats to `POST /api/frame-stats` about every 30 seconds. The server writes them to `engram-world.log` as a `frame_stats` line. See [the HTTP API](http-api.md) for the fields.
 - **Same layout everywhere.** `world/layout/ev-yerlesimi.json` is read by both the server (paths, items, rooms) and the screen (walls, furniture).
 - **The station.** `world/scripts/station.mjs` generates `world/layout/istasyon.json` from `world/layout/station-plan.json`, the house outline, and the venue recipes in `world/scripts/venues/`. It holds the roads, the venues, the airlock, every dressing piece, and the night lights. Run `node scripts/station.mjs` after changing any of them; `tests/station.test.ts` fails when the JSON is stale.
   - The server adds the station's walls, pieces and venue items to the house's walk grid. The grid's lattice is anchored on the house, so house cells stay where they were. `House::item` and `copies_of` also find venue items.

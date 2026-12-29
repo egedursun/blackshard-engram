@@ -186,27 +186,42 @@ impl Stage {
         let mut next = self.mops.robots[n].next;
         let mut picked = 0;
         let fill = self.scaled(OUTING_MS - RETURN_MS);
-        for _ in 0..tasks.len() {
-            if picked == TASKS_MAX || legs.iter().map(|l| l.ms).sum::<i64>() >= fill {
+        let start = next;
+        let mut skipped = false;
+        for i in 0..tasks.len() {
+            let done: i64 = legs.iter().map(|l| l.ms).sum();
+            if picked == TASKS_MAX || done >= fill {
                 break;
             }
-            let (a, k) = tasks[next % tasks.len()];
-            next = (next + 1) % tasks.len();
+            let (a, k) = tasks[(start + i) % tasks.len()];
             let area = &zone.areas[a];
             if area.room.is_some_and(|r| busy.contains(&r)) {
+                if !skipped {
+                    next = (start + i + 1) % tasks.len();
+                }
                 continue;
             }
             let task = Some(picked);
             let chunk = &area.chunks[k];
+            let mut more: Vec<Leg> = Vec::new();
+            let mut here = at;
             if let (Some(room), Some(scan)) = (area.room, area.scan) {
                 if last_room != Some(room) {
-                    legs.extend(self.mop_route(at, scan, task));
-                    legs.push(self.mop_leg(MopLegKind::Scan, vec![scan], Some(room), task));
-                    at = scan;
+                    more.extend(self.mop_route(here, scan, task));
+                    more.push(self.mop_leg(MopLegKind::Scan, vec![scan], Some(room), task));
+                    here = scan;
                 }
             }
-            legs.extend(self.mop_route(at, chunk[0], task));
-            legs.push(self.mop_leg(MopLegKind::Mop, chunk.clone(), area.room, task));
+            more.extend(self.mop_route(here, chunk[0], task));
+            more.push(self.mop_leg(MopLegKind::Mop, chunk.clone(), area.room, task));
+            if picked > 0 && done + more.iter().map(|l| l.ms).sum::<i64>() > fill + self.scaled(OVERRUN_MS) {
+                skipped = true;
+                continue;
+            }
+            if !skipped {
+                next = (start + i + 1) % tasks.len();
+            }
+            legs.extend(more);
             at = *chunk.last().unwrap_or(&at);
             last_room = area.room;
             rooms.push(area.room.unwrap_or(crate::text::here::CORRIDOR));

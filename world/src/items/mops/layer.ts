@@ -54,7 +54,7 @@ export class MopLayer {
     for (let k = 0; k < n; k++) {
       const s = makeScan();
       this.scans.push(s);
-      this.group.add(s.mesh, s.column);
+      this.group.add(s.mesh);
       this.shown.push(NaN);
       this.edges.push(null);
       this.bounds.push(new THREE.Sphere(new THREE.Vector3(), MOP_LAYER.reach));
@@ -126,6 +126,10 @@ export class MopLayer {
     this.changed = false;
     if (!this.group.visible) return was;
     return was || (this.moved && this.bounds.some((b) => seen(b)));
+  }
+
+  positions(): { x: number; y: number }[] {
+    return this.heard.filter((h) => h.kind !== "docked" && h.kind !== "dock" && h.kind !== "undock").map((h) => ({ x: h.x, y: h.y }));
   }
 
   fx(): { trail: number; scans: number } {
