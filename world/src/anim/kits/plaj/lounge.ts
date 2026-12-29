@@ -70,7 +70,11 @@ function atShelf(ctx: Ctx, src: Spot, t: number, d: number, r: number, u: number
   return f;
 }
 
+// The book the current reading play holds, so the shelf's copy is drawn in its look (station/plaj/stock.ts).
+export const SHELF_BOOK: { genre: string | null } = { genre: null };
+
 function takeBook(ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
+  SHELF_BOOK.genre = ctx.book?.genre ?? null;
   const T = READ_TRIP;
   const d = sm(lt, 0, 0.35) - sm(lt, 1.5, 1.9);
   const r = sm(lt, 0.35, T.grip);
@@ -79,6 +83,7 @@ function takeBook(ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
 }
 
 function putBook(ctx: Ctx, src: Spot, _s: Spot, lt: number, t: number): Frame {
+  SHELF_BOOK.genre = ctx.book?.genre ?? null;
   const T = READ_TRIP;
   const d = sm(lt, 0, 0.4) - sm(lt, 1.6, 2.1);
   const u = 2 - sm(lt, 0.3, 0.8) - sm(lt, 0.8, T.release - HANDOVER);

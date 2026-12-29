@@ -69,22 +69,22 @@ export function builtAt(loop: number): { pieces: number; walls: number } {
   return { pieces, walls: pieces === PIECES.length ? 4 : 0 };
 }
 
-/// What a castle built for `loop` seconds shows at loop time `now` of the build (now >= loop once it has stopped):
-/// each piece shown from the moment the pail lifts off it, each wall from its own lay.
-export function shownAt(now: number, loop: number): { towers: number; walls: number } {
-  const done = builtAt(loop);
-  const c = Math.floor(Math.max(0, now) / CASTLE.loop);
-  const t = now - c * CASTLE.loop;
-  let towers = Math.min(done.pieces, c + (t >= CASTLE.lift[0] ? 1 : 0));
-  if (PIECES[Math.min(c, PIECES.length - 1)] && !PIECES[Math.min(c, PIECES.length - 1)].pail && c < PIECES.length) towers = Math.min(done.pieces, c);
-  let walls = 0;
-  if (c >= PIECES.length - 1 && done.pieces === PIECES.length) walls = c > PIECES.length - 1 ? 4 : CASTLE.walls.filter(([a]) => t >= a + 1.0).length;
-  return { towers: Math.min(towers, PIECES.length - 1), walls };
+/// What a castle shows at loop time `now` of a build that will stop (or stopped) at loop time `stop`: each tower and
+/// storey from the moment the pail lifts off it, each wall from its lay, never more than the build makes.
+export function shownAt(now: number, stop: number): { towers: number; walls: number } {
+  const most = builtAt(stop);
+  let towers = 0;
+  PIECES.forEach((p, i) => {
+    if (p.pail && i < most.pieces && now >= i * CASTLE.loop + CASTLE.lift[0]) towers = i + 1;
+  });
+  const w0 = (PIECES.length - 1) * CASTLE.loop;
+  const walls = most.walls ? Math.min(4, CASTLE.walls.filter(([a]) => now >= w0 + a + 1.0).length + (now >= w0 + CASTLE.loop ? 4 : 0)) : 0;
+  return { towers, walls };
 }
 
 // ---- where things are -------------------------------------------------------------------------------------------
 
-const KNEEL_Z = 0.52;
+export const KNEEL_Z = 0.52;
 
 function kneelAt(s: Spot, depth: number, t: number): Frame {
   const p = s.model(0, 0, KNEEL_Z);
@@ -113,7 +113,7 @@ function spadeDown(s: Spot): Held {
 }
 
 // The spade in the right hand at `hand`, its blade at `tip`: oriented along the line between them.
-function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number): Held {
+export function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number): Held {
   const dx = tip[0] - hand[0];
   const dy = tip[1] - hand[1];
   const dz = tip[2] - hand[2];
@@ -128,7 +128,7 @@ function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number): Held 
   return held(SPADE, null, 1, { at: mid, rot: [pitch, yaw - heading, 0], pose: loaded ? 1 : 0 });
 }
 
-function pit(s: Spot, y: number): Vec3 {
+export function pit(s: Spot, y: number): Vec3 {
   return s.model(K.pit.x, C.ground + y, K.pit.z);
 }
 
@@ -315,12 +315,12 @@ function wallMid(s: Spot, i: number, y: number): Vec3 {
 // ---- the trip -----------------------------------------------------------------------------------------------------
 
 // The rack: the pails on its shelf, the spades on their hooks above them.
-function rackPail(rack: Spot): Vec3 {
+export function rackPail(rack: Spot): Vec3 {
   const R = C.toyRack;
   return rack.model(R.sets[R.take], R.shelf, 0);
 }
 
-function rackSpade(rack: Spot): { hand: Vec3; tip: Vec3 } {
+export function rackSpade(rack: Spot): { hand: Vec3; tip: Vec3 } {
   const R = C.toyRack;
   const hook = rack.model(R.sets[R.take] + 0.1, R.hooks, 0.02);
   return { hand: hook, tip: [hook[0], hook[1] - C.spade.shaft.len - C.spade.blade.len / 2, hook[2]] };
@@ -346,7 +346,8 @@ function atRack(rack: Spot, t: number, r: number, inHand: boolean): Frame {
   kneelReach(f, 0.8 * k, 0.7);
   const carried = carrying(upAt(rack.stand, rack.look, t));
   const pailH = rackPail(rack);
-  const handle: Vec3 = [pailH[0], pailH[1] + P.h + P.handle.h - 0.02, pailH[2]];
+  // The handle's bar, where pailFrom hangs the pail from the hand: so the held pail is the rack's pail exactly.
+  const handle: Vec3 = [pailH[0], pailH[1] + P.h + P.handle.h - 0.04, pailH[2]];
   const sp = rackSpade(rack);
   f.hands.L = grip(lerp3(carried.hands.L!.p, handle, k), { w: 1, elbow: [0.4, -1, -0.1] });
   f.hands.R = grip(lerp3(carried.hands.R!.p, sp.hand, k), { w: 1, elbow: [-0.6, -0.6, -0.2] });

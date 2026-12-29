@@ -17,3 +17,14 @@ export function notePlaj(id: string, st: FxState): void {
   PLAJ_CLOCK.time = st.time;
   PLAJ_CLOCK.frame = PLAJ_CLOCK.now;
 }
+
+// The sandcastle the server keeps (protocol CastleView: the place, when the build ended, until when it stands, and
+// how long the build ran past its enter), set by the live state from the snapshot and the `plaj` event; null when
+// there is none. The stock layer draws it.
+export type PlajCastle = { item: string; built_at: number; until: number; ran_ms: number; loop_ms: number };
+
+export const PLAJ_CASTLE: { view: PlajCastle | null } = { view: null };
+
+export function setPlajCastle(view: PlajCastle | null): void {
+  PLAJ_CASTLE.view = view;
+}
