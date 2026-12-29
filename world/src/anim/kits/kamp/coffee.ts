@@ -249,6 +249,8 @@ function tapAt(t: number): number {
 const SPOON_TAKE = W.spoonIn[0] + 0.75 * (W.spoonIn[1] - W.spoonIn[0]);
 const SPOON_PUT = W.spoonBack[0] + 0.8 * (W.spoonBack[1] - W.spoonBack[0]);
 const CUP_TAKE = W.takeCup[0] + 0.75 * (W.takeCup[1] - W.takeCup[0]);
+// The stove's own cup gives way to the scene's cup (the same cup, now filled where it stands) just before the pour.
+const CUP_SWAP = W.pour[0] - 0.15;
 
 export function stoveAt(t: number): StoveShown {
   const knob = knobAt(t);
@@ -259,7 +261,7 @@ export function stoveAt(t: number): StoveShown {
     cezve: 1 - cross(t, TAKE_C) + cross(t, PUT_C),
     spoon: 1 - cross(t, SPOON_TAKE) + cross(t, SPOON_PUT),
     // The cup is in the scene from the pour on as the held cup (it is filled where it stands), taken at the end.
-    cup: t < W.pour[0] ? 1 : 0,
+    cup: 1 - cross(t, CUP_SWAP, 0.2),
   };
 }
 
@@ -404,9 +406,9 @@ function brewFrame(s: Spot, t: number): Frame {
     held.push(...stream(WATER, spout, surface, smooth(clamp01((tap - 0.3) / 0.5))));
   }
   const cupLevel = smooth(inBand(t, [W.pour[0] + 0.4, W.pour[1] - 0.35]));
-  if (t >= W.pour[0] && t < CUP_TAKE + 0.075) {
+  if (t >= CUP_SWAP - 0.1 && t < CUP_TAKE + 0.075) {
     const base = cupBase(s);
-    held.push({ kind: CUP_KIND, hand: null, opacity: 1 - cross(t, CUP_TAKE), at: base, rot: [0, S.cups[0].rot[1] + s.place.yaw - f.heading, 0] }, ...liquidIn(COFFEE, base, yawQ(S.cups[0].rot[1] + s.place.yaw), cupLevel, f.heading, 1 - cross(t, CUP_TAKE)));
+    held.push({ kind: CUP_KIND, hand: null, opacity: Math.min(cross(t, CUP_SWAP, 0.2), 1 - cross(t, CUP_TAKE)), at: base, rot: [0, S.cups[0].rot[1] + s.place.yaw - f.heading, 0] }, ...liquidIn(COFFEE, base, yawQ(S.cups[0].rot[1] + s.place.yaw), cupLevel, f.heading, 1 - cross(t, CUP_TAKE)));
     const pq = inBand(t, W.pour);
     const flow = smooth(clamp01((pq - 0.18) / 0.1)) * (1 - smooth(clamp01((pq - 0.8) / 0.08)));
     if (flow > 0.001) {
@@ -506,7 +508,7 @@ function tidyFrame(s: Spot, from: CutFrom, lt: number, t: number): Frame {
   }
   // The cup with the coffee in it (poured, not yet taken) stays in its place and is drunk next time: it is shown
   // until the stove's own cup stands there again.
-  if (at >= W.pour[0] && at < CUP_TAKE) {
+  if (at >= CUP_SWAP && at < CUP_TAKE) {
     const base = cupBase(s);
     held.push({ kind: CUP_KIND, hand: null, opacity: 1 - cross(lt, TIDY.dur - 0.2), at: base, rot: [0, S.cups[0].rot[1] + s.place.yaw - f.heading, 0] });
   }
@@ -575,7 +577,7 @@ export function stoveShown(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "s
       const back = clamp01(st.t / TIDY.back);
       const inHand = lt >= TAKE_C && lt < PUT_C;
       const spoonOut = lt >= SPOON_TAKE && lt < SPOON_PUT;
-      return { knob: was.knob * (1 - back), flame: was.flame * (1 - back), tap: was.tap * (1 - back), cezve: inHand ? cross(st.t, TIDY.back + 0.05) : was.cezve, spoon: spoonOut ? cross(st.t, TIDY.back + 0.05) : was.spoon, cup: lt < W.pour[0] ? 1 : cross(st.t, TIDY.dur - 0.2) };
+      return { knob: was.knob * (1 - back), flame: was.flame * (1 - back), tap: was.tap * (1 - back), cezve: inHand ? cross(st.t, TIDY.back + 0.05) : was.cezve, spoon: spoonOut ? cross(st.t, TIDY.back + 0.05) : was.spoon, cup: 1 - cross(lt, CUP_SWAP, 0.2) + cross(lt, CUP_SWAP, 0.2) * cross(st.t, TIDY.dur - 0.2) };
     }
   }
   const exit = spanOf(def.exit, st.walk);

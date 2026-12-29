@@ -252,7 +252,8 @@ function skewering(f: Frame, fk: Fork, k: number): { hand: Vec3; w: number; inHa
   // In the hand: upright in the bag, turning to the fork's line as it comes to it.
   const turn = smooth(clamp01((k - SKEW.out[1]) / (SKEW.push[0] - SKEW.out[1])));
   const quat = bag.quat.clone().slerp(fk.pose.quat, turn);
-  const appear = k < taken ? 0 : 1;
+  // Out of the bag's mouth from inside it, so it fades in where the bag hides it.
+  const appear = clamp01((k - taken) / 0.06);
   const inHand = k >= taken && k < pushed ? heldPose(marshKind(0), "L", poseBy(hand, pinch, quat), f.heading, appear) : null;
   return { hand, w, inHand, onFork: k >= pushed ? 1 : 0 };
 }
@@ -479,7 +480,7 @@ export function marshDef(light: boolean): TripDef {
   const id = light ? `${KAMP_MARSHMALLOW}.light` : KAMP_MARSHMALLOW;
   const legIndex = (kind: string) => enter.findIndex((l) => l.kind === kind);
   const fireAtCut = (c: TripCtx, from: CutFrom): FireState => fireState(light, spanOf(enter.slice(0, from.leg), c.walk) + from.lt);
-  const seatedThen = (from: CutFrom) => from.phase === "loop" || (from.phase === "enter" && from.leg >= legIndex("skewer")) || (from.phase === "exit" && from.leg === 0);
+  const seatedThen = (from: CutFrom) => from.phase === "loop" || (from.phase === "enter" && from.leg >= legIndex("sit")) || (from.phase === "exit" && from.leg === 0);
   return {
     id,
     item: "kamp_chair",
@@ -492,12 +493,21 @@ export function marshDef(light: boolean): TripDef {
     exit,
     cut: {
       riseDur: M.gulp + M.bagUp + SEAT.sit,
-      rise: (c, from, q, t) => (seatedThen(from) ? cutRise(c.spots[1], from, q * (M.gulp + M.bagUp + SEAT.sit), t) : null),
+      rise: (c, from, q, t) => {
+        if (!seatedThen(from)) return null;
+        const lt = q * (M.gulp + M.bagUp + SEAT.sit);
+        // Sitting down: it stands up again the way it sat. Getting up: it goes on getting up.
+        if (from.phase === "enter" && from.leg === legIndex("sit")) return sitting(c.spots[1], Math.max(0, from.lt - lt), t);
+        if (from.phase === "exit") return rising(c.spots[1], Math.min(M.bagUp + SEAT.sit, from.lt + lt), t);
+        return cutRise(c.spots[1], from, lt, t);
+      },
       carry: (_c, from, f) => (from.phase === "enter" && from.leg < legIndex("close") ? f : walking(f)),
       putDur: Math.max(M.stow.dur, FIRE_TIDY.total, M.close.dur, M.pick.dur * 1.4 + CLOSE.dur),
       here: (_c, from) => from.phase === "enter" && from.leg <= legIndex("close"),
       put: (c, from, lt, t) => {
         const ch = c.spots[0];
+        // Stopped opening the lid (the fire already burning): it shuts it again.
+        if (!light && from.phase === "enter" && from.leg < fireCount) return closeChest(ch, Math.min(CLOSE.dur, lt), lidAt(from.lt), from.info.from);
         if (from.phase === "enter" && from.leg < fireCount) return fireTidy({ ch, fp: fireOf(ch) }, fireAtCut(c, from), from.info.from, lt, t);
         if (from.phase === "enter" && from.leg === legIndex("pick")) return pickBack(ch, from.lt, lt);
         if (from.phase === "enter" && from.leg === legIndex("close")) {
@@ -513,18 +523,22 @@ export function marshDef(light: boolean): TripDef {
 // A cut while seated: the marshmallow on the fork (if any) eaten at once, the one in the hand dropped back in the bag,
 // then up as usual.
 function cutRise(chair: Spot, from: CutFrom, lt: number, t: number): Frame {
-  const loopT = from.phase === "loop" ? from.lt % M.loop : from.phase === "enter" ? -1 : M.loop;
+  const loopT = from.phase === "loop" ? from.lt % M.loop : -1;
+  const len = M.skewer[1] - M.skewer[0];
+  const sk = from.phase === "loop" ? (loopT - M.skewer[0]) / len : from.lt / len;
+  const pushed = sk >= SKEW.push[1] - 0.02;
   const g = M.gulp;
   if (lt >= g) {
     const f = rising(chair, lt - g, t);
     return f;
   }
   const k = lt / g;
-  const base = from.phase === "loop" ? seatedFrame(chair, loopT, t) : seatedFrame(chair, 0, t, true);
+  const base = from.phase === "loop" ? seatedFrame(chair, loopT, t) : seatedFrame(chair, from.lt, t, true);
   const f = chairSit(chair, 1, t);
   const fork0: Fork = from.phase === "loop" ? forkAt(f, fireCentre(chair), loopT) : ready(f);
-  const onFork = from.phase === "loop" && (loopT < M.bite || loopT >= M.skewer[1]);
-  const toast = loopT >= M.skewer[1] ? 0 : toastAt(loopT);
+  const first = from.phase === "loop" && loopT < M.bite;
+  const onFork = first || pushed;
+  const toast = first ? toastAt(loopT) : 0;
   const fk = mixFork(fork0, k < 0.6 ? eating(f) : ready(f), k < 0.6 ? k / 0.6 : 1) as Fork;
   const fkk = k < 0.6 ? fk : mixFork(eating(f), ready(f), (k - 0.6) / 0.4);
   reach(f, "R", onPose(fkk.pose, GRIP_AT), 1);
@@ -595,7 +609,7 @@ export function marshChestShown(st: Pick<FxState, "move" | "phase" | "t" | "cut"
   if (st.cut && st.stopped?.phase === "enter") {
     const s = st.stopped.t;
     if (s < fire) {
-      const c = light ? chestTidy(fireState(true, s), st.t) : { lid: lidAt(s) * (1 - smooth(clamp01(st.t / 1.2))), ...atStock };
+      const c = light ? chestTidy(fireState(true, s), st.t) : { lid: closeLidAt(lidAt(s), Math.min(CLOSE.dur, st.t)), ...atStock };
       return { ...c, fork: 1, bag: 1 };
     }
     if (s < fire + P.dur) {

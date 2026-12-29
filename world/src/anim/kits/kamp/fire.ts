@@ -294,18 +294,35 @@ function droppedMatch(g: Lighting, f: Frame, t: number): Held | null {
 type Target = (t: number) => Vec3 | null;
 type Key = { at: number; ease: number; to: Target };
 
-// A hand moving between targets: from each key it eases, over `ease`, from where the last key's target is now to its
-// own; a null target is the hand at rest, let go (weight 0).
-function track(keys: Key[], rest: Vec3, t: number): { p: Vec3; w: number } {
+// A hand moving between targets: from each key it eases, over `ease`, from where the hand was to the key's own
+// target; a null target is the hand at rest, let go (weight 0). Where the last key had finished its own ease the hand
+// leaves that key's target as it is now (it may be moving); where a key comes before the last one's ease is done, it
+// leaves from the point the hand had reached.
+function track(keys: Key[], rest: Vec3, t: number, n = keys.length - 1): { p: Vec3; w: number } {
   let i = -1;
-  for (let n = 0; n < keys.length; n++) if (t >= keys[n].at) i = n;
-  const now = (k: Key | undefined) => (k ? k.to(t) : null);
-  const cur = now(keys[i]);
-  const prev = i > 0 ? now(keys[i - 1]) : null;
-  const q = i < 0 ? 0 : keys[i].ease > 0 ? smooth(clamp01((t - keys[i].at) / keys[i].ease)) : 1;
-  const a = prev ?? rest;
+  for (let k = 0; k <= n; k++) if (t >= keys[k].at) i = k;
+  if (i < 0) return { p: rest, w: 0 };
+  const key = keys[i];
+  const cur = key.to(t);
+  let a: Vec3;
+  let wa: number;
+  if (i === 0) {
+    a = rest;
+    wa = 0;
+  } else {
+    const before = keys[i - 1];
+    if (key.at - before.at >= before.ease) {
+      const p = before.to(t);
+      a = p ?? rest;
+      wa = p ? 1 : 0;
+    } else {
+      const at = track(keys, rest, key.at, i - 1);
+      a = at.p;
+      wa = at.w;
+    }
+  }
+  const q = key.ease > 0 ? smooth(clamp01((t - key.at) / key.ease)) : 1;
   const b = cur ?? rest;
-  const wa = prev ? 1 : 0;
   const wb = cur ? 1 : 0;
   return { p: mix3(a, b, q, wa && wb ? 0.04 : 0), w: wa + (wb - wa) * q };
 }
@@ -416,6 +433,12 @@ export function closeFrame(ch: Spot, t: number, lid0 = OPEN, from: Frame | null 
   const r = track(R, rest, t);
   reach(f, "R", r.p, r.w);
   f.held = [];
+  if (from && t < 0.5) {
+    const out = blend(from, f, smooth(t / 0.5));
+    out.hands = f.hands;
+    out.held = [];
+    return out;
+  }
   return f;
 }
 
@@ -458,11 +481,11 @@ export const FIRE_TIDY = {
   rise: [1.4, 2.2] as Band,
   back: [2.2, 3.4] as Band,
   kneel: [3.4, 4.2] as Band,
-  kindling: [4.2, 5.0] as Band,
-  box: [5.0, 5.8] as Band,
-  lid: [5.8, 6.8] as Band,
-  up: [6.8, 7.6] as Band,
-  total: 7.6,
+  kindling: [4.2, 5.4] as Band,
+  box: [5.4, 6.6] as Band,
+  lid: [6.6, 7.8] as Band,
+  up: [8.2, 9.0] as Band,
+  total: 9.0,
 };
 
 function tidyBody(g: Lighting, st: FireState, lt: number, t: number): Frame {
@@ -522,19 +545,19 @@ export function fireTidy(g: Lighting, st: FireState, from: Frame | null, lt: num
   if (fromR) R.push({ at: 0, ease: 0, to: () => fromR });
   if (st.match) R.push({ at: X.drop[0], ease: 0, to: () => fromR });
   if (kin) R.push({ at: st.laid ? X.pickUp[0] : 0, ease: st.laid ? 0.5 : 0.4, to: (tt) => onPose(kinPose(tt), GRIP.kindling) });
-  if (kin) R.push({ at: X.kindling[1] - 0.15, ease: 0.5, to: () => null });
-  else if (fromR) R.push({ at: st.match ? X.drop[1] - 0.1 : 0, ease: 0.5, to: () => null });
+  if (kin) R.push({ at: X.kindling[1] - 0.15, ease: 1.2, to: () => null });
+  else if (fromR) R.push({ at: st.match ? X.drop[1] - 0.1 : 0, ease: 0.8, to: () => null });
   if (lid0 > 0.01) {
-    R.push({ at: X.lid[0] - 0.4, ease: 0.4, to: (tt) => lidHand(g.ch, CHEST_LID, lid(tt)) });
-    R.push({ at: at(X.lid, 0.7), ease: 0.4, to: () => null });
+    R.push({ at: X.lid[0] - 1.0, ease: 1.0, to: (tt) => lidHand(g.ch, CHEST_LID, lid(tt)) });
+    R.push({ at: at(X.lid, 0.7), ease: 1.0, to: () => null });
   }
   const Lk: Key[] = [];
   if (st.box) {
     Lk.push({ at: 0, ease: 0.3, to: (tt) => onPose(boxP(tt), GRIP.box) });
-    Lk.push({ at: X.box[1] - 0.15, ease: 0.5, to: () => null });
+    Lk.push({ at: X.box[1] - 0.15, ease: 1.2, to: () => null });
   } else if (fromL) {
     Lk.push({ at: 0, ease: 0, to: () => fromL });
-    Lk.push({ at: 0, ease: 0.5, to: () => null });
+    Lk.push({ at: 0, ease: 0.8, to: () => null });
   }
   const r = track(R, rest.R, lt);
   const l = track(Lk, rest.L, lt);
