@@ -18,8 +18,8 @@ import type { LegTime } from "../types";
 // The exit packs up, pauses, walks back with the same budget and sets the basket or the thermos on the counter; the
 // robot then takes it back to its rack (station/park/buffet.ts, after the move).
 
-export const PARK_PICNIC = "park_picnic.";
-export const PARK_THERMOS = "park_thermos.";
+import { PARK_PICNIC, PARK_THERMOS } from "../../../items/park-menu";
+export { PARK_PICNIC, PARK_THERMOS };
 export const KIOSK = "park_kiosk";
 export const PICNIC = "park_picnic";
 export const BENCH = "park_bench";
@@ -35,9 +35,8 @@ export const THERMOS_BEVERAGES: Poured[] = THERMOS_DRINKS.map((id) => {
 });
 
 // The buffet's lines for the move list (anim/ekb.ts): every id, its item and its stops.
-export const BUFFET_LINES: { id: string; item: string }[] = [...SERVED.map((m) => ({ id: picnicMove(m), item: PICNIC })), ...THERMOS_DRINKS.map((id) => ({ id: thermosMove({ id }), item: BENCH }))];
-
-export const BUFFET_STOPS: Record<string, string[]> = Object.fromEntries(BUFFET_LINES.map((l) => [l.id, [KIOSK, l.item, KIOSK]]));
+// The move ids and their stops live with the menu (items/park-menu.ts), where the startup move list reads them too.
+export { BUFFET_LINES, BUFFET_STOPS } from "../../../items/park-menu";
 
 export type BuffetOrder = { kind: "picnic"; meal: Meal } | { kind: "thermos"; drink: Poured };
 
