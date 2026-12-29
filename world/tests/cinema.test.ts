@@ -111,16 +111,6 @@ describe("the cinema", () => {
       park_lawn: "Getting up from lying on the grass takes several seconds: sitting up from the back, drawing the knees in and standing up off the ground; squeezed into a cut's second the body would fold through the turf.",
       park_pond: "Getting up from the jetty's end takes several seconds: the legs swing back in over the edge from above the water, the body turns and stands up on the deck and walks off it; a cut's second would pass the feet through the planks.",
       "park_music.park_bench": "Taking the headphones off, folding them into the pocket and standing up off the bench takes a few seconds; a cut's second would leave the pair hanging in the air.",
-      // The spa's pastimes and the karaoke stage (already walk-out moves on main, listed here so the gate holds).
-      swim: "The exit swims to the steps, climbs out of the pool and walks off the deck; a cut's second cannot climb the steps.",
-      poolside: "The exit swings the legs off the lounger, stands and walks off the pool deck; a cut's second would fold the legs through the lounger.",
-      sauna: "The exit climbs down from the sauna's bench tier and walks out through its door; a cut's second would skip the steps.",
-      steam_room: "The exit stands from the steam room's bench and walks out through its door; a cut's second would pass through the bench.",
-      jacuzzi: "The exit climbs out over the jacuzzi's rim and steps down; a cut's second would pass the legs through the rim.",
-      massage: "The exit turns over, sits up and gets off the massage table; a cut's second would pass the body through the table.",
-      "massage.chair": "The exit sits up out of the massage chair's cradle and stands; a cut's second would pass the body through the chair.",
-      karaoke: "The exit hangs the microphone up and walks down off the karaoke stage; a cut's second would skip the stage step.",
-      "karaoke.robot": "The robot's exit hangs the microphone up and walks down off the stage back to its booth; a cut's second would skip the stage step.",
       // The park's laps, bars and stretching (anim/kits/park/exercise-*.ts).
       park_walk: "A walking lap can be stopped anywhere on the loop: the exit brakes on the lane and walks the shorter way back to the trail board (tens of metres), which no cut's second can hold.",
       "exercise.park_run": "A running lap can be stopped anywhere on the loop: the exit slows from a run on the lane and walks the shorter way back to the start post (tens of metres), which no cut's second can hold.",

@@ -64,8 +64,34 @@ export class LiveState {
     return this.live;
   }
 
+  // The catch-up rule (live/catchup.ts): an event about a moment the screen never showed (it arrives while the window
+  // is hidden, or it starts before the window last came back) keeps its server times, so the next frame shows every
+  // actor where it is now, instead of playing the missed time faster. Late events the screen was showing for are
+  // retimed as before. A screen that never reports its visibility (tests of the playback alone) counts as shown.
+  private hidden = false;
+  private shownAt = -Infinity;
+  private drawnSince = true;
+
+  visibility(shown: boolean): void {
+    if (shown && this.hidden) {
+      this.shownAt = this.clock.now();
+      this.drawnSince = false;
+    }
+    this.hidden = !shown;
+  }
+
+  // The screen drew a frame (after a return, the old timeline is on screen again from here on).
+  drew(): void {
+    if (!this.hidden) this.drawnSince = true;
+  }
+
+  unseen(e: Timed): boolean {
+    const at = e.type === "animation_stop" ? e.at : e.start;
+    return this.hidden || (at < this.shownAt && !this.drawnSince);
+  }
+
   time(): number {
-    return (this.clock.now() - this.epoch) / 1000;
+    return (this.clock.smooth() - this.epoch) / 1000;
   }
 
   setBody(body: BodyType): void {
@@ -102,7 +128,7 @@ export class LiveState {
       case "animation_start":
       case "actor_move":
       case "actor_teleport":
-        if (this.live) this.feed.event(retimed(e, this.clock.now()));
+        if (this.live) this.feed.event(this.unseen(e) ? e : retimed(e, this.clock.now()));
         break;
       case "capsule":
         if (this.live) this.feed.event(e);

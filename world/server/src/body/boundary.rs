@@ -370,6 +370,22 @@ fn scenarios() -> Vec<Scenario> {
                 });
             }
         }
+        // Every kind also hands over to a kind that brings a robot along (a cinema partner, a game opponent, the
+        // dance watcher, karaoke listeners), chained and cut, rotating through them, so the robots' own walks out and
+        // back meet every kind of ending. The companions come by chance (their permille), so the rotation is wide.
+        let companions: Vec<Kind> = all.iter().copied().filter(|x| brings_robot(x.name)).collect();
+        if !companions.is_empty() {
+            let p = companions.len();
+            for (mode, with) in [(Mode::Chain, companions[i % p]), (Mode::Cut(At::Loop), companions[(i + 3) % p])] {
+                out.push(Scenario {
+                    name: format!("{} from home {:?} then {} with its robot", k.name, mode, with.name),
+                    start: home,
+                    first: request(*k, None, None),
+                    second: Some(request(with, None, None)),
+                    mode,
+                });
+            }
+        }
         let vs: Vec<&'static str> = life::variants(k.name).into_iter().flatten().collect();
         for (j, v) in vs.iter().enumerate() {
             // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
@@ -410,6 +426,14 @@ fn scenarios() -> Vec<Scenario> {
 
 /// The streams are recorded in `CHUNKS` parts, scenario `n` in part `n % CHUNKS`, so the parts run side by side.
 const CHUNKS: usize = 8;
+
+fn brings_robot(name: &str) -> bool {
+    crate::cinema::is_watch(name)
+        || crate::games::is_duel(name)
+        || name == crate::rules::dance::DANCE
+        || name == crate::rules::karaoke::KARAOKE
+        || name == crate::rules::spa::MASSAGE
+}
 
 fn path(part: usize) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../tests/live/fixtures/boundary/{part}.json"))

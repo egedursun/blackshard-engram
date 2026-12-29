@@ -125,6 +125,16 @@ pub struct SnapReport {
     pub activity: String,
     pub reconnect_ms: f64,
     pub return_ms: f64,
+    /// How many frames the episode had and how long it lasted: breaches of one actor less than half a second apart are
+    /// one episode, logged once.
+    #[serde(default = "one")]
+    pub frames: f64,
+    #[serde(default)]
+    pub span_ms: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -263,6 +273,8 @@ pub fn note_snap(app: &App, r: &SnapReport) {
             ("activity", Field::Id(&activity)),
             ("reconnect_ms", Field::Num(whole(r.reconnect_ms))),
             ("return_ms", Field::Num(whole(r.return_ms))),
+            ("frames", Field::Num(whole(r.frames))),
+            ("span_ms", Field::Num(whole(r.span_ms))),
         ],
     );
 }
