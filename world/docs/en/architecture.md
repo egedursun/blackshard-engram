@@ -143,9 +143,10 @@ world/src/
 Every actor's motion is a chain of segments: walks, turns and plays (a move's enter, loop and exit, or a cut exit). The server decides each segment; the screen draws it as a pure function of time (`src/anim/actor.ts`). A jump, snap or teleport happens only at a boundary between two segments, so one rule covers every activity, every actor and every interrupt:
 
 1. **A segment starts where the last one left the body.** The server starts a play that names a placed item only where it has put the body: at the move's entry stand (the first stop of a multi-stop move, otherwise the copy's or seat's stand). If the body is elsewhere, it walks there first, so the walk's time is in its own timeline. A chained order at the same seat hands over seated, with no exit and no enter.
-2. **Walks join from the rendered root.** The screen joins every walk to where it actually draws the body, so a walk that begins during an exit, a cut or a reconnect never draws a straight line through a wall or across the room.
-3. **The screen never snaps.** If a play's first frame stands away from the rendered root anyway, the screen walks the gap at the walk's own pace (a bridge walk) and starts the play on arrival, instead of blending or planting the root across it.
-4. **Teleport mode is the only jump.** It fades out and in; nothing else moves a root faster than the fastest legal walk.
+2. **A walk starts where the last one leaves the body.** The server's `Stage::walk` checks every path against where the actor's last planned walk leaves it at the walk's start, and routes the missing leg in front when they differ by more than `REJOIN_M` (a robot turned back while still on its way out, a return planned before the outward walk ends). The screen joins every walk to where it actually draws the body, so a walk that begins during an exit or a cut never draws a straight line through a wall or across the room.
+3. **The screen never snaps.** If a play's first frame stands away from the rendered root anyway, the screen walks a short gap at the walk's own pace (a bridge walk, up to `BOUNDARY.walk`) or fades across a long one as teleport mode does, and starts the play on arrival, instead of blending or planting the root across it.
+4. **A reconnect replays the same last segments.** A snapshot hands each actor's last stopped play (`ended`) and its last walks and halts (`replanned`) to the screen with the current walk and play, and keeps a robot's settle until its way into the bay is drawn, so a screen that connects or comes back to the front draws every body where a watching screen does.
+5. **Teleport mode is the only jump.** It fades out and in; nothing else moves a root faster than the fastest legal walk.
 
 Three checks hold the rule:
 

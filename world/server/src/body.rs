@@ -21,7 +21,7 @@ use crate::protocol::{
     ActorMove, ActorTeleport, ActorView, AnimationStart, AnimationStop, ApprovalState, ApprovalView, CopyView, EndedPlay, ItemState, Point, ServerEvent,
     WalkMode,
 };
-use crate::rules::{Rules, AGENT, AGENT_HOME, ROBOT_PREFIX};
+use crate::rules::{Rules, AGENT, AGENT_HOME, HALT_M, ROBOT_PREFIX};
 use crate::text::Code;
 use crate::tools::{self, Rule};
 
@@ -157,10 +157,10 @@ pub struct Stage {
     clock: Option<fn() -> i64>,
     pub(crate) life: life::Life,
     pub(crate) mops: mops::Mops,
-    /// Every actor's last play as the screen was sent it, and its stop once it has one (see `remember`).
-    played: HashMap<String, (AnimationStart, Option<AnimationStop>)>,
-    /// Every actor's last walk as sent, and the walk it took over while that one was still under way.
-    walked: HashMap<String, (ActorMove, Option<ActorMove>)>,
+    /// Every actor's last stopped play and the play running now, as the screen was sent them (see `remember`).
+    played: HashMap<String, (Option<EndedPlay>, Option<AnimationStart>)>,
+    /// Every actor's last walk as sent, after the walks and halts it took over while they were still under way.
+    walked: HashMap<String, Vec<ActorMove>>,
 }
 
 #[derive(Default)]
@@ -464,19 +464,26 @@ impl Stage {
             match e {
                 // The screen never plays `idle` (it is the absence of a play), so it is not a last play either.
                 ServerEvent::AnimationStart(a) if a.animation != IDLE => {
-                    self.played.insert(a.actor.clone(), ((**a).clone(), None));
+                    self.played.entry(a.actor.clone()).or_default().1 = Some((**a).clone());
                 }
                 ServerEvent::AnimationStop(s) => {
-                    if let Some((start, stop @ None)) = self.played.get_mut(&s.actor) {
-                        if start.animation == s.animation && s.at >= start.start {
-                            *stop = Some(s.clone());
+                    if let Some((ended, running)) = self.played.get_mut(&s.actor) {
+                        if running.as_ref().is_some_and(|r| r.animation == s.animation && s.at >= r.start) {
+                            *ended = running.take().map(|start| EndedPlay { start, stop: s.clone() });
                         }
                     }
                 }
-                ServerEvent::ActorMove(m) => {
-                    let under_way = self.walked.get(&m.actor).map(|(w, _)| w).filter(|w| m.start < w.start + w.duration_ms).cloned();
-                    self.walked.insert(m.actor.clone(), (m.clone(), under_way));
-                }
+                ServerEvent::ActorMove(m) => self.walked_on(m.clone()),
+                // A halt (a zero-length teleport where the actor stands) is drawn as a stop in place, so it stays in
+                // the chain; any other teleport starts a new one.
+                ServerEvent::ActorTeleport(t) if t.duration_ms == 0 && distance(t.from, t.at) < HALT_M => self.walked_on(ActorMove {
+                    actor: t.actor.clone(),
+                    path: vec![t.at],
+                    start: t.start,
+                    duration_ms: 0,
+                    hold_ms: 0,
+                    teleport: false,
+                }),
                 ServerEvent::ActorTeleport(t) => {
                     self.walked.remove(&t.actor);
                 }
@@ -488,19 +495,36 @@ impl Stage {
         self.walked.retain(|id, _| actors.contains_key(id));
     }
 
-    fn replanned_of(&self, id: &str, walking: Option<&ActorMove>) -> Option<ActorMove> {
-        let (last, before) = self.walked.get(id)?;
-        walking.filter(|w| w.start == last.start && w.path == last.path).and(before.clone())
+    /// Adds a walk to the actor's chain, keeping only the walks and halts it takes over while they are under way.
+    fn walked_on(&mut self, m: ActorMove) {
+        let chain = self.walked.entry(m.actor.clone()).or_default();
+        let mut kept: Vec<ActorMove> = chain
+            .drain(..)
+            .filter(|w| m.start < w.start + w.duration_ms || (w.duration_ms == 0 && w.start == m.start))
+            .collect();
+        if kept.last().is_some_and(|w| w.duration_ms > 0 && m.start >= w.start + w.duration_ms) {
+            kept.clear();
+        }
+        kept.push(m);
+        *chain = kept;
     }
 
+    /// The walks a snapshot hands over besides `walking`: the last walk and the walks and halts it took over, so a
+    /// fresh screen replays the same last segments a watching one drew (where an exit, a halt or a play began).
+    fn replanned_of(&self, id: &str, walking: Option<&ActorMove>) -> Option<Vec<ActorMove>> {
+        let chain = self.walked.get(id)?;
+        let (last, before) = chain.split_last()?;
+        let kept = if walking.is_some_and(|w| w.start == last.start && w.path == last.path) {
+            before
+        } else {
+            chain.as_slice()
+        };
+        (!kept.is_empty()).then(|| kept.to_vec())
+    }
+
+    /// The actor's last stopped play and its stop.
     fn ended_of(&self, id: &str) -> Option<EndedPlay> {
-        match self.played.get(id) {
-            Some((start, Some(stop))) => Some(EndedPlay {
-                start: start.clone(),
-                stop: stop.clone(),
-            }),
-            _ => None,
-        }
+        self.played.get(id)?.0.clone()
     }
 
     fn actor_view(&self, id: &str, a: &Actor, now: i64) -> ActorView {

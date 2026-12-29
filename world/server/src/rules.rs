@@ -1099,6 +1099,8 @@ pub const ROOT_FRAME_MM: u64 = 80;
 /// A walk whose path starts further than this from where the actor's last planned walk leaves it gets the missing leg
 /// routed in front (the segment boundary rule). Below it, the screen joins the walk from where it draws the body.
 pub const REJOIN_M: f64 = 0.5;
+/// A zero-length teleport shorter than this is a halt where the actor stands (the screen draws it as a stop).
+pub const HALT_M: f64 = 0.05;
 pub const FRAME_HZ: u64 = 60;
 pub const WALK_PEAK_PERMILLE: u64 = 1000;
 pub const WALK_RAMP_MS: u64 = 500;

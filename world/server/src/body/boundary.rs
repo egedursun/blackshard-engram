@@ -118,6 +118,16 @@ impl Rec {
 
 fn step(st: &mut Stage, t: i64, open: bool, rec: &mut Rec) {
     st.life_tick(&tick(t, open), &mut rec.out);
+    // What each robot's driver does when its way back into the bay is over.
+    let back: Vec<String> = st
+        .actors
+        .iter()
+        .filter(|(_, a)| a.back.is_some_and(|b| b <= t))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for aid in back {
+        st.robot_settle(&aid, t, &mut rec.out);
+    }
     rec.sent(st);
     if open && rec.due.iter().any(|d| *d <= t) {
         rec.due.retain(|d| *d > t);

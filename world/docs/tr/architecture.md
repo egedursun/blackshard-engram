@@ -138,9 +138,10 @@ world/src/
 Her aktörün hareketi bir parça zinciridir: yürüyüşler, dönüşler ve oynanışlar (bir hareketin girişi, döngüsü ve çıkışı ya da kesilmiş çıkışı). Her parçaya sunucu karar verir; ekran onu zamanın saf bir fonksiyonu olarak çizer (`src/anim/actor.ts`). Sıçrama, kopma ya da ışınlanma yalnızca iki parçanın sınırında olur; bu yüzden tek kural her etkinliği, her aktörü ve her kesintiyi kapsar:
 
 1. **Her parça, öncekinin bedeni bıraktığı yerden başlar.** Sunucu, yerleştirilmiş bir eşyayı adlandıran bir oynanışı yalnızca bedeni koyduğu yerde başlatır: hareketin giriş noktasında (çok duraklı harekette ilk durak, yoksa kopyanın ya da koltuğun duruş noktası). Beden başka yerdeyse önce oraya yürür; yürüyüşün süresi kendi zaman çizelgesindedir. Aynı koltukta zincirlenen sipariş oturarak devredilir: çıkış da giriş de olmaz.
-2. **Yürüyüşler çizilen kökten bağlanır.** Ekran her yürüyüşü bedeni gerçekte çizdiği yere bağlar; çıkış, kesme ya da yeniden bağlanma sırasında başlayan bir yürüyüş duvarın içinden ya da odanın karşısına düz çizgi çizmez.
-3. **Ekran asla kopmaz.** Bir oynanışın ilk karesi çizilen kökten uzaktaysa ekran aradaki mesafeyi yürüyüşün kendi hızıyla yürür (köprü yürüyüşü) ve oynanışı varınca başlatır; kökü karşıya karıştırmaz ya da dikmez.
-4. **Tek sıçrama ışınlanma kipidir.** O, sönüp yeniden belirerek olur; başka hiçbir şey bir kökü en hızlı yasal yürüyüşten hızlı taşımaz.
+2. **Bir yürüyüş, öncekinin bedeni bıraktığı yerden başlar.** Sunucunun `Stage::walk` işlevi her yolu, aktörün son planlanmış yürüyüşünün onu yürüyüşün başında bıraktığı yerle karşılaştırır; aradaki fark `REJOIN_M` değerinden büyükse eksik parçayı öne yönlendirir (henüz yoldayken geri çevrilen bir robot, gidiş bitmeden planlanan bir dönüş). Ekran her yürüyüşü bedeni gerçekte çizdiği yere bağlar; çıkış ya da kesme sırasında başlayan bir yürüyüş duvarın içinden ya da odanın karşısına düz çizgi çizmez.
+3. **Ekran asla kopmaz.** Bir oynanışın ilk karesi çizilen kökten uzaktaysa ekran kısa bir mesafeyi yürüyüşün kendi hızıyla yürür (köprü yürüyüşü, en çok `BOUNDARY.walk`), uzun bir mesafeyi ışınlanma kipindeki gibi sönüp belirerek geçer ve oynanışı varınca başlatır; kökü karşıya karıştırmaz ya da dikmez.
+4. **Yeniden bağlanma aynı son parçaları oynatır.** Anlık görüntü her aktörün son durdurulmuş oynanışını (`ended`) ve son yürüyüşleriyle duruşlarını (`replanned`) şimdiki yürüyüş ve oynanışla birlikte ekrana verir ve bir robotun yerleşmesini yuvasına girişi çizilene kadar tutar; böylece bağlanan ya da öne gelen bir ekran her bedeni izleyen bir ekranın çizdiği yerde çizer.
+5. **Tek sıçrama ışınlanma kipidir.** O, sönüp yeniden belirerek olur; başka hiçbir şey bir kökü en hızlı yasal yürüyüşten hızlı taşımaz.
 
 Kuralı üç denetim tutar:
 

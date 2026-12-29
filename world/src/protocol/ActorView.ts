@@ -6,12 +6,12 @@ import type { Point } from "./Point";
 
 export type ActorView = { actor: string, robot: boolean, job_id: string | null, at: Point, walking: ActorMove | null, animation: AnimationStart | null, title: string | null, 
 /**
- * The actor's last play when it has been stopped (its start and its stop), so a screen that connects during or
- * after its exit draws the body where the exit leaves it, exactly as a screen that watched it does.
+ * The actor's last stopped play (its start and its stop), so a screen that connects during or after its exit, or
+ * as the next play takes over from it, draws the body where a watching screen does.
  */
 ended?: EndedPlay, 
 /**
- * The walk `walking` took over while it was still under way (a new order mid-walk), so a screen that connects
- * during the second walk draws it from where the first one was, as a watching screen does.
+ * The actor's last walk (unless it is `walking`) and the walks and halts it took over while they were still under
+ * way, oldest first, so a screen that connects replays the same last segments a watching screen drew.
  */
-replanned?: ActorMove, };
+replanned?: Array<ActorMove>, };
