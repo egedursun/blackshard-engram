@@ -1,5 +1,5 @@
 import { EK_B, IN_PLACE } from "../anim/ekb";
-import { DOOR_SIDE, house, houseBounds, type Box, type HouseRoom, type Side } from "../house";
+import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
 import { baseId } from "../names";
 
 export const LIFE_RULES: readonly (readonly [activity: string, need: string, item: string])[] = [
@@ -157,9 +157,13 @@ export type RoomFacts = {
   purpose: Purpose;
 };
 
-function itemsOf(key: string): RoomItem[] {
+// Everything the About plan, its legend, its stats and the room cards show is derived from this data, passed in, so a
+// change to the house layout changes the plan and nothing in the panel can say otherwise.
+export type HouseData = typeof house;
+
+function itemsOf(key: string, h: HouseData): RoomItem[] {
   const out: RoomItem[] = [];
-  for (const i of house.items) {
+  for (const i of h.items) {
     if (i.room !== key) continue;
     const found = out.find((x) => x.kind === i.item);
     if (found) found.count++;
@@ -198,14 +202,14 @@ function purposeOf(f: Pick<RoomFacts, "needs" | "tools" | "pastimes">): Purpose 
   return "soon";
 }
 
-export function roomFacts(): RoomFacts[] {
-  const keys = Object.keys(house.rooms);
-  for (const i of house.items) if (!keys.includes(i.room)) keys.push(i.room);
+export function roomFacts(h: HouseData = house): RoomFacts[] {
+  const keys = Object.keys(h.rooms);
+  for (const i of h.items) if (!keys.includes(i.room)) keys.push(i.room);
   return keys.map((key) => {
-    const items = itemsOf(key);
+    const items = itemsOf(key, h);
     const kinds = new Set(items.map((i) => i.kind));
     const facts = { needs: needsOf(kinds), pastimes: pastimesOf(kinds), tools: toolsOf(items.map((i) => i.kind)) };
-    return { key, rect: house.rooms[key] ?? null, items, placed: items.reduce((a, i) => a + i.count, 0), ...facts, purpose: purposeOf(facts) };
+    return { key, rect: h.rooms[key] ?? null, items, placed: items.reduce((a, i) => a + i.count, 0), ...facts, purpose: purposeOf(facts) };
   });
 }
 
@@ -215,26 +219,43 @@ export function byPurpose(list: RoomFacts[] = ROOM_FACTS): { purpose: Purpose; r
   return PURPOSES.map((purpose) => ({ purpose, rooms: list.filter((r) => r.purpose === purpose) })).filter((g) => g.rooms.length > 0);
 }
 
-export const HOUSE_STATS = {
-  rooms: Object.keys(house.rooms).length,
-  items: house.items.length,
-  kinds: new Set(house.items.map((i) => i.item)).size,
-  pastimes: LEISURE_RULES.length + ASKED_RULES.length,
-  needs: LIFE_RULES.length,
-  pastimeRooms: ROOM_FACTS.filter((r) => r.pastimes.length > 0).length,
-  needRooms: ROOM_FACTS.filter((r) => r.needs.length > 0).length,
-};
+export type HouseStats = { rooms: number; items: number; kinds: number; pastimes: number; needs: number; pastimeRooms: number; needRooms: number };
+
+export function houseStats(h: HouseData = house, facts: RoomFacts[] = roomFacts(h)): HouseStats {
+  return {
+    rooms: Object.keys(h.rooms).length,
+    items: h.items.length,
+    kinds: new Set(h.items.map((i) => i.item)).size,
+    pastimes: LEISURE_RULES.length + ASKED_RULES.length,
+    needs: LIFE_RULES.length,
+    pastimeRooms: facts.filter((r) => r.pastimes.length > 0).length,
+    needRooms: facts.filter((r) => r.needs.length > 0).length,
+  };
+}
+
+export const HOUSE_STATS = houseStats(house, ROOM_FACTS);
+
+export type PlanData = { house: HouseData; facts: RoomFacts[]; stats: HouseStats };
+
+export function planData(h: HouseData = house): PlanData {
+  const facts = roomFacts(h);
+  return { house: h, facts, stats: houseStats(h, facts) };
+}
+
+export const PLAN_DATA: PlanData = { house, facts: ROOM_FACTS, stats: HOUSE_STATS };
 
 export type Segment = { x1: number; y1: number; x2: number; y2: number };
 
-export function bounds(): Box {
-  return houseBounds();
+export function bounds(h: HouseData = house): Box {
+  let b: Box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const w of h.walls) b = [Math.min(b[0], w.box[0]), Math.min(b[1], w.box[1]), Math.max(b[2], w.box[2]), Math.max(b[3], w.box[3])];
+  return b;
 }
 
-export function doorsOf(key: string): Segment[] {
-  const r = house.rooms[key];
+export function doorsOf(key: string, h: HouseData = house): Segment[] {
+  const r = h.rooms[key];
   if (!r) return [];
-  return house.doors
+  return h.doors
     .filter((d) => d.room === key)
     .map((d) => {
       const side = DOOR_SIDE[d.side];
@@ -256,10 +277,10 @@ function gaps(from: number, to: number, cuts: [number, number][]): [number, numb
   return out;
 }
 
-export function outlineOf(key: string): Segment[] {
-  const r = house.rooms[key];
+export function outlineOf(key: string, h: HouseData = house): Segment[] {
+  const r = h.rooms[key];
   if (!r) return [];
-  const cuts = (side: Side): [number, number][] => house.doors.filter((d) => d.room === key && DOOR_SIDE[d.side] === side).map((d) => [d.a, d.b]);
+  const cuts = (side: Side): [number, number][] => h.doors.filter((d) => d.room === key && DOOR_SIDE[d.side] === side).map((d) => [d.a, d.b]);
   const [x0, y0, x1, y1] = [r.x, r.y, r.x + r.w, r.y + r.h];
   return [
     ...gaps(x0, x1, cuts("top")).map(([a, b]) => ({ x1: a, y1: y0, x2: b, y2: y0 })),
@@ -269,28 +290,28 @@ export function outlineOf(key: string): Segment[] {
   ];
 }
 
-export function windowsOf(b: Box = bounds()): Segment[] {
+export function windowsOf(b: Box = bounds(), h: HouseData = house): Segment[] {
   const at: Record<Side, (a: number, z: number) => Segment> = {
     top: (a, z) => ({ x1: a, y1: b[1], x2: z, y2: b[1] }),
     bottom: (a, z) => ({ x1: a, y1: b[3], x2: z, y2: b[3] }),
     left: (a, z) => ({ x1: b[0], y1: a, x2: b[0], y2: z }),
     right: (a, z) => ({ x1: b[2], y1: a, x2: b[2], y2: z }),
   };
-  return house.windows.map((w) => at[w.side](w.a, w.b));
+  return h.windows.map((w) => at[w.side](w.a, w.b));
 }
 
-export function itemBoxes(key?: string): Box[] {
-  return house.items.filter((i) => !key || i.room === key).map((i) => i.box);
+export function itemBoxes(key?: string, h: HouseData = house): Box[] {
+  return h.items.filter((i) => !key || i.room === key).map((i) => i.box);
 }
 
-export function spaceRects(): { key: string; x: number; y: number; w: number; h: number }[] {
-  return Object.entries(house.spaces).map(([key, r]) => ({ key, x: r.x, y: r.y, w: r.w, h: r.h }));
+export function spaceRects(h: HouseData = house): { key: string; x: number; y: number; w: number; h: number }[] {
+  return Object.entries(h.spaces).map(([key, r]) => ({ key, x: r.x, y: r.y, w: r.w, h: r.h }));
 }
 
-export function corridorSpot(step = 0.5): { x: number; y: number } {
-  const b = bounds();
-  const rooms = [...Object.values(house.rooms), ...Object.values(house.spaces)];
-  const things = itemBoxes(CORRIDOR);
+export function corridorSpot(step = 0.5, h: HouseData = house): { x: number; y: number } {
+  const b = bounds(h);
+  const rooms = [...Object.values(h.rooms), ...Object.values(h.spaces)];
+  const things = itemBoxes(CORRIDOR, h);
   let best = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, d: -1 };
   for (let x = b[0] + step; x < b[2]; x += step)
     for (let y = b[1] + step; y < b[3]; y += step) {
