@@ -7,7 +7,7 @@ export type Gate = { side: Face; box: Box };
 export type Section = { id: string; box: Box; pending: boolean };
 export type Venue = { id: string; kind: VenueKind; box: Box; gates: Gate[]; sections: Section[]; pending: boolean; soon: Box[] };
 export type Band = { id: string; axis: "x" | "y"; box: Box };
-export type StationWall = { box: Box; kind: "far" | "near" | "parapet" | "bridge" | "venue" | "verge" | "building"; side: string; venue?: string };
+export type StationWall = { box: Box; kind: "far" | "near" | "parapet" | "bridge" | "venue" | "verge" | "building" | "water"; side: string; venue?: string };
 export type StationObstacle = HouseObstacle & { face: Face; venue?: string };
 export type StationLight = { at: [number, number]; height: number; kind: "lamp" | "feature" | "soon"; venue?: string };
 

@@ -2,7 +2,7 @@ import type { Box, P2, Recipe, Venue } from "./kafe.mjs";
 export declare const PLAJ: {
   horizon: Box;
   deck: Box;
-  pool: { water: Box; lanes: number; steps: P2; reach: number };
+  pool: { water: Box; lanes: number; steps: P2; reach: number; shell: number };
   lagoon: Box;
   jetty: Box;
   shore: Box;
