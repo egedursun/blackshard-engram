@@ -6,11 +6,10 @@ export const MOP_ANCHOR = "mop:";
 
 export class MopSounds {
   private readonly hums = new Map<number, Loop>();
-  private readonly strokes = new Map<number, number>();
 
   constructor(private readonly player: Player) {}
 
-  frame(heard: Heard[], now: number, quiet = false, duck = 1): void {
+  frame(heard: Heard[], quiet = false, duck = 1): void {
     const level = quiet ? MOPS.hum.quiet : 1;
     const listener = this.player.engine.listenerAt();
     const here = new Set<number>();
@@ -29,14 +28,6 @@ export class MopSounds {
       if (!near) continue;
       const edge = h.edge === "dock" ? MOPS.chime : h.edge === "undock" ? MOPS.undock : h.edge === "scan" ? MOPS.scan : null;
       if (edge) this.player.once(edge.sounds[0], at, edge.gain * level * duck, undefined, undefined, MOPS.hum.reach, MOPS.category);
-      if (h.kind === "mop" && h.moving) {
-        const due = this.strokes.get(h.robot) ?? now;
-        if (now >= due) {
-          this.player.once(MOPS.stroke.sounds[0], at, MOPS.stroke.gain * level * duck, undefined, undefined, MOPS.hum.reach, MOPS.category);
-          const [lo, hi] = MOPS.stroke.gap;
-          this.strokes.set(h.robot, now + lo + this.player.random() * (hi - lo));
-        }
-      }
     }
     for (const [robot, loop] of this.hums)
       if (!here.has(robot)) {

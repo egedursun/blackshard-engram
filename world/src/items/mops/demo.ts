@@ -4,8 +4,9 @@ import { houseGrid } from "../../nav";
 import type { MopLeg, MopsView, Point } from "../../protocol";
 import type { MopsDemo } from "../../live/mops";
 import { mopDocks } from "./plan";
+import { doorInfos } from "../../scene/building";
 
-export const MOP_DEMO = { lane: 0.6, step: 0.1, speed: 0.6, scanMs: 2_400, rows: 3 };
+export const MOP_DEMO = { lane: 0.6, step: 0.1, speed: 0.3, scanMs: 2_400, rows: 3, pass: 1.4 };
 
 function lanes(room: string): Point[] {
   const r = house.rooms[room];
@@ -46,7 +47,17 @@ export function demoMops(d: MopsDemo): MopsView {
   const docks = [...mopDocks().values()];
   const robots = docks.map((dock, index) => ({ index, dock: dock.id, ready_at: index % 2 ? d.at + 60_000 : 0, legs: [] as MopLeg[] }));
   const room = d.room && house.rooms[d.room] ? d.room : null;
-  if (room && robots.length && d.kind !== "docks") {
+  const door = room ? doorInfos().find((x) => x.room === room) : undefined;
+  if (d.kind === "pass" && door && robots.length) {
+    const r = house.rooms[door.room];
+    const inward = door.horizontal ? (door.center.y < r.y + r.h / 2 ? 1 : -1) : door.center.x < r.x + r.w / 2 ? 1 : -1;
+    const step = (k: number) => (door.horizontal ? { x: door.center.x, y: door.center.y + inward * k } : { x: door.center.x + inward * k, y: door.center.y });
+    const path = [step(-MOP_DEMO.pass), step(MOP_DEMO.pass)];
+    const ms = (len(path) / MOP_DEMO.speed) * 1000;
+    robots[0].legs = [{ kind: "travel", path, start: d.at - ms / 2, duration_ms: ms, room: null }];
+    return { robots, frozen_at: null, quiet: false };
+  }
+  if (room && robots.length && d.kind !== "docks" && d.kind !== "pass") {
     const path = lanes(room);
     if (path.length >= 2) {
       const ms = (len(path) / MOP_DEMO.speed) * 1000;
