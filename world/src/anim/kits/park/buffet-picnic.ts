@@ -1,9 +1,10 @@
 import type { Vec3 } from "../../../character/pose";
 import { FLUSH } from "../../../items/kit";
 import { headingOf, type Point } from "../../../layout";
-import { PARK_DIMS } from "../../../station/park/dims";
 import { PARK_PROPS } from "../../../fx/props/park";
+import { PARK_DIMS } from "../../../station/park/dims";
 import type { Meal } from "../../../items/meals";
+import { mealKind } from "../../../fx/props/meals";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot } from "../../face";
 import { floorAt, nearestOf } from "../../spots";
@@ -11,32 +12,46 @@ import { add3, body, clamp01, easedWalk, lerp3, pathOf, standing } from "../kit"
 import { pivot, sm } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase } from "../types";
 import { PICNIC, PICNIC_STEPS, KIOSK, legsOf, paceOf, picnicMove, timesOf, type BuffetOrder } from "./buffet-plan";
-import { CARRY, CUT_BLEND, angleGap, at as stageAt, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
-import { GROUND, PICNIC_AT, SIT, blanketEdge, edgeHands, groundSit, kneelAt, placeOf, sheetHeld, sitOnGround, type Place } from "./buffet-ground";
+import { CARRY, CUT_BLEND, angleGap, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
+import { GROUND, PICNIC_AT, SIT, groundSit, kneelAt, onSpread, placeOf, sitOnGround, type Place } from "./buffet-ground";
+import { BUNDLE_AT, FOLD_COUNT, PANEL_LIFT, bundleCells, bundleOnGround, edgeSpan, flatCells, foldHeld, freeEdge, panelHeld } from "./buffet-fold";
 import { baseFromHandle, basketHeld, buckleOf, bundleHeld, bundleOn, dishIn, handleOf, lidEdge, rel, type BasketState } from "./buffet-kiosk";
 import { LID_OPEN, mealHeld, toolsInBasket } from "./buffet-robot";
-import { eatAt, laidTools } from "./buffet-eat";
+import { ARM, dishGrip, eatUpright, eatsByHand, pieceAtChest, pieceOnPlate, rightRest } from "./buffet-eat";
+
+const EAT_ARM = ARM.R;
+
+// A world-yaw prop lying at a point.
+function held(kind: string, at: Vec3, yaw: number): Held {
+  return { kind, hand: null, opacity: 1, at, rot: [0, yaw, 0] };
+}
 
 // The picnic: the engram takes the packed basket from the kiosk's counter, carries it by its handle to the picnic
-// place, sets it on the grass, unstraps the folded blanket from the lid, shakes it out and lays it on the grass, sits
-// down cross-legged on it, takes the meal and its cutlery out of the basket and eats with the house meal style. Then
-// it packs up, folds the blanket, straps it back on the lid and carries the basket back to the counter, where the
-// buffet robot takes it back to its rack. Every prop comes from somewhere and goes back there.
+// place and sets it on the grass, unstraps the folded blanket from the lid, kneels at the far side of the place and
+// opens the blanket out on the grass fold by fold (buffet-fold.ts), moves the basket onto the blanket and sits down
+// cross-legged beside it in the middle of the near half. It takes the meal out onto its lap (a plate or a bowl held
+// in the left hand, eaten from with the meal's utensil; food eaten by hand held in the hands, its plate put down
+// beside) and eats sitting up. Then it packs up: the meal back in the basket, the basket off the blanket, the blanket
+// folded up fold by fold from the side each fold starts on, the bundle strapped back on the lid, and carries the
+// basket back to the counter, where the buffet robot takes it back to its rack. Every prop comes from somewhere and
+// goes back there.
 
-const BL = PARK_DIMS.blanket;
 const PB = PARK_PROPS.bundle;
 
 type Geo = {
   p: Place;
   stand: Point;
   kneel: Point;
-  spread: Point;
+  shift: Point;
+  open: Point;
+  fold: { south: Point; west: Point; near: Point; bundle: Point };
   seat: Point;
   seatStand: Point;
   basket: Vec3;
-  dish: Vec3;
-  edge: Vec3;
+  basketOn: Vec3;
   yaw: number;
+  plate: Vec3;
+  chest: Vec3;
 };
 
 const geos = new Map<string, Geo>();
@@ -47,23 +62,38 @@ function geoOf(ctx: Ctx): Geo {
   if (hit) return hit;
   const p = placeOf(s);
   const A = PICNIC_AT;
-  const seat = p.pt(A.sit[0], A.sit[1]);
-  const seatStand = p.pt(A.sit[0], A.sit[1] + SIT.ahead);
+  const pt = (v: [number, number]) => p.pt(v[0], v[1]);
+  const seat = pt(A.sit);
+  const upright = eatSeat({ p, seat } as Geo, 0);
   const g: Geo = {
     p,
     stand: s.stand,
-    kneel: p.pt(A.kneel[0], A.kneel[1]),
-    spread: p.pt(A.spread[0], A.spread[1]),
+    kneel: pt(A.kneel),
+    shift: pt(A.shift),
+    open: pt(A.open),
+    fold: { south: pt(A.fold.south), west: pt(A.fold.west), near: pt(A.fold.near), bundle: pt(A.fold.bundle) },
     seat,
-    seatStand,
+    seatStand: p.pt(A.sit[0], A.sit[1] + SIT.ahead),
     basket: p.at(A.basket[0], GROUND.lawn + FLUSH, A.basket[1]),
-    dish: p.at(A.sit[0], GROUND.top + FLUSH, A.sit[1] + A.dish),
-    edge: blanketEdge(p),
-    // The basket on the grass: its front (and the lid's opening edge) toward the sitter, its hinge on the far side.
+    basketOn: p.at(A.basketOn[0], GROUND.top + FLUSH, A.basketOn[1]),
+    // The basket's front (and the lid's opening edge) toward the sitter, its hinge on the far side.
     yaw: p.east,
+    plate: drawn(upright, LAP.plate),
+    chest: drawn(upright, LAP.chest),
   };
   geos.set(s.id, g);
   return g;
+}
+
+// Where the meal is held while eating, body-local over the seat: the dish or plate on the lap (in the left hand),
+// food eaten by hand held at the chest (in the right). Heights over the seat's root.
+export const LAP = {
+  plate: [0.05, 0.27, 0.27] as Vec3,
+  chest: [-0.06, 0.47, 0.25] as Vec3,
+};
+
+function drawn(f: Frame, v: Vec3): Vec3 {
+  return body(f, [v[0], (f.rootY ?? 0) + v[1], v[2]]);
 }
 
 const OPEN: BasketState = { lid: 0, bundle: false, buckled: 0 };
@@ -72,15 +102,6 @@ const at = (p: Point, h: number, t: number) => standing(p.x, p.y, h, t);
 
 function towards(a: Point, b: Point): number {
   return headingOf(b.x - a.x, b.y - a.y);
-}
-
-function onBlanket(f: Frame, k: number): Frame {
-  f.rootY = (GROUND.top - floorAt(f.x, f.y)) * clamp01(k);
-  return f;
-}
-
-function walkBetween(a: Point, b: Point, endHeading: number, q: number, dur: number, t: number): Frame {
-  return easedWalk(pathOf([a, b]), q, dur, t, endHeading);
 }
 
 // The two hands on two points, the left one on whichever is further to the body's left.
@@ -97,312 +118,43 @@ function bothHands(f: Frame, a: Vec3, b: Vec3, w = 1, out: boolean | number = fa
   f.hands.R = { p: R, w, elbow: lerp3([-0.7, -1, -0.2], [-1, 0.2, -0.4], o), wrist: [-0.2, 0, 0.4] };
 }
 
+// One hand on a point, the elbow out and down (out and back when reaching low).
+function oneHand(f: Frame, side: "L" | "R", p: Vec3, w: number): void {
+  const s = side === "L" ? 1 : -1;
+  const o = lowness(p[1]);
+  f.hands[side] = { p, w, elbow: lerp3([0.7 * s, -1, -0.2], [s, 0.2, -0.4], o), wrist: [-0.2, 0, 0.4 * -s] };
+}
+
+function lowness(y: number): number {
+  return clamp01((0.5 - y) / 0.3);
+}
+
 // The folded blanket held at the chest by its two ends.
 function bundleAtChest(f: Frame): { base: Vec3; L: Vec3; R: Vec3 } {
   const base = body(f, [0, 0.98 + f.body.hips[1] * 0.5, 0.3]);
-  const a = dirToWorld(f.heading, [PB.w / 2 + 0.012, 0, 0]);
+  return { base, ...bundleEnds(base, f.heading) };
+}
+
+function bundleEnds(base: Vec3, yaw: number): { L: Vec3; R: Vec3 } {
+  const a = dirToWorld(yaw, [PB.w / 2 + 0.012, 0, 0]);
   const y = base[1] + PB.h / 2;
-  return { base, L: [base[0] + a[0], y, base[2] + a[2]], R: [base[0] - a[0], y, base[2] - a[2]] };
+  return { L: [base[0] + a[0], y, base[2] + a[2]], R: [base[0] - a[0], y, base[2] - a[2]] };
 }
 
-// --- the place: what lies where at a moment ---------------------------------------------------------------------
-
-function scene(g: Geo, b: BasketState | null, blanket: number | null, meal: Held[] = []): Held[] {
-  return [...(b ? basketHeld(g.basket, g.yaw, b) : []), ...(blanket === null ? [] : sheetHeld(g.p, g.edge, blanket)), ...meal];
-}
-
-// --- the enter at the place -----------------------------------------------------------------------------------------
-
-function placeStages(m: Meal, ctx: Ctx, pause: number): Stage[] {
-  const g = geoOf(ctx);
-  const E = PICNIC_STEPS.enter;
-  const c = carriedOf({ kind: "picnic", meal: m });
-  const west = g.p.west;
-  const north = g.p.north;
-  const south = g.p.south;
-  const grip = handleOf(g.basket, g.yaw);
-  const inside = (st: BasketState) => [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw), ...basketHeld(g.basket, g.yaw, st)];
-  const laid = () => laidTools(m, { heading: south }, g.dish);
-  const seated = (t: number) => groundSit(g.seat, south, t, SIT.lean);
-  const eat0 = (t: number) => eatAt(m, eatSeat(g, t, 0), 0, g.dish);
-  void seated;
-  return [
-    {
-      dur: E.toBasket,
-      frame: (u) => carrying(walkBetween(g.stand, g.kneel, west, u / E.toBasket, E.toBasket, u), c),
-    },
-    {
-      // Kneel and set the basket on the grass, the hand on its handle until it stands.
-      dur: E.set,
-      frame: (u) => {
-        const f = atBasket(g, sm(u, 0, E.set * 0.55), u);
-        const put = E.set * 0.75;
-        if (u < put) {
-          const from = c.hand(f);
-          const p = lerp3(from, grip, sm(u, E.set * 0.15, put));
-          const yaw = c.yaw(west) + angleGap(c.yaw(west), g.yaw) * sm(u, 0, put * 0.8);
-          f.hands.R = { p, w: 1, elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
-          f.held = rel(c.at(p, yaw), f.heading);
-          return f;
-        }
-        f.hands.R = { p: add3(grip, [0, 0.03 * sm(u, put, E.set), 0]), w: 1 - sm(u, put, E.set), elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
-        f.held = rel(inside({ lid: 0, bundle: true, buckled: 1 }), f.heading);
-        return f;
-      },
-    },
-    {
-      // Both hands to the buckles; they open and the straps fall open on the lid.
-      dur: E.unstrap,
-      frame: (u) => {
-        const f = atBasket(g, 1, u);
-        const a = buckleOf(g.basket, g.yaw, 1);
-        const b = buckleOf(g.basket, g.yaw, -1);
-        const pull = sm(u, E.unstrap * 0.45, E.unstrap * 0.7);
-        bothHands(f, add3(a, [0, 0.01 + 0.03 * pull, 0]), add3(b, [0, 0.01 + 0.03 * pull, 0]), sm(u, 0, E.unstrap * 0.3));
-        f.look = { p: bundleOn(g.basket, g.yaw), w: 0.6 };
-        f.held = rel(inside({ lid: 0, bundle: true, buckled: 1 - sm(u, E.unstrap * 0.5, E.unstrap * 0.6) }), f.heading);
-        return f;
-      },
-    },
-    {
-      // The bundle off the lid by its two ends, up to the chest as the engram stands.
-      dur: E.lift,
-      frame: (u) => {
-        const rise = sm(u, E.lift * 0.35, E.lift);
-        const f = atBasket(g, 1 - rise, u);
-        const on = bundleOn(g.basket, g.yaw);
-        const side = PB.w / 2 + 0.012;
-        const lid = { L: add3(on, [0, PB.h / 2, 0]), R: add3(on, [0, PB.h / 2, 0]) };
-        const across = add3(body(f, [side, 0, 0]), [-f.x, 0, -f.y]);
-        lid.L = add3(lid.L, across);
-        lid.R = add3(lid.R, [-across[0], 0, -across[2]]);
-        const chest = bundleAtChest(f);
-        const q = sm(u, E.lift * 0.25, E.lift);
-        // From the buckles (where the unstrapping left them) to the bundle's ends, then up with it.
-        const a = add3(buckleOf(g.basket, g.yaw, 1), [0, 0.04, 0]);
-        const b = add3(buckleOf(g.basket, g.yaw, -1), [0, 0.04, 0]);
-        const r = sm(u, 0, E.lift * 0.22);
-        const near = (p: Vec3) => (Math.hypot(p[0] - a[0], p[2] - a[2]) < Math.hypot(p[0] - b[0], p[2] - b[2]) ? a : b);
-        const L = q > 0 ? lerp3(lid.L, chest.L, q) : lerp3(near(lid.L), lid.L, r);
-        const R = q > 0 ? lerp3(lid.R, chest.R, q) : lerp3(near(lid.R), lid.R, r);
-        bothHands(f, L, R, 1);
-        const base = lerp3(on, chest.base, q);
-        f.held = rel([...basketHeld(g.basket, g.yaw, OPEN), ...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw), bundleHeld(base, f.heading)], f.heading);
-        return f;
-      },
-    },
-    {
-      dur: E.toSpread,
-      frame: (u) => {
-        const f = turnInWalk(walkBetween(g.kneel, g.spread, north, u / E.toSpread, E.toSpread, u), west, towards(g.kneel, g.spread), u / E.toSpread);
-        const chest = bundleAtChest(f);
-        bothHands(f, chest.L, chest.R);
-        f.held = rel([...inside(OPEN), bundleHeld(chest.base, f.heading)], f.heading);
-        return f;
-      },
-    },
-    {
-      // Shaken out: the bundle opens to the sheet in two folds, then to its full width, held up by its edge.
-      dur: E.unfold,
-      frame: (u) => {
-        const f = at(g.spread, north, u);
-        const chest = bundleAtChest(f);
-        const top = PARK_PROPS.hang;
-        const full = edgeHands(g.p, g.edge, top);
-        const mid: Vec3 = [(full.L[0] + full.R[0]) / 2, full.L[1] + 0.02, (full.L[2] + full.R[2]) / 2];
-        const half = { L: lerp3(mid, full.L, 0.62), R: lerp3(mid, full.R, 0.62) };
-        const k1 = sm(u, 0, E.unfold * 0.5);
-        const k2 = sm(u, E.unfold * 0.5, E.unfold);
-        const L = u < E.unfold * 0.5 ? lerp3(chest.L, half.L, k1) : lerp3(half.L, full.L, k2);
-        const R = u < E.unfold * 0.5 ? lerp3(chest.R, half.R, k1) : lerp3(half.R, full.R, k2);
-        bothHands(f, L, R, 1, sm(u, 0, E.unfold));
-        const out: Held[] = [...inside(OPEN)];
-        if (k1 < 1) out.push(bundleHeld(lerp3(chest.base, [mid[0], mid[1] - PB.h, mid[2]], k1), f.heading, 0, 1 - k1));
-        const hm: Vec3 = [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 - 0.012, (L[2] + R[2]) / 2];
-        if (k1 > 0 && k2 < 1) out.push({ kind: "park.blanket.half", hand: null, opacity: Math.min(k1, 1 - k2), at: hm, rot: [0, north, 0] });
-        if (k2 > 0) out.push(...sheetHeld(g.p, g.edge, top, k2));
-        f.held = rel(out.filter((h) => h.opacity > 0.001), f.heading);
-        return f;
-      },
-    },
-    {
-      // A flick, then the edge lowered to the grass while kneeling: the sheet lies down from its far end.
-      dur: E.lay,
-      frame: (u) => {
-        const D = E.lay;
-        const top = PARK_PROPS.hang;
-        const flick = 0.12 * Math.sin(Math.PI * sm(u, 0, 0.5));
-        // Lowered to just over the grass, let go: the edge drops the last hand's breadth on its own.
-        const up = top + flick - (top - RELEASE) * sm(u, 0.5, D - 0.6);
-        const f = kneelAt(g.spread, north, sm(u, 0.55, 1.5), u);
-        bow(f, REACH_BOW * sm(u, 0.6, D - 0.85));
-        const hands = edgeHands(g.p, g.edge, Math.min(top, up));
-        const let_go = sm(u, D - 0.6, D);
-        bothHands(f, add3(hands.L, [0, 0.05 * let_go, 0]), add3(hands.R, [0, 0.05 * let_go, 0]), 1 - let_go, true);
-        const sheet = Math.min(top, up) * (1 - sm(u, D - 0.6, D - 0.2));
-        f.held = rel([...inside(OPEN), ...sheetHeld(g.p, g.edge, sheet)], f.heading);
-        return f;
-      },
-    },
-    {
-      // Up, onto the blanket to the place to sit, and round to face the view.
-      dur: E.toSeat,
-      frame: (u) => {
-        const rise = 0.7;
-        const turn = 0.7;
-        const walk = E.toSeat - rise - turn;
-        const dir = towards(g.spread, g.seatStand);
-        let f: Frame;
-        if (u < rise) {
-          f = kneelAt(g.spread, north, 1 - sm(u, 0, rise), u);
-          bow(f, REACH_BOW * (1 - sm(u, 0, rise)));
-        } else if (u < rise + walk) f = turnInWalk(walkBetween(g.spread, g.seatStand, dir, (u - rise) / walk, walk, u), north, dir, (u - rise) / walk);
-        else f = pivot(at(g.seatStand, dir, u), dir, south, (u - rise - walk) / turn);
-        onBlanket(f, sm(u, rise + walk * 0.3, rise + walk * 0.7));
-        f.held = rel(scene(g, OPEN, 0, [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
-      dur: E.sit,
-      frame: (u) => {
-        const f = sitOnGround(onBlanket(at(g.seatStand, south, u), 1), g.seat.x, g.seat.y, south, u / E.sit, u, SIT.lean * sm(u, E.sit * 0.6, E.sit));
-        f.held = rel(scene(g, OPEN, 0, [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
-      // A quiet while on the blanket, looking round the park; it takes up whatever the way did not use.
-      dur: pause,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        lookRound(f, u, quiet(u, pause));
-        f.held = rel(scene(g, OPEN, 0, [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
-      dur: E.open,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        // Lifted by its edge past upright, the lid falls open on its own; the hand lets it go there.
-        const lid = LID_OPEN * sm(u, E.open * 0.3, E.open * 0.85);
-        reachR(f, lidEdge(g.basket, g.yaw, Math.min(lid, LID_HOLD)), sm(u, 0, E.open * 0.3) * (1 - sm(lid, LID_HOLD * 0.8, LID_OPEN)));
-        f.look = { p: g.basket, w: 0.5 };
-        f.held = rel(scene(g, { ...OPEN, lid }, 0, [...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
-      // The meal out of the basket by its rim and onto the blanket in front.
-      dur: E.dish,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        const q = lin(u, E.dish * 0.25, E.dish * 0.85);
-        const from = dishIn(g.basket, g.yaw);
-        const base = arcOver(from, g.dish, q, 0.22);
-        const yaw = g.yaw + angleGap(g.yaw, south) * sm(u, E.dish * 0.35, E.dish * 0.8);
-        const rim = rimToward(base, body(f, [-0.18, 0, 0]));
-        const w = sm(u, 0, E.dish * 0.25) * (1 - sm(u, E.dish * 0.85, E.dish));
-        reachR(f, u < E.dish * 0.25 ? rimToward(from, body(f, [-0.18, 0, 0])) : rim, w);
-        f.look = { p: base, w: 0.6 };
-        f.held = rel(scene(g, { ...OPEN, lid: LID_OPEN }, 0, [...mealHeld(m, base, yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
-      // The cutlery out of the basket and laid by the dish where the first bite takes it from.
-      dur: E.tools,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        const tools = laid();
-        const inB = toolsInBasket(m, g.basket, g.yaw);
-        const q = lin(u, E.tools * 0.2, E.tools * 0.9);
-        const out: Held[] = tools.map((tl, i) => moved(inB[i], { kind: tl.kind, at: tl.hold.at, rot: worldRot(bodyRot(tl.hold, south), south) }, q, 0.15));
-        const lead = out[0];
-        const w = sm(u, 0, E.tools * 0.3) * (1 - sm(u, E.tools * 0.85, E.tools));
-        if (lead) reachR(f, add3(lead.at!, [0, 0.025, 0]), w);
-        f.held = rel([...scene(g, { ...OPEN, lid: LID_OPEN }, 0, mealHeld(m, g.dish, south)), ...out], f.heading);
-        return f;
-      },
-    },
-    {
-      dur: E.settle,
-      frame: (u) => {
-        const f = blend(groundSit(g.seat, south, u, SIT.lean), eat0(u), sm(u, 0, E.settle));
-        f.held = [...eat0(u).held, ...rel(scene(g, { ...OPEN, lid: LID_OPEN }, 0), f.heading)];
-        return f;
-      },
-    },
-  ];
-}
-
-// Eating from a dish on the blanket the sitter stays bent forward over it (the bite comes up to the mouth, the
-// head does not go down to the dish).
-function eatSeat(g: Geo, t: number, _bite: number): Frame {
-  return groundSit(g.seat, g.p.south, t, SIT.lean + PLATE_LEAN);
-}
-
-const PLATE_LEAN = 0.35;
-
-// The dish's rim on the side toward a point (the right shoulder), where the right hand takes it.
-function rimToward(base: Vec3, to: Vec3): Vec3 {
-  const dx = to[0] - base[0];
-  const dz = to[2] - base[2];
-  const n = Math.hypot(dx, dz) || 1;
-  return [base[0] + (dx / n) * DISH_RIM, base[1] + 0.035, base[2] + (dz / n) * DISH_RIM];
-}
-
-const DISH_RIM = 0.11;
-
-// The lid is held by its edge up to this opening angle (the arm's comfortable reach over the basket).
-const LID_HOLD = 1.0;
-
-// The right hand from where the seated body rests it (on the knee) to a target and back, `k` of the way there.
-function reachR(f: Frame, target: Vec3, k: number): void {
-  const rest = f.hands.R!;
-  const p = lerp3(rest.p, target, clamp01(k));
-  f.hands.R = { ...rest, p, w: 1 };
-  // Reaching low in front (the dish on the blanket), the body bends forward to it.
-  const ahead = (p[0] - f.x) * Math.sin(f.heading) + (p[2] - f.y) * Math.cos(f.heading);
-  f.body.joints.spine[0] += PLATE_LEAN * clamp01((ahead - 0.12) / 0.15) * clamp01((0.3 - p[1]) / 0.15);
-  // Reaching out to the right (to the basket on the grass), the body leans that way.
-  const right = (p[0] - f.x) * -Math.cos(f.heading) + (p[2] - f.y) * Math.sin(f.heading);
-  const lean = SIDE_LEAN * clamp01((right - 0.2) / 0.3);
-  f.body.joints.spine[2] += lean;
-  f.body.joints.chest[2] += lean * 0.6;
-}
-
-const SIDE_LEAN = 0.35;
-
-// Kneeling at the basket on the grass, leaning over it to reach it.
-function atBasket(g: Geo, depth: number, t: number): Frame {
-  const f = kneelAt(g.kneel, g.p.west, depth, t);
-  bow(f, BASKET_BOW * depth);
-  return patched(g, f);
-}
-
-const BASKET_BOW = 2.4;
-
-// Folding forward from the kneel to lay the blanket's edge down (let go a hand's breadth over the grass), and further
-// to take it off the grass again.
-const REACH_BOW = 2.6;
-const GRAB_BOW = 3.2;
-const RELEASE = 0.2;
-
-// Standing or kneeling on the place's mown patch: the body on the patch's top, eased in over its edge.
-function patched(g: Geo, f: Frame): Frame {
+// The body on whatever it stands, kneels or sits on: the place's mown patch (eased in over its edge, so a step's lead
+// foot lands on it while the root is still off it), and the spread blanket's top while `spread`.
+function ground(g: Geo, f: Frame, spread: boolean): Frame {
   const local = g.p.local(f.x, f.y);
   const b = g.p.spot.box;
   const half = { x: (b[2] - b[0]) / 2, z: (b[3] - b[1]) / 2 };
   const inside = Math.min(half.x - Math.abs(local.x), half.z - Math.abs(local.z));
-  const lawn = (GROUND.lawn - floorAt(f.x, f.y)) * sm(inside, -PATCH_EASE[0], -PATCH_EASE[1]);
-  f.rootY = Math.max(f.rootY ?? 0, lawn);
+  const below = floorAt(f.x, f.y);
+  let y = (GROUND.lawn - below) * sm(inside, -PATCH_EASE[0], -PATCH_EASE[1]);
+  if (spread) y = Math.max(y, (GROUND.top - below) * onSpread(g.p, f.x, f.y));
+  f.rootY = Math.max(f.rootY ?? 0, y);
   return f;
 }
 
-// Eased in from this far outside the patch's edge to this far outside it: a step's lead foot lands on the patch
-// while the root is still off it.
 const PATCH_EASE = [0.45, 0.05];
 
 function bow(f: Frame, k: number): void {
@@ -411,6 +163,25 @@ function bow(f: Frame, k: number): void {
   // The head lifts a little to keep the eyes on the hands, within the neck's reach.
   f.body.joints.head[0] -= Math.min(0.25, 0.15 * k);
 }
+
+// Bent forward from the kneel as far as the hands' targets ask (low and far, all the way), and leaning toward the
+// side they are on.
+function bowTo(f: Frame, pts: Vec3[], w: number): void {
+  if (!pts.length || w <= 0) return;
+  const low = Math.min(...pts.map((p) => p[1]));
+  const s = Math.sin(f.heading);
+  const c = Math.cos(f.heading);
+  const ahead = pts.map((p) => (p[0] - f.x) * s + (p[2] - f.y) * c);
+  const right = pts.map((p) => (p[0] - f.x) * -c + (p[2] - f.y) * s);
+  const far = Math.max(...ahead.map((a, i) => Math.hypot(a, right[i])));
+  bow(f, w * KNEEL_BOW * Math.max(clamp01((0.62 - low) / 0.5) * clamp01(0.7 + far / 1.4), clamp01((far - 0.25) / 0.45) * clamp01((0.9 - low) / 0.3)));
+  const side = right.reduce((a, b) => a + b, 0) / right.length;
+  const lean = w * SIDE_LEAN * Math.sign(side) * clamp01((Math.abs(side) - 0.12) / 0.3);
+  f.body.joints.spine[2] += lean;
+  f.body.joints.chest[2] += lean * 0.6;
+}
+
+const KNEEL_BOW = 3.2;
 
 // A walk's heading eased in from where the body faced before it (a short walk turns as it starts).
 function turnInWalk(f: Frame, from: number, to: number, q: number): Frame {
@@ -438,10 +209,11 @@ function lin(u: number, a: number, b: number): number {
 }
 
 // Up out of one place, across and down into another, clear of the basket's walls.
-function arcOver(a: Vec3, b: Vec3, k: number, top: number): Vec3 {
-  const y = Math.max(a[1], b[1]) + top;
-  const up: Vec3 = [a[0], y, a[2]];
-  const down: Vec3 = [b[0], y, b[2]];
+function arcOver(a: Vec3, b: Vec3, k: number, top: number, over?: number): Vec3 {
+  // Over `over` (a height to clear) when given, else `top` over the higher end.
+  const y = over ?? Math.max(a[1], b[1]) + top;
+  const up: Vec3 = [a[0], Math.max(a[1], y), a[2]];
+  const down: Vec3 = [b[0], Math.max(b[1], y), b[2]];
   if (k < 0.3) return lerp3(a, up, sm(k, 0, 0.3));
   if (k < 0.7) return lerp3(up, down, sm(k, 0.3, 0.7));
   return lerp3(down, b, sm(k, 0.7, 1));
@@ -452,193 +224,690 @@ function worldRot(r: Vec3, heading: number): Vec3 {
 }
 
 // A world-yaw held prop moved from one pose to another along an arc.
-function moved(a: Held, b: { kind: string; at: Vec3; rot: Vec3 }, q: number, top: number): Held {
+function moved(a: Held, b: { kind: string; at: Vec3; rot: Vec3 }, q: number, top: number, over?: number): Held {
   const ra = a.rot ?? [0, 0, 0];
   const rb = b.rot;
   const k = sm(q, 0.2, 0.8);
-  return { kind: b.kind, hand: null, opacity: 1, at: arcOver(a.at!, b.at, q, top), rot: [ra[0] + (rb[0] - ra[0]) * k, ra[1] + angleGap(ra[1], rb[1]) * k, ra[2] + (rb[2] - ra[2]) * k] };
+  return { kind: b.kind, hand: null, opacity: 1, at: arcOver(a.at!, b.at, q, top, over), rot: [ra[0] + (rb[0] - ra[0]) * k, ra[1] + angleGap(ra[1], rb[1]) * k, ra[2] + (rb[2] - ra[2]) * k] };
 }
+
+// The dish's rim on the side toward a point (the right shoulder), where the right hand takes it.
+function rimToward(base: Vec3, to: Vec3): Vec3 {
+  const dx = to[0] - base[0];
+  const dz = to[2] - base[2];
+  const n = Math.hypot(dx, dz) || 1;
+  return [base[0] + (dx / n) * DISH_RIM, base[1] + 0.035, base[2] + (dz / n) * DISH_RIM];
+}
+
+const DISH_RIM = 0.11;
+
+// The lid is held by its edge up to this opening angle (the arm's comfortable reach over the basket).
+const LID_HOLD = 1.0;
+
+// The right hand from where the seated body rests it (on the knee) to a target and back, `k` of the way there; the
+// body leans toward the basket at its right as the hand goes out to it.
+function reachR(f: Frame, target: Vec3, k: number): void {
+  const rest = f.hands.R!;
+  const p = lerp3(rest.p, target, clamp01(k));
+  f.hands.R = { ...rest, p, w: 1 };
+  const ahead = (p[0] - f.x) * Math.sin(f.heading) + (p[2] - f.y) * Math.cos(f.heading);
+  f.body.joints.spine[0] += REACH_LEAN * clamp01((ahead - 0.12) / 0.15) * clamp01((0.3 - p[1]) / 0.15);
+  const right = (p[0] - f.x) * -Math.cos(f.heading) + (p[2] - f.y) * Math.sin(f.heading);
+  const lean = SIDE_LEAN * clamp01((right - 0.2) / 0.3);
+  f.body.joints.spine[2] += lean;
+  f.body.joints.chest[2] += lean * 0.6;
+}
+
+const REACH_LEAN = 0.35;
+const SIDE_LEAN = 0.35;
+
+// Kneeling at the basket on the grass, leaning over it to reach it.
+function atBasket(g: Geo, depth: number, t: number): Frame {
+  const f = kneelAt(g.kneel, g.p.west, depth, t);
+  bow(f, BASKET_BOW * depth);
+  return ground(g, f, false);
+}
+
+const BASKET_BOW = 2.4;
+
+// --- the place: what lies where at a moment ---------------------------------------------------------------------
+
+// The basket at a base with its state, the blanket's props, and whatever else lies about (all world-yaw).
+function scene(g: Geo, base: Vec3 | null, b: BasketState | null, blanket: Held[], more: Held[] = []): Held[] {
+  return [...(b && base ? basketHeld(base, g.yaw, b) : []), ...blanket, ...more];
+}
+
+// The packed basket's contents (the meal and its cutlery) at a base.
+function inside(m: Meal, g: Geo, base: Vec3): Held[] {
+  return [...mealHeld(m, dishIn(base, g.yaw), g.yaw), ...toolsInBasket(m, base, g.yaw)];
+}
+
+const SPREAD = (g: Geo) => [panelHeld(g.p)];
+
+// --- walking between the places to kneel ----------------------------------------------------------------------------
+
+type Go = { from: Point; via?: Point[]; to: Point; h0: number; h1: number; rise: boolean; kneel: boolean; spread: boolean };
+
+// Up from a kneel (if `rise`), along the way, round to the end heading, down to a kneel (if `kneel`), in `dur`.
+function goFrame(g: Geo, w: Go, dur: number, u: number): Frame {
+  const R = w.rise ? GO.rise : 0;
+  const K = w.kneel ? GO.kneel : 0;
+  const pts = [w.from, ...(w.via ?? []), w.to];
+  const path = pathOf(pts);
+  const last = pts.length >= 2 ? towards(pts[pts.length - 2], pts[pts.length - 1]) : w.h1;
+  const first = towards(pts[0], pts[1]);
+  const T = Math.abs(angleGap(last, w.h1)) > 0.05 ? GO.turn : 0;
+  const W = dur - R - K - T;
+  let f: Frame;
+  if (u < R) f = kneelAt(w.from, w.h0, 1 - sm(u, 0, R), u);
+  else if (u < R + W) f = turnInWalk(easedWalk(path, (u - R) / W, W, u, last), w.h0, first, (u - R) / W);
+  else if (u < R + W + T) f = pivot(at(w.to, last, u), last, w.h1, (u - R - W) / T);
+  else f = kneelAt(w.to, w.h1, w.kneel ? sm(u, R + W + T, dur) : 0, u);
+  return ground(g, f, w.spread);
+}
+
+const GO = { rise: 0.7, kneel: 0.7, turn: 0.6 };
+
+// --- the blanket folding and opening ------------------------------------------------------------------------------
+
+type FoldHands = { both: boolean; side?: "L" | "R"; centre: number; spread: number; release: number };
+
+// One fold done (`open` false: from flat to folded over, by its free edge where it lies flat) or undone (`open`
+// true: from folded to flat, by its free edge on top of the fold), kneeling at `spot` facing `heading`. The hands take
+// the edge, lift it over to `release` (the angle turned when they let go) and the cloth falls the rest of the way.
+function foldFrame(g: Geo, k: number, open: boolean, spot: Point, heading: number, hands: FoldHands, dur: number, u: number, more: (f: Frame) => Held[]): Frame {
+  // Folding up from spread, the panel fades into the cells while the hands take the edge (laid 1 mm over them).
+  const fromPanel = !open && k === 0 ? sm(u, 0, dur * FOLD_T.grab) : 1;
+  const a = turned(u, dur, hands.release);
+  const phi = open ? Math.PI - a : a;
+  const f = kneelAt(spot, heading, 1, u);
+  // The hands follow the edge until they let it go, then stay where they let it go as they come off it.
+  const held = Math.min(a, hands.release);
+  const pts = freeEdge(g.p, k, open ? Math.PI - held : held, hands.centre, hands.spread, open ? "folded" : "flat");
+  const grab = sm(u, 0, dur * FOLD_T.grab);
+  const let_go = sm(u, dur * FOLD_T.lift, dur * FOLD_T.free);
+  const w = grab * (1 - let_go);
+  // The hands come off the cloth upward as they let it go.
+  const lifted = pts.map((p) => add3(p, [0, 0.06 * let_go, 0])) as [Vec3, Vec3];
+  if (hands.both) bothHands(f, lifted[0], lifted[1], w, lowness(Math.min(lifted[0][1], lifted[1][1])));
+  else oneHand(f, hands.side ?? "R", lifted[0], w);
+  bowTo(f, hands.both ? lifted : [lifted[0]], w);
+  f.look = { p: pts[0], w: 0.5 };
+  const cloth = fromPanel < 1 ? [...foldHeld(g.p, k, phi, fromPanel), panelHeld(g.p, 1 - fromPanel, PANEL_LIFT)] : foldHeld(g.p, k, phi);
+  f.held = rel([...cloth, ...more(f)], f.heading);
+  return ground(g, f, false);
+}
+
+// The share of the stage the hands take to reach the edge, lift it until, and are off the cloth by; the cloth lands
+// at `fall`.
+const FOLD_T = { grab: 0.25, lift: 0.6, free: 0.9, fall: 0.95 };
+
+// The angle turned so far: still while the hands take the edge, lifted over to `release`, then falling the rest with
+// growing speed (from rest at the release), landing at the stage's `fall` share.
+function turned(u: number, dur: number, release: number): number {
+  const q = u / dur;
+  if (q < FOLD_T.grab) return 0;
+  if (q < FOLD_T.lift) return release * sm(q, FOLD_T.grab, FOLD_T.lift);
+  const f = clamp01((q - FOLD_T.lift) / (FOLD_T.fall - FOLD_T.lift));
+  return release + (Math.PI - release) * f * f;
+}
+
+// The hands on each fold: centred on the free edge's middle or toward the kneeler, the release angle the arms reach.
+// Opening is the folds undone in reverse (u1 undoes fold 4, u5 fold 0); closing does them in order.
+function openHands(k: number): FoldHands {
+  const [a, b] = edgeSpan(k);
+  const mid = (a + b) / 2;
+  if (k === 0) return { both: true, centre: PICNIC_AT.open[0], spread: 0.34, release: 0.8 };
+  if (k === 1) return { both: false, side: "L", centre: Math.max(a + 0.08, -0.22), spread: 0, release: 1.35 };
+  if (k === 2) return { both: false, side: "R", centre: Math.max(a + 0.08, -0.22), spread: 0, release: 1.5 };
+  // The far small fold (u2) is let go before upright: past it the edge is beyond the kneeler's reach.
+  return { both: true, centre: mid, spread: 0.26, release: k === 3 ? 0.95 : 1.75 };
+}
+
+function closeHands(k: number): FoldHands {
+  const [a, b] = edgeSpan(k);
+  const mid = (a + b) / 2;
+  if (k === 0) return { both: true, centre: PICNIC_AT.fold.south[0], spread: 0.34, release: 0.85 };
+  if (k === 1) return { both: true, centre: PICNIC_AT.fold.west[1], spread: 0.34, release: 0.95 };
+  if (k === 2) return { both: false, side: "R", centre: Math.min(b - 0.1, 0.22), spread: 0, release: 1.75 };
+  return { both: true, centre: mid, spread: 0.26, release: 1.75 };
+}
+
+// --- the enter at the place -----------------------------------------------------------------------------------------
+
+type Named = Stage & { name: string };
+
+function placeStages(m: Meal, ctx: Ctx, pause: number): Named[] {
+  const g = geoOf(ctx);
+  const E = PICNIC_STEPS.enter;
+  const c = carriedOf({ kind: "picnic", meal: m });
+  const { west, north, south } = g.p;
+  const grip = handleOf(g.basket, g.yaw);
+  const packed = (st: BasketState) => [...inside(m, g, g.basket), ...basketHeld(g.basket, g.yaw, st)];
+  const onGrass = () => packed(OPEN);
+  const onBlanket = (st: BasketState = OPEN) => scene(g, g.basketOn, st, SPREAD(g), inside(m, g, g.basketOn));
+  const seated = (t: number) => groundSit(g.seat, south, t, SIT.lean);
+  const open = (k: number) => FOLD_COUNT - k;
+  const unfold = (name: string, k: number): Named => ({
+    name,
+    dur: E[name as keyof typeof E],
+    frame: (u) => foldFrame(g, k, true, g.open, south, openHands(k), E[name as keyof typeof E], u, () => onGrass()),
+  });
+  return [
+    {
+      name: "toBasket",
+      dur: E.toBasket,
+      frame: (u) => carrying(ground(g, easedWalk(pathOf([g.stand, g.kneel]), u / E.toBasket, E.toBasket, u, west), false), c),
+    },
+    {
+      // Kneel and set the basket on the grass, the hand on its handle until it stands.
+      name: "set",
+      dur: E.set,
+      frame: (u) => {
+        const f = atBasket(g, sm(u, 0, E.set * 0.55), u);
+        const put = E.set * 0.75;
+        if (u < put) {
+          const fromP = c.hand(f);
+          const p = lerp3(fromP, grip, sm(u, E.set * 0.15, put));
+          const yaw = c.yaw(west) + angleGap(c.yaw(west), g.yaw) * sm(u, 0, put * 0.8);
+          f.hands.R = { p, w: 1, elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
+          f.held = rel(c.at(p, yaw), f.heading);
+          return f;
+        }
+        f.hands.R = { p: add3(grip, [0, 0.03 * sm(u, put, E.set), 0]), w: 1 - sm(u, put, E.set), elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
+        f.held = rel(packed({ lid: 0, bundle: true, buckled: 1 }), f.heading);
+        return f;
+      },
+    },
+    {
+      // Both hands to the buckles; they open and the straps fall open on the lid.
+      name: "unstrap",
+      dur: E.unstrap,
+      frame: (u) => {
+        const f = atBasket(g, 1, u);
+        const a = buckleOf(g.basket, g.yaw, 1);
+        const b = buckleOf(g.basket, g.yaw, -1);
+        const pull = sm(u, E.unstrap * 0.45, E.unstrap * 0.7);
+        bothHands(f, add3(a, [0, 0.01 + 0.03 * pull, 0]), add3(b, [0, 0.01 + 0.03 * pull, 0]), sm(u, 0, E.unstrap * 0.3));
+        f.look = { p: bundleOn(g.basket, g.yaw), w: 0.6 };
+        f.held = rel(packed({ lid: 0, bundle: true, buckled: 1 - sm(u, E.unstrap * 0.5, E.unstrap * 0.6) }), f.heading);
+        return f;
+      },
+    },
+    {
+      // The bundle off the lid by its two ends, up to the chest as the engram stands.
+      name: "lift",
+      dur: E.lift,
+      frame: (u) => {
+        const rise = sm(u, E.lift * 0.35, E.lift);
+        const f = atBasket(g, 1 - rise, u);
+        const on = bundleOn(g.basket, g.yaw);
+        const lid = bundleEnds(on, g.yaw);
+        const chest = bundleAtChest(f);
+        const q = sm(u, E.lift * 0.25, E.lift);
+        // From the buckles (where the unstrapping left them) to the bundle's ends, then up with it.
+        const a = add3(buckleOf(g.basket, g.yaw, 1), [0, 0.04, 0]);
+        const b = add3(buckleOf(g.basket, g.yaw, -1), [0, 0.04, 0]);
+        const r = sm(u, 0, E.lift * 0.22);
+        const near = (p: Vec3) => (Math.hypot(p[0] - a[0], p[2] - a[2]) < Math.hypot(p[0] - b[0], p[2] - b[2]) ? a : b);
+        // The bundle is square to the body (its two ends in the hands); on the lid it lay square to the basket, which
+        // faces the kneeler, so the two yaws differ by a half turn the bundle's shape does not show.
+        const yaw = f.heading;
+        const base = lerp3(on, chest.base, q);
+        const ends = bundleEnds(base, yaw);
+        const L = q > 0 ? ends.L : lerp3(near(lid.L), lid.L, r);
+        const R = q > 0 ? ends.R : lerp3(near(lid.R), lid.R, r);
+        bothHands(f, L, R, 1);
+        f.held = rel([...basketHeld(g.basket, g.yaw, OPEN), ...inside(m, g, g.basket), bundleHeld(base, yaw)], f.heading);
+        return f;
+      },
+    },
+    {
+      // Round the place to its far side, the bundle at the chest.
+      name: "toOpen",
+      dur: E.toOpen,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.kneel, to: g.open, h0: west, h1: south, rise: false, kneel: false, spread: false }, E.toOpen, u);
+        const chest = bundleAtChest(f);
+        bothHands(f, chest.L, chest.R);
+        f.held = rel([...onGrass(), bundleHeld(chest.base, f.heading)], f.heading);
+        return f;
+      },
+    },
+    {
+      // Kneel and lay the bundle on the grass at the blanket's far edge; it is the blanket folded, ready to open.
+      name: "place",
+      dur: E.place,
+      frame: (u) => placeFrame(g, E.place, u, onGrass()),
+    },
+    unfold("u1", open(1)),
+    unfold("u2", open(2)),
+    unfold("u3", open(3)),
+    unfold("u4", open(4)),
+    unfold("u5", open(5)),
+    {
+      // The cloth settles flat: the last fold's cells are the spread blanket.
+      name: "smooth",
+      dur: E.smooth,
+      frame: (u) => smoothFrame(g, E.smooth, u, onGrass()),
+    },
+    {
+      // Up, across the blanket to the basket's side on the grass, facing it.
+      name: "toShift",
+      dur: E.toShift,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.open, to: g.shift, h0: south, h1: north, rise: true, kneel: true, spread: true }, E.toShift, u);
+        f.held = rel(scene(g, null, null, SPREAD(g), onGrass()), f.heading);
+        return f;
+      },
+    },
+    {
+      // The basket by its handle from the grass onto the blanket.
+      name: "shift",
+      dur: E.shift,
+      frame: (u) => shiftFrame(m, g, E.shift, u, true),
+    },
+    {
+      // Up, onto the blanket to the place to sit, and round to face the view.
+      name: "toSeat",
+      dur: E.toSeat,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.shift, to: g.seatStand, h0: north, h1: south, rise: true, kneel: false, spread: true }, E.toSeat, u);
+        f.held = rel(onBlanket(), f.heading);
+        return f;
+      },
+    },
+    {
+      name: "sit",
+      dur: E.sit + pause,
+      frame: (u) => {
+        if (u >= E.sit) {
+          // A quiet while on the blanket, looking round the park; it takes up whatever the way did not use.
+          const f = seated(u);
+          lookRound(f, u - E.sit, quiet(u - E.sit, pause));
+          f.held = rel(onBlanket(), f.heading);
+          return f;
+        }
+        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, u / E.sit, u, SIT.lean * sm(u, E.sit * 0.6, E.sit));
+        f.held = rel(onBlanket(), f.heading);
+        return f;
+      },
+    },
+    {
+      name: "open",
+      dur: E.open,
+      frame: (u) => {
+        const f = seated(u);
+        // Lifted by its edge past upright, the lid falls open on its own; the hand lets it go there.
+        const lid = LID_OPEN * sm(u, E.open * 0.3, E.open * 0.85);
+        reachR(f, lidEdge(g.basketOn, g.yaw, Math.min(lid, LID_HOLD)), sm(u, 0, E.open * 0.3) * (1 - sm(lid, LID_HOLD * 0.8, LID_OPEN)));
+        f.look = { p: g.basketOn, w: 0.5 };
+        f.held = rel(onBlanket({ ...OPEN, lid }), f.heading);
+        return f;
+      },
+    },
+    {
+      // The meal out of the basket by its rim with the right hand, onto the lap, where the left hand takes it.
+      name: "dish",
+      dur: E.dish,
+      frame: (u) => dishFrame(m, g, E.dish, u, true),
+    },
+    {
+      // The utensil out of the basket into the dish (or, for food eaten by hand, the plate put down at the left knee
+      // and the food taken up in the hands).
+      name: "tools",
+      dur: E.tools,
+      frame: (u) => toolsFrame(m, g, E.tools, u, true),
+    },
+    {
+      // Sitting up to eat.
+      name: "settle",
+      dur: E.settle,
+      frame: (u) => {
+        const k = sm(u, 0, E.settle);
+        const f = eatUpright(m, blend(seated(u), eatSeat(g, u), k), 0, g.plate, g.chest);
+        f.held = [...f.held, ...rel(scene(g, g.basketOn, { ...OPEN, lid: LID_OPEN }, SPREAD(g), toolsLeft(m, g)), f.heading)];
+        return f;
+      },
+    },
+  ];
+}
+
+// The cutlery left in the basket while eating: a knife-and-fork meal is eaten with the fork alone on the lap.
+function toolsLeft(m: Meal, g: Geo): Held[] {
+  return toolsInBasket(m, g.basketOn, g.yaw).slice(eatsByHand(m) ? 0 : 1);
+}
+
+// Kneeling at the far edge: the bundle from the chest to the grass, then it fades into the folded blanket's cells.
+function placeFrame(g: Geo, D: number, u: number, more: Held[]): Frame {
+  const f = kneelAt(g.open, g.p.south, sm(u, 0, D * 0.45), u);
+  const chest = bundleAtChest(f);
+  const ground_ = bundleOnGround(g.p);
+  const q = sm(u, D * 0.2, D * 0.65);
+  const base = lerp3(chest.base, ground_, q);
+  const ends = bundleEnds(base, g.p.south);
+  const w = 1 - sm(u, D * 0.65, D * 0.85);
+  const off = sm(u, D * 0.65, D * 0.85) * 0.05;
+  bothHands(f, add3(ends.L, [0, off, 0]), add3(ends.R, [0, off, 0]), w, lowness(base[1]));
+  bowTo(f, [ends.L, ends.R], w);
+  const fade = sm(u, D * 0.7, D);
+  const out: Held[] = [...more];
+  if (fade < 1) out.push(bundleHeld(base, g.p.south, 0, 1 - fade));
+  if (fade > 0) out.push(...bundleCells(g.p, fade));
+  f.look = { p: base, w: 0.5 };
+  f.held = rel(out, f.heading);
+  return ground(g, f, false);
+}
+
+// The opened blanket's cells fade into the spread panel (laid 1 mm over them while both show, then down on its
+// place), the hands smoothing it.
+function smoothFrame(g: Geo, D: number, u: number, more: Held[]): Frame {
+  const f = kneelAt(g.open, g.p.south, 1, u);
+  const fade = sm(u, 0, D * 0.6);
+  const lift = PANEL_LIFT * (1 - sm(u, D * 0.65, D * 0.9));
+  const out: Held[] = [...more];
+  if (fade < 1) out.push(...flatCells(g.p, 1 - fade));
+  out.push(panelHeld(g.p, fade, lift));
+  // A hand's pat at the near corner of the cloth as it settles.
+  const near = g.p.at(PICNIC_AT.open[0], GROUND.top + 0.012, PICNIC_AT.blanket.z0 + 0.08);
+  const w = Math.sin(Math.PI * clamp01(u / D)) * 0.9;
+  oneHand(f, "L", near, w);
+  bowTo(f, [near], w);
+  f.held = rel(out, f.heading);
+  return ground(g, f, false);
+}
+
+// Kneeling south of the two basket places: the basket by its handle from the grass to the blanket (`on`), or back.
+function shiftFrame(m: Meal, g: Geo, D: number, u: number, on: boolean): Frame {
+  const f = kneelAt(g.shift, g.p.north, 1, u);
+  const [a, b] = on ? [g.basket, g.basketOn] : [g.basketOn, g.basket];
+  const q = lin(u, D * 0.3, D * 0.75);
+  const base = arcOver(a, b, q, 0.06);
+  const hand = handleOf(base, g.yaw);
+  const reach = sm(u, 0, D * 0.3) * (1 - sm(u, D * 0.78, D));
+  const rest = body(f, [-0.2, 0.55, 0.2]);
+  const p = q > 0 && q < 1 ? hand : lerp3(rest, hand, reach);
+  f.hands.R = { p, w: Math.max(reach, q > 0 && q < 1 ? 1 : 0), elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
+  bowTo(f, [p], 1);
+  f.look = { p: base, w: 0.5 };
+  const spread = SPREAD(g);
+  f.held = rel(scene(g, base, OPEN, spread, inside(m, g, base)), f.heading);
+  return ground(g, f, false);
+}
+
+// Seated: the meal from the basket to the lap (`out`) or back. The right hand takes the dish by its rim; on the lap
+// the left hand takes its left edge. For food eaten by hand the plate comes with the food on it.
+function dishFrame(m: Meal, g: Geo, D: number, u: number, out: boolean): Frame {
+  const south = g.p.south;
+  const f = groundSit(g.seat, south, u, SIT.lean);
+  const v = out ? u : D - u;
+  const q = lin(v, D * 0.2, D * 0.7);
+  const fromP = dishIn(g.basketOn, g.yaw);
+  const base = arcOver(fromP, g.plate, q, 0.08);
+  const yaw = g.yaw + angleGap(g.yaw, south) * sm(v, D * 0.3, D * 0.65);
+  const rim = rimToward(base, body(f, [-0.18, 0, 0]));
+  // The right hand holds it out of the basket and to the lap; there the left hand takes it and the right lets go.
+  const wR = sm(v, 0, D * 0.2) * (1 - sm(v, D * 0.8, D));
+  reachR(f, v < D * 0.2 ? rimToward(fromP, body(f, [-0.18, 0, 0])) : rim, wR);
+  const wL = sm(v, D * 0.6, D * 0.75);
+  if (wL > 0) {
+    const restL = f.hands.L!.p;
+    f.hands.L = { p: lerp3(restL, dishGrip(m, { heading: south }, g.plate), wL), w: 1, elbow: [0.9, -1, -0.1], wrist: [0.4, 0, -0.5] };
+  }
+  f.look = { p: base, w: 0.6 };
+  f.held = rel(scene(g, g.basketOn, { ...OPEN, lid: LID_OPEN }, SPREAD(g), [...mealHeld(m, base, yaw), ...toolsInBasket(m, g.basketOn, g.yaw)]), f.heading);
+  return f;
+}
+
+// Seated with the dish on the lap: the utensil from the basket into the dish (`out`) or back; for food eaten by hand,
+// the plate down at the left knee and the food up into the hands, or back.
+function toolsFrame(m: Meal, g: Geo, D: number, u: number, out: boolean): Frame {
+  const south = g.p.south;
+  const f = groundSit(g.seat, south, u, SIT.lean);
+  const v = out ? u : D - u;
+  const lap = { p: dishGrip(m, { heading: south }, g.plate), w: 1, elbow: [0.9, -1, -0.1] as Vec3, wrist: [0.4, 0, -0.5] as Vec3 };
+  const basket = scene(g, g.basketOn, { ...OPEN, lid: LID_OPEN }, SPREAD(g));
+  if (eatsByHand(m)) {
+    // The right hand takes the food off the plate on the lap and up to the chest.
+    const take = sm(v, 0, D * 0.35);
+    const up = sm(v, D * 0.35, D * 0.9);
+    const on = pieceOnPlate(m, f, g.plate);
+    const top = pieceAtChest(m, f, g.chest);
+    const h = { ...on, at: lerp3(on.at, top.at, up), grip: lerp3(on.grip, top.grip, up), quat: on.quat.clone().slerp(top.quat, up) };
+    reachR(f, h.grip, take);
+    armR(f, up);
+    f.hands.L = lap;
+    f.look = { p: h.at, w: 0.6 };
+    f.held = rel([...basket, held(mealKind(m, "rest"), g.plate, south)], f.heading);
+    f.held.push({ kind: mealKind(m, "piece"), hand: null, opacity: 1, at: h.at, rot: bodyRot(h, f.heading) });
+    return f;
+  }
+  const inB = toolsInBasket(m, g.basketOn, g.yaw);
+  const rest = rightRest(m)(f, g.plate, 0);
+  const q = lin(v, D * 0.2, D * 0.85);
+  // Lifted just clear of the basket's rim, across, and up into the hand's eating hold over the dish.
+  const tool = moved(inB[0], { kind: inB[0].kind, at: rest.at, rot: worldRot(bodyRot(rest, south), south) }, q, 0, g.basketOn[1] + PARK_DIMS.basket.h + 0.05);
+  const w = sm(v, 0, D * 0.25);
+  // The hand on the tool as it lies in the basket, then round to the grip it eats with as the tool comes over.
+  const off = lerp3([0, 0.02, 0], [rest.grip[0] - rest.at[0], rest.grip[1] - rest.at[1], rest.grip[2] - rest.at[2]], sm(q, 0, 1));
+  reachR(f, add3(tool.at!, off), w);
+  armR(f, sm(q, 0.7, 1));
+  f.hands.L = lap;
+  f.look = { p: tool.at!, w: 0.6 };
+  f.held = rel([...basket, ...mealHeld(m, g.plate, south), tool, ...inB.slice(1)], f.heading);
+  return f;
+}
+
+// The right arm's elbow and wrist from the seated rest (the hand on the knee) to the eating arm's, `k` of the way.
+// The elbow turns from pointing back to pointing out and down by way of pointing out, never along the arm.
+function armR(f: Frame, k: number): void {
+  const h = f.hands.R!;
+  const a = h.elbow ?? EAT_ARM.elbow;
+  const elbow = k < 0.5 ? lerp3(a, ARM_MID, k * 2) : lerp3(ARM_MID, EAT_ARM.elbow, k * 2 - 1);
+  f.hands.R = { ...h, elbow, wrist: lerp3(h.wrist ?? EAT_ARM.wrist, EAT_ARM.wrist, k) };
+}
+
+const ARM_MID: Vec3 = [-1, -0.5, -0.5];
+
+// Eating sitting up on the blanket: the back as near upright as at the dining table (the posture the house eats in).
+function eatSeat(g: Pick<Geo, "p" | "seat">, t: number): Frame {
+  return groundSit(g.seat, g.p.south, t, UPRIGHT);
+}
+
+// The forward lean while eating, over groundSit's own: the trunk within the dining table's seated eating posture.
+export const UPRIGHT = -0.06;
 
 // --- the exit at the place --------------------------------------------------------------------------------------
 
-function packStages(m: Meal, ctx: Ctx, pause: number, from: Info): Stage[] {
+function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
   const g = geoOf(ctx);
   const X = PICNIC_STEPS.exit;
   const c = carriedOf({ kind: "picnic", meal: m });
-  const west = g.p.west;
-  const north = g.p.north;
-  const south = g.p.south;
+  const { west, north, east, south } = g.p;
   const grip = handleOf(g.basket, g.yaw);
-  const stopAt = from.stopped?.phase === "loop" ? from.stopped.t : 0;
+  const stopAt = info.stopped?.phase === "loop" ? info.stopped.t : 0;
   const lidOpen = { ...OPEN, lid: LID_OPEN };
-  const toolsOut = () => laidTools(m, { heading: south }, g.dish).map((tl) => ({ kind: tl.kind, at: tl.hold.at, rot: worldRot(bodyRot(tl.hold, south), south) }));
-  const packed = (st: BasketState) => [...basketHeld(g.basket, g.yaw, st), ...mealHeld(m, dishIn(g.basket, g.yaw), g.yaw), ...toolsInBasket(m, g.basket, g.yaw)];
+  const packedAt = (base: Vec3, st: BasketState) => [...basketHeld(base, g.yaw, st), ...inside(m, g, base)];
+  const onGrass = () => packedAt(g.basket, OPEN);
+  const F = PICNIC_AT.fold;
+  const fold = (name: string, k: number, spot: Point, heading: number): Named => ({
+    name,
+    dur: X[name as keyof typeof X],
+    frame: (u) => foldFrame(g, k, false, spot, heading, closeHands(k), X[name as keyof typeof X], u, () => onGrass()),
+  });
+  void F;
   return [
     {
-      // The bite under way plays back to the rest: the cutlery lies by the dish again.
+      // The bite under way plays back to the rest, and the body leans back to its sitting.
+      name: "down",
       dur: X.down,
       frame: (u) => {
         const t = stopAt * (1 - sm(u, 0, X.down * 0.55));
-        const e = eatAt(m, eatSeat(g, u, t), t, g.dish);
+        const e = eatUpright(m, eatSeat(g, u), t, g.plate, g.chest);
         const f = blend(e, groundSit(g.seat, south, u, SIT.lean), sm(u, X.down * 0.5, X.down));
-        f.held = [...e.held, ...rel(scene(g, lidOpen, 0), f.heading)];
+        f.hands = e.hands;
+        f.held = [...e.held, ...rel(scene(g, g.basketOn, lidOpen, SPREAD(g), toolsLeft(m, g)), f.heading)];
         return f;
       },
     },
+    { name: "tools", dur: X.tools, frame: (u) => toolsFrame(m, g, X.tools, u, false) },
+    { name: "dish", dur: X.dish, frame: (u) => dishFrame(m, g, X.dish, u, false) },
     {
-      dur: X.tools,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        const inB = toolsInBasket(m, g.basket, g.yaw);
-        const q = lin(u, X.tools * 0.15, X.tools * 0.9);
-        const out = toolsOut().map((tl, i) => moved({ kind: tl.kind, hand: null, opacity: 1, at: tl.at, rot: tl.rot }, { kind: inB[i].kind, at: inB[i].at!, rot: inB[i].rot! }, q, 0.15));
-        const lead = out[0];
-        const w = sm(u, 0, X.tools * 0.25) * (1 - sm(u, X.tools * 0.85, X.tools));
-        if (lead) reachR(f, add3(lead.at!, [0, 0.025, 0]), w);
-        f.held = rel([...scene(g, lidOpen, 0, mealHeld(m, g.dish, south)), ...out], f.heading);
-        return f;
-      },
-    },
-    {
-      dur: X.dish,
-      frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
-        const q = lin(u, X.dish * 0.2, X.dish * 0.85);
-        const to = dishIn(g.basket, g.yaw);
-        const base = arcOver(g.dish, to, q, 0.22);
-        const yaw = south + angleGap(south, g.yaw) * sm(u, X.dish * 0.3, X.dish * 0.8);
-        const w = sm(u, 0, X.dish * 0.2) * (1 - sm(u, X.dish * 0.85, X.dish));
-        reachR(f, rimToward(base, body(f, [-0.18, 0, 0])), w);
-        f.held = rel(scene(g, lidOpen, 0, [...mealHeld(m, base, yaw), ...toolsInBasket(m, g.basket, g.yaw)]), f.heading);
-        return f;
-      },
-    },
-    {
+      name: "close",
       dur: X.close,
       frame: (u) => {
         const f = groundSit(g.seat, south, u, SIT.lean);
         // The hand meets the lid as it is tipped back past upright and lays it shut.
         const lid = LID_OPEN * (1 - sm(u, X.close * 0.2, X.close * 0.85));
-        reachR(f, lidEdge(g.basket, g.yaw, Math.min(lid, LID_HOLD)), sm(lid, LID_OPEN, LID_HOLD * 0.8) * (1 - sm(u, X.close * 0.85, X.close)));
-        f.held = rel(scene(g, null, 0, packed({ ...OPEN, lid })), f.heading);
+        reachR(f, lidEdge(g.basketOn, g.yaw, Math.min(lid, LID_HOLD)), sm(lid, LID_OPEN, LID_HOLD * 0.8) * (1 - sm(u, X.close * 0.85, X.close)));
+        f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, { ...OPEN, lid })), f.heading);
         return f;
       },
     },
     {
+      name: "pause",
       dur: pause,
       frame: (u) => {
         const f = groundSit(g.seat, south, u, SIT.lean);
         lookRound(f, u, quiet(u, pause));
-        f.held = rel(scene(g, null, 0, packed(OPEN)), f.heading);
+        f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, OPEN)), f.heading);
         return f;
       },
     },
     {
+      name: "rise",
       dur: X.rise,
       frame: (u) => {
-        const f = sitOnGround(onBlanket(at(g.seatStand, south, u), 1), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, SIT.lean);
-        f.held = rel(scene(g, null, 0, packed(OPEN)), f.heading);
+        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, SIT.lean);
+        f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, OPEN)), f.heading);
         return f;
       },
     },
     {
-      // Off the blanket to its near edge, facing it.
-      dur: X.toFold,
+      // Off the blanket to the basket's side, facing it.
+      name: "toShift",
+      dur: X.toShift,
       frame: (u) => {
-        const t0 = 0.4;
-        const t1 = 0.7;
-        const walk = X.toFold - t0 - t1;
-        const dir = towards(g.seatStand, g.spread);
-        let f: Frame;
-        if (u < t0) f = pivot(at(g.seatStand, south, u), south, dir, u / t0);
-        else if (u < t0 + walk) f = walkBetween(g.seatStand, g.spread, dir, (u - t0) / walk, walk, u);
-        else f = pivot(at(g.spread, dir, u), dir, north, (u - t0 - walk) / t1);
-        onBlanket(f, 1 - sm(u, t0 + walk * 0.3, t0 + walk * 0.7));
-        f.held = rel(scene(g, null, 0, packed(OPEN)), f.heading);
+        const f = goFrame(g, { from: g.seatStand, to: g.shift, h0: south, h1: north, rise: false, kneel: true, spread: true }, X.toShift, u);
+        f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, OPEN)), f.heading);
+        return f;
+      },
+    },
+    // The basket by its handle off the blanket onto the grass.
+    { name: "shift", dur: X.shift, frame: (u) => shiftFrame(m, g, X.shift, u, false) },
+    {
+      // To the blanket's near edge, to fold its near half over.
+      name: "toSouth",
+      dur: X.toSouth,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.shift, to: g.fold.south, h0: north, h1: north, rise: true, kneel: true, spread: true }, X.toSouth, u);
+        f.held = rel(scene(g, null, null, SPREAD(g), onGrass()), f.heading);
+        return f;
+      },
+    },
+    fold("f1", 0, g.fold.south, north),
+    {
+      // Round to its west edge, clear of the basket.
+      name: "toWest",
+      dur: X.toWest,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.fold.south, via: [g.p.pt(-0.4, 0.62)], to: g.fold.west, h0: north, h1: east, rise: true, kneel: true, spread: false }, X.toWest, u);
+        f.held = rel([...foldHeld(g.p, 1, 0), ...onGrass()], f.heading);
+        return f;
+      },
+    },
+    fold("f2", 1, g.fold.west, east),
+    {
+      // Back round to the near side of the folded square.
+      name: "toNear",
+      dur: X.toNear,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.fold.west, via: [g.p.pt(-0.3, 0.55), g.p.pt(0.2, 0.62)], to: g.fold.near, h0: east, h1: north, rise: true, kneel: true, spread: false }, X.toNear, u);
+        f.held = rel([...foldHeld(g.p, 2, 0), ...onGrass()], f.heading);
+        return f;
+      },
+    },
+    fold("f3", 2, g.fold.near, north),
+    fold("f4", 3, g.fold.near, north),
+    fold("f5", 4, g.fold.near, north),
+    {
+      // A step closer to the folded bundle.
+      name: "toBundle",
+      dur: X.toBundle,
+      frame: (u) => {
+        const f = goFrame(g, { from: g.fold.near, to: g.fold.bundle, h0: north, h1: north, rise: true, kneel: true, spread: false }, X.toBundle, u);
+        f.held = rel([...bundleCells(g.p), ...onGrass()], f.heading);
         return f;
       },
     },
     {
-      // Kneel, take the edge and stand with the sheet held up.
-      dur: X.lift,
+      // The folded cells are the bundle; taken up by its ends to the chest as the engram stands.
+      name: "gather",
+      dur: X.gather,
       frame: (u) => {
-        const D = X.lift;
-        const top = PARK_PROPS.hang;
-        // Kneel and fold forward to take the edge off the grass, then up with it as the body rises.
-        const f = kneelAt(g.spread, north, Math.min(sm(u, 0, 0.45), 1 - sm(u, 0.9, D)), u);
-        bow(f, GRAB_BOW * Math.min(sm(u, 0, 0.5), 1 - sm(u, 0.8, D - 0.2)));
-        const up = top * sm(u, 0.8, D);
-        const hands = edgeHands(g.p, g.edge, up);
-        const reach = sm(u, 0.2, 0.8);
-        const low = f.body.hips[1];
-        const rest = { L: body(f, [0.22, 0.9 + low, 0.15]), R: body(f, [-0.22, 0.9 + low, 0.15]) };
-        bothHands(f, lerp3(rest.L, hands.L, reach), lerp3(rest.R, hands.R, reach), sm(u, 0, 0.4), sm(u, 0.1, 0.7));
-        f.held = rel(scene(g, null, up, packed(OPEN)), f.heading);
-        return f;
-      },
-    },
-    {
-      // Folded: the full sheet to two folds to the bundle at the chest.
-      dur: X.fold,
-      frame: (u) => {
-        const f = at(g.spread, north, u);
+        const D = X.gather;
+        const rise = sm(u, D * 0.6, D);
+        const f = kneelAt(g.fold.bundle, north, 1 - rise, u);
+        const fade = sm(u, 0, D * 0.3);
+        const ground_ = bundleOnGround(g.p);
         const chest = bundleAtChest(f);
-        const top = PARK_PROPS.hang;
-        const full = edgeHands(g.p, g.edge, top);
-        const mid: Vec3 = [(full.L[0] + full.R[0]) / 2, full.L[1] + 0.02, (full.L[2] + full.R[2]) / 2];
-        const half = { L: lerp3(mid, full.L, 0.62), R: lerp3(mid, full.R, 0.62) };
-        const k1 = sm(u, 0, X.fold * 0.5);
-        const k2 = sm(u, X.fold * 0.5, X.fold);
-        const L = u < X.fold * 0.5 ? lerp3(full.L, half.L, k1) : lerp3(half.L, chest.L, k2);
-        const R = u < X.fold * 0.5 ? lerp3(full.R, half.R, k1) : lerp3(half.R, chest.R, k2);
-        bothHands(f, L, R, 1, 1 - sm(u, 0, X.fold));
-        const out: Held[] = [...packed(OPEN)];
-        if (k1 < 1) out.push(...sheetHeld(g.p, g.edge, top, 1 - k1));
-        const hm: Vec3 = [(L[0] + R[0]) / 2, (L[1] + R[1]) / 2 - 0.012, (L[2] + R[2]) / 2];
-        if (k1 > 0 && k2 < 1) out.push({ kind: "park.blanket.half", hand: null, opacity: Math.min(k1, 1 - k2), at: hm, rot: [0, north, 0] });
-        if (k2 > 0) out.push(bundleHeld(lerp3([mid[0], mid[1] - PB.h, mid[2]], chest.base, k2), f.heading, 0, k2));
-        f.held = rel(out.filter((h) => h.opacity > 0.001), f.heading);
-        return f;
+        const q = sm(u, D * 0.35, D * 0.7);
+        const base = lerp3(ground_, chest.base, q);
+        const ends = bundleEnds(base, north);
+        const w = sm(u, D * 0.1, D * 0.4);
+        const rest = { L: body(f, [0.22, 0.6, 0.2]), R: body(f, [-0.22, 0.6, 0.2]) };
+        bothHands(f, lerp3(rest.L, ends.L, w), lerp3(rest.R, ends.R, w), w, lowness(base[1]));
+        bowTo(f, [ends.L, ends.R], w * (1 - q));
+        const out: Held[] = [...onGrass()];
+        if (fade < 1) out.push(...bundleCells(g.p, 1 - fade));
+        if (fade > 0) out.push(bundleHeld(base, north, 0, fade));
+        f.held = rel(out, f.heading);
+        return ground(g, f, false);
       },
     },
     {
+      name: "toStrap",
       dur: X.toStrap,
       frame: (u) => {
-        const f = turnInWalk(walkBetween(g.spread, g.kneel, west, u / X.toStrap, X.toStrap, u), north, towards(g.spread, g.kneel), u / X.toStrap);
+        const f = goFrame(g, { from: g.fold.bundle, to: g.kneel, h0: north, h1: west, rise: false, kneel: false, spread: false }, X.toStrap, u);
         const chest = bundleAtChest(f);
         bothHands(f, chest.L, chest.R);
-        f.held = rel([...packed(OPEN), bundleHeld(chest.base, f.heading)], f.heading);
+        f.held = rel([...onGrass(), bundleHeld(chest.base, f.heading)], f.heading);
         return f;
       },
     },
     {
       // Kneel, lay the bundle on the lid, buckle both straps over it.
+      name: "strap",
       dur: X.strap,
       frame: (u) => {
         const f = atBasket(g, sm(u, 0, X.strap * 0.35), u);
         const on = bundleOn(g.basket, g.yaw);
         const chest = bundleAtChest(f);
         const q = sm(u, 0, X.strap * 0.4);
-        const side = PB.w / 2 + 0.012;
-        const across = add3(body(f, [side, 0, 0]), [-f.x, 0, -f.y]);
-        const lid = { L: add3(add3(on, [0, PB.h / 2, 0]), across), R: add3(add3(on, [0, PB.h / 2, 0]), [-across[0], 0, -across[2]]) };
+        const lid = bundleEnds(on, g.yaw);
         const buckled = sm(u, X.strap * 0.7, X.strap * 0.8);
         if (u < X.strap * 0.45) {
-          bothHands(f, lerp3(chest.L, lid.L, q), lerp3(chest.R, lid.R, q));
-          f.held = rel([...packed(OPEN), bundleHeld(lerp3(chest.base, on, q), f.heading)], f.heading);
+          const yaw = f.heading;
+          const base = lerp3(chest.base, on, q);
+          const ends = bundleEnds(base, yaw);
+          bothHands(f, ends.L, ends.R);
+          f.held = rel([...onGrass(), bundleHeld(base, yaw)], f.heading);
           return f;
         }
         const a = buckleOf(g.basket, g.yaw, 1);
         const b = buckleOf(g.basket, g.yaw, -1);
         const k = sm(u, X.strap * 0.45, X.strap * 0.6);
         const w = 1 - sm(u, X.strap * 0.85, X.strap);
-        bothHands(f, lerp3(lid.L, add3(a, [0, 0.01, 0]), k), lerp3(lid.R, add3(b, [0, 0.01, 0]), k), w);
-        f.held = rel(packed({ lid: 0, bundle: true, buckled }), f.heading);
+        const near = (p: Vec3) => (Math.hypot(p[0] - a[0], p[2] - a[2]) < Math.hypot(p[0] - b[0], p[2] - b[2]) ? a : b);
+        bothHands(f, lerp3(lid.L, add3(near(lid.L), [0, 0.01, 0]), k), lerp3(lid.R, add3(near(lid.R), [0, 0.01, 0]), k), w);
+        f.held = rel(packedAt(g.basket, { lid: 0, bundle: true, buckled }), f.heading);
         return f;
       },
     },
     {
       // The basket by its handle, up to the hip as the engram stands.
+      name: "take",
       dur: X.take,
       frame: (u) => {
         const rise = sm(u, X.take * 0.4, X.take);
@@ -647,7 +916,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, from: Info): Stage[] {
         const yaw0 = g.yaw;
         if (u < grab) {
           f.hands.R = { p: lerp3(body(f, [-0.2, 0.6, 0.2]), grip, sm(u, 0, grab)), w: sm(u, 0, grab * 0.6), elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
-          f.held = rel(packed({ lid: 0, bundle: true, buckled: 1 }), f.heading);
+          f.held = rel(packedAt(g.basket, { lid: 0, bundle: true, buckled: 1 }), f.heading);
           return f;
         }
         const q = sm(u, grab, X.take);
@@ -659,14 +928,15 @@ function packStages(m: Meal, ctx: Ctx, pause: number, from: Info): Stage[] {
       },
     },
     {
+      name: "toStand",
       dur: X.toStand,
-      frame: (u) => carrying(turnInWalk(walkBetween(g.kneel, g.stand, wayStartHeading(ctx, true), u / X.toStand, X.toStand, u), west, towards(g.kneel, g.stand), u / X.toStand), c),
+      frame: (u) => carrying(ground(g, turnInWalk(easedWalk(pathOf([g.kneel, g.stand]), u / X.toStand, X.toStand, u, wayStartHeading(ctx, true)), west, towards(g.kneel, g.stand), u / X.toStand), false), c),
     },
   ];
 }
 
 void baseFromHandle;
-void BL;
+void BUNDLE_AT;
 
 // --- the move -------------------------------------------------------------------------------------------------------
 
@@ -682,72 +952,134 @@ export function picnicFrame(m: Meal) {
     const trip = tripOf(ctx);
     const g = geoOf(ctx);
     if (phase === "loop") {
-      const f = eatAt(m, eatSeat(g, t, t), t, g.dish);
-      f.held = [...f.held, ...rel(scene(g, { ...OPEN, lid: LID_OPEN }, 0), f.heading)];
+      const f = eatUpright(m, eatSeat(g, t), t, g.plate, g.chest);
+      f.held = [...f.held, ...rel(scene(g, g.basketOn, { ...OPEN, lid: LID_OPEN }, SPREAD(g), toolsLeft(m, g)), f.heading)];
       return f;
     }
     if (phase === "enter") {
       const firstHeading = wayStartHeading(ctx, false);
       if (t < T.leave) return playStages(outStages(ctx, T, c, firstHeading), t);
       if (t < T.leave + trip.own) return wayFrame(ctx, c, t - T.leave, false, towards(g.stand, g.kneel));
-      return patched(g, playStages(placeStages(m, ctx, pauseOf(T, trip.own)), t - T.leave - trip.own));
+      return playStages(placeStages(m, ctx, pauseOf(T, trip.own)), t - T.leave - trip.own);
     }
     // A cut in the enter packs up from wherever it caught the engram and walks back (a walk-out move); a cut in the
     // loop is the ordinary exit.
-    if (info.cut && info.stopped?.phase === "enter") return patched(g, walkOutFrame(ctx, T, c, info, t, picnicCut(m, ctx, info)));
+    if (info.cut && info.stopped?.phase === "enter") return walkOutFrame(ctx, T, c, info, t, picnicCut(m, ctx, info));
     const pack = T.pack + pauseOf(T, trip.own);
-    if (t < pack) return patched(g, playStages(packStages(m, ctx, pauseOf(T, trip.own), info), t));
+    if (t < pack) return playStages(packStages(m, ctx, pauseOf(T, trip.own), info), t);
     if (t < pack + trip.own) return wayFrame(ctx, c, t - pack, true, wayEndHeading(ctx, true));
     return playStages(homeStages(ctx, c, wayEndHeading(ctx, true)), t - pack - trip.own);
   };
 }
 
-// Cut at the place `into` seconds after its beats began: carry on from the pack-up beat that undoes what was under way.
+// The pack-up stages from the one named on.
+function packFrom(stages: Named[], name: string, into = 0): Stage[] {
+  const i = stages.findIndex((s) => s.name === name);
+  if (i < 0) throw new Error(`no pack stage ${name}`);
+  return from(stages.slice(i), into);
+}
+
+// Cut at the place `into` seconds after its beats began: carry on in the pack-up from the beat that undoes what was
+// under way. A beat in hand (setting the bundle down, setting the basket down) plays back; a fold opening finishes
+// (the cloth is already falling, or is let fall) and the pack-up folds it again; a walk is turned into a walk to
+// where the pack-up goes on from.
 export function picnicCut(m: Meal, ctx: Ctx, info: Info): PlaceCut {
   return (into, cutFrame) => {
     const T = timesOf({ kind: "picnic", meal: m }, ctx.walk);
     const pause = pauseOf(T, tripOf(ctx).own);
-    const E = PICNIC_STEPS.enter;
-    const names = Object.keys(E);
-    const durs = Object.values(E);
-    // Which enter beat, and how far into it (the pause after sitting counts as sitting).
-    let t = into;
-    let stage = names[names.length - 1];
-    let u = 0;
-    for (let i = 0; i < names.length; i++) {
-      const d = durs[i] + (names[i] === "sit" ? pause : 0);
-      if (t < d) {
-        stage = names[i];
-        u = Math.min(t, durs[i]) / durs[i];
-        break;
-      }
-      t -= d;
-    }
-    const X = PICNIC_STEPS.exit;
-    const xn = Object.keys(X);
-    const xd = Object.values(X);
+    const g = geoOf(ctx);
+    const enter = placeStages(m, ctx, pause);
     const pack = packStages(m, ctx, 0, info);
-    const names2 = [...xn.slice(0, 4), "pause", ...xn.slice(4)];
-    const durs2 = [...xd.slice(0, 4), 0, ...xd.slice(4)];
-    const at2 = (name: string, k = 0) => stageAt(names2, durs2, name, durs2[names2.indexOf(name)] * k);
-    const start: Record<string, number> = {
-      toBasket: at2("toStand", 1) - 1e-3,
-      set: at2("take"),
-      unstrap: at2("strap", 0.45),
-      lift: at2("strap"),
-      toSpread: u < 0.5 ? at2("strap") : at2("toStrap"),
-      unfold: at2("fold", 1 - u),
-      lay: at2("lift", 0.4),
-      toSeat: at2("toFold"),
-      sit: at2("rise"),
-      open: at2("close"),
-      dish: at2("dish"),
-      tools: at2("tools"),
-      settle: at2("down"),
+    const X = PICNIC_STEPS.exit;
+    let t = into;
+    let i = 0;
+    while (i < enter.length - 1 && t >= enter[i].dur) {
+      t -= enter[i].dur;
+      i++;
+    }
+    const st = enter[i];
+    const u = Math.min(t, st.dur);
+    const blendTo = (rest: Stage[]): Stage[] => {
+      const target = rest[0].frame(0);
+      return [{ dur: CUT_BLEND, frame: (k) => blendInto(cutFrame, target, sm(k, 0, CUT_BLEND)) }, ...rest];
     };
-    const rest = from(pack, start[stage]);
-    const target = rest[0].frame(0);
-    return [{ dur: CUT_BLEND, frame: (k) => blendInto(cutFrame, target, sm(k, 0, CUT_BLEND)) }, ...rest];
+    // The rest of this beat as it plays, or played back to its start.
+    const onward = (): Stage => ({ dur: st.dur - u, frame: (k) => st.frame(u + k) });
+    const back = (): Stage => ({ dur: u, frame: (k) => st.frame(u - k) });
+    // A walk from a spot to where a pack-up beat goes on, carrying what that beat starts with.
+    const go = (w: Go, dur: number, held: (f: Frame) => Held[], hands?: (f: Frame) => void): Stage => ({
+      dur,
+      frame: (k) => {
+        const f = goFrame(g, w, dur, k);
+        hands?.(f);
+        f.held = rel(held(f), f.heading);
+        return f;
+      },
+    });
+    const bundleHands = (f: Frame) => {
+      const chest = bundleAtChest(f);
+      bothHands(f, chest.L, chest.R);
+    };
+    const withBundle = (f: Frame) => [...basketHeld(g.basket, g.yaw, OPEN), ...inside(m, g, g.basket), bundleHeld(bundleAtChest(f).base, f.heading)];
+    const grass = () => [...basketHeld(g.basket, g.yaw, OPEN), ...inside(m, g, g.basket)];
+    const fromHere = (f: Frame): Point => ({ x: f.x, y: f.y });
+    const opened = (name: string) => ["u1", "u2", "u3", "u4", "u5"].indexOf(name);
+    const foldSpot = (k: number): { spot: Point; heading: number; name: string; via?: Point[] } =>
+      k === 0 ? { spot: g.fold.south, heading: g.p.north, name: "f1", via: [g.p.pt(1.08, 0.3)] } : k === 1 ? { spot: g.fold.west, heading: g.p.east, name: "f2", via: [g.p.pt(-0.72, -0.55)] } : { spot: g.fold.near, heading: g.p.north, name: `f${k + 1}`, via: [g.p.pt(1.08, 0.3)] };
+    switch (st.name) {
+      case "toBasket":
+        return blendTo(packFrom(pack, "toStand", X.toStand - 1e-3));
+      case "set":
+        return blendTo(packFrom(pack, "take"));
+      case "unstrap":
+        return blendTo(packFrom(pack, "strap", X.strap * 0.45));
+      case "lift":
+        return blendTo(packFrom(pack, "strap"));
+      case "toOpen": {
+        const here = fromHere(cutFrame);
+        const w: Go = { from: here, to: g.kneel, h0: cutFrame.heading, h1: g.p.west, rise: false, kneel: false, spread: false };
+        return blendTo([go(w, X.toStrap, withBundle, bundleHands), ...packFrom(pack, "strap")]);
+      }
+      case "place": {
+        const w: Go = { from: g.open, via: [g.p.pt(1.08, -0.5), g.p.pt(1.08, 0.75)], to: g.kneel, h0: g.p.south, h1: g.p.west, rise: false, kneel: false, spread: false };
+        return [back(), go(w, X.toStrap + 3.2, withBundle, bundleHands), ...packFrom(pack, "strap")];
+      }
+      case "u1":
+      case "u2":
+      case "u3":
+      case "u4":
+      case "u5": {
+        // This opening finishes; the fold it opened is the next to fold up again.
+        const k = FOLD_COUNT - 1 - opened(st.name);
+        const s = foldSpot(k);
+        const w: Go = { from: g.open, via: s.via, to: s.spot, h0: g.p.south, h1: s.heading, rise: true, kneel: true, spread: false };
+        return [onward(), go(w, X.toNear + 1.2, () => [...foldHeld(g.p, k, 0), ...grass()]), ...packFrom(pack, s.name)];
+      }
+      case "smooth": {
+        const w: Go = { from: g.open, via: [g.p.pt(1.08, -0.5), g.p.pt(1.08, 1.0)], to: g.fold.south, h0: g.p.south, h1: g.p.north, rise: true, kneel: true, spread: false };
+        return [onward(), go(w, X.toNear + 1.6, () => [...SPREAD(g), ...grass()]), ...packFrom(pack, "f1")];
+      }
+      case "toShift": {
+        const w: Go = { from: fromHere(cutFrame), to: g.fold.south, h0: cutFrame.heading, h1: g.p.north, rise: false, kneel: true, spread: true };
+        return blendTo([go(w, X.toSouth, () => [...SPREAD(g), ...grass()]), ...packFrom(pack, "f1")]);
+      }
+      case "shift":
+        return [back(), ...packFrom(pack, "toSouth")];
+      case "toSeat": {
+        const w: Go = { from: fromHere(cutFrame), to: g.shift, h0: cutFrame.heading, h1: g.p.north, rise: false, kneel: true, spread: true };
+        return blendTo([go(w, X.toShift, () => [...SPREAD(g), ...basketHeld(g.basketOn, g.yaw, OPEN), ...inside(m, g, g.basketOn)]), ...packFrom(pack, "shift")]);
+      }
+      case "sit":
+        return blendTo(packFrom(pack, "rise"));
+      case "open":
+        return blendTo(packFrom(pack, "close"));
+      case "dish":
+        return [back(), ...packFrom(pack, "close")];
+      case "tools":
+        return [back(), ...packFrom(pack, "dish")];
+      default:
+        return blendTo(packFrom(pack, "down"));
+    }
   };
 }
 
@@ -790,3 +1122,18 @@ export function picnicMoveDef(m: Meal): MoveDef {
 // start from the stopped frame themselves (the bite plays back, a cut rises from where it was), so a short blend.
 export const EXIT_BLEND = 0.02;
 
+// The place's beats on the move's clock (enter beats in enter time, pack-up beats in exit time): for the gates.
+export function picnicBeats(m: Meal, ctx: Ctx): { enter: { name: string; at: number; dur: number }[]; exit: { name: string; at: number; dur: number }[] } {
+  const T = timesOf({ kind: "picnic", meal: m }, ctx.walk);
+  const own = tripOf(ctx).own;
+  const pause = pauseOf(T, own);
+  const list = (stages: Named[], t0: number) => {
+    let at = t0;
+    return stages.map((s) => {
+      const out = { name: s.name, at, dur: s.dur };
+      at += s.dur;
+      return out;
+    });
+  };
+  return { enter: list(placeStages(m, ctx, pause), T.leave + own), exit: list(packStages(m, ctx, pause, { cycle: 0, cut: false, from: null, stopped: null }), 0) };
+}

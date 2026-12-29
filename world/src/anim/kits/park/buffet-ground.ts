@@ -2,8 +2,7 @@ import type { Vec3 } from "../../../character/pose";
 import { FLUSH } from "../../../items/kit";
 import { headingOf, type Point } from "../../../layout";
 import { PARK_DIMS } from "../../../station/park/dims";
-import { PANEL } from "../../../fx/props/park";
-import { blend, clonePose, frame, type Frame, type Held } from "../../frame";
+import { blend, clonePose, frame, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { nudge, seatBody } from "../../stance";
 import { floorAt } from "../../spots";
@@ -15,23 +14,37 @@ import type { Spot } from "../types";
 // picnic place, the cross-legged sit on the spread blanket (lowered straight down from standing with crossed feet, the
 // way people sit down on the grass), and the blanket in its states as held props.
 //
-// The place in its own model space (x across, z toward the stand, metres from the place's centre):
-//   blanket   x -0.5 .. 1.1, z -0.3 .. 1.0 (1.6 x 1.3, PARK_DIMS.blanket), spread from its south (stand-side) edge
-//   sitter    on the blanket's west part, facing the stand's side (the camera's), the dish in front of it
-//   basket    on the grass just west of the blanket, beside the sitter's right hand, its lid hinged on its far side
+// The place in its own model space (x across, z toward the stand, metres from the place's centre; the place is
+// 2.2 x 2.2, its stand 1.55 south of the centre):
+//   blanket   x -0.5 .. 0.94, z -0.3 .. 0.9 (1.44 x 1.2, PARK_DIMS.blanket), opened out on the ground fold by fold
+//             (buffet-fold.ts) from the bundle at its far edge
+//   basket    on the grass west of the blanket while it is spread, then on the blanket at the sitter's right hand,
+//             its lid hinged on its far (west) side
+//   sitter    in the middle of the blanket's near half, facing the stand's side (the camera's)
 // The ground top is the place's mown patch (PARK_DIMS.floor.lawn); the blanket lies 1 mm over it.
 
 const BL = PARK_DIMS.blanket;
 
 export const PICNIC_AT = {
   blanket: { x0: -0.5, z0: -0.3 },
-  sit: [-0.2, 0.45] as [number, number],
-  dish: 0.38,
-  basket: [-0.7, 0.45] as [number, number],
-  kneel: [-0.25, 0.45] as [number, number],
-  spread: [0.3, 1.28] as [number, number],
-  // The hands on the blanket's held edge, either side of its middle.
-  hands: 0.3,
+  // The seat (the root while sitting): the sitter, its crossed legs before it, in the middle of the near half.
+  sit: [0.2, 0.47] as [number, number],
+  // The basket on the grass and where the engram kneels to it (east of it, facing west), and its place on the blanket
+  // at the sitter's right, a little forward so the dish and the cutlery in it lie beside and before the sitter.
+  basket: [-0.78, 0.5] as [number, number],
+  kneel: [-0.33, 0.5] as [number, number],
+  basketOn: [-0.3, 0.62] as [number, number],
+  // Kneeling south of both basket places, facing north, to move it from the grass onto the blanket and back.
+  shift: [-0.52, 0.92] as [number, number],
+  // Kneeling at the far edge, facing the near side, to open the blanket out (every fold opens away from it).
+  open: [0.48, -0.62] as [number, number],
+  // Kneeling to fold it up again: each fold is taken by its free edge, so from the side the fold starts on.
+  fold: {
+    south: [0.22, 1.14] as [number, number],
+    west: [-0.74, 0.0] as [number, number],
+    near: [0.62, 0.52] as [number, number],
+    bundle: [0.4, 0.14] as [number, number],
+  },
 };
 
 export const GROUND = {
@@ -88,39 +101,19 @@ export function placeOf(s: Spot): Place {
 
 // --- the blanket ---------------------------------------------------------------------------------------------------
 
-// The middle of the blanket's held (south) edge on the ground, and the yaw it is spread at (its sheet runs north).
-export function blanketEdge(p: Place): Vec3 {
-  return p.at(PICNIC_AT.blanket.x0 + BL.w / 2, GROUND.blanket, PICNIC_AT.blanket.z0 + BL.d);
-}
-
 export function blanketCentre(p: Place): Vec3 {
   return p.at(PICNIC_AT.blanket.x0 + BL.w / 2, GROUND.blanket, PICNIC_AT.blanket.z0 + BL.d / 2);
 }
 
-// The spread blanket, or the sheet held up by its edge with the hands `up` metres over the ground: a hanging panel
-// from the edge down to the ground and a flat panel from there along the ground, each stretched to its length (the
-// edge's line stays where the hands hold it; the far part slides out as it is lowered).
-export function sheetHeld(p: Place, edge: Vec3, up: number, opacity = 1): Held[] {
-  const t = BL.thick;
-  const hang = Math.min(Math.max(0, up), BL.d);
-  const lift = Math.max(0, up - BL.d);
-  const out: Held[] = [];
-  if (hang > t + 0.002) out.push({ kind: "park.blanket", hand: null, opacity, at: [edge[0], GROUND.blanket + t + lift, edge[2]], rot: [0, p.north, 0], stretch: (hang - t) / PANEL });
-  const flat = BL.d - hang;
-  if (flat > 0.002) out.push({ kind: "park.blanket", hand: null, opacity, at: [edge[0], GROUND.blanket, edge[2]], rot: [Math.PI / 2, p.north, 0], stretch: flat / PANEL });
-  return out;
+// Whether a world point is on the spread blanket, eased in over this far inside its edge (a step onto it).
+export function onSpread(p: Place, x: number, y: number): number {
+  const l = p.local(x, y);
+  const A = PICNIC_AT.blanket;
+  const inside = Math.min(l.x - A.x0, A.x0 + BL.w - l.x, l.z - A.z0, A.z0 + BL.d - l.z);
+  return clamp01((inside + SPREAD_EASE) / (2 * SPREAD_EASE));
 }
 
-// The two hands on the held edge (left hand on the edge's left as the holder faces the sheet).
-export function edgeHands(p: Place, edge: Vec3, up: number): { L: Vec3; R: Vec3 } {
-  const h = PICNIC_AT.hands;
-  const w = p.at(1, 0, 0);
-  const o = p.at(0, 0, 0);
-  const x: Vec3 = [w[0] - o[0], 0, w[2] - o[2]];
-  // Facing north the holder's left is west (-x in the place).
-  const y = GROUND.blanket + up + 0.012;
-  return { L: [edge[0] - x[0] * h, y, edge[2] - x[2] * h], R: [edge[0] + x[0] * h, y, edge[2] + x[2] * h] };
-}
+const SPREAD_EASE = 0.1;
 
 // --- sitting on the ground ------------------------------------------------------------------------------------------
 

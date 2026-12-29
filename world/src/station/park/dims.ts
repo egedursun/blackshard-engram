@@ -81,7 +81,7 @@ export const PARK_DIMS = {
   // The picnic basket the buffet packs, with the folded blanket strapped on its lid, and the blanket spread.
   // The folded blanket leaves room at the lid's front and back for its two straps to lie open.
   basket: { w: 0.44, d: 0.3, h: 0.24, handle: 0.16, blanket: { w: 0.36, d: 0.2, h: 0.08 } },
-  blanket: { w: 1.6, d: 1.3, thick: 0.006 },
+  blanket: { w: 1.44, d: 1.2, thick: 0.006 },
   // The book-exchange shelf: a roofed cabinet of books on posts; its lowest cubby keeps the sketchbooks.
   // Shelf board tops at `shelves`; the lowest cubby runs from its floor `cubby` up to the first shelf (`sketch`). The
   // takeable copies are drawn by the calm moves' stock layer and their places are left free in the model: one upright

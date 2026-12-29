@@ -213,8 +213,56 @@ export { paceOf };
 
 // The picnic place's beats (anim/kits/park/buffet-picnic.ts), in seconds.
 export const PICNIC_STEPS = {
-  enter: { toBasket: 1.4, set: 1.6, unstrap: 1.6, lift: 1.4, toSpread: 1.4, unfold: 1.2, lay: 2.4, toSeat: 2.3, sit: 2.6, open: 1.0, dish: 2.2, tools: 1.5, settle: 1.0 },
-  exit: { down: 0.8, tools: 1.3, dish: 1.9, close: 0.8, rise: 2.4, toFold: 2.0, lift: 2.0, fold: 1.2, toStrap: 1.4, strap: 2.4, take: 1.4, toStand: 1.2 },
+  // The place: kneel at the basket on the grass, unstrap and lift the bundle, open the blanket out fold by fold, move
+  // the basket onto it, sit down (the quiet pause after sitting takes up what the way did not use), open the basket,
+  // take the meal onto the lap and its utensil out, settle to eat.
+  enter: {
+    toBasket: 1.4,
+    set: 1.6,
+    unstrap: 1.6,
+    lift: 1.4,
+    toOpen: 2.4,
+    place: 1.8,
+    u1: 1.4,
+    u2: 1.4,
+    u3: 1.5,
+    u4: 1.9,
+    u5: 2.0,
+    smooth: 0.8,
+    toShift: 4.0,
+    shift: 2.4,
+    toSeat: 2.4,
+    sit: 2.6,
+    open: 1.0,
+    dish: 2.2,
+    tools: 1.6,
+    settle: 1.0,
+  },
+  // Packing up undoes it: the meal back in the basket (a pause after closing it), up, the basket off the blanket, the
+  // blanket folded up fold by fold from the side each fold starts on, the bundle strapped back on the lid.
+  exit: {
+    down: 0.8,
+    tools: 1.4,
+    dish: 2.2,
+    close: 0.8,
+    rise: 2.4,
+    toShift: 2.4,
+    shift: 2.4,
+    toSouth: 3.0,
+    f1: 2.4,
+    toWest: 3.8,
+    f2: 2.4,
+    toNear: 3.9,
+    f3: 1.7,
+    f4: 1.5,
+    f5: 1.5,
+    toBundle: 2.6,
+    gather: 2.0,
+    toStrap: 2.4,
+    strap: 2.4,
+    take: 1.4,
+    toStand: 1.2,
+  },
   loop: 3.2,
 };
 
