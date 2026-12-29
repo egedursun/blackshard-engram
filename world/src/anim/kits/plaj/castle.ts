@@ -113,14 +113,16 @@ function spadeDown(s: Spot): Held {
 }
 
 // The spade in the right hand at `hand`, its blade at `tip`: oriented along the line between them.
-export function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number): Held {
+// A spade standing straight up or down has no yaw of its own from its line: `upright` gives it one (the blade's
+// width along that heading's x).
+export function spadeIn(hand: Vec3, tip: Vec3, loaded: boolean, heading: number, upright?: number): Held {
   const dx = tip[0] - hand[0];
   const dy = tip[1] - hand[1];
   const dz = tip[2] - hand[2];
   const len = Math.hypot(dx, dy, dz);
   const L = C.spade.shaft.len / 2 + C.spade.blade.len / 2;
   // The prop's blade lies at its -z end: its +z axis points from the blade to the grip.
-  const yaw = Math.atan2(-dx, -dz);
+  const yaw = Math.hypot(dx, dz) < 1e-3 && upright !== undefined ? upright : Math.atan2(-dx, -dz);
   const pitch = Math.asin(Math.max(-1, Math.min(1, dy / Math.max(1e-6, len))));
   const centre: Vec3 = [hand[0] + (dx / len) * (len - L) * 0, hand[1], hand[2]];
   void centre;
@@ -351,7 +353,7 @@ function atRack(rack: Spot, t: number, r: number, inHand: boolean): Frame {
   const sp = rackSpade(rack);
   f.hands.L = grip(lerp3(carried.hands.L!.p, handle, k), { w: 1, elbow: [0.4, -1, -0.1] });
   f.hands.R = grip(lerp3(carried.hands.R!.p, sp.hand, k), { w: 1, elbow: [-0.6, -0.6, -0.2] });
-  if (inHand) f.held = [pailFrom(f.hands.L.p), spadeIn(f.hands.R.p, lerp3([f.hands.R.p[0], f.hands.R.p[1] - 0.45, f.hands.R.p[2] + 0.001], sp.tip, k), false, f.heading)];
+  if (inHand) f.held = [pailFrom(f.hands.L.p), spadeIn(f.hands.R.p, lerp3([f.hands.R.p[0], f.hands.R.p[1] - 0.45, f.hands.R.p[2] + 0.001], sp.tip, k), false, f.heading, rack.place.yaw)];
   f.look = { p: pailH, w: 0.6 * k };
   return f;
 }

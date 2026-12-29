@@ -60,15 +60,21 @@ export function pail(): THREE.Group {
     const rim = mat(T.pailRim, { rough: 0.55 });
     const s = P.top;
     const w = P.wall;
+    // The walls stop inside the rim; the rim is a square ring round their top, a lip proud of them inside and out,
+    // so no rim face lies on a wall face.
+    const wallTop = P.h - 0.02;
     put(st, G.box(s, w, s), body, [0, w / 2, 0], { name: "prop.pail.floor" });
-    for (const sx of [-1, 1]) put(st, G.box(w, P.h - w, s), body, [sx * (s / 2 - w / 2), w + (P.h - w) / 2, 0], { name: "prop.pail.wall" });
-    for (const sz of [-1, 1]) put(st, G.box(s - 2 * w, P.h - w, w), body, [0, w + (P.h - w) / 2, sz * (s / 2 - w / 2)], { name: "prop.pail.wall" });
-    put(st, G.box(s + 0.012, 0.02, s + 0.012), rim, [0, P.h - 0.01, 0], { name: "prop.pail.rim" });
+    for (const sx of [-1, 1]) put(st, G.box(w, wallTop - w, s), body, [sx * (s / 2 - w / 2), w + (wallTop - w) / 2, 0], { name: "prop.pail.wall" });
+    for (const sz of [-1, 1]) put(st, G.box(s - 2 * w, wallTop - w, w), body, [0, w + (wallTop - w) / 2, sz * (s / 2 - w / 2)], { name: "prop.pail.wall" });
+    const R = { out: s / 2 + 0.006, in: s / 2 - w - 0.003, y0: P.h - 0.03 };
+    const band = R.out - R.in;
+    for (const sz of [-1, 1]) put(st, G.box(2 * R.out, P.h - R.y0, band), rim, [0, (P.h + R.y0) / 2, sz * (R.in + band / 2)], { name: "prop.pail.rim" });
+    for (const sx of [-1, 1]) put(st, G.box(band, P.h - R.y0, 2 * R.in), rim, [sx * (R.in + band / 2), (P.h + R.y0) / 2, 0], { name: "prop.pail.rim" });
     const hw = P.handle.t;
     const handle = mat(T.handle, { rough: 0.4 });
     for (const sx of [-1, 1]) put(st, G.box(hw, P.handle.h, hw), handle, [sx * (s / 2 + 0.006 + hw / 2), P.h + P.handle.h / 2 - 0.03, 0], { name: "prop.pail.handle" });
     put(st, G.box(s + 0.012 + 2 * hw, hw, hw), handle, [0, P.h + P.handle.h - 0.03 + hw / 2, 0], { name: "prop.pail.handle" });
-    if (full) put(st, G.box(s - 2 * w - 0.002, P.h - w - 0.02, s - 2 * w - 0.002), mat(T.sandWet, { rough: 1 }), [0, w + (P.h - w - 0.02) / 2, 0], { name: "prop.pail.sand" });
+    if (full) put(st, G.box(2 * R.in - 0.004, P.h - w - 0.035, 2 * R.in - 0.004), mat(T.sandWet, { rough: 1 }), [0, w + (P.h - w - 0.035) / 2, 0], { name: "prop.pail.sand" });
     o.add(st);
   }
   return o;
