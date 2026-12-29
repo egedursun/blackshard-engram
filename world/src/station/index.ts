@@ -8,6 +8,7 @@ import { GROUPS } from "./models";
 import { registerStation, type StationBrief } from "./registry";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
+import "./kafe";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 

@@ -7,6 +7,8 @@ import { dockedAt } from "./bays";
 import { IN_PLACE } from "./ekb";
 import { hasMove, move } from "./moves";
 import { nearestOf, spot } from "./spots";
+import { house } from "../house";
+import { onStationLoaded, stationLoaded } from "../station/registry";
 
 export const FEED = {
   agent: "agent",
@@ -45,6 +47,10 @@ export class Feed {
   private readonly resident = new Map<string, string>();
   private readonly exits = new Map<string, Exit>();
   private readonly pending = new Map<string, Timed[]>();
+  // Events of an actor held, in order, while one of its moves names a station item (a café table) before the
+  // station has loaded; they play as soon as it has (it loads right after the house is first drawn).
+  private readonly held = new Map<string, Timed[]>();
+  private holding = false;
 
   constructor(
     readonly epoch: number,
@@ -193,6 +199,26 @@ export class Feed {
     }
   }
 
+  private early(q: Timed): boolean {
+    if (q.type !== "animation_start" || stationLoaded() || !hasMove(q.e.animation)) return false;
+    const kind = move(q.e.animation).item;
+    const known = (id: string) => house.items.some((i) => i.id === id);
+    if (q.e.item !== null) return !known(q.e.item);
+    return kind !== null && kind !== IN_PLACE && !house.items.some((i) => i.item === kind);
+  }
+
+  private waitStation(): void {
+    if (this.holding) return;
+    this.holding = true;
+    const off = onStationLoaded(() => {
+      off();
+      this.holding = false;
+      const all = [...this.held];
+      this.held.clear();
+      for (const [, list] of all) for (const q of list) this.timed(q);
+    });
+  }
+
   private known(q: Extract<Timed, { type: "animation_start" }>, at: { x: number; y: number }): Timed | null {
     if (!hasMove(q.e.animation) || q.e.animation === FEED.idle) return null;
     const m = move(q.e.animation);
@@ -228,6 +254,13 @@ export class Feed {
       this.create(name, false, { x: at?.x ?? 0, y: at?.y ?? 0, heading: 0 }, -Infinity);
     }
     const c = this.cast.get(name)!;
+    if (this.held.has(name) || this.early(q)) {
+      const list = this.held.get(name) ?? [];
+      list.push(q);
+      this.held.set(name, list);
+      this.waitStation();
+      return;
+    }
     if (q.type === "animation_start") {
       q = this.known(q, c.actor.frameAt(this.sec(q.e.start)));
       if (!q) return;

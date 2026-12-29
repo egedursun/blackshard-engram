@@ -46,7 +46,7 @@ export function poseFacing(m: MoveDef, item: string | null, r: ReturnType<typeof
   return out.slice(0, 3);
 }
 
-export function sweepSuite(name: string, kits: Kit[]): void {
+export function sweepSuite(name: string, kits: Kit[], items: (m: MoveDef) => (string | null)[] = itemsFor): void {
   const moves = kits.flatMap((k) => k.moves).filter((m) => !pick || pick.has(m.id));
   describe(`${name}: every animation at every item copy`, () => {
     if (!moves.length) {
@@ -57,7 +57,7 @@ export function sweepSuite(name: string, kits: Kit[]): void {
       it.skipIf(pending(m.id, "clear"))(`${m.id} stays clear, continuous, on target and facing right`, () => {
         const problems: string[] = [];
         for (const body of bodiesFor(m))
-        for (const item of itemsFor(m)) {
+        for (const item of items(m)) {
           const r = sweep(m, runFor(m, item, { body }));
           problems.push(...fmt(r).map((p) => `${body} ${item ?? "in place"}: ${p}`));
           problems.push(...facingProblems(m, r));

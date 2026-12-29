@@ -5,7 +5,7 @@ import { buildRig } from "./character/rig";
 import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
-import { STATION_VIEW_TOP, onStationFloor, stationHull } from "./station/registry";
+import { STATION_VIEW_TOP, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
 import type { HobbyView } from "./protocol/HobbyView";
@@ -307,8 +307,11 @@ function warmUp(robots: () => void): Warm {
 }
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
+// A demo on a station item (a café table) waits for the station, which loads right after the house is drawn.
+const demoStation = (item: string | null | undefined): Promise<void> =>
+  !item || house.items.some((i) => i.id === item) || stationLoaded() ? Promise.resolve() : new Promise((done) => void onStationLoaded(() => done()));
 if (opts.demo && world)
-  void moves.then(() => {
+  void moves.then(() => demoStation(opts.demo?.item)).then(() => {
     const d = demoScript(opts.demo!, bodyNow());
     demo = d;
     for (const c of d.cast) world.add(c.name, c.actor);

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, blades, blooms, foliage, hash, mat as kitMat, put, tree } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
 import { BED, STATION } from "./rules";
+import * as kafeModels from "./kafe/models";
 import { STATION_TONES as T } from "./theme";
 
 // Street furniture and planting for the station roads. Every model is built from boxes, faces south (+z) and fills its footprint.
@@ -370,4 +371,4 @@ export const DECOR: Record<string, ModelSpec> = Object.fromEntries(Object.entrie
 export const ITEMS: Record<string, ModelSpec> = {};
 
 /// Model groups the station registers on load; a venue adds its own { ITEMS, DECOR } module here.
-export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }];
+export const GROUPS: { ITEMS: Record<string, ModelSpec>; DECOR: Record<string, ModelSpec> }[] = [{ ITEMS, DECOR }, kafeModels];

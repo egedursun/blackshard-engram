@@ -1,0 +1,255 @@
+import type { Vec3 } from "../../../character/pose";
+import { vesselOrigin } from "../../../fx/props/beverages";
+import { BEVERAGES, type Poured } from "../../../items/beverages";
+import { SERVED, type Meal } from "../../../items/meals";
+import { blend, dirToWorld, type Frame, type Held } from "../../frame";
+import { bodyRot, inHand, mixHold, toFace } from "../../face";
+import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
+import { add3, atStand, bump, clamp01, seated, spotOf, standing, stepBetween, type Seat } from "../kit";
+import { mealStyle } from "../salon/meals";
+import { sm } from "../salon/common";
+import { deskFrame, rise, type ChairPlan } from "../seat";
+import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
+import { KAFE_DRINK, KAFE_EAT, KAFE_ENTER, KAFE_HANDED, KAFE_SET, KAFE_TABLE, SERVE } from "./plan";
+import { cupAt, cupBase, guestHeading, kafePlan, platePoint, serveSpot } from "./table";
+
+// The guest's side of a café order: sit with the house desk sitting, wait while the table's robot brings the
+// order, then eat with the house meal styles or sip with the house drink grips. The order stays on the table
+// when the guest leaves; the robot clears it afterwards (station/kafe/service.ts).
+
+export const WAIT = {
+  hands: { L: [0.2, 0.03, -0.22] as Vec3, R: [-0.2, 0.03, -0.22] as Vec3 },
+  glance: 2.2,
+  look: { up: 1.15, around: 0.35, period: 7.5 },
+  out: 0.3,
+};
+
+export const SETTLE = { down: 0.18, release: 0.15 };
+
+export const SIP_K = {
+  marks: [0.35, 1.25, 2.35, 3.05],
+  // The vessel is at the lips (fully raised) between the second and third marks.
+  lips: [1.3, 2.3] as [number, number],
+  tilt: 0.11,
+  elbow: [-0.55, -1, 0.3] as Vec3,
+};
+
+function seatOf(plan: ChairPlan): Seat {
+  return { x: plan.work.x, y: plan.work.y, heading: plan.work.heading, height: plan.height, feet: plan.feet, spread: plan.spread };
+}
+
+export function deskStop(st: Stopped | null): Stopped | null {
+  if (!st) return null;
+  if (st.phase === "enter" && st.t >= SERVE.sit) return { phase: "loop", t: 0 };
+  return st;
+}
+
+// A cut while seated: the house desk cut rises sideways, which on a narrow café table sweeps the knees through a
+// table leg. Here the guest rises back out of the table, steps aside and then to the stand, and the chair is
+// pushed in only once the guest has cleared it.
+export const CUT = { rise: 0.42, side: 0.74, out: 0.36, tuck: 0.76 };
+
+export function seatedCut(cut: boolean, st: Stopped | null): boolean {
+  return cut && (!st || st.phase !== "enter" || st.t >= SERVE.sit);
+}
+
+export function cutChair(plan: ChairPlan, k: number): Origin {
+  const lerp = (a: Origin, b: Origin, q: number): Origin => ({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, heading: a.heading });
+  if (k < CUT.out) return lerp(plan.work, plan.out, sm(k, 0, CUT.out));
+  return lerp(plan.out, plan.tucked, sm(k, CUT.tuck, 1));
+}
+
+function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
+  const front = standing(s.pose.x, s.pose.y, plan.work.heading, t);
+  const side = standing(plan.side.x, plan.side.y, plan.side.heading, t);
+  const stand = atStand(s, t);
+  if (k < CUT.rise) return rise(seated(seatOf(plan), t), front, k / CUT.rise);
+  if (k < CUT.side) return stepBetween(front, side, (k - CUT.rise) / (CUT.side - CUT.rise));
+  return stepBetween(side, stand, (k - CUT.side) / (1 - CUT.side));
+}
+
+function served(st: Stopped | null): boolean {
+  return !st || st.phase !== "enter" || st.t >= KAFE_SET;
+}
+
+// How far the guest's copy of the order had faded in when the move was stopped; it carries on fading in.
+function shownAt(st: Stopped | null, k: number): number {
+  if (!st || st.phase !== "enter") return 1;
+  return Math.min(1, sm(st.t, KAFE_SET, KAFE_SET + SERVE.show) + k * SERVE.exit / SERVE.show);
+}
+
+// Seated and empty-handed: forearms on the table edge, a slow look around, then towards the arriving robot.
+function waiting(f: Frame, s: Spot, plan: ChairPlan, t: number): Frame {
+  const plate = platePoint(s);
+  const h = plan.work.heading;
+  f.hands.L = { p: add3(plate, dirToWorld(h, WAIT.hands.L)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
+  f.hands.R = { p: add3(plate, dirToWorld(h, WAIT.hands.R)), w: 1, elbow: [-0.8, -1, -0.3], wrist: [-0.4, 0, 0.3] };
+  const L = WAIT.look;
+  const sway = Math.sin((t / L.period) * Math.PI * 2) * L.around;
+  const idle = add3([plan.work.x, L.up, plan.work.y], dirToWorld(h + sway, [0, 0, 2]));
+  const robot = serveSpot(s);
+  const toward = sm(t, SERVE.arrive - WAIT.glance, SERVE.arrive - WAIT.glance + 0.8) * (1 - sm(t, KAFE_HANDED, KAFE_HANDED + 0.6));
+  const p: Vec3 = toward > 0 ? [idle[0] + (robot.x - idle[0]) * toward, L.up + (plate[1] + 0.3 - L.up) * toward * 0.5, idle[2] + (robot.y - idle[2]) * toward] : idle;
+  f.look = { p, w: 0.55 };
+  return f;
+}
+
+function waitFrame(s: Spot, plan: ChairPlan, t: number): Frame {
+  return waiting(seated(seatOf(plan), t), s, plan, t);
+}
+
+type Work = (f: Frame, t: number, plan: ChairPlan) => Frame;
+type Order = {
+  work: Work;
+  laid: (f: Frame, s: Spot, q: number) => Held[];
+  left: (s: Spot) => Held[];
+  settle?: (f: Frame, s: Spot, from: Frame | null, k: number) => void;
+  allow: Allow[];
+};
+
+function guestFrame(o: Order) {
+  return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
+    const s = spotOf(ctx);
+    const plan = kafePlan(s);
+    const work = (f: Frame, lt: number) => o.work(f, lt, plan);
+    if (phase === "loop") return deskFrame(s, plan, "loop", t, SERVE.sit, SERVE.exit, info, work);
+    if (phase === "enter") {
+      if (t < SERVE.sit) return deskFrame(s, plan, "enter", t, SERVE.sit, SERVE.exit, info, (f) => waiting(f, s, plan, t));
+      if (t < KAFE_SET) return waitFrame(s, plan, t);
+      if (t < KAFE_HANDED) {
+        const f = waitFrame(s, plan, t);
+        const shown = sm(t, KAFE_SET, KAFE_SET + SERVE.show);
+        f.held = o.laid(f, s, 0).map((h) => ({ ...h, opacity: h.opacity * shown })).filter((h) => h.opacity > 0.001);
+        return f;
+      }
+      const q = clamp01((t - KAFE_HANDED) / (KAFE_ENTER - KAFE_HANDED));
+      const f = blend(waitFrame(s, plan, t), work(seated(seatOf(plan), 0), 0), sm(q, 0.2, 1));
+      f.held = o.laid(f, s, q);
+      return f;
+    }
+    const stopped = info.stopped;
+    const f = seatedCut(info.cut, stopped) ? cutFrame(s, plan, clamp01(t / SERVE.exit), t) : deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
+    if (!served(stopped)) {
+      f.held = [];
+      return f;
+    }
+    const k = t / SERVE.exit;
+    const fade = 1 - sm(k, 0, WAIT.out);
+    const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1);
+    const show = shownAt(stopped, k);
+    const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
+    const keys = new Set(kept.map((h) => h.kind));
+    f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
+    o.settle?.(f, s, info.from, k);
+    return f;
+  };
+}
+
+// Meals: the house meal style, with the dish on the house plate spot.
+function mealOrder(m: Meal): Order {
+  const style = mealStyle(m);
+  const still = (s: Spot) => ({ heading: guestHeading(s) }) as Frame;
+  return {
+    work: style.work,
+    laid: (f, s, q) => style.laid({ ...f, heading: guestHeading(s) }, kafePlan(s), 0.85 + 0.15 * sm(q, 0, 1)),
+    left: (s) => style.whole(still(s), platePoint(s), 1, 1),
+    allow: [
+      { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(cushion|seat)$/ },
+      { body: /^(hand|forearm)\.[LR]$/, part: /^(table\.(top|edge|runner)|kafe\.table\.)/ },
+    ],
+  };
+}
+
+export function kafeMealMove(m: Meal): string {
+  return `${KAFE_EAT}${m.id}`;
+}
+
+export function kafeDrinkMove(b: Poured): string {
+  return `${KAFE_DRINK}${b.id}`;
+}
+
+export function mealOfKafe(move: string | null | undefined): Meal | undefined {
+  return move?.startsWith(KAFE_EAT) ? SERVED.find((m) => kafeMealMove(m) === move) : undefined;
+}
+
+export function drinkOfKafe(move: string | null | undefined): Poured | undefined {
+  return move?.startsWith(KAFE_DRINK) ? BEVERAGES.find((b) => kafeDrinkMove(b) === move) : undefined;
+}
+
+// Drinks: the vessel stands on the table; the right hand holds it the house way (vesselGrip), lifts it to the
+// lips (lipsOf) and sets it down again each sip, so the hand never leaves the vessel during the loop.
+export function standingVessel(b: Poured, base: Vec3, heading: number): Held {
+  const at = offsetBy(base, vesselOrigin(b.vessel), heading);
+  return { kind: `bev.${b.id}`, hand: null, opacity: 1, at, rot: [0, 0, 0] };
+}
+
+function sipWork(b: Poured): Work {
+  const g = vesselGrip(b.vessel);
+  const lips = lipsOf(b.vessel);
+  return (f, t, plan) => {
+    const h = plan.work.heading;
+    const base = cupAt(plan);
+    const rest = inHand(g, offsetBy(base, vesselOrigin(b.vessel), h), h, [0, 0, 0]);
+    const M = SIP_K.marks;
+    const up = sm(t, M[0], M[1]) * (1 - sm(t, M[2], M[3]));
+    const drink = bump(t, M[1] - 0.15, M[2] + 0.1, 0.3);
+    f.body.joints.head[0] -= SIP_K.tilt * drink;
+    f.body.joints.neck[0] -= SIP_K.tilt * 0.5 * drink;
+    const hold = up > 0 ? mixHold(rest, toFace(f, g, lips), up) : rest;
+    const e = SIP_K.elbow;
+    f.hands.R = { p: hold.grip, w: 1, elbow: [-0.8 + (e[0] + 0.8) * up, -1, -0.3 + (e[2] + 0.3) * up], wrist: [-0.3, 0, 0.3] };
+    f.hands.L = { p: add3([base[0], base[1], base[2]], dirToWorld(h, [0.42, 0.04, -0.12])), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
+    f.look = { p: base, w: 0.4 * (1 - up) };
+    f.held = [{ kind: `bev.${b.id}`, hand: null, opacity: 1, at: hold.at, rot: bodyRot(hold, h) }];
+    return f;
+  };
+}
+
+function drinkOrder(b: Poured): Order {
+  const work = sipWork(b);
+  return {
+    work: (f, t, plan) => work(f, t, plan),
+    laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
+    left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
+    settle: (f, s, from, k) => {
+      const lifted = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
+      const rest = standingVessel(b, cupBase(s), guestHeading(s));
+      if (!lifted?.at || !rest.at) return;
+      const q = sm(k, 0, SETTLE.down);
+      const at: Vec3 = [lifted.at[0] + (rest.at[0] - lifted.at[0]) * q, lifted.at[1] + (rest.at[1] - lifted.at[1]) * q, lifted.at[2] + (rest.at[2] - lifted.at[2]) * q];
+      const r = lifted.rot ?? [0, 0, 0];
+      const rot: Vec3 = [r[0] * (1 - q), r[1] * (1 - q), r[2] * (1 - q)];
+      f.held = f.held.map((h) => (h.kind === rest.kind ? { ...h, at, rot } : h));
+      const under = f.hands.R;
+      const let_go = sm(k, SETTLE.down, SETTLE.down + SETTLE.release);
+      const w = 1 + ((under?.w ?? 0) - 1) * let_go;
+      const p: Vec3 = under && let_go > 0 ? [at[0] + (under.p[0] - at[0]) * let_go, at[1] + (under.p[1] - at[1]) * let_go, at[2] + (under.p[2] - at[2]) * let_go] : at;
+      f.hands.R = { p, w, elbow: under?.elbow ?? SIP_K.elbow, wrist: under?.wrist ?? [-0.3, 0, 0.3] };
+    },
+    allow: [
+      { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(cushion|seat)$/ },
+      { body: /^(hand|forearm)\.[LR]$/, part: /^(table\.(top|edge)|kafe\.table\.)/ },
+    ],
+  };
+}
+
+function moveOf(id: string, held: string, o: Order, loop: number): MoveDef {
+  const frame = guestFrame(o);
+  return {
+    id,
+    group: "activity",
+    item: KAFE_TABLE,
+    held,
+    enter: KAFE_ENTER,
+    loop,
+    exit: SERVE.exit,
+    facing: "free",
+    exitBlend: 0.25,
+    allow: o.allow,
+    frame,
+  };
+}
+
+export const KAFE_MEALS: MoveDef[] = SERVED.map((m) => moveOf(kafeMealMove(m), "meal", mealOrder(m), SERVE.loop.eat));
+
+export const KAFE_DRINKS: MoveDef[] = BEVERAGES.map((b) => moveOf(kafeDrinkMove(b), `bev.${b.id}`, drinkOrder(b), SERVE.loop.sip));

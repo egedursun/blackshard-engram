@@ -9,6 +9,10 @@ import { exitSeconds } from "../../src/anim/play";
 import { copiesOf, spot } from "../../src/anim/spots";
 import { buildLive, emptyFx } from "../../src/fx/live";
 import { buildWorld } from "../../src/world";
+import { useStation } from "../station-setup";
+
+// Station items (the café tables and its WC) have furniture too.
+useStation();
 
 const FPS = 6;
 const HOLD = 900;

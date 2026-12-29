@@ -22,6 +22,7 @@ import { house, type Box } from "../../src/house";
 import { PARTITIONS } from "../../src/items/catalog";
 import { nonSolid } from "../../src/scene/occlusion";
 import { builtAll, shrink } from "../models";
+import { useStation } from "../station-setup";
 import { intersects, obbFrom, partsOf, type OBB } from "../obb";
 
 export const FPS = 30;
@@ -164,8 +165,17 @@ export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number 
   return { actor, item: itemId, spot: s, end, stop, cut: !!opts.cut };
 }
 
+// The station is registered for every animation gate, so station items (the café's tables and its WC) are swept
+// like the house's.
+useStation();
+
+// The café's 18 guest tables are identical: the move-wide gates take one of them, as they take the house's single
+// dining table, and the café sweep (sweep-kafe) takes all 18.
+export const ONE_OF: Record<string, string> = { cafe_table: "kafe_table_1" };
+
 export function itemsFor(m: MoveDef): (string | null)[] {
   if (m.item === null || m.item === IN_PLACE) return [null];
+  if (ONE_OF[m.item]) return [ONE_OF[m.item]];
   return copiesOf(m.item).map((s) => s.id);
 }
 

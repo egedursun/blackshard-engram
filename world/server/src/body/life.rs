@@ -1333,6 +1333,15 @@ impl Stage {
     }
 
     pub(crate) fn meal_enter_delta(&self, kind: &str, variant: Option<&'static str>, copy: &Item, speed_mms: u64) -> i64 {
+        if let Some(kafe) = crate::kafe::move_of(kind, variant, Some(copy)) {
+            let enter = |id: &str| anims::get(id).and_then(|a| a.enter).map_or(0, |e| (e * 1000.0).round() as i64);
+            let at_home = if crate::cooking::is_meal(kind) {
+                crate::cooking::eat_enter_ms(self.rules.walk_speed_mms)
+            } else {
+                enter(&life::anim_of(kind, variant))
+            };
+            return self.scaled(enter(&kafe)) - self.scaled(at_home);
+        }
         if !crate::cooking::is_meal(kind) {
             return 0;
         }
@@ -1385,12 +1394,12 @@ impl Stage {
             }
             act.variant = chair.then_some(spa::CHAIR);
         }
+        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let copies = if act.copy.is_some() {
             life::spots_of(act.kind.name, act.variant)
         } else {
-            life::default_spots(act.kind.name, act.variant)
+            crate::kafe::local(life::default_spots(act.kind.name, act.variant), here)
         };
-        let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let reading = act.kind.name == life::READ && life::read_spot(act.variant).is_none() && act.copy.is_none();
         let copy = if reading {
             let last = act.engine.then(|| self.life.recent.rooms.back()).flatten();
@@ -1427,6 +1436,9 @@ impl Stage {
         };
         let Some(copy) = copy else { return };
         act.copy = Some(copy);
+        if crate::kafe::table_copy(Some(copy)) && act.variant.is_none_or(|v| crate::choices::named(act.kind.name, v).is_none()) {
+            act.variant = self.random_variant(act.kind, now);
+        }
         if act.kind.name == life::NAP {
             act.variant = life::item_of(life::NAP, Some(copy.item.as_str()));
         }
@@ -1434,7 +1446,7 @@ impl Stage {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
         act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
-        if crate::cooking::is_meal(act.kind.name) {
+        if crate::cooking::is_meal(act.kind.name) || crate::kafe::table_copy(Some(copy)) {
             let speed = self.speed_of(AGENT, now);
             act.walk_mms = Some(speed);
             act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
@@ -2185,7 +2197,9 @@ impl Stage {
         let here: Vec<(&'static str, u64)> = self
             .offered(kind, now)
             .into_iter()
-            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()))
+            .filter(|(id, _)| {
+                crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()) || (crate::kafe::is_table(spot) && crate::kafe::serves(kind.name))
+            })
             .collect();
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }
@@ -2573,7 +2587,7 @@ impl Stage {
                 continue;
             }
             let Some(copy) = act.copy.or_else(|| {
-                life::default_spots(act.kind.name, act.variant)
+                crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos)
                     .into_iter()
                     .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
             }) else {
@@ -2800,6 +2814,10 @@ mod danced;
 #[cfg(test)]
 #[path = "life_cooking.rs"]
 mod cooked;
+
+#[cfg(test)]
+#[path = "life_kafe.rs"]
+mod kafe_tests;
 
 #[cfg(test)]
 #[path = "life_facts.rs"]
@@ -3968,7 +3986,7 @@ mod tests {
     }
 
     fn room_of(item: &str) -> String {
-        house().raw.items.iter().find(|i| i.id == item).map(|i| i.room.clone()).unwrap_or_default()
+        house().item(item).map(|i| i.room.clone()).unwrap_or_default()
     }
 
     fn room_at(p: Point) -> String {

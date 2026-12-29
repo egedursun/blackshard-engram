@@ -21,6 +21,7 @@ export const ITEMS: Record<string, Name> = {
   bed: { tr: "Yatak", en: "Bed" },
   bench: { tr: "Bank", en: "Bench" },
   bookshelf: { tr: "Kitaplık", en: "Bookshelf" },
+  cafe_table: { tr: "Kafe masası", en: "Café table" },
   chess_table: { tr: "Satranç masası", en: "Chess table" },
   coffee_machine: { tr: "Kahve makinesi", en: "Coffee machine" },
   coffee_table: { tr: "Sehpa", en: "Coffee table" },
@@ -392,6 +393,8 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("coffee", { tr: "Kahve", en: "Coffee" }, HOT),
   ...variantNames("wine", { tr: "Şarap", en: "Wine" }, CORNER_WINES.map((id) => barDrink(id)!)),
   ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
+  ...variantNames("kafe_eat", { tr: "Kafede yemek", en: "Meal at the café" }, SERVED),
+  ...variantNames("kafe_drink", { tr: "Kafede içecek", en: "Drink at the café" }, [...COLD, ...HOT]),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 

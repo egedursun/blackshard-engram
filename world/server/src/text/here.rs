@@ -113,13 +113,14 @@ pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 137] = [
+pub const ITEMS: [(&str, &str, &str); 138] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
     ("bed", "yatak", "bed"),
     ("bench", "bank", "bench"),
     ("bookshelf", "kitaplık", "bookshelf"),
+    ("cafe_table", "kafe masası", "café table"),
     ("chess_table", "satranç masası", "chess table"),
     ("cigar_chair", "puro koltuğu", "cigar armchair"),
     ("cleaning_closet", "temizlik dolabı", "cleaning closet"),

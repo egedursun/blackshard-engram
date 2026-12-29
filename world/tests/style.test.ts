@@ -12,6 +12,10 @@ import { LINEN_PROPS } from "../src/fx/props/chores/linen";
 import { buildLive } from "../src/fx/live";
 import { ITEMS as CHORE_ITEMS } from "../src/items/chores";
 import { NEGLECT_GEO } from "../src/scene/neglect";
+import { useStation } from "./station-setup";
+
+// Station items (the café tables and its WC) are checked like the house's.
+useStation();
 
 const token = (parts: string[]) => new RegExp(`(^|\\.)(${parts.join("|")})s?(\\.|$)`);
 export const ROUND_PARTS = token(ROUND_SMALL.map((r) => r.part));

@@ -7,4 +7,6 @@
 //   sections: [{ id, box, pending? }]; a pending section gets the station's "coming soon" dressing.
 //
 // A venue without a recipe is a finished empty shell: floor, edges, gate, lighting and the "coming soon" island.
-export const RECIPES = {};
+import { kafe } from "./kafe.mjs";
+
+export const RECIPES = { kafe };

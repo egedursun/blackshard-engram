@@ -1,0 +1,242 @@
+// Kafe sokak: the café section (south-west block beside the gate street), its terrace and street frontage,
+// and the gate street dressing. The restaurant and bar sections are returned as pending shells.
+// Every coordinate below is venue-local (origin at the venue's top-left corner, x right, y down, metres);
+// `at()` turns a local box into world coordinates.
+
+export const KAFE = {
+  section: [0.45, 17.55, 14.9, 35.07],
+  pending: {
+    restoran: [0.45, 0.45, 35.07, 17.4],
+    bar: [20.6, 17.55, 35.07, 35.07],
+  },
+  street: [14.9, 17.55, 20.6, 35.07],
+  building: [0.45, 17.55, 12.6, 29.4],
+  wall: 0.15,
+  // The guest table: a square top with two chairs, the guest's on the north side facing south.
+  table: { half: 0.35, chair: 0.61, reach: 0.84, side: 0.7, serve: 0.5 },
+  hall: { cols: [1.9, 4.2, 8.6, 10.9], rows: [24.4, 27.0] },
+  terrace: { cols: [1.9, 4.2, 8.6, 10.9, 13.2], rows: [31.3, 33.7] },
+  counter: [
+    [1.5, 21.6, 2.75, 22.3],
+    [3.45, 21.6, 8.85, 22.3],
+    [9.55, 21.6, 10.4, 22.3],
+  ],
+  // Service rails: the robots always walk the same fixed lanes.
+  lanes: { aisle: 22.95, front: 30.15, step: 0.3, join: 0.4 },
+  // Each robot waits 0.4 m in front of its pass: the stone ledge on the kitchen partition (1.11 m) for the hall
+  // robots, the top of the service station (1.02 m) for the terrace robot.
+  robots: [
+    { id: "kafe_robot_west", post: [3.1, 21.0], pass: [3.1, 20.6, 1.11], zone: "hall", cols: [0, 1] },
+    { id: "kafe_robot_east", post: [9.2, 21.0], pass: [9.2, 20.6, 1.11], zone: "hall", cols: [2, 3] },
+    { id: "kafe_robot_terrace", post: [7.9, 30.15], pass: [7.9, 29.7, 1.02], zone: "terrace", cols: [0, 1, 2, 3, 4] },
+  ],
+  awnings: [
+    [0.6, 29.4, 5.55, 31.9],
+    [7.25, 29.4, 12.45, 31.9],
+  ],
+  canopy: [5.55, 29.4, 7.25, 30.35],
+  toilet: { box: [10.7, 17.75, 12.28, 19.34], stand: 0.48, look: 1.46, pose: 0.5, poseLook: 1.75 },
+};
+
+const r3 = (x) => Math.round(x * 1000) / 1000 + 0;
+
+export function tableOf(cx, cy) {
+  const T = KAFE.table;
+  return {
+    box: [cx - T.half, cy - T.reach, cx + T.half, cy + T.reach],
+    stand: [cx + T.side, cy - T.chair],
+    look: [cx, cy],
+    pose: [cx, cy - T.chair],
+    pose_look: [cx, cy + 1],
+    serve: [cx - T.serve, cy],
+  };
+}
+
+// A lane 0.3 m short of the serve spot keeps the robot clear of its own table until a last sideways step; a lane
+// that would start within 0.4 m of the post starts at the post instead, so the rail never begins with a jink.
+function laneOf(px, sx) {
+  const L = KAFE.lanes;
+  const lane = sx - L.step;
+  return Math.abs(lane - px) < L.join && px <= sx - 0.15 ? px : lane;
+}
+
+function hallRoute(robot, cx, cy) {
+  const L = KAFE.lanes;
+  const s = [cx - KAFE.table.serve, cy];
+  const [px, py] = robot.post;
+  const lane = laneOf(px, s[0]);
+  return [[px, py], [px, L.aisle], [lane, L.aisle], [lane, cy], s];
+}
+
+function terraceRoute(robot, cx, cy) {
+  const L = KAFE.lanes;
+  const s = [cx - KAFE.table.serve, cy];
+  const [px, py] = robot.post;
+  const lane = laneOf(px, s[0]);
+  return [[px, py], [lane, L.front], [lane, cy], s];
+}
+
+function dedupe(points) {
+  const out = [];
+  for (const p of points) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) out.push(p);
+  }
+  return out;
+}
+
+export function kafe(v, at) {
+  const out = { walls: [], obstacles: [], items: [], details: [], features: [], lights: [], service: [], sections: [] };
+  const pt = (p) => {
+    const b = at([p[0], p[1], p[0], p[1]]);
+    return [r3(b[0]), r3(b[1])];
+  };
+  const bx = (b) => at(b).map(r3);
+  const wall = (b, height, side) => out.walls.push({ box: bx(b), kind: "building", height, side, venue: v.id });
+  const deco = (name, b, face) => out.obstacles.push({ name, box: bx(b), face });
+  const feature = (kind, name, b) => out.features.push({ kind, name, box: bx(b) });
+
+  out.sections.push({ id: "kafe", box: bx(KAFE.section) });
+  out.sections.push({ id: "restoran", box: bx(KAFE.pending.restoran), pending: true });
+  out.sections.push({ id: "bar", box: bx(KAFE.pending.bar), pending: true });
+
+  const [X0, Y0, X1, Y1] = KAFE.building;
+  const w = KAFE.wall;
+  wall([X0, Y0, X1, Y0 + w], "full", "north");
+  wall([X0, Y0 + w, X0 + w, Y1], "full", "west");
+  wall([X1 - w, Y0 + w, X1, Y1], "cut", "east");
+  wall([X0 + w, Y1 - w, 5.6, Y1], "cut", "south");
+  wall([7.2, Y1 - w, X1 - w, Y1], "cut", "south");
+  wall([X0 + w, 20.4, 10.9, 20.55], "cut", "partition");
+  wall([12.1, 20.4, X1 - w, 20.55], "cut", "partition");
+  wall([8.6, Y0 + w, 8.75, 20.4], "cut", "partition");
+  feature("floor", "kafe mutfak", [X0 + w, Y0 + w, 8.6, 20.4]);
+  feature("floor", "kafe wc", [8.75, Y0 + w, X1 - w, 20.4]);
+  feature("floor", "kafe salon", [X0 + w, 20.55, X1 - w, Y1 - w]);
+  feature("floor", "kafe teras", [X0, Y1, 14.9, KAFE.section[3]]);
+  feature("floor", "kafe kaldirim", [X1, Y0, 14.9, Y1]);
+  feature("door", "kafe kapi", [5.6, Y1 - w, 7.2, Y1]);
+  feature("door", "kafe wc kapi", [10.9, 20.4, 12.1, 20.55]);
+  for (const a of KAFE.awnings) feature("awning", "kafe tente", a);
+  feature("canopy", "kafe kapi saçağı", KAFE.canopy);
+  feature("fascia", "kafe tabelasi", [X0 + w, Y1 - w, X1 - w, Y1]);
+  feature("blade", "kafe bayrak tabela", [X1, 23.2, X1 + 0.06, 24.0]);
+  for (const r of KAFE.robots) if (r.zone === "hall") feature("pass", "kafe servis penceresi", [r.pass[0] - 0.7, 20.4, r.pass[0] + 0.7, 20.55]);
+  for (const x of [2.9, 5.0]) feature("screen", "kafe menu ekrani", [x - 0.45, 20.55, x + 0.45, 20.58]);
+  feature("screen", "kafe menu ekrani", [6.75, 20.55, 7.65, 20.58]);
+
+  // Kitchen behind the pass: a cooking line, a prep island, a cold cabinet and a rack (decor; the robots work at the pass).
+  deco("kafe mutfak hatti", [0.7, 17.75, 8.5, 18.45], "south");
+  deco("kafe mutfak adasi", [1.5, 19.05, 7.1, 19.75], "south");
+  deco("kafe mutfak rafi", [0.7, 18.6, 1.2, 20.3], "east");
+  deco("kafe sogutucu", [7.75, 18.6, 8.5, 19.35], "west");
+
+  // WC: the house toilet cabin as its own copy, a vanity and a towel cabinet.
+  const T = KAFE.toilet;
+  const tb = T.box;
+  const tx = (tb[0] + tb[2]) / 2;
+  out.items.push({
+    id: "kafe_toilet_1",
+    item: "toilet",
+    room: v.id,
+    name: "kafe tuvaleti",
+    box: bx(tb),
+    stand: pt([tx, tb[3] + T.stand]),
+    look: pt([tx, tb[3] + T.stand + T.look - T.stand]),
+    pose: pt([tx, tb[1] + T.pose]),
+    pose_look: pt([tx, tb[3] + T.poseLook]),
+  });
+  deco("kafe wc lavabosu", [8.85, 17.8, 9.6, 18.3], "south");
+  deco("kafe havlu dolabi", [9.85, 17.8, 10.5, 18.25], "south");
+  deco("kafe wc bitkisi", [8.85, 19.8, 9.35, 20.3], "east");
+
+  // Hall: the long counter with two flaps, one per hall robot.
+  for (const [k, c] of KAFE.counter.entries()) deco(k === 1 ? "kafe tezgahi" : "kafe tezgah ucu", c, "south");
+  deco("kafe pasta dolabi", [10.75, 21.0, 11.2, 22.3], "west");
+  deco("kafe dergi rafi", [11.95, 21.05, 12.4, 22.3], "west");
+  deco("kafe pencere saksisi", [0.7, 28.85, 5.45, 29.2], "north");
+  deco("kafe pencere saksisi", [7.35, 28.85, 12.35, 29.2], "north");
+  deco("kafe ic bitkisi", [5.55, 23.6, 6.05, 24.1], "south");
+  deco("kafe ic bitkisi", [6.75, 26.3, 7.25, 26.8], "south");
+
+  const tables = [];
+  const add = (zone, cx, cy) => {
+    const t = tableOf(cx, cy);
+    const id = `kafe_table_${tables.length + 1}`;
+    tables.push({ id, zone, cx, cy, ...t });
+    out.items.push({ id, item: "cafe_table", room: v.id, name: "kafe masası", box: bx(t.box), stand: pt(t.stand), look: pt(t.look), pose: pt(t.pose), pose_look: pt(t.pose_look) });
+  };
+  for (const cy of KAFE.hall.rows) for (const cx of KAFE.hall.cols) add("hall", cx, cy);
+  for (const cy of KAFE.terrace.rows) for (const cx of KAFE.terrace.cols) add("terrace", cx, cy);
+
+  // Terrace frontage: a slim service station by the door, a planter rail on the road side, a hedge on the
+  // west end and a planter line on the street side with an opening for the entrance. No posts on the floor:
+  // the awning is cantilevered from the facade.
+  deco("kafe servis istasyonu", [7.45, 29.42, 8.35, 29.82], "south");
+  deco("kafe ayakli menu", [5.0, 29.5, 5.4, 29.78], "south");
+  for (const [a, b] of [
+    [0.5, 4.9],
+    [5.3, 9.7],
+    [10.1, 14.3],
+  ])
+    deco("kafe teras saksisi", [a, 34.6, b, 35.05], "north");
+  deco("kafe teras citi", [0.5, 29.55, 0.76, 34.45], "east");
+  deco("kafe sokak saksisi", [14.4, 29.55, 14.85, 30.6], "west");
+  deco("kafe sokak saksisi", [14.4, 32.6, 14.85, 34.5], "west");
+  deco("kafe isitici", [13.95, 29.6, 14.3, 29.95], "south");
+  // The terrace in front of the door: a heater in the middle of the door aisle and a tree planter by the road rail,
+  // leaving the lane along the facade and the walk between the two table rows open.
+  deco("kafe isitici", [6.2, 31.2, 6.6, 31.6], "south");
+  deco("kafe teras agaci", [5.6, 32.95, 7.2, 34.45], "south");
+
+  // Street side of the building: planters against the wall, a bench, a newspaper stand and a menu board, with the
+  // street-edge planters (with their lamps) bounding a 1.1 m walk.
+  deco("kafe cephe saksisi", [12.65, 17.75, 13.2, 20.9], "east");
+  deco("kafe sokak banki", [12.65, 21.3, 13.15, 23.3], "east");
+  deco("kafe cephe saksisi", [12.65, 23.7, 13.2, 25.1], "east");
+  deco("kafe gazete standi", [12.65, 25.5, 13.15, 27.4], "east");
+  deco("kafe cephe saksisi", [12.65, 27.8, 13.2, 29.3], "east");
+  deco("kafe sokak saksisi", [14.4, 17.75, 14.85, 22.4], "west");
+  deco("kafe menu panosu", [14.4, 22.8, 14.85, 23.4], "west");
+  deco("kafe sokak saksisi", [14.4, 23.8, 14.85, 29.15], "west");
+
+  // Gate street: a planted median with benches and lamp planters; a sign totem marks its south tip.
+  const M = [16.95, 18.55];
+  const run = [
+    ["kafe medyan agaci", 18.0, 20.6],
+    ["kafe medyan banki", 21.0, 22.8],
+    ["kafe medyan lambasi", 23.2, 25.0],
+    ["kafe medyan banki", 25.4, 27.2],
+    ["kafe medyan agaci", 27.6, 30.2],
+    ["kafe medyan lambasi", 30.6, 32.2],
+  ];
+  for (const [name, a, b] of run) deco(name, [M[0], a, M[1], b], "south");
+  deco("kafe tabela", [17.4, 32.6, 18.1, 33.1], "south");
+
+  // Warm light at night: the hall's table rows, the counter, the kitchen and WC, under both awnings, the second
+  // terrace row (its table lanterns) and the street frontage.
+  for (const [x, y, h] of [
+    [3.05, 25.7, 2.6],
+    [9.75, 25.7, 2.6],
+    [5.5, 22.8, 2.2],
+    [4.5, 19.1, 2.0],
+    [10.0, 19.2, 1.8],
+    [3.0, 31.0, 2.4],
+    [10.0, 31.0, 2.4],
+    [3.0, 33.7, 1.5],
+    [10.0, 33.7, 1.5],
+    [13.8, 24.0, 2.2],
+  ])
+    out.lights.push({ at: pt([x, y]), height: h, kind: "feature" });
+  out.lights.push({ at: pt([6.4, 31.0]), height: 2.7, kind: "feature" });
+  out.lights.push({ at: pt([17.75, 24.1]), height: 3.4, kind: "lamp" });
+  out.lights.push({ at: pt([17.75, 31.4]), height: 3.4, kind: "lamp" });
+
+  for (const r of KAFE.robots) {
+    const seats = tables
+      .filter((t) => t.zone === r.zone && r.cols.includes((r.zone === "hall" ? KAFE.hall.cols : KAFE.terrace.cols).indexOf(t.cx)))
+      .map((t) => ({ item: t.id, route: dedupe(r.zone === "hall" ? hallRoute(r, t.cx, t.cy) : terraceRoute(r, t.cx, t.cy)).map(pt), table: pt([t.cx, t.cy]) }));
+    out.service.push({ id: r.id, post: pt(r.post), pass: [...pt(r.pass), r.pass[2]], seats });
+  }
+  return out;
+}

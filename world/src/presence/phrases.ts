@@ -92,6 +92,12 @@ const firstUpper = (text: string, lang: Lang) => text.charAt(0).toLocaleUpperCas
 
 export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.map((m) => [`eat.${m.id}`, { tr: `${firstUpper(m.tr, "tr")} yiyor`, en: `Eating ${m.en_a}` }]));
 
+// At the café the order is brought to the table: the same dishes and drinks, said where they happen.
+const AT_CAFE: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`kafe_eat.${m.id}`, { tr: `Kafede ${m.tr} yiyor`, en: `Having ${m.en_a} at the café` }]),
+  ...BEVERAGES.map((b) => [`kafe_drink.${b.id}`, { tr: `Kafede ${b.tr} içiyor`, en: `Drinking ${b.a} at the café` }]),
+]);
+
 const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
@@ -273,6 +279,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...POURED,
   ...MEAL_PHRASES,
   ...EATING,
+  ...AT_CAFE,
 };
 
 export const STATES = {
