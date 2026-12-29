@@ -2,7 +2,7 @@ import "./fixture";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { move } from "../../src/anim/kits";
-import { PLAJ_STATES } from "../../src/anim/kits/plaj/states";
+import { PLAJ_STATES, plajNow, setPlajCastle } from "../../src/anim/kits/plaj/states";
 import { READ_TRIP } from "../../src/anim/kits/plaj/lounge";
 import { TOWEL_TRIP } from "../../src/anim/kits/plaj/towel";
 import { CASTLE, CASTLE_TRIP, PIECES, builtAt, shownAt } from "../../src/anim/kits/plaj/castle";
@@ -83,5 +83,37 @@ describe("the sandcastle's pieces", () => {
     expect(shownAt(CASTLE.lift[0] + 0.01, CASTLE.loop * 10).towers).toBe(1);
     expect(shownAt(CASTLE.loop * 3 + CASTLE.lift[0] + 0.01, CASTLE.loop * 1.5).towers).toBe(2);
     expect(shownAt(CASTLE.loop * 20, CASTLE.loop * 20)).toEqual({ towers: PIECES.length - 1, walls: 4 });
+  });
+});
+
+describe("the sandcastle after its build", () => {
+  const count = (stock: ReturnType<typeof buildPlajStock>) => {
+    let n = 0;
+    stock.group.traverse((o) => {
+      if (o.name === "plaj.castle") n = (o as THREE.InstancedMesh).count;
+    });
+    return n;
+  };
+  it("stands from the server's castle, and once its time is up goes only when its place is out of view", () => {
+    const stock = buildPlajStock(venue);
+    const now = plajNow();
+    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 1000, until: now + 60_000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 }, 0);
+    stock.moving(() => true);
+    stock.update(0, 1 / 30, []);
+    const full = count(stock);
+    expect(full).toBeGreaterThan(PIECES.length);
+    // Its time up, it still stands while its place is seen.
+    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 8_000_000, until: now - 1000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 }, 0);
+    stock.moving(() => true);
+    stock.update(1, 1 / 30, []);
+    expect(count(stock)).toBe(full);
+    // Out of view, it is gone, and stays gone when the camera comes back.
+    stock.moving(() => false);
+    stock.update(2, 1 / 30, []);
+    expect(count(stock)).toBe(0);
+    stock.moving(() => true);
+    stock.update(3, 1 / 30, []);
+    expect(count(stock)).toBe(0);
+    setPlajCastle(null, 0);
   });
 });

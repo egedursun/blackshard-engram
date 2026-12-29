@@ -23,8 +23,16 @@ export function notePlaj(id: string, st: FxState): void {
 // there is none. The stock layer draws it.
 export type PlajCastle = { item: string; built_at: number; until: number; ran_ms: number; loop_ms: number };
 
-export const PLAJ_CASTLE: { view: PlajCastle | null } = { view: null };
+// `skew` is the server's clock less this screen's (Date.now()), as the live clock last measured it, so `until` (the
+// server's wall clock) is compared on the server's clock: plajNow().
+export const PLAJ_CASTLE: { view: PlajCastle | null; skew: number } = { view: null, skew: 0 };
 
-export function setPlajCastle(view: PlajCastle | null): void {
+export function setPlajCastle(view: PlajCastle | null, skew = 0): void {
   PLAJ_CASTLE.view = view;
+  PLAJ_CASTLE.skew = skew;
+}
+
+/// The server's wall clock now, as best this screen knows it.
+export function plajNow(): number {
+  return Date.now() + PLAJ_CASTLE.skew;
 }

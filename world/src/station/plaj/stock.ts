@@ -11,7 +11,7 @@ import { bookSlot, READ_TRIP, SHELF_BOOK } from "../../anim/kits/plaj/lounge";
 import { FOLDED, shelfTowel, TOWEL_PANEL, TOWEL_TRIP, panelsAt } from "../../anim/kits/plaj/towel";
 import { CASTLE, CASTLE_TRIP, PIECES, builtAt, pit, rackPail, rackSpade, shownAt, spadeIn } from "../../anim/kits/plaj/castle";
 import { inHand, paceScale, route, sourceOf, type TripTimes } from "../../anim/kits/plaj/trip";
-import { PLAJ_CASTLE, PLAJ_CLOCK, PLAJ_STATES } from "../../anim/kits/plaj/states";
+import { PLAJ_CASTLE, PLAJ_CLOCK, PLAJ_STATES, plajNow } from "../../anim/kits/plaj/states";
 import { PLAJ_CONTACT as C } from "./contact";
 import { PLAJ_PROP_TONES } from "../../fx/props/plaj";
 import type { Venue } from "../layout";
@@ -160,7 +160,12 @@ export function buildPlajStock(v: Venue): PlajPart {
   const pos = new THREE.Vector3();
   // The last build this layer saw end: what it built, until the server's castle arrives with the same.
   let last: { loop: number; at: number } | null = null;
+  // Whether the castle's place was in the camera's view, and on which update that was measured: an expired castle is
+  // only dropped on an update that follows a measurement of it out of view (moving() runs between two updates, and may
+  // be skipped when something else of the station already moves).
   let seenCastle = true;
+  let seenOn = -1;
+  let tick = 0;
   let gone = false;
   const castleSphere = (s: Spot) => new THREE.Sphere(new THREE.Vector3(...s.model(0, 0.2, 0)), 0.8);
 
@@ -194,6 +199,7 @@ export function buildPlajStock(v: Venue): PlajPart {
   return {
     group,
     update(time) {
+      tick++;
       const now = PLAJ_CLOCK.frame === PLAJ_CLOCK.now ? PLAJ_CLOCK.time : time;
       void now;
       // The book: hidden while a lounger's reading play has it in hand, in the look of the book that play reads.
@@ -237,7 +243,7 @@ export function buildPlajStock(v: Venue): PlajPart {
         const loopNow = st.phase === "loop" ? st.cycle * CASTLE.loop + st.t : st.phase === "exit" && st.stopped?.phase === "loop" ? st.cycle * CASTLE.loop + st.stopped.t + st.t : -1;
         if (enter) {
           // Before its first piece an old castle is levelled as the place is smoothed (the move's arrival).
-          const old = view && view.until > Date.now() ? builtAt(view.loop_ms / 1000) : last ? builtAt(last.loop) : null;
+          const old = view && view.until > plajNow() ? builtAt(view.loop_ms / 1000) : last ? builtAt(last.loop) : null;
           // The smoothing is the arrival's spare time, after the walk from the rack: the castle goes down over it.
           const src = sourceOf(CASTLE_TRIP, s);
           const arrive = CASTLE_TRIP.core + CASTLE_TRIP.pivot + route(src.stand, s.stand).seconds / paceScale(st.walk);
@@ -255,12 +261,12 @@ export function buildPlajStock(v: Venue): PlajPart {
       }
       // After the build: the server's castle (or the last build seen, until the server's arrives).
       const loop = view ? view.loop_ms / 1000 : last ? last.loop : null;
-      const expired = view ? view.until <= Date.now() : !last;
+      const expired = view ? view.until <= plajNow() : !last;
       if (loop === null || gone) {
         drawCastle(s, 0, 0, 1, 0, 0);
         return;
       }
-      if (expired && !seenCastle) {
+      if (expired && !seenCastle && seenOn === tick - 1) {
         gone = true;
         last = null;
         drawCastle(s, 0, 0, 1, 0, 0);
@@ -272,6 +278,7 @@ export function buildPlajStock(v: Venue): PlajPart {
     moving(seen) {
       const s = places[0];
       seenCastle = s ? seen(castleSphere(s)) : false;
+      seenOn = tick;
       return false;
     },
     listen() {},
