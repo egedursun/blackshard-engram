@@ -6,7 +6,7 @@ import { BITES, FORK, PLATE, TONGS, TROUT, pieces } from "../../../station/kamp/
 import { inHand, toFace, type Aim, type Grip, type Hold } from "../../face";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { clamp01, plantedStep, standing } from "../kit";
+import { clamp01 } from "../kit";
 import { body } from "../kit";
 import { lookTo, seg } from "../private/util";
 import { restHand } from "../bar/common";
@@ -27,7 +27,7 @@ export const MEAL = {
   plateR: [-(PLATE.w / 2 - 0.014), 0.006, 0] as Vec3,
   carryL: { right: -0.21, fwd: 0.3, y: 0.98 },
   // The plate while the engram cooks: in the left hand over the grill's front edge, left of the grate (model frame).
-  cookPlate: [-0.08, 0.98, 0.44] as Vec3,
+  cookPlate: [-0.06, 0.93, 0.31] as Vec3,
   // The cooking: first side, each piece turned (s), second side, each piece onto the plate (s).
   cook: 5.0,
   turn: 0.9,

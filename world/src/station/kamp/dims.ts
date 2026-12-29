@@ -41,7 +41,7 @@ export const KAMP_DIMS = {
   // The charcoal grill: the firebox, the grate the food lies on, the side shelf with the tin plates and the tongs.
   // The shelf's stock: the tongs along its left edge (grip to the front), the plate stack behind them, the cutlery
   // tin at its front; the engram stands at `stand` (model x) in front of the grate's right half and the shelf.
-  grill: { legs: 0.6, box: 0.2, grate: 0.82, inner: [0.9, 0.46] as [number, number], left: -0.22, shelf: { x: 0.52, y: 0.8, w: 0.36 }, plates: [0.53, 0.0, -0.04] as V3, tongs: [0.38, 0.0, 0.06] as V3, tin: [0.45, 0.0, 0.2] as V3, forks: 3, stand: 0.12, food: [-0.14, 0.08] as [number, number] },
+  grill: { legs: 0.6, box: 0.2, grate: 0.82, inner: [0.9, 0.46] as [number, number], left: -0.22, shelf: { x: 0.52, y: 0.8, w: 0.36 }, plates: [0.53, 0.0, -0.04] as V3, tongs: [0.38, 0.0, 0.08] as V3, tin: [0.45, 0.0, 0.2] as V3, forks: 3, stand: 0.18, food: [-0.14, 0.08] as [number, number] },
   // The stove table: a single-burner camp stove, the cezve beside it, the coffee tin, the water can with its tap, the
   // enamel cups.
   stove: { top: 0.72, burner: [-0.32, 0.0] as [number, number], burnerTop: 0.82, cezve: [-0.06, 0.0, 0.06] as V3, tin: [0.12, 0.0, -0.12] as V3, water: [0.42, 0.0, -0.1] as V3, tap: [0.42, 0.13, 0.03] as V3, cups: [0.18, 0.0, 0.12] as V3 },
