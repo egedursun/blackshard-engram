@@ -905,10 +905,9 @@ impl App {
             seen.garden_at = self.chores_now();
             seen.garden = crate::greenhouse::load(&self.db(), world, seen.garden_at).unwrap_or_default();
         }
-        seen.chores = crate::chores::load(&self.db(), world)
-            .map(|s| crate::chores::due(&s, self.chores_now()))
-            .unwrap_or_default();
-        crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
+        let chores = crate::chores::load(&self.db(), world).unwrap_or_else(|_| crate::chores::fresh(0));
+        seen.chores = crate::chores::due(&chores, self.chores_now());
+        crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules)
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {
