@@ -5,12 +5,12 @@ export const STATION = {
   near: { height: 1.05, base: 0.32, post: 1.6 },
   parapet: { height: 1.0, base: 0.24, post: 1.8 },
   bridge: { head: 2.7, rib: 0.08, ribs: 1.1, deck: 0.1 },
-  airlock: { frame: 0.12, head: 2.45, trigger: 2.0, rate: 6, leaf: 0.05 },
+  airlock: { frame: 0.12, head: 2.45, trigger: 2.0, rate: 6, leaf: 0.05, reveal: 0.02 },
   paving: { tile: 0.9, row: 0.65, gap: 0.012, top: 0.012, vary: 0.035, edge: 0.18 },
   plaza: { cell: 0.45 },
   ground: { top: 0.008 },
   kerb: { height: 0.16, hedge: 0.72, lobe: 1.2 },
-  gate: { post: 0.26, height: 3.0, beam: 0.18 },
+  gate: { post: 0.28, height: 3.0, beam: 0.18, lap: 0.04 },
   pavilion: { inset: 0.35, height: 6.2, rise: 1.4, step: 0.24, bay: 3.2, post: 0.16, beam: 0.2, mullion: 0.06, sill: 0.62, transom: 2.7, rail: 1.05 },
   pool: { size: 4.6, lift: 0.03, opacity: 0.62 },
   view: { venueTop: 4.0, mapTop: 7.2 },
@@ -32,6 +32,7 @@ export const BED = {
   sign: { height: 2.3, w: 0.5, d: 0.14, band: 0.12, glow: 1.5 },
   hedge: { h: 0.62, lobes: 0.9 },
   planter: { h: 0.55 },
+  potRim: { w: 0.06, h: 0.06, sink: 0.02, soil: 0.025 },
   potTree: { height: 3.0, canopy: 1.5 },
 };
 

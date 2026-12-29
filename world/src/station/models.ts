@@ -40,11 +40,16 @@ function bed(g: THREE.Group, s: Size): number {
   return TOP;
 }
 
-function flowerRow(g: THREE.Group, w: number, z: number, seed: number): void {
+// A row of flower clumps; clumps whose centre falls within `clear` of an x in `skip` (a tree grate) are left out.
+function flowerRow(g: THREE.Group, w: number, z: number, seed: number, skip: number[] = [], clear = 0, spread = 0.16): void {
   const colors = bloomTones();
   const pick = [colors[seed % colors.length], colors[(seed + 2) % colors.length]];
   const n = Math.max(1, Math.floor((w - 0.3) / BED.bloomStep));
-  for (let i = 0; i < n; i++) blooms(g, [-w / 2 + 0.2 + (i + 0.5) * ((w - 0.4) / n), TOP, z], 0.16, 7, seed * 5 + i, pick, 0.2);
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + 0.2 + (i + 0.5) * ((w - 0.4) / n);
+    if (skip.some((s) => Math.abs(s - x) < clear)) continue;
+    blooms(g, [x, TOP, z], spread, 7, seed * 5 + i, pick, 0.2);
+  }
 }
 
 function shrubRow(g: THREE.Group, w: number, z: number, size: number, step: number, seed: number): void {
@@ -71,12 +76,14 @@ function treeBed(s: Size): THREE.Group {
   bed(g, s);
   clippedHedge(g, s.w - 0.3, -s.d / 2 + 0.3, 0.34, BED.hedge.h, s.variant);
   const n = Math.max(1, Math.round(s.w / BED.tree.step));
+  const trees: number[] = [];
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + (i + 0.5) * (s.w / n);
+    trees.push(x);
     grate(g, x, s.d * 0.06, 0.56);
     tree(g, [x, TOP, s.d * 0.06], BED.tree.height * (0.94 + 0.12 * hash(s.variant * 7 + i)), BED.tree.canopy, s.variant * 13 + i, { trunk: bark(), tones: leafTones() });
   }
-  flowerRow(g, s.w - 0.2, s.d / 2 - 0.22, s.variant + 1);
+  flowerRow(g, s.w - 0.2, s.d / 2 - 0.22, s.variant + 1, trees, 0.28 + 0.16 + 0.04);
   return g;
 }
 
@@ -87,8 +94,11 @@ function treePlanter(s: Size): THREE.Group {
   const w = s.w - 0.08;
   const d = s.d - 0.08;
   put(g, G.bev(w, P.h, d, 0.02), planterShell(), [0, P.h / 2, 0], { name: "planter.body" });
-  put(g, G.bev(w + 0.04, 0.05, d + 0.04, 0.01), planterRim(), [0, P.h + 0.005, 0], { name: "planter.rim" });
-  put(g, G.box(w - 0.12, 0.02, d - 0.12), soil(), [0, P.h + 0.02, 0], { name: "planter.soil" });
+  // The rim is a frame of four bars standing proud of the soil, which fills the opening just below its top.
+  const R = BED.potRim;
+  for (const z of [-1, 1]) put(g, G.box(w + 0.04, R.h, R.w), planterRim(), [0, P.h + R.h / 2 - R.sink, z * ((d + 0.04) / 2 - R.w / 2)], { name: "planter.rim" });
+  for (const x of [-1, 1]) put(g, G.box(R.w, R.h, d + 0.04 - R.w * 2), planterRim(), [x * ((w + 0.04) / 2 - R.w / 2), P.h + R.h / 2 - R.sink, 0], { name: "planter.rim" });
+  put(g, G.box(w + 0.04 - R.w * 2, R.soil, d + 0.04 - R.w * 2), soil(), [0, P.h + R.soil / 2, 0], { name: "planter.soil" });
   put(g, G.box(w * 0.7, 0.012, 0.03), lampGlow(), [0, 0.06, d / 2 + 0.005], { name: "glow.planter.band" });
   tree(g, [0, P.h + 0.03, 0], BED.potTree.height * (0.95 + 0.1 * hash(s.variant + 3)), BED.potTree.canopy, s.variant * 3 + 1, { trunk: bark(), tones: leafTones() });
   for (const [dx, dz, k] of [
@@ -105,8 +115,10 @@ function flowerBed(s: Size): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
   shrubRow(g, s.w, -s.d * 0.22, BED.shrub, 0.8, s.variant * 5 + 9);
-  flowerRow(g, s.w, s.d * 0.06, s.variant + 3);
-  flowerRow(g, s.w, s.d * 0.28, s.variant + 5);
+  // Both rows keep their flowers inside the bed's curbs.
+  const spread = Math.min(0.14, s.d / 2 - BED.curb - s.d * 0.26 - 0.03);
+  flowerRow(g, s.w, s.d * 0.04, s.variant + 3, [], 0, spread);
+  flowerRow(g, s.w, s.d * 0.26, s.variant + 5, [], 0, spread);
   return g;
 }
 
@@ -140,15 +152,21 @@ function benchBed(s: Size): THREE.Group {
   return g;
 }
 
+// A post that stops under its diffuser, the diffuser, and a cap that overhangs both: no two tops on one plane.
+function lampHead(g: THREE.Group, at: number): void {
+  const L = BED.lamp;
+  const glow = 0.16;
+  put(g, G.bev(L.post * 2, L.height - glow, L.post * 2, 0.006), steel(), [0, at + (L.height - glow) / 2, 0], { name: "lamp.post" });
+  put(g, G.box(L.head, glow, L.head), lampGlow(), [0, at + L.height - glow / 2, 0], { name: "glow.lamp.diffuser" });
+  put(g, G.bev(L.head + 0.06, 0.05, L.head + 0.06, 0.008), steel(), [0, at + L.height + 0.025, 0], { name: "lamp.cap" });
+}
+
 // A slim square lamp post in a short bed; the head glows at night.
 function lampBed(s: Size): THREE.Group {
   const g = new THREE.Group();
   bed(g, s);
-  const L = BED.lamp;
   put(g, G.bev(0.24, 0.22, 0.24, 0.01), steel(), [0, TOP + 0.11, 0], { name: "lamp.base" });
-  put(g, G.bev(L.post * 2, L.height, L.post * 2, 0.006), steel(), [0, TOP + L.height / 2, 0], { name: "lamp.post" });
-  put(g, G.bev(L.head + 0.06, 0.05, L.head + 0.06, 0.008), steel(), [0, TOP + L.height + 0.025, 0], { name: "lamp.cap" });
-  put(g, G.box(L.head, 0.16, L.head), lampGlow(), [0, TOP + L.height - 0.08, 0], { name: "glow.lamp.diffuser" });
+  lampHead(g, TOP);
   blades(g, [0.18, TOP, 0.18], 0.2, 0.08, s.variant + 2, { name: "plant.tuft", tones: [mat(T.leafDeep), mat(T.leafLight)] });
   blades(g, [-0.18, TOP, -0.18], 0.2, 0.08, s.variant + 5, { name: "plant.tuft", tones: [mat(T.leafDeep), mat(T.leafLight)] });
   return g;
@@ -219,8 +237,13 @@ function basin(s: Size): THREE.Group {
   const g = new THREE.Group();
   const w = s.w;
   put(g, G.bev(w, 0.16, w, 0.02), stone(), [0, 0.08, 0], { name: "basin.step" });
-  put(g, G.bev(w - 0.24, 0.42, w - 0.24, 0.02), stoneDeep(), [0, 0.21, 0], { name: "basin.wall" });
-  put(g, G.box(w - 0.44, 0.02, w - 0.44), mat(T.water), [0, 0.41, 0], { name: "basin.water" });
+  // A solid core to the water line and a rim of four walls above it, so the water sits inside the rim, below its top.
+  const iw = w - 0.24;
+  const t = 0.1;
+  put(g, G.box(iw, 0.3, iw), stoneDeep(), [0, 0.15, 0], { name: "basin.core" });
+  for (const z of [-1, 1]) put(g, G.box(iw, 0.12, t), stoneDeep(), [0, 0.36, z * (iw / 2 - t / 2)], { name: "basin.wall" });
+  for (const x of [-1, 1]) put(g, G.box(t, 0.12, iw - t * 2), stoneDeep(), [x * (iw / 2 - t / 2), 0.36, 0], { name: "basin.wall" });
+  put(g, G.box(iw - t * 2, 0.08, iw - t * 2), mat(T.water), [0, 0.34, 0], { name: "basin.water" });
   put(g, G.bev(0.34, 0.62, 0.34, 0.02), stone(), [0, 0.31, 0], { name: "basin.plinth" });
   for (const [x, z] of [
     [-1, -1],
@@ -321,11 +344,8 @@ function soonLamp(s: Size): THREE.Group {
   const P = BED.planter;
   put(g, G.bev(s.w - 0.06, P.h * 0.7, s.d - 0.06, 0.02), planterShell(), [0, (P.h * 0.7) / 2, 0], { name: "planter.body" });
   put(g, G.box(s.w - 0.18, 0.02, s.d - 0.18), soil(), [0, P.h * 0.7 + 0.01, 0], { name: "planter.soil" });
-  const L = BED.lamp;
   const top = P.h * 0.7;
-  put(g, G.bev(L.post * 2, L.height, L.post * 2, 0.006), steel(), [0, top + L.height / 2, 0], { name: "lamp.post" });
-  put(g, G.bev(L.head + 0.06, 0.05, L.head + 0.06, 0.008), steel(), [0, top + L.height + 0.025, 0], { name: "lamp.cap" });
-  put(g, G.box(L.head, 0.16, L.head), lampGlow(), [0, top + L.height - 0.08, 0], { name: "glow.lamp.diffuser" });
+  lampHead(g, top);
   for (const [dx, dz] of [
     [0.25, 0.25],
     [-0.25, -0.25],
