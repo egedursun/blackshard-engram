@@ -210,8 +210,9 @@ function toyRack(s: Size): THREE.Group {
   g.name = "plaj_toy_rack";
   const R = C.toyRack;
   const hw = s.w / 2;
-  // The back panel stands just behind the pails' backs (the take set's pail is centred at z 0 on the shelf).
-  const z0 = Math.min(s.d / 2 - R.depth, -C.pail.top / 2 - 0.02);
+  // The rack's depth is the model's own: its back panel stands just behind the pails' backs (each set's pail is
+  // centred at z 0 on the shelf).
+  const z0 = -C.pail.top / 2 - 0.02;
   const z1 = s.d / 2;
   const frame = teakDeep();
   for (const x of [-hw, hw - 0.04]) slab(g, x, 0, z0, x + 0.04, R.top - 0.03, z1, frame, "rack.side");
