@@ -47,6 +47,7 @@ import { DEMO_SONG } from "./karaoke/demo";
 import { setKaraoke } from "./karaoke/now";
 import { FEED } from "./anim/feed";
 import { postSnap, SnapWatch } from "./live/snaps";
+import { HitchWatch, postHitch } from "./live/hitch";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
 import type { ActorFrame } from "./anim/actor";
@@ -80,7 +81,7 @@ import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies,
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
-import { spot } from "./anim/spots";
+import { floorAt, spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
 import { worldAudio } from "./audio/engine";
@@ -584,12 +585,13 @@ watchVisibility(document, (v) => {
   live?.visibility(v);
 });
 const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
-const snaps = live
-  ? new SnapWatch(postSnap(), () => {
-      const m = view.get();
-      return { teleport: teleportMode, activity: m.life ? `${m.life.activity}${m.life.variant ? `.${m.life.variant}` : ""} ${m.life.status}` : m.agent.activity ?? "none", reconnectMs: sinceMs(reconnectedAt), returnMs: sinceMs(returnedAt) };
-    })
-  : null;
+const motionContext = () => {
+  const m = view.get();
+  return { teleport: teleportMode, activity: m.life ? `${m.life.activity}${m.life.variant ? `.${m.life.variant}` : ""} ${m.life.status}` : m.agent.activity ?? "none", reconnectMs: sinceMs(reconnectedAt), returnMs: sinceMs(returnedAt) };
+};
+const snaps = live ? new SnapWatch(postSnap(), motionContext) : null;
+// The hitch log: motion that is continuous but badly shaped (live/hitch.ts), on the same actors as the snap log.
+const hitches = live ? new HitchWatch(postHitch(), motionContext) : null;
 media.addEventListener?.("change", () => {
   if (bus.state === "open") motion();
 });
@@ -831,10 +833,19 @@ function render(): void {
       for (const h of mops?.heard ?? []) snaps.see(`mop:${h.robot}`, at, h);
       drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
     }
+    if (hitches) {
+      const at = nowMs / 1000;
+      const t = live.time();
+      for (const [name, f] of frames)
+        hitches.see(name, at, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, floor: floorAt(f.x, f.y), skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking", slides: { L: !!f.frame.feet.L?.slide, R: !!f.frame.feet.R?.slide }, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
+      for (const h of mops?.heard ?? []) hitches.see(`mop:${h.robot}`, at, h);
+      drones?.poses().forEach((p, k) => (p.docked ? hitches.forget(`drone:${k}`) : hitches.see(`drone:${k}`, at, { x: p.x, y: p.z, heading: p.heading })));
+    }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
     // The venues' robots as drawn this frame (after their update, so a root is never one frame stale).
     if (snaps) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, nowMs / 1000, r);
+    if (hitches) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) hitches.see(`venue:${r.id}`, nowMs / 1000, r);
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);

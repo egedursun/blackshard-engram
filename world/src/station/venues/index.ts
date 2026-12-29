@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import type { Venue } from "../layout";
+import type { DrawnRoot } from "../../live/hitch";
 
 // A venue's own scene, drawn inside its footprint over the station's floor, kerb, gate and lights.
 // update: every drawn frame, with every visible actor's floor position (time is 0 under reduced motion).
@@ -13,7 +14,7 @@ export type VenueLayer = {
   update?(time: number, dt: number, actors: { x: number; y: number }[]): void;
   moving?(seen: (s: THREE.Sphere) => boolean): boolean;
   listen?(audio: AudioEngine, bank: SoundBank): void;
-  roots?(): { id: string; x: number; y: number }[];
+  roots?(): DrawnRoot[];
 };
 
 export const VENUE_SCENES: Record<string, (venue: Venue) => VenueLayer> = {};

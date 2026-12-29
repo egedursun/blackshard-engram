@@ -156,6 +156,30 @@ Kuralı üç denetim tutar:
 - **Yetişme kapısı.** `tests/live/catchup.test.ts` sınır kayıtlarındaki isteklerin çevresinde pencereyi 3 ve 20 saniye gizler (olaylar gizliyken gelir ya da dönüşe kadar bekletilir), kafe ve restoran servislerini de aynı biçimde çalıştırır; dönüşten sonra ya da görünürken bir iş değişiminde bir karede bir adımdan fazla giden her kökte başarısız olur.
 - **Kopma günlüğü.** Sahibin makinesinde ekranın kopma dedektörü (`src/live/snaps.ts`) her kök sıçramasını ya da aşırı hızı `engram-world.log` dosyasına `snap` satırı olarak yazar (bkz. [`POST /api/snap`](http-api.md)).
 
+### Hareketin biçimi
+
+Hiç sıçramayan bir kök de kötü hareket edebilir: tam hızla başlayan bir yürüyüş, bir karede dönülen bir köşe, iki kare arasında 75° dönen bir bilek, oynanışı kesilince olduğu yerde duran bir beden. Ekranın aksama dedektörü (`src/live/hitch.ts`) bu biçimi her aktörde, her karede `HITCH` sınırlarıyla ölçer:
+
+- **Başlama, durma, hız:** kökün hızı iki kare arasında `accel` (36 m/s²) değerinden hızlı değişir ya da yavaş bir beden (paspas) bir karede duruştan `lurch` ya da daha hızlıya geçip o hızı korur.
+- **Köşe:** kök hareket ederken gidiş yönü `corner` (9 rad/s) değerinden hızlı döner.
+- **Fırıldak, atlama:** bakış yönünün ya da iskeletteki herhangi bir kemiğin açısal hızı `pop` (700 rad/s²) değerinden hızlı değişir.
+- **Kayma:** yere basan bir taban yürürken, dönerken, bir rayda ya da ayaklarını yere basan bir harekette karede `slip` değerinden fazla kayar.
+- **Donma, geçiş:** bir oynanışla bir yürüyüşün devrinden sonraki `seam` süresinde kare, hareket ederken donar ya da atlar.
+
+Ekranın günlüğü de kapılar da aynı kodu kullanır; bir kapının geçirdiği şey ekranın sessiz kaldığı şeydir. Hareket, her hareketin ya da mekânın kendisinden değil, ortak kurallardan çıkar:
+
+- **Tek köşe kuralı** (`src/anim/corners.ts`). Her yol köşesi 3°'de bir örneklenen bir çember yayıdır: `Actor` yürüyüşleri her hızda (`ROUND.radius`; her hızda aynıdır, böylece yolda yeniden zamanlanan bir yürüyüş eğrisini korur; evin ızgarası kapalıysa küçülür), bir hareketin içindeki her yürüyüş ve her mekân robotunun rayı (`kitPath`, `KIT_CORNER`), kafe mutfağının yolları, çamaşır işleri ve paspas robotlarının bacakları (`MOP_PLAN.corner`).
+- **Yumuşak bacaklar.** Paspas bacakları sunucunun onları zamanladığı yürüyüş yamuğunu (`rules::stride_ms`) izler, dronlar sunucunun örnekleri arasından monoton bir kübikle uçar; ikisi de bir karede başlamaz, durmaz ya da dönmez.
+- **Uzanmalar duruşa karışır.** Ağırlığı 1'in altındaki bir uzanma, çözülen kolu duruşun kendi koluyla karıştırır (`solve`, `armFrom`); uzanması olan bir kareyle olmayan bir kare arasındaki karışım bir `arm` ağırlığı taşır; tutan ya da bırakan bir el içinde bulunduğu duruştan çıkarak hareket eder.
+- **Bakış ve kavrama kanalları oynanış zamanında süzülür** (`src/anim/play.ts` içindeki `STEADY`). Bir hareketin bakış hedefi ve ağırlığı, uzanma ağırlıkları, bilek, burulma ve dirsek hedefleri ızgara örneklerinden oluşan kayan bir kutu üzerinde ortalanır; hareketin içindeki bir aşama değişimi başı ya da kolu atlatmak yerine rampa olur. Elin kendi hedefi asla ortalanmaz.
+- **Çıkışlar oynanışı sürdürür.** Durdurulan ya da kesilen bir oynanış, donmuş bir kareden değil, sürmekte olan ve `CARRY_ON` içinde duran oynanıştan çıkışına karışır. Yolda kesilen bir mekân robotu geri dönmeden önce rayı boyunca `ROBOT.brake` içinde yavaşlar.
+- **Yeniden planlanan yürüyüş sürer.** Sunucunun aynı anda yeni bir yürüyüşle değiştirdiği bir duruş (yoldaki bir yürüyüşü bir duruş ve bir yürüyüş olarak yeniden planlar) bedeni asla durdurmaz.
+
+Bunu iki denetim daha tutar:
+
+- **Aksama kapısı.** Kopma örnekleyicisi (`tests/anim/snap.ts`) her kareyi dedektörden geçirir; kopma kapısı, yürüyüş, yeniden planlama ve yaklaşma kapıları, robot asansörü ve sahne kapıları ve istasyon yürüyüşleri aksamada da başarısız olur. Sınır kapısı gerçek sunucu kayıtlarını her sınırın çevresinde kare kare denetler (`tests/live/boundary.ts` içindeki `hitchProblems`); kafe servisi, paspas ve dron testleri de o bedenleri denetler.
+- **Aksama günlüğü.** Sahibin makinesinde bir aktörün yarım saniyeden kısa aralıklı ihlalleri tek bir bölümdür; bölüm bir kez, [`POST /api/hitch`](http-api.md) yoluyla `engram-world.log` dosyasına `hitch` satırı olarak yazılır: en kötü ihlalin türü, parçası, değeri ve sınırı, bölümdeki her tür, nerede olduğu ve çevresindeki parçalar.
+
 ## Masaüstü uygulaması
 
 `world/desktop`, sunucu paketini içine bağlayan bir Tauri 2 uygulamasıdır (`engram-world-desktop`).

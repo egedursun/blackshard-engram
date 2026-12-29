@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { emptyPose, mix, type Pose, type Vec3 } from "../character/pose";
-import { JOINTS } from "../character/rig";
+import { JOINTS, ORDER } from "../character/rig";
 import { aimHead, fk, NECK_SHARE, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
 import { ISO } from "../scene/camera";
 import { angleLerp } from "./path";
@@ -15,7 +15,10 @@ export const ARC_MAX = 0.22;
 export const ARC_UP = 0.75;
 export const ARC_AHEAD = 0.66;
 
-export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean };
+// `arm`: how much the reach solver drives the arm over the pose's own arm (solve, armFrom); `w` when unset. A blend
+// between a frame with a reach and one without sets it, so the arm hands over between the two as smoothly as the
+// palm does.
+export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean; arm?: number };
 export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number; slide?: boolean };
 
 export type HeldKind = string;
@@ -129,6 +132,10 @@ export function restHands(f: Frame): Record<Side, Hand> {
   return out;
 }
 
+function armOf(h: Hand | undefined): number {
+  return h ? clamp01(h.arm ?? h.w) : 0;
+}
+
 function fullHand(f: Frame, side: Side, rest: Record<Side, Hand> | null): Hand {
   const h = f.hands[side];
   const r = rest ? rest[side] : restHands(f)[side];
@@ -194,6 +201,7 @@ export function blend(a: Frame, b: Frame, k: number): Frame {
       twist: (ha.twist ?? 0) + ((hb.twist ?? 0) - (ha.twist ?? 0)) * k,
       wrist: lerp3(ha.wrist ?? [0, 0, 0], hb.wrist ?? [0, 0, 0], k),
       blended: true,
+      arm: armOf(a.hands[side]) + (armOf(b.hands[side]) - armOf(a.hands[side])) * k,
     };
   }
   const x = a.x + (b.x - a.x) * k;
@@ -357,6 +365,40 @@ export function posture(f: Frame): Pose {
   return pose;
 }
 
+// The arm chain a reach drives. A reach of low weight blends the solved arm with the pose's own arm (the upper arm by
+// rotation, the elbow bend, forearm twist and wrist by angle; armShare), so a hand that starts or stops reaching
+// moves out of the pose it was in. The solver alone sets the elbow's roll, the forearm's twist and the
+// wrist outright at any weight, and a reach that begins at weight 0 popped the wrist by up to 75° in one frame.
+const ARM = ["upperArm", "forearm", "hand"] as const;
+
+// How much of the solved arm a reach of weight `w` uses: all of it from `ARM_IN` up, so a reach under way follows the
+// path it always did (the palm lerped from its rest towards its target), easing into the pose's own arm only as the
+// weight nears zero, where the palm is at rest anyway.
+export const ARM_IN = 0.3;
+
+function armShare(w: number): number {
+  const k = Math.min(1, Math.max(0, w / ARM_IN));
+  return k * k * (3 - 2 * k);
+}
+const armQ = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), e: new THREE.Euler() };
+
+function armFrom(pose: Pose, side: Side, own: Vec3[], w: number): void {
+  ARM.forEach((j, k) => {
+    const name = `${j}.${side}` as const;
+    const solved = pose.joints[name];
+    const a = own[k];
+    if (j !== "upperArm") {
+      pose.joints[name] = lerp3(a, solved, w);
+      return;
+    }
+    const order = ORDER[name] ?? "XYZ";
+    armQ.a.setFromEuler(armQ.e.set(a[0], a[1], a[2], order));
+    armQ.b.setFromEuler(armQ.e.set(solved[0], solved[1], solved[2], order));
+    armQ.e.setFromQuaternion(armQ.a.slerp(armQ.b, w), order);
+    pose.joints[name] = [armQ.e.x, armQ.e.y, armQ.e.z];
+  });
+}
+
 export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: number } | null = null): Solved {
   const pose = posture(f);
   const reach: Partial<Record<Side, number>> = {};
@@ -369,7 +411,10 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const local = toRoot(f, h.p);
       const target = rest.clone().lerp(new THREE.Vector3(local[0], local[1], local[2]), Math.min(1, Math.max(0, h.w)));
       const e = h.elbow ?? elbowDefault(side);
+      const w = armShare(Math.min(1, Math.max(0, h.arm ?? h.w)));
+      const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
+      if (own) armFrom(pose, side, own, w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });

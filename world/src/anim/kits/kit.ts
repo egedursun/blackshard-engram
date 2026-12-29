@@ -3,6 +3,7 @@ import { forwardOf, rightOf, type Point } from "../../layout";
 import { blend, clonePose, frame, toRoot, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
 import { angleLerp, makePath, sample, type Path } from "../path";
 import { smooth } from "../sequence";
+import { roundCorners } from "../corners";
 import { phaseMap, runArms, trackGait, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
@@ -287,7 +288,29 @@ export function easedSpeed(length: number, seconds: number): Speed {
   return { key: `ease:${length.toFixed(4)}:${seconds.toFixed(4)}`, at: (d: number) => top * Math.sqrt(Math.max(0, 4 * (d / length) * (1 - d / length))) };
 }
 
-export function easedWalk(path: Path, q: number, seconds: number, t: number, endHeading?: number): Frame {
+// A kit's own walks (a move walking between its stops, a venue robot on its rail) take their corners on the shared
+// corner rule (anim/corners.ts) at `KIT_CORNER` metres: a walk eased from standing to standing peaks at 1.5 times its
+// average pace, and the fastest of them (a venue rail at about 2.2 m/s) still turns at under 7 rad/s on it. A path
+// sampled anywhere else (a cut that walks back the part of a rail already walked) is taken from `kitPath`, so it is
+// the same curve.
+export const KIT_CORNER = 0.35;
+
+const kitPaths = new Map<string, Path>();
+
+export function kitPath(path: Path): Path {
+  if (path.points.length < 3) return path;
+  const key = path.points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(";");
+  let hit = kitPaths.get(key);
+  if (!hit) {
+    hit = makePath(roundCorners(path.points, KIT_CORNER));
+    if (kitPaths.size > 512) kitPaths.clear();
+    kitPaths.set(key, hit);
+  }
+  return hit;
+}
+
+export function easedWalk(raw: Path, q: number, seconds: number, t: number, endHeading?: number): Frame {
+  const path = kitPath(raw);
   return walkAlong(path, path.length * smooth(clamp01(q)), t, endHeading, undefined, undefined, undefined, easedSpeed(path.length, seconds));
 }
 

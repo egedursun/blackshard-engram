@@ -15,8 +15,35 @@ use crate::log::Field;
 pub const AUDIO_STATE_ROUTE: &str = "/api/audio-state";
 pub const FRAME_STATS_ROUTE: &str = "/api/frame-stats";
 pub const SNAP_ROUTE: &str = "/api/snap";
+pub const HITCH_ROUTE: &str = "/api/hitch";
 
 pub const SNAP_KINDS: [&str; 2] = ["jump", "speed"];
+pub const HITCH_KINDS: [&str; 9] = ["start", "stop", "speed", "corner", "spin", "pop", "slide", "freeze", "blend"];
+/// What a hitch is measured on: the root, the facing, a bone of the rig, or the segment a hand-over froze in.
+pub const HITCH_PARTS: [&str; 22] = [
+    "root",
+    "heading",
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "upperArm.L",
+    "forearm.L",
+    "hand.L",
+    "upperArm.R",
+    "forearm.R",
+    "hand.R",
+    "thigh.L",
+    "shin.L",
+    "foot.L",
+    "thigh.R",
+    "shin.R",
+    "foot.R",
+    "walk",
+    "play",
+    "turn",
+];
 pub const SEGMENT_PHASES: [&str; 9] = ["enter", "loop", "exit", "cut", "done", "walk", "turn", "idle", "none"];
 
 pub const CONTEXT_STATES: [&str; 5] = ["none", "running", "suspended", "interrupted", "closed"];
@@ -129,6 +156,36 @@ pub struct SnapReport {
     #[serde(default = "one")]
     pub frames: f64,
     #[serde(default)]
+    pub span_ms: f64,
+}
+
+/// Motion that is continuous in position but badly shaped, on the screen while teleport mode was off: a start or stop
+/// with no ease, a speed spike or dip, a corner or turn sharper than a body turns, a bone popping, a planted sole
+/// sliding, or a play and a walk handing over on a frozen frame or with no blend. The screen's hitch detector
+/// (`src/live/hitch.ts`) groups one actor's breaches into episodes and sends each once; the server logs a `hitch` line.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct HitchReport {
+    pub actor: String,
+    /// The worst breach of the episode (by how far it is over its limit): its kind, what it was measured on, its
+    /// value and the limit (m/s², rad/s, rad/s² or mm/s by kind).
+    pub kind: String,
+    pub part: String,
+    pub value: f64,
+    pub limit: f64,
+    /// Every kind the episode had, joined by `-`.
+    pub kinds: String,
+    pub x: f64,
+    pub y: f64,
+    pub r#move: String,
+    pub phase: String,
+    pub segment_ms: f64,
+    pub prev_move: String,
+    pub prev_phase: String,
+    pub prev_segment_ms: f64,
+    pub activity: String,
+    pub reconnect_ms: f64,
+    pub return_ms: f64,
+    pub frames: f64,
     pub span_ms: f64,
 }
 
@@ -277,6 +334,55 @@ pub fn note_snap(app: &App, r: &SnapReport) {
     );
 }
 
+/// Joins a hitch's kinds as the log keeps them: known kinds only, in their order.
+fn kinds_of(joined: &str) -> String {
+    let had: Vec<&str> = joined.split('-').collect();
+    let known: Vec<&str> = HITCH_KINDS.iter().copied().filter(|k| had.contains(k)).collect();
+    if known.is_empty() {
+        OTHER.to_string()
+    } else {
+        known.join("-")
+    }
+}
+
+pub fn note_hitch(app: &App, r: &HitchReport) {
+    let mm = |v: f64| whole(v * 1000.0);
+    let (actor, step, prev, activity, kinds) = (ident(&r.actor), ident(&r.r#move), ident(&r.prev_move), ident(&r.activity), kinds_of(&r.kinds));
+    let part = ident(word(&r.part, &HITCH_PARTS));
+    app.note(
+        "hitch",
+        &[
+            ("actor", Field::Id(&actor)),
+            ("kind", Field::Word(word(&r.kind, &HITCH_KINDS))),
+            ("part", Field::Id(&part)),
+            ("value_milli", Field::Num(milli(r.value))),
+            ("limit_milli", Field::Num(milli(r.limit))),
+            ("kinds", Field::Id(&kinds)),
+            ("x_mm", Field::Num(mm(r.x))),
+            ("y_mm", Field::Num(mm(r.y))),
+            ("move", Field::Id(&step)),
+            ("phase", Field::Word(word(&r.phase, &SEGMENT_PHASES))),
+            ("segment_ms", Field::Num(whole(r.segment_ms))),
+            ("prev_move", Field::Id(&prev)),
+            ("prev_phase", Field::Word(word(&r.prev_phase, &SEGMENT_PHASES))),
+            ("prev_segment_ms", Field::Num(whole(r.prev_segment_ms))),
+            ("activity", Field::Id(&activity)),
+            ("reconnect_ms", Field::Num(whole(r.reconnect_ms))),
+            ("return_ms", Field::Num(whole(r.return_ms))),
+            ("frames", Field::Num(whole(r.frames))),
+            ("span_ms", Field::Num(whole(r.span_ms))),
+        ],
+    );
+}
+
+async fn hitch(State(app): State<Arc<App>>, body: Result<Json<HitchReport>, JsonRejection>) -> Response {
+    let Ok(Json(report)) = body else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    note_hitch(&app, &report);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn snap(State(app): State<Arc<App>>, body: Result<Json<SnapReport>, JsonRejection>) -> Response {
     let Ok(Json(report)) = body else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -306,11 +412,13 @@ pub fn router(app: Arc<App>) -> Router {
         .route(AUDIO_STATE_ROUTE, post(audio_state))
         .route(FRAME_STATS_ROUTE, post(frame_stats))
         .route(SNAP_ROUTE, post(snap))
+        .route(HITCH_ROUTE, post(hitch))
         .with_state(app)
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     AudioReport::export_all(config).map_err(|e| e.to_string())?;
     FrameReport::export_all(config).map_err(|e| e.to_string())?;
-    SnapReport::export_all(config).map_err(|e| e.to_string())
+    SnapReport::export_all(config).map_err(|e| e.to_string())?;
+    HitchReport::export_all(config).map_err(|e| e.to_string())
 }

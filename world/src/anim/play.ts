@@ -1,4 +1,4 @@
-import { blend, type Frame } from "./frame";
+import { blend, ELBOW_BACK, ELBOW_DOWN, ELBOW_OUT, type Frame } from "./frame";
 import type { TvView } from "../protocol/TvView";
 import type { Ctx, MoveDef, Phase, Seats, Staged, Stopped } from "./kits/types";
 import { smooth } from "./sequence";
@@ -9,6 +9,7 @@ export const CUT_SPEED = 0.6;
 export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
+export const CARRY_ON = 0.25;
 
 export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
 
@@ -65,15 +66,126 @@ function faced(m: MoveDef, f: Frame, w: number): Frame {
   return f;
 }
 
+// The move's own frame at play time `t` (enter, then loops).
+function raw(play: Play, t: number): Frame {
+  const m = play.move;
+  if (t < m.enter) return m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null });
+  const lt = t - m.enter;
+  const cycle = Math.floor(lt / m.loop);
+  return loopFrame(play, lt - cycle * m.loop, cycle);
+}
+
+// The gaze and the arms' hand-over channels, low-passed in play time. A move switches where it looks, or lets a
+// hand take hold or let go, from one frame to the next (its look target, its look and reach weights, its wrist,
+// twist and elbow aims are set per stage), and the head or the arm popped there. These channels are averaged over
+// a moving box of `STEADY.steps` grid samples `STEADY.step` seconds apart, its two ends weighted by where `t` falls
+// between grid points (as the drones' heading is), so a step becomes a ramp of `steps * step` seconds that is a
+// continuous function of time. The hand's own target is never averaged: a hand still lands where the move puts it.
+export const STEADY = { step: 0.04, steps: 4 };
+
+export type Channels = { look: Frame["look"]; hands: Frame["hands"] };
+
+// Grid samples are shared by every frame drawn near them (a frame needs one new sample every `step` on average).
+const sampled = new Map<string, Channels>();
+
+function playKey(play: Play): string {
+  const c = play.ctx;
+  const o = c.origin;
+  return `${play.move.id}|${play.start}|${play.offset ?? 0}|${play.skip ? 1 : 0}|${c.spot?.id ?? ""}|${o.x},${o.y},${o.heading}|${c.robot ? 1 : 0}|${c.back ?? 0}|${c.started ?? ""}|${c.dish ?? ""}|${c.track ?? ""}|${c.walk ?? ""}`;
+}
+
+function exitChannels(play: Play, info: { cycle: number; cut: boolean; from: Frame; stopped: Stopped }, u: number, n: number): Channels {
+  const key = `${playKey(play)}|x${play.stop}|${play.cut ? 1 : 0}|${n}`;
+  let c = sampled.get(key);
+  if (!c) {
+    const f = play.move.frame(play.ctx, "exit", u, info);
+    c = { look: f.look, hands: f.hands };
+    if (sampled.size > 8192) sampled.clear();
+    sampled.set(key, c);
+  }
+  return c;
+}
+
+function channels(play: Play, n: number): Channels {
+  const key = `${playKey(play)}|${n}`;
+  let c = sampled.get(key);
+  if (!c) {
+    const f = raw(play, n * STEADY.step);
+    c = { look: f.look, hands: f.hands };
+    if (sampled.size > 8192) sampled.clear();
+    sampled.set(key, c);
+  }
+  return c;
+}
+
+function steady(play: Play, t: number, f: Frame): Frame {
+  return steadied(f, t, (n) => channels(play, n));
+}
+
+// `f` (the frame at time `u` of any pure frame function) with its gaze and arm hand-over channels averaged over the
+// moving box of grid samples `sample(n)` (the channels at time `n * STEADY.step`); see STEADY.
+export function steadied(f: Frame, u: number, sample: (n: number) => Channels): Frame {
+  const S = STEADY;
+  const g0 = Math.floor(u / S.step) * S.step;
+  const a = (u - g0) / S.step;
+  const at: { c: Channels; w: number }[] = [];
+  for (let k = S.steps - 1; k >= -1; k--) {
+    const w = k === -1 ? a : k === S.steps - 1 ? 1 - a : 1;
+    if (w <= 0) continue;
+    at.push({ c: sample(Math.max(0, Math.round(g0 / S.step) - k)), w });
+  }
+  const total = at.reduce((n, x) => n + x.w, 0);
+  let lw = 0;
+  const lp = [0, 0, 0];
+  for (const { c, w } of at) {
+    const l = c.look;
+    if (!l || l.w <= 0) continue;
+    lw += w * l.w;
+    for (let i = 0; i < 3; i++) lp[i] += w * l.w * l.p[i];
+  }
+  const out: Frame = { ...f, hands: { ...f.hands } };
+  out.look = lw > 1e-9 ? { p: [lp[0] / lw, lp[1] / lw, lp[2] / lw], w: lw / total } : null;
+  for (const side of ["L", "R"] as const) {
+    let arm = 0;
+    let held = 0;
+    const wr = [0, 0, 0];
+    const el = [0, 0, 0];
+    let tw = 0;
+    let last: Frame["hands"]["L"] | undefined;
+    for (const { c, w } of at) {
+      const h = c.hands[side];
+      if (!h) continue;
+      const k = w * Math.min(1, Math.max(0, h.arm ?? h.w));
+      arm += k;
+      held += w;
+      const hw = h.wrist ?? [0, 0, 0];
+      const he = h.elbow ?? ELBOW[side];
+      for (let i = 0; i < 3; i++) {
+        wr[i] += w * hw[i];
+        el[i] += w * he[i];
+      }
+      tw += w * (h.twist ?? 0);
+      last = h;
+    }
+    if (held <= 0) continue;
+    const own = f.hands[side] ?? last!;
+    out.hands[side] = { ...own, arm: arm / total, wrist: [wr[0] / held, wr[1] / held, wr[2] / held], elbow: [el[0] / held, el[1] / held, el[2] / held], twist: tw / held };
+  }
+  return out;
+}
+
+const ELBOW: Record<"L" | "R", [number, number, number]> = { L: [ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK], R: [-ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK] };
+
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
   const t = Math.max(0, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
-  if (t < m.enter) return { frame: faced(m, m.frame(play.ctx, "enter", t, { cycle: 0, cut: false, from: null, stopped: null }), smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
+  const frame = steady(play, t, raw(play, t));
+  if (t < m.enter) return { frame: faced(m, frame, smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };
   const lt = t - m.enter;
   const cycle = Math.floor(lt / m.loop);
   const ct = lt - cycle * m.loop;
-  return { frame: faced(m, loopFrame(play, ct, cycle), 1), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
+  return { frame: faced(m, frame, 1), phase: "loop", t: ct, cycle, k: ct / m.loop, cut: false, lit, stopped: null, after: 0 };
 }
 
 export function playAt(play: Play, time: number): PlayFrame {
@@ -89,19 +201,46 @@ export function playAt(play: Play, time: number): PlayFrame {
   const cut = play.cut || from.phase === "enter";
   const info = { cycle, cut, from: from.frame, stopped };
   const litFrom = from.lit;
+  // The exit's own frames are steadied in exit time as the enter and the loops are, on a grid of STEADY.step real
+  // seconds (an exit squeezed into a cut runs its timeline faster).
+  const du = span > 0 ? (STEADY.step * m.exit) / span : STEADY.step;
+  const exitAt = (u: number) => {
+    const f = m.frame(play.ctx, "exit", u, info);
+    return du > 0 && m.exit > 0 ? steadied(f, (u / du) * STEADY.step, (n) => exitChannels(play, info, Math.min(m.exit, n * du), n)) : f;
+  };
   if (span <= 0 || dt >= span) {
-    const end = m.frame(play.ctx, "exit", m.exit, info);
+    const end = exitAt(m.exit);
     if (cut) end.held = [];
     return { frame: end, phase: "done", t: m.exit, cycle, k: 1, cut, lit: 0, stopped, after: dt - span };
   }
   const k = dt / span;
-  const target = m.frame(play.ctx, "exit", k * m.exit, info);
-  const f = blend(from.frame, target, smooth(Math.min(1, k / (m.exitBlend ?? EXIT_BLEND))));
+  const target = exitAt(k * m.exit);
+  // The exit blends from the play as it goes on, slowing to a halt over `CARRY_ON` (or the blend, if shorter): a
+  // play stopped while it moves (a cut in the middle of an enter's walk, a loop's swing) never freezes on the frame it
+  // was stopped at, so the body neither stops dead nor stands still for a frame before the exit takes over.
+  const carry = Math.min(CARRY_ON, span * (m.exitBlend ?? EXIT_BLEND));
+  const on = Math.min(dt, carry);
+  // Only the motion carries on: the props stay as they were at the stop (the exit's own fades take them from there).
+  const source = carry > 0 && on > 0 ? { ...running(play, sr + on - (on * on) / (2 * carry)).frame, held: from.frame.held } : from.frame;
+  const w = smooth(Math.min(1, k / (m.exitBlend ?? EXIT_BLEND)));
+  const f = blend(source, target, w);
+  // The heading turns the way it turns from the stop frame, so a play that turned on a little after the stop never
+  // swings the exit round the other way where its target is half a turn off.
+  if (source !== from.frame) {
+    const h0 = from.frame.heading;
+    const a = h0 + wrapAngle(source.heading - h0);
+    const b = h0 + wrapAngle(target.heading - h0);
+    f.heading = a + (b - a) * w;
+  }
   if (cut) {
     const fade = 1 - smooth(k / HELD_FADE);
     f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001);
   }
   return { frame: f, phase: "exit", t: k * m.exit, cycle, k, cut, lit: litFrom * (1 - smooth(k)), stopped, after: 0 };
+}
+
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 export function playEnd(play: Play): number | null {

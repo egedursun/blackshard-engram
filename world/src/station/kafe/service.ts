@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { solve, type Frame } from "../../anim/frame";
+import { solve, type Frame, type Solved } from "../../anim/frame";
+import { drawnRoot, type DrawnRoot } from "../../live/hitch";
 import { smooth } from "../../anim/sequence";
 import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
@@ -56,6 +57,8 @@ type Bot = {
   fading: { held: Frame["held"]; from: number }[];
   glide: Glide | null;
   shown: Frame | null;
+  // The rig as last drawn, for the screen's snap and hitch logs (roots).
+  solved: Solved | null;
   idle: boolean;
   clock: { key: string; at: number } | null;
   sounds: { sound: string; gain: number }[];
@@ -132,7 +135,7 @@ export type Service = {
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean; left: number }[];
   heard(): RobotHeard[];
   // Every café robot's root as last drawn (after any glide), by its id, for the screen's snap log.
-  roots(): { id: string; x: number; y: number }[];
+  roots(): DrawnRoot[];
   kitchen(): { id: string; who: "barista" | "chef"; job: string | null; table: string | null; frame: Frame | null; pass: Held[] }[];
 };
 
@@ -172,7 +175,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       rails.set(s.item, railOf(s.route, r.pass, at.plate, at.cup, at.guest, reach));
     }
     const home = rails.get(r.seats[0].item)!;
-    return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, idle: false, clock: null, sounds: [] };
+    return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, solved: null, idle: false, clock: null, sounds: [] };
   });
   const last = new Map<Bot, { frame: RobotFrame; job: string | null; table: string | null }>();
   // When this service last drew (the catch-up rule: a job change after an unseen gap draws the present, no glide).
@@ -180,7 +183,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
   const tables = bots.flatMap((b) => [...b.rails.keys()]);
 
   // `extra` and the fading props are in world yaw (toWorld).
-  const draw = (b: Pick<Bot, "glide" | "shown" | "fading" | "rig" | "held">, f: Frame, extra: Frame["held"], time: number) => {
+  const draw = (b: Pick<Bot, "glide" | "shown" | "fading" | "rig" | "held" | "solved">, f: Frame, extra: Frame["held"], time: number) => {
     let shown = f;
     if (b.glide) {
       const g = glided(b.glide, f, time);
@@ -191,6 +194,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     const fades = b.fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / FADE)) })));
     b.fading = b.fading.filter((x) => time - x.from < FADE);
     const s = solve({ ...shown, held: [...shown.held, ...toWorld([...extra, ...fades], -shown.heading)] }, null);
+    b.solved = s;
     b.rig.root.position.set(s.x, s.rootY, s.y);
     b.rig.root.rotation.y = s.heading;
     applyPose(b.rig, s.pose);
@@ -292,7 +296,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
   // The kitchen: the barista makes every drink and the cook every meal, each a pure function of the order's clock
   // (anim/kits/kafe/kitchen.ts), and sets it on the pass at the spot the table's service robot takes it from.
   // The order stands there, drawn by the kitchen robot's layer, until the service robot starts to take it.
-  type Cook = Pick<Bot, "rig" | "held" | "fading" | "glide" | "shown" | "sounds"> & {
+  type Cook = Pick<Bot, "rig" | "held" | "fading" | "glide" | "shown" | "solved" | "sounds"> & {
     id: string;
     who: "barista" | "chef";
     job: KJob | null;
@@ -314,7 +318,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
         dress(rig, options.kitchenLivery ?? KITCHEN_LIVERY);
         const held = heldLayer();
         group.add(rig.root, held.group);
-        return { id: `${name}_${who}`, who, rig, held, fading: [], glide: null, shown: null, sounds: [], job: null, seen: new Set(), clock: null, idle: false, last: null };
+        return { id: `${name}_${who}`, who, rig, held, fading: [], glide: null, shown: null, solved: null, sounds: [], job: null, seen: new Set(), clock: null, idle: false, last: null };
       })
     : [];
 
@@ -472,7 +476,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       }),
     ],
     moving: () => bots.some((b) => b.job !== null || b.leftovers.size > 0 || b.glide !== null || b.fading.length > 0) || cooks.some((c) => c.job !== null || c.glide !== null || c.fading.length > 0),
-    roots: () => [...bots, ...cooks].flatMap((r) => (r.shown ? [{ id: r.id, x: r.shown.x, y: r.shown.y }] : [])),
+    roots: () => [...bots, ...cooks].flatMap((r) => (r.solved ? [drawnRoot(r.id, r.solved, !!r.shown?.planted)] : r.shown ? [{ id: r.id, x: r.shown.x, y: r.shown.y }] : [])),
     kitchen: () =>
       cooks.map((c) => {
         const at = c.last;

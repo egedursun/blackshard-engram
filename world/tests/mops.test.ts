@@ -25,6 +25,7 @@ import { soundById } from "../src/sfx/catalogue";
 import { mopRows } from "../src/panel/chores";
 import { EMPTY, reduce } from "../src/presence/store";
 import { ITEMS as NAMES } from "../src/names";
+import { Motion } from "../src/live/hitch";
 
 const ROOT = join(__dirname, "..");
 const WALL_T = 0.16;
@@ -95,6 +96,25 @@ describe("mop robot timeline", () => {
     expect([after.kind, after.charging, after.x, after.y]).toEqual(["docked", true, dock.pose.x, dock.pose.y]);
     expect(poseOf(r, 31_000, dock).charging).toBe(false);
     expect(nextChange(view([r]), 4500)).toBe(10_400 - 4500);
+  });
+
+  it("drives every leg without a hitch: eased into and out of it, round its lane corners and turning as it goes", () => {
+    const problems: string[] = [];
+    const runs = [view([r]), ...Object.keys(house.rooms).flatMap((room) => (["mop", "pass"] as const).map((kind) => demoMops({ kind, room, at: 30_000 })))].filter((v) => v.robots[0]?.legs.length);
+    expect(runs.length).toBeGreaterThan(10);
+    for (const v of runs) {
+      const layer = new MopLayer();
+      layer.set(v);
+      const m = new Motion();
+      const legs = v.robots[0].legs;
+      const end = legs[legs.length - 1].start + legs[legs.length - 1].duration_ms;
+      for (let t = legs[0].start - 500; t < end; t += 1000 / 60) {
+        layer.update(t);
+        const h = layer.heard.find((x) => x.robot === 0)!;
+        for (const f of m.push(t / 1000, h)) problems.push(`${legs.map((l) => l.kind).join("+")} ${legs[0].room ?? ""}: ${f.kind} ${f.value.toFixed(1)} over ${f.limit.toFixed(1)} at ${(t / 1000).toFixed(2)} s`);
+      }
+    }
+    expect(problems.slice(0, 10)).toEqual([]);
   });
 
   it("holds every robot still from the moment the world closes", () => {

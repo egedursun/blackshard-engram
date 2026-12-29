@@ -17,6 +17,8 @@ import { intersects, obbFrom, partsOf } from "../obb";
 import { isKitchen, type ServiceEntry, type ServiceRobot } from "../../src/station/kafe/service";
 import { shrink } from "../models";
 import { DRINKS, MEALS } from "./orders";
+import { Motion } from "../../src/live/hitch";
+import { knownHitch } from "../anim/hitches";
 
 // The service gates, for any of Kafe sokak's table-served places (the café's and the restaurant's): `data` is the
 // place's robots, guest tables and features (the pass), its longest rail, its move names and its partition height.
@@ -124,6 +126,36 @@ export function serviceSuite(data: ServiceData): void {
             if (Math.hypot(first.x - before.x, first.y - before.y) > STEP.move) problems.push(`${s.table} cut ${cut.toFixed(2)}: the robot jumps when the guest leaves`);
             problems.push(...jumps(after).map((p) => `${s.table} back after cut ${cut.toFixed(2)}: ${p}`));
           }
+        }
+      expect(problems.slice(0, 12)).toEqual([]);
+    });
+
+    // The screen's hitch detector (src/live/hitch.ts) over the same runs, root, pose and soles: every rail starts and
+    // stops eased, takes its corners on the shared corner rule and brakes before it turns back after a cut.
+    it("moves without a hitch: serving, clearing and taking an order back after a cut", () => {
+      const problems: string[] = [];
+      const hitches = (what: string, span: number, at: (t: number) => Frame) => {
+        const m = new Motion();
+        const seen = new Set<string>();
+        for (let k = 0; k <= span * RATE; k++) {
+          const t = k / RATE;
+          const f = at(t);
+          const sol = solve(f, null);
+          for (const h of m.push(t, { x: sol.x, y: sol.y, heading: sol.heading, opacity: f.opacity, rootY: sol.rootY, skeleton: sol.skeleton, planted: !!f.planted }))
+            if (!seen.has(h.kind) && !knownHitch(`${what}: hitch ${h.kind} ${h.part}`)) {
+              seen.add(h.kind);
+              problems.push(`${what}: hitch ${h.kind} ${h.part} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${t.toFixed(2)}`);
+            }
+        }
+      };
+      for (const s of SEATS)
+        for (const o of [MEAL, MUG]) {
+          const arrive = timesOf(o, data.reach).arrive;
+          hitches(`${s.table} serve`, serveSpan(s.rail, o), (t) => serveFrame(s.rail, o, t, t).frame);
+          hitches(`${s.table} clear`, clearSeconds(s.rail) + 0.5, (t) => clearFrame(s.rail, o, t, t).frame);
+          const depart = departOf(route(s.rail), arrive);
+          for (const cut of [depart - SERVE.load * 0.5, depart + 0.3, (depart + arrive) / 2, arrive + SERVE.hand * 0.5])
+            hitches(`${s.table} cut ${cut.toFixed(2)}`, cut + homeSeconds(s.rail.route, true) + 1, (t) => (t < cut ? serveFrame(s.rail, o, t, t).frame : abortFrame(s.rail, o, cut, t - cut, t).frame));
         }
       expect(problems.slice(0, 12)).toEqual([]);
     });

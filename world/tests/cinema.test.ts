@@ -101,6 +101,20 @@ describe("the cinema", () => {
       ...Object.fromEntries([...WATCH_IDS, ROBOT_WATCH].map((id) => [id, tiers])),
       bowling_game:
         "The exit either rises from the bucket seat, which takes a second on its own, and walks to the alley's stand point, or walks up to 1.8 m back from the ball return, the address or the foul line; a cut's 0.8 to 1 second cannot hold that without gliding.",
+      karaoke:
+        "The singer sets the microphone back on its stand and walks off the stage, down its 0.3 m of steps and about 2.8 m to the stand point; squeezed into a cut's 0.8 to 1 second the feet would glide and skip the steps.",
+      "karaoke.robot":
+        "The robot rises from the booth's seat and walks the lane out of the booth, about 1.4 m, back to its stand point; a cut's 0.8 to 1 second cannot hold the rise and the walk without gliding.",
+      swim: "The swimmer swims to the pool's steps, climbs out up them (over a metre of climbing) and walks up to 7 m back to the stand point; no cut's second can hold a climb out of a pool.",
+      poolside:
+        "The guest swings the legs off the lounger, rises from it, which takes over two seconds on its own, and walks about 1.2 m to the stand point; played in a cut's 0.8 to 1 second the rise pops and the feet glide (the cut fails the snaps gate without its full exit).",
+      massage:
+        "The guest pushes up from lying face-down on the table, sits up, slides down off it and walks about 0.9 m to the stand point; getting off a massage table takes seconds, and a cut's 0.8 to 1 second cannot hold it without popping (the cut fails the snaps gate without its full exit).",
+      "massage.chair":
+        "The guest rises from the reclined massage chair and walks about 1 m to the stand point; a cut's 0.8 to 1 second cannot hold the rise and the walk without gliding (the cut fails the snaps gate without its full exit).",
+      sauna: "The bather stands up from the sauna's bench and walks out of the cabin through its door and down its step, 2 to 2.8 m to the stand point; a cut's second cannot hold a walk out of a room.",
+      steam_room: "The bather stands up from the steam room's bench and walks out of the cabin through its door, 2.3 to 2.8 m to the stand point; a cut's second cannot hold a walk out of a room.",
+      jacuzzi: "The bather climbs out of the tub up its steps (0.4 to 0.7 m of climbing) and walks 1.2 to 2.4 m to the stand point; no cut's second can hold a climb out of a tub.",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());

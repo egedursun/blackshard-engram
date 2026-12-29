@@ -142,6 +142,24 @@ export function solveLeg(pose: Pose, sk: Skeleton, side: Side, goal: LegGoal): n
   return sol.error;
 }
 
+// The head's reach is a soft limit: exact up to `LOOK_SOFT.knee` of it, then easing onto it, so a target sweeping past
+// the limit never stops the head dead (a hard clamp popped it); the gaze fades as a target goes behind the head, and
+// its yaw fades within `steep` of straight down or up.
+export const LOOK_SOFT = { knee: 0.75, behind: 0.6, steep: 0.35 };
+
+function softLimit(x: number, low: number, high: number): number {
+  const lim = x < 0 ? low : high;
+  const a = lim * LOOK_SOFT.knee;
+  const m = Math.abs(x);
+  if (m <= a) return x;
+  return Math.sign(x) * (a + (lim - a) * (1 - Math.exp(-(m - a) / (lim - a))));
+}
+
+function smoothstep01(x: number): number {
+  const k = Math.min(1, Math.max(0, x));
+  return k * k * (3 - 2 * k);
+}
+
 export function aimHead(pose: Pose, sk: Skeleton, target: THREE.Vector3, weight: number): void {
   if (weight <= 0) return;
   const base = jointPoint(sk, "neck", [0, 0.08, 0]);
@@ -149,11 +167,18 @@ export function aimHead(pose: Pose, sk: Skeleton, target: THREE.Vector3, weight:
   const inv = chestRot.clone().invert();
   const d = target.clone().sub(base).applyMatrix4(inv);
   if (d.lengthSq() < 1e-6) return;
-  const yaw = THREE.MathUtils.clamp(Math.atan2(d.x, d.z), -LOOK_LIMIT.yaw, LOOK_LIMIT.yaw);
-  const pitch = THREE.MathUtils.clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -LOOK_LIMIT.up, LOOK_LIMIT.down);
+  const raw = Math.atan2(d.x, d.z);
+  // A target straight below or above the head has no yaw to speak of: its yaw fades out there instead of swinging
+  // round with every centimetre the target moves.
+  const flat = Math.hypot(d.x, d.z);
+  const steep = Math.atan2(Math.abs(d.y), flat);
+  const level = smoothstep01((Math.PI / 2 - steep) / LOOK_SOFT.steep);
+  const yaw = softLimit(raw, LOOK_LIMIT.yaw, LOOK_LIMIT.yaw) * level;
+  const pitch = softLimit(-Math.atan2(d.y, Math.hypot(d.x, d.z)), LOOK_LIMIT.up, LOOK_LIMIT.down);
   const neck = pose.joints.neck;
   const head = pose.joints.head;
-  const w = Math.min(1, weight);
+  // A target passing behind the head lets go of the gaze instead of flipping it from one shoulder to the other.
+  const w = Math.min(1, weight) * (1 - level * (1 - smoothstep01((Math.PI - Math.abs(raw)) / LOOK_SOFT.behind)));
   const nx = pitch * NECK_SHARE;
   const ny = yaw * NECK_SHARE;
   pose.joints.neck = [neck[0] + (nx - neck[0]) * w, neck[1] + (ny - neck[1]) * w, neck[2] * (1 - w)];

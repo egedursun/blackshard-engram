@@ -41,7 +41,7 @@ export const GAIT_IK = {
   pivot: 0.3,
   pivotSpan: 0.6,
   pivotRamp: 0.7,
-  carryRise: 2.5,
+  carryRise: 2.0,
   dutyFrom: 2.0,
   dutyTo: 4.0,
   dutyMin: 0.2,

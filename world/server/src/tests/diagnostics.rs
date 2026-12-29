@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE, SNAP_ROUTE};
+use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE, HITCH_ROUTE, SNAP_ROUTE};
 use crate::testkit::start;
 
 fn report(state: &str, resume: &str) -> Value {
@@ -350,4 +350,114 @@ async fn a_snap_from_another_origin_or_a_broken_body_writes_nothing() {
         .unwrap();
     assert_eq!(broken.status().as_u16(), 400);
     assert!(!w.logs.all().contains("\"snap\""));
+}
+
+fn hitched(kind: &str, part: &str) -> Value {
+    json!({
+        "actor": "venue:restoran_robot_hall",
+        "kind": kind,
+        "part": part,
+        "value": 94.2,
+        "limit": 9.0,
+        "kinds": "corner-speed-<b>",
+        "x": 41.25,
+        "y": 12.5,
+        "move": "walk",
+        "phase": "walk",
+        "segment_ms": 1_766_400_000_000_i64,
+        "prev_move": "kafe_eat.omelette",
+        "prev_phase": "exit",
+        "prev_segment_ms": 1_766_399_990_000_i64,
+        "activity": "eat <b>",
+        "reconnect_ms": -1,
+        "return_ms": 4200,
+        "frames": 3,
+        "span_ms": 50,
+    })
+}
+
+#[tokio::test]
+async fn the_screen_reports_a_hitch_into_the_log_with_its_kind_part_measure_and_segments() {
+    let w = start().await;
+    let sent = w
+        .http
+        .post(w.url(HITCH_ROUTE))
+        .header("origin", w.origin())
+        .json(&hitched("corner", "root"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status().as_u16(), 204);
+    let line = w.logs.all().lines().find(|l| l.contains("\"hitch\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(v["actor"], "venue-restoran_robot_hall");
+    assert_eq!(v["kind"], "corner");
+    assert_eq!(v["part"], "root");
+    assert_eq!(v["value_milli"], 94200);
+    assert_eq!(v["limit_milli"], 9000);
+    assert_eq!(v["kinds"], "speed-corner");
+    assert_eq!(v["x_mm"], 41250);
+    assert_eq!(v["y_mm"], 12500);
+    assert_eq!(v["move"], "walk");
+    assert_eq!(v["phase"], "walk");
+    assert_eq!(v["prev_move"], "kafe_eat-omelette");
+    assert_eq!(v["prev_phase"], "exit");
+    assert_eq!(v["activity"], "eat-b");
+    assert_eq!(v["frames"], 3);
+    assert_eq!(v["span_ms"], 50);
+
+    let pop = w
+        .http
+        .post(w.url(HITCH_ROUTE))
+        .header("origin", w.origin())
+        .json(&hitched("pop", "hand.R"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(pop.status().as_u16(), 204);
+    let odd = w
+        .http
+        .post(w.url(HITCH_ROUTE))
+        .header("origin", w.origin())
+        .json(&hitched("<script>", "<script>"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(odd.status().as_u16(), 204);
+    let lines: Vec<Value> = w
+        .logs
+        .all()
+        .lines()
+        .filter(|l| l.contains("\"hitch\""))
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines[1]["part"], "hand-R");
+    assert!(!w.logs.all().contains("script"));
+    assert_eq!(lines[2]["kind"], "other");
+    assert_eq!(lines[2]["part"], "other");
+}
+
+#[tokio::test]
+async fn a_hitch_from_another_origin_or_a_broken_body_writes_nothing() {
+    let w = start().await;
+    let foreign = w
+        .http
+        .post(w.url(HITCH_ROUTE))
+        .header("origin", "https://example.com")
+        .json(&hitched("stop", "root"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status().as_u16(), 403);
+    let broken = w
+        .http
+        .post(w.url(HITCH_ROUTE))
+        .header("origin", w.origin())
+        .header("content-type", "application/json")
+        .body("{\"actor\":")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(broken.status().as_u16(), 400);
+    assert!(!w.logs.all().contains("\"hitch\""));
 }

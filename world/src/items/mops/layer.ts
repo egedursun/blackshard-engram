@@ -5,9 +5,9 @@ import { MOP_LIGHT, MopFleet } from "./model";
 import { Trail, makeScan, showScan, type Scan } from "./fx";
 import { MOP_PLAN, heldAt, mopDocks, nextChange, poseOf, trailOf, type Dock, type MopPose, type TrailDot } from "./plan";
 
-export const MOP_LAYER = { spinHz: 0.6, breatheHz: 0.35, quiet: 0.55, frozen: 0.35, ease: 9, reach: 6 };
+export const MOP_LAYER = { spinHz: 0.6, breatheHz: 0.35, quiet: 0.55, frozen: 0.35, ease: 9, substep: 1 / 120, reach: 6 };
 
-export type Heard = { robot: number; x: number; y: number; kind: MopPose["kind"]; moving: boolean; edge: "undock" | "dock" | "scan" | null };
+export type Heard = { robot: number; x: number; y: number; heading: number; kind: MopPose["kind"]; moving: boolean; edge: "undock" | "dock" | "scan" | null };
 
 function lightOf(p: MopPose, frozen: boolean, quiet: boolean, t: number): [string, number] {
   if (frozen) return [MOP_LIGHT.frozen, 1];
@@ -38,6 +38,7 @@ export class MopLayer {
   private readonly shown: number[] = [];
   private readonly edges: (string | null)[] = [];
   private spin = 0;
+  private turning: number[] = [];
   private last = -1;
   private changed = true;
   private moved = false;
@@ -98,9 +99,19 @@ export class MopLayer {
       const was = this.shown[r.index];
       let h = p.heading;
       if (Number.isFinite(was) && !this.reduced) {
-        const gap = Math.atan2(Math.sin(p.heading - was), Math.cos(p.heading - was));
-        h = was + gap * Math.min(1, dt * MOP_LAYER.ease);
-      }
+        // A critically damped turn toward the heading the leg faces: its turn rate rises and falls smoothly, so a
+        // robot that sets off in a new direction never starts turning at full speed (a first-order ease did).
+        const w = MOP_LAYER.ease;
+        let v = this.turning[r.index] ?? 0;
+        h = was;
+        for (let left = dt; left > 1e-9; left -= MOP_LAYER.substep) {
+          const step = Math.min(MOP_LAYER.substep, left);
+          const g = Math.atan2(Math.sin(p.heading - h), Math.cos(p.heading - h));
+          v += (w * w * g - 2 * w * v) * step;
+          h += v * step;
+        }
+        this.turning[r.index] = v;
+      } else this.turning[r.index] = 0;
       this.shown[r.index] = h;
       const [light, level] = lightOf(p, frozen, view.quiet, t);
       this.fleet.place(r.index, p.x, p.y, h, p.moving || p.kind === "scan" ? this.spin : 0, light, level);
@@ -112,7 +123,7 @@ export class MopLayer {
       const edge = kind === "undock" || kind === "dock" || kind === "scan" ? kind : null;
       const fresh = edge !== null && this.edges[r.index] !== edge ? edge : null;
       this.edges[r.index] = edge;
-      heard.push({ robot: r.index, x: p.x, y: p.y, kind, moving: p.moving && !frozen, edge: frozen ? null : fresh });
+      heard.push({ robot: r.index, x: p.x, y: p.y, heading: h, kind, moving: p.moving && !frozen, edge: frozen ? null : fresh });
       any = any || (p.moving && !frozen) || kind === "scan";
     }
     this.trail.set(dots, MOP_PLAN.trailFade);
