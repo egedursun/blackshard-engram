@@ -14,7 +14,7 @@ import { nearestOf, walkRoute } from "../../spots";
 import { add3, body, bump, easedWalk, held, lerp3, pathOf, seated, sitPhase, standing, stepBetween, type Seat } from "../kit";
 import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
 import { gripOrder } from "../kafe/kitchen";
-import { mouth, pivot, sm } from "../salon/common";
+import { bow, mouth, pivot, sm } from "../salon/common";
 import { MEAL, pieceGrip } from "../salon/meals";
 import { EAT } from "../salon/multistop";
 import { loopWork, prepWork, shapeOf, type Src } from "../salon/snacks";
@@ -32,6 +32,9 @@ import { emptiesHeld, orderHeld, snackGrip, toolGripOf, toolRest } from "./buffe
 // to the counter and sets it down there; nothing is left anywhere else and nothing fades.
 
 const DIMS = BUFFET_DIMS;
+
+// How far the engram bows over the counter to reach its middle (salon/common.ts bow).
+const LEAN = 0.8;
 
 // The lounger's cushion top, where the engram sits (station/plaj/contact.ts: the spa lounger's seat and cushion).
 const LOUNGER_TOP = PLAJ_CONTACT.lounger.seat + PLAJ_CONTACT.lounger.pad;
@@ -146,6 +149,16 @@ function snackAt(s: Snack, heading: number, palm: Vec3): Vec3 {
   return inHand(sh.grip, lifted, heading, [0, 0, 0]).at;
 }
 
+// The right hand on a pack standing at `base`: as the house snack holds it when its opening begins (salon/snacks.ts
+// prepWork), round its body for one eaten in bites, against its right side for one eaten from inside.
+function snackHand(sn: Snack, base: Vec3, yaw: number): Vec3 {
+  if (sn.eat === "bite") return snackGrip(sn, base, yaw);
+  const span = shapeOf(kindOf(sn)).span;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, "YXZ"));
+  const v = new THREE.Vector3(-span, 0, 0).applyQuaternion(q);
+  return [base[0] + v.x, base[1] + v.y, base[2] + v.z];
+}
+
 function carryBase(o: PlajOrder, f: Pick<Frame, "x" | "y" | "heading" | "rootY">, lap: number): Vec3 {
   const p = carryPalm(o, f, lap);
   return o.kind === "snack" ? snackAt(o.snack, f.heading, p) : p;
@@ -167,7 +180,7 @@ function holdOrder(f: Frame, o: PlajOrder, base: Vec3, yaw: number, w: number, f
     f.hands.R = { p: h.grip, w, ...ARM_R };
     return [{ kind: fillKind(o.drink.id, fill), hand: null, opacity: 1, at: h.at, rot: [0, yaw - f.heading, 0] }];
   }
-  f.hands.R = { p: snackGrip(o.snack, base, yaw), w, ...ARM_R };
+  f.hands.R = { p: snackHand(o.snack, base, yaw), w, ...ARM_R };
   return [{ kind: kindOf(o.snack), hand: null, opacity: 1, at: base, rot: [0, yaw - f.heading, 0] }];
 }
 
@@ -350,8 +363,10 @@ function counterFrame(o: PlajOrder, g: Geo, T: Times, t: number): Frame {
   const backAt = takeAt + G.take;
   if (t < backAt) {
     const u = t - takeAt;
-    const f = atCounter(g, g.inAt, t);
-    const carry = carryBase(o, f, 0);
+    // Leaning in over the counter as the hands go out to it, and straightening as they bring it in.
+    const lean = sm(u, 0, G.grab * 0.8) * (1 - sm(u, G.grab, G.take));
+    const f = bow(atCounter(g, g.inAt, t), LEAN * lean);
+    const carry = carryBase(o, atCounter(g, g.inAt, t), 0);
     if (u < G.grab) {
       // Reaching for it: it is still the robot's layer that draws it, standing on the counter.
       holdOrder(f, o, g.spot, yaw, sm(u, 0, G.grab), 1, false);
@@ -467,10 +482,10 @@ function homeFrame(o: PlajOrder, g: Geo, way: Way, u: number, t: number): Frame 
   }
   if (u < H.turn + H.in + H.set) {
     const s = u - H.turn - H.in;
-    const f = atCounter(g, g.retIn, t);
-    const carry = carryBase(o, f, 0);
     const down = sm(s, 0, H.set * 0.55);
     const off = sm(s, H.set * 0.6, H.set * 0.9);
+    const f = bow(atCounter(g, g.retIn, t), LEAN * down * (1 - sm(s, H.set * 0.6, H.set)));
+    const carry = carryBase(o, atCounter(g, g.retIn, t), 0);
     const base = lerp3(carry, g.ret, down);
     f.held = holdOrder(f, o, base, g.look, 1 - off, way.fill, way.empty);
     // Letting go, the hands come back towards the body above the counter, never through it.
@@ -512,7 +527,7 @@ function exitFrame(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info:
       const fromBase = info.stopped && info.stopped.t >= T.grab + G.take - G.grab ? carryBase(o, f, 0) : lerp3(g.spot, carryBase(o, f, 0), sm(info.stopped ? info.stopped.t - T.ready - G.wait : 0, G.grab, G.take));
       const base = lerp3(fromBase, g.spot, sm(t, 0, H.set * 0.55));
       const off = sm(t, H.set * 0.6, H.set * 0.9);
-      const back = stepBetween(from, f, Math.min(1, t / (H.set * 0.4)));
+      const back = bow(stepBetween(from, f, Math.min(1, t / (H.set * 0.4))), LEAN * sm(t, 0, H.set * 0.55) * (1 - sm(t, H.set * 0.6, H.set)));
       back.held = holdOrder(back, o, base, g.look, 1 - off, way.fill, way.empty);
       return back;
     }

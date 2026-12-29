@@ -11,10 +11,10 @@ export const BUFFET_DIMS = {
     depth: 0.6,
     // Where an order stands to be taken: on the counter's middle, a little towards the robot's side so both reach it
     // from where they stand.
-    set: { x: 0, z: -0.05 },
+    set: { x: 0, z: -0.02 },
     // Where the engram sets the empties down on its way out: the counter's west end, clear of the next order, which
     // the robot sets on the middle. The robot takes them from there into its dish return when it is free.
-    back: { x: -0.85, z: -0.05 },
+    back: { x: -0.85, z: -0.02 },
     // Everything set down stands this far over the top, so no face of it lies on the top's face.
     clear: 0.001,
   },
@@ -23,5 +23,5 @@ export const BUFFET_DIMS = {
   work: 0.9,
   // The engram at the counter: it steps this far in from the item's stand, leaving its chest a hand's width off the
   // counter's front.
-  guest: { step: 0.25 },
+  guest: { step: 0.33 },
 };

@@ -10,6 +10,7 @@ import { BEACH_MEAL_IDS } from "../../anim/kits/plaj/buffet-plan";
 import {
   BIN,
   CABINET,
+  STACK,
   COUNTER_YAW,
   ICE,
   binFront,
@@ -87,41 +88,57 @@ const cz = (b: [number, number, number, number]) => (b[1] + b[3]) / 2;
 const cx = (b: [number, number, number, number]) => (b[0] + b[2]) / 2;
 
 // The static equipment, merged per surface class (a handful of draws for the whole kiosk).
-function equipment(parts: Parts, k: Kiosk): void {
+export type Piece = { name: string; box: [number, number, number, number, number, number] };
+
+function equipment(parts: Parts, k: Kiosk, out: Piece[] = []): void {
+  let name = "plaj.buffet.kit";
+  const cub = (p: ReturnType<typeof tone.steel>, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+    cube(parts, p, x0, y0, z0, x1, y1, z1);
+    out.push({ name, box: [x0, y0, z0, x1, y1, z1] });
+  };
+  const named = (n: string) => (name = `plaj.buffet.kit.${n}`);
   const D = k.drinks;
   const x0 = cx(D);
-  const z0 = cz(D);
+  // The drinks line's own centre line (the café station box, a little forward), and the work top's.
+  const zd = cz(D);
+  const z0 = cz(k.back);
   const y = KIT.top;
-  const box = (p: ReturnType<typeof tone.steel>, x: number, w: number, y0: number, h: number, z: number, d: number) => cube(parts, p, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2);
-  // The glasses shelf over the drinks line (the café's station shelf), its brackets and the rows of glasses.
-  const shelfZ = z0 - 0.35 + 0.25 + 0.012;
-  const sx0 = x0 + KIT.drinks.blender - 0.25;
-  const sx1 = x0 + KIT.drinks.fountain + 0.3;
-  cube(parts, tone.teak(), sx0, 1.4, shelfZ - 0.25, sx1, 1.43, shelfZ + 0.25);
-  for (const x of [sx0 + 0.03, sx1 - 0.03]) box(tone.ink(), x, 0.025, 1.2, 0.2, z0 - 0.35 + 0.045, 0.025);
-  for (const dz of [KIT.shelf.z, KIT.shelf.z - 0.13]) for (const dx of [-0.12, 0, 0.12]) box(tone.glass(), x0 + KIT.drinks.glasses + dx, 0.06, 1.43, 0.11, z0 + dz, 0.06);
+  const box = (p: ReturnType<typeof tone.steel>, x: number, w: number, y0: number, h: number, z: number, d: number) => cub(p, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2);
+  named("rack");
+  // The glasses, two by two on a teak tray on the top between the blender and the fountain (nothing hangs over the
+  // top: the robot leans over everything it works at).
+  const G = STACK.glass;
+  box(tone.teakDeep(), k.glasses, 0.26, y, STACK.rack, z0 + (G.front + G.back) / 2, 0.26);
+  named("glass");
+  for (const dz of [G.front, G.back]) for (const dx of [-G.dx, G.dx]) box(tone.glass(), k.glasses + dx, 0.06, y + STACK.rack, 0.11, z0 + dz, 0.06);
+  named("blender");
   // The blender's motor base and its button (the jar on it is drawn by the robot's layer).
-  box(tone.ink(), x0 + KIT.drinks.blender, 0.16, y, 0.12, z0 + KIT.blender.z, 0.16);
-  box(tone.brass(), x0 + KIT.drinks.blender, 0.05, y + 0.035, 0.03, z0 + KIT.blender.z + 0.086, 0.012);
+  box(tone.ink(), x0 + KIT.drinks.blender, 0.16, y, 0.12, zd + KIT.blender.z, 0.16);
+  box(tone.brass(), x0 + KIT.drinks.blender, 0.05, y + 0.035, 0.03, zd + KIT.blender.z + 0.086, 0.012);
+  named("fountain");
   // The drinks fountain: tower, arm, nozzle over a drip grate, and the lever the robot holds down.
   const fx = x0 + KIT.drinks.fountain;
-  box(tone.steel(), fx, 0.34, y, 0.48, z0 - 0.13, 0.3);
-  box(tone.ink(), fx, 0.1, 1.2, 0.04, z0 + 0.08, 0.13);
-  box(tone.brass(), fx, 0.03, 1.18, 0.02, z0 + 0.13, 0.03);
-  box(tone.brass(), fx, 0.03, 1.25, 0.1, z0 + 0.16, 0.02);
-  box(tone.ink(), fx, 0.2, y, 0.012, z0 + 0.1, 0.16);
-  box(tone.lamp(), fx, 0.26, 1.3, 0.03, z0 + 0.021, 0.01);
+  box(tone.steel(), fx, 0.34, y, 0.48, zd - 0.13, 0.3);
+  box(tone.ink(), fx, 0.1, 1.2, 0.04, zd + 0.08, 0.13);
+  box(tone.brass(), fx, 0.03, 1.18, 0.02, zd + 0.13, 0.03);
+  named("lever");
+  box(tone.brass(), fx, 0.03, 1.25, 0.1, zd + 0.16, 0.02);
+  named("grate");
+  box(tone.ink(), fx, 0.2, y, 0.012, zd + 0.1, 0.16);
+  box(tone.lamp(), fx, 0.26, 1.3, 0.03, zd + 0.021, 0.01);
+  named("bin");
   // The dish return: a steel box with a slot in its front.
   const B = k.bin;
   const bz = binFront(k) - B.d / 2;
   const top = y + B.depth;
-  cube(parts, tone.steelDeep(), B.x - B.w / 2, y, bz - B.d / 2, B.x + B.w / 2, y + BIN.wall, bz + B.d / 2);
-  cube(parts, tone.steel(), B.x - B.w / 2, top - BIN.wall, bz - B.d / 2, B.x + B.w / 2, top, bz + B.d / 2);
-  cube(parts, tone.steel(), B.x - B.w / 2, y + BIN.wall, bz - B.d / 2, B.x + B.w / 2, top - BIN.wall, bz - B.d / 2 + BIN.wall);
-  for (const s of [-1, 1]) cube(parts, tone.steel(), B.x + s * (B.w / 2) - (s > 0 ? BIN.wall : 0), y + BIN.wall, bz - B.d / 2 + BIN.wall, B.x + s * (B.w / 2) + (s < 0 ? BIN.wall : 0), top - BIN.wall, bz + B.d / 2);
-  cube(parts, tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.wall, bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, y + BIN.slot[0], bz + B.d / 2);
-  cube(parts, tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.slot[1], bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, top - BIN.wall, bz + B.d / 2);
-  cube(parts, tone.ink(), B.x - B.w / 2 + BIN.wall + 0.002, y + BIN.wall + 0.002, bz - B.d / 2 + BIN.wall + 0.002, B.x + B.w / 2 - BIN.wall - 0.002, y + BIN.wall + 0.004, bz + B.d / 2 - BIN.wall - 0.002);
+  cub(tone.steelDeep(), B.x - B.w / 2, y, bz - B.d / 2, B.x + B.w / 2, y + BIN.wall, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2, top - BIN.wall, bz - B.d / 2, B.x + B.w / 2, top, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2, y + BIN.wall, bz - B.d / 2, B.x + B.w / 2, top - BIN.wall, bz - B.d / 2 + BIN.wall);
+  for (const s of [-1, 1]) cub(tone.steel(), B.x + s * (B.w / 2) - (s > 0 ? BIN.wall : 0), y + BIN.wall, bz - B.d / 2 + BIN.wall, B.x + s * (B.w / 2) + (s < 0 ? BIN.wall : 0), top - BIN.wall, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.wall, bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, y + BIN.slot[0], bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.slot[1], bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, top - BIN.wall, bz + B.d / 2);
+  cub(tone.ink(), B.x - B.w / 2 + BIN.wall + 0.002, y + BIN.wall + 0.002, bz - B.d / 2 + BIN.wall + 0.002, B.x + B.w / 2 - BIN.wall - 0.002, y + BIN.wall + 0.004, bz + B.d / 2 - BIN.wall - 0.002);
+  named("tub");
   // The ice cream well: three tubs on the top under a glass hood (the lid is drawn apart, it slides), the house
   // counter's brass posts, and the scoop's cup of water at the front.
   const ix = k.ice.x;
@@ -130,20 +147,22 @@ function equipment(parts: Parts, k: Kiosk): void {
     box(tone.steel(), x, 0.13, y, 0.05, z0 + ICE.tubZ, 0.13);
     box(tone.ice(i), x, 0.11, y + 0.05, 0.02, z0 + ICE.tubZ, 0.11);
   }
+  named("hood");
   const hw = 0.23;
-  for (const s of [-1, 1]) cube(parts, tone.glass(), ix + s * hw - 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + s * hw + 0.004, y + ICE.hood, z0 + ICE.lidZ + ICE.lid / 2);
-  cube(parts, tone.glass(), ix - hw + 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + hw - 0.004, y + ICE.hood, z0 + ICE.lidZ - ICE.lid / 2 + 0.008);
+  for (const s of [-1, 1]) cub(tone.glass(), ix + s * hw - 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + s * hw + 0.004, y + ICE.hood, z0 + ICE.lidZ + ICE.lid / 2);
+  cub(tone.glass(), ix - hw + 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + hw - 0.004, y + ICE.hood, z0 + ICE.lidZ - ICE.lid / 2 + 0.008);
   for (const s of [-1, 1]) for (const e of [-1, 1]) box(tone.brass(), ix + s * (hw + 0.011), 0.014, y, ICE.hood + 0.016, z0 + ICE.lidZ + e * (ICE.lid / 2 - 0.007), 0.014);
+  named("cup");
   box(tone.glass(), k.ice.cup, 0.06, y, ICE.cupH, z0 + ICE.cupZ, 0.06);
+  named("board");
   // The prep board, the shelf over it with the plates and bowls, and the cutlery pot with its forks, spoons and
   // chopsticks standing in it.
   box(tone.teakDeep(), k.board.x, k.board.w, y, KIT.boardH, z0 + 0.1, k.board.d);
-  const px0 = Math.min(k.plates, k.bowls) - 0.2;
-  const px1 = Math.max(k.plates, k.bowls) + 0.2;
-  cube(parts, tone.teak(), px0, 1.4, shelfZ - 0.25, px1, 1.43, shelfZ + 0.25);
-  for (const x of [px0 + 0.03, px1 - 0.03]) box(tone.ink(), x, 0.025, 1.2, 0.2, z0 - 0.35 + 0.045, 0.025);
-  for (let n = 0; n < 3; n++) box(tone.ceramic(), k.plates, 0.22, 1.43 + n * 0.013, 0.012, z0 + KIT.shelf.cook, 0.22);
-  for (let n = 0; n < 2; n++) box(tone.ceramic(), k.bowls, 0.16, 1.43 + n * 0.061, 0.06, z0 + KIT.shelf.cook, 0.16);
+  named("plate");
+  for (let n = 0; n < STACK.plates; n++) box(tone.ceramic(), k.plates, 0.22, y + n * STACK.plate, 0.012, z0 + STACK.z, 0.22);
+  named("bowl");
+  for (let n = 0; n < STACK.bowls; n++) box(tone.ceramic(), k.bowls, 0.16, y + n * STACK.bowl, 0.06, z0 + STACK.z, 0.16);
+  named("cutlery");
   const cut = cutleryBase(k);
   box(tone.sea(), cut[0], 0.09, y, 0.11, cut[2], 0.09);
   for (const [dx, dz, h] of [
@@ -153,6 +172,7 @@ function equipment(parts: Parts, k: Kiosk): void {
     [0.02, 0.018, 0.19],
   ] as [number, number, number][])
     box(tone.steel(), cut[0] + dx, 0.012, y + 0.02, h - 0.02, cut[2] + dz, 0.008);
+  named("cabinet");
   // The cold cabinet on the top, open-fronted behind its doors: carcass, the divider between the trays and the
   // snacks, the tray shelves, the snack shelves and their stock, the lit strip under its top, the door tracks.
   const C = k.cabinet.box;
@@ -160,26 +180,26 @@ function equipment(parts: Parts, k: Kiosk): void {
   const back = C[1] + 0.035;
   const front = C[3] - CABINET.door.back - CABINET.door.t / 2 - 0.004;
   const W = CABINET.wall;
-  cube(parts, tone.white(), C[0], y, back, C[0] + W, y + ch, C[3]);
-  cube(parts, tone.white(), C[2] - W, y, back, C[2], y + ch, C[3]);
-  cube(parts, tone.white(), C[0] + W, y + ch - W, back, C[2] - W, y + ch, C[3]);
-  cube(parts, tone.white(), C[0] + W, y, back, C[2] - W, y + 0.03, C[3]);
-  cube(parts, tone.steelDeep(), C[0] + W, y + 0.03, back, C[2] - W, y + ch - W, back + 0.015);
-  cube(parts, tone.white(), k.cabinet.split - 0.012, y + 0.03, back + 0.015, k.cabinet.split + 0.012, y + ch - W, front);
-  for (const s of CABINET.shelves) cube(parts, tone.steel(), C[0] + W, s - 0.012, back + 0.015, k.cabinet.split - 0.012, s, front);
-  for (const s of [CABINET.snack.y, CABINET.snack.y + 0.34]) cube(parts, tone.steel(), k.cabinet.split + 0.012, s - 0.012, back + 0.015, C[2] - W, s, front);
-  for (let r = 0; r < 2; r++)
-    for (let i = 0; i < 6; i++) {
-      const x = k.cabinet.split + 0.08 + i * ((C[2] - W - k.cabinet.split - 0.16) / 5);
-      for (const dz of [0.1, 0.24]) {
-        const sy = (r ? CABINET.snack.y + 0.34 : CABINET.snack.y) + 0.001;
-        box(tone.stock(i + r * 2 + (dz > 0.2 ? 1 : 0)), x, 0.09, sy, 0.13 + 0.03 * ((i + r) % 2), back + 0.015 + dz, 0.06);
-      }
-    }
-  cube(parts, tone.lamp(), C[0] + W + 0.02, y + ch - W - 0.018, back + 0.06, C[2] - W - 0.02, y + ch - W - 0.004, back + 0.09);
+  cub(tone.white(), C[0], y, back, C[0] + W, y + ch, C[3]);
+  cub(tone.white(), C[2] - W, y, back, C[2], y + ch, C[3]);
+  cub(tone.white(), C[0] + W, y + ch - W, back, C[2] - W, y + ch, C[3]);
+  cub(tone.white(), C[0] + W, y, back, C[2] - W, y + 0.03, C[3]);
+  cub(tone.steelDeep(), C[0] + W, y + 0.03, back, C[2] - W, y + ch - W, back + 0.015);
+  cub(tone.white(), k.cabinet.split - 0.012, y + 0.03, back + 0.015, k.cabinet.split + 0.012, y + ch - W, front);
+  named("cabinet.shelf");
+  for (const s of CABINET.shelves.west) cub(tone.steel(), C[0] + W, s - 0.012, back + 0.015, k.cabinet.split - 0.012, s, front);
+  for (const s of [CABINET.snack.y, ...CABINET.shelves.east]) cub(tone.steel(), k.cabinet.split + 0.012, s - 0.012, back + 0.015, C[2] - W, s, front);
+  named("cabinet.stock");
+  // The snacks on their shelf, packed two deep, clear of the trays below and above.
+  for (let i = 0; i < 6; i++) {
+    const x = k.cabinet.split + 0.08 + i * ((C[2] - W - k.cabinet.split - 0.16) / 5);
+    for (const dz of [0.1, 0.24]) box(tone.stock(i + (dz > 0.2 ? 1 : 0)), x, 0.07, CABINET.snack.y + 0.001, 0.12 + 0.03 * (i % 2), back + 0.015 + dz, 0.06);
+  }
+  named("cabinet");
+  cub(tone.lamp(), C[0] + W + 0.02, y + ch - W - 0.018, back + 0.06, C[2] - W - 0.02, y + ch - W - 0.004, back + 0.09);
   // The door tracks along the cabinet's foot and head.
-  cube(parts, tone.steelDeep(), C[0] + W, y + 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + 0.045, C[3] - 0.004);
-  cube(parts, tone.steelDeep(), C[0] + W, y + ch - W - 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + ch - W - 0.003, C[3] - 0.004);
+  cub(tone.steelDeep(), C[0] + W, y + 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + 0.045, C[3] - 0.004);
+  cub(tone.steelDeep(), C[0] + W, y + ch - W - 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + ch - W - 0.003, C[3] - 0.004);
   void add;
 }
 
@@ -204,6 +224,13 @@ function doorMesh(k: Kiosk, side: "west" | "east"): THREE.Group {
   cube(parts, side === "west" ? tone.glass() : tone.frosted(), -w / 2 + f, f, -0.003, w / 2 - f, h - f, 0.003);
   for (const m of merged(parts, `plaj.buffet.door.${side}`)) g.add(m);
   return g;
+}
+
+// The kiosk's equipment as boxes, each named for what it is (for the tests that keep the robot clear of it).
+export function kioskPieces(k: Kiosk): Piece[] {
+  const out: Piece[] = [];
+  equipment(new Map(), k, out);
+  return out;
 }
 
 // The well's glass lid, sliding back over the tubs.

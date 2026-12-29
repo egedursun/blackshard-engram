@@ -89,40 +89,55 @@ export function orderId(o: PlajOrder): string {
 // (tests/plaj/buffet-kitchen.test.ts holds every walk inside it). The take, set, pick, step and put beats and the
 // fountain's and blender's runs are the café kitchen's (kafe/times.ts PREP).
 export const ROBOT = {
-  // Moves along the fitting: a side-step between neighbouring things, a walk between the drinks line, the board and
-  // the cabinet, and the longest, from the post to the cabinet's far door.
-  near: 1.0,
+  // Moves along the fitting: a side-step between neighbouring things (up to the café kitchen's KIT.side), a short
+  // walk, a walk between the drinks line, the board and the cabinet, and the longest, from the post to the cabinet's
+  // far door.
+  near: 1.6,
+  short: 1.9,
   mid: 2.6,
   far: 4.4,
   // From the working line to the order's spot on the counter: turned round and walked across, by order.
-  carry: { drink: 2.6, meal: 2.6, snack: 4.6 },
+  carry: { drink: 3.4, meal: 3.4, snack: 5.4 },
   take: PREP.take,
   set: PREP.set,
-  pick: PREP.pick,
+  pick: 1.2,
   step: PREP.step,
   put: PREP.put,
   // The cold cabinet: a door slid open or shut, a cold tray lifted out or put back, the food turned out of the tray
   // onto the vessel on the board, and a snack taken off its shelf.
-  open: 1.0,
-  close: 1.0,
-  lift: 1.2,
-  stow: 1.2,
+  open: 1.6,
+  close: 1.6,
+  // A cold tray carried between the cabinet and the board: a step back, side-steps along, a step in.
+  tray: 2.8,
+  trayFar: 4.4,
+  lift: 1.8,
+  stow: 1.8,
   plate: 3.6,
   // The ice cream well: the lid slid back or forward, the scoop out of its cup, a scoop dug from a tub, turned out
   // into the bowl, the scoop back in its cup.
-  lid: 1.0,
+  lid: 1.3,
   scoop: { take: 0.9, dig: 1.6, serve: 1.8, back: 0.9 },
   // The meal's utensil (fork, spoon or chopsticks) out of the cutlery pot by the board and laid in the dish.
-  tool: 1.4,
+  tool: 3.7,
   grab: 1.2,
   operate: PREP.operate,
   // Back from the counter to the post once the order stands on it.
   home: 2.4,
   // Clearing the counter after the guest has gone: to the counter, take the empties, to the bin, drop them in, home.
-  clear: { out: 2.4, take: 1.2, back: 3.4, drop: 1.0, home: 3.4 },
+  clear: { out: 2.4, take: 1.2, back: 4.4, drop: 1.4, home: 3.4 },
 };
 
 export type RobotStep = { id: string; dur: number };
+
+// Which of the cold cabinet's doors a meal's tray is behind: the first six behind the west door, the rest behind the
+// east door (station/plaj/buffet.ts draws them, anim/kits/plaj/buffet-robot.ts traySlot places them).
+export const WEST_TRAYS = 6;
+
+export function trayDoorOf(id: string): "west" | "east" {
+  const i = BEACH_MEAL_IDS.indexOf(id);
+  if (i < 0) throw new Error(`no tray for ${id}`);
+  return i < WEST_TRAYS ? "west" : "east";
+}
 
 export function drinkStation(b: Poured): Exclude<Station, "machine" | "kettle"> {
   const st = stationOf(b);
@@ -136,7 +151,7 @@ export function robotSteps(o: PlajOrder): RobotStep[] {
     return [
       { id: "toShelf", dur: R.mid },
       { id: "take", dur: R.take },
-      { id: "toFill", dur: R.mid },
+      { id: "toFill", dur: R.near },
       { id: "set", dur: R.set },
       { id: "operate", dur: R.operate[drinkStation(o.drink)] },
       { id: "pick", dur: R.pick },
@@ -144,43 +159,41 @@ export function robotSteps(o: PlajOrder): RobotStep[] {
       { id: "step", dur: R.step },
       { id: "put", dur: R.put },
     ];
-  if (o.kind === "meal")
+  if (o.kind === "meal") {
+    const east = trayDoorOf(o.meal.id) === "east";
     return [
-      { id: "toShelf", dur: R.near },
+      { id: "toShelf", dur: R.mid },
       { id: "take", dur: R.take },
       { id: "toBoard", dur: R.near },
       { id: "set", dur: R.set },
-      { id: "toCabinet", dur: R.mid },
+      { id: "toCabinet", dur: east ? R.far : R.near },
       { id: "open", dur: R.open },
-      { id: "toSlot", dur: R.mid },
       { id: "lift", dur: R.lift },
-      { id: "trayToBoard", dur: R.mid },
+      { id: "trayToBoard", dur: east ? R.trayFar : R.tray },
       { id: "plate", dur: R.plate },
-      { id: "trayBack", dur: R.mid },
+      { id: "trayBack", dur: east ? R.trayFar : R.tray },
       { id: "stow", dur: R.stow },
-      { id: "toDoor", dur: R.mid },
       { id: "close", dur: R.close },
-      { id: "toDish", dur: R.mid },
+      { id: "toDish", dur: east ? R.far : R.near },
       ...(o.meal.utensil === "hands" ? [] : [{ id: "tool", dur: R.tool }]),
       { id: "pick", dur: R.pick },
       { id: "carry", dur: R.carry.meal },
       { id: "step", dur: R.step },
       { id: "put", dur: R.put },
     ];
+  }
   if (o.kind === "ice")
     return [
       { id: "toShelf", dur: R.mid },
       { id: "take", dur: R.take },
-      { id: "toBoard", dur: R.near },
-      { id: "set", dur: R.set },
       { id: "toWell", dur: R.near },
+      { id: "set", dur: R.set },
       { id: "open", dur: R.lid },
       { id: "scoopOut", dur: R.scoop.take },
       { id: "dig", dur: R.scoop.dig },
       { id: "serve", dur: R.scoop.serve },
       { id: "scoopBack", dur: R.scoop.back },
       { id: "close", dur: R.lid },
-      { id: "toDish", dur: R.near },
       { id: "tool", dur: R.tool },
       { id: "pick", dur: R.pick },
       { id: "carry", dur: R.carry.meal },
@@ -190,9 +203,7 @@ export function robotSteps(o: PlajOrder): RobotStep[] {
   return [
     { id: "toCabinet", dur: R.far },
     { id: "open", dur: R.open },
-    { id: "toSnack", dur: R.near },
     { id: "grab", dur: R.grab },
-    { id: "fromSnack", dur: R.near },
     { id: "close", dur: R.close },
     { id: "carry", dur: R.carry.snack },
     { id: "step", dur: R.step },

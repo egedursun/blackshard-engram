@@ -6,6 +6,7 @@ export declare const PLAJ_BUFFET: {
   stand: number;
   drinks: Box;
   bin: { x: number; w: number; d: number; depth: number };
+  glasses: number;
   ice: { x: number; cup: number };
   board: { x: number; w: number; d: number };
   cutlery: number;
@@ -25,6 +26,7 @@ export type KioskEntry = {
     counter: Box;
     end: Box;
     bin: { x: number; w: number; d: number; depth: number };
+    glasses: number;
     ice: { x: number; cup: number };
     board: { x: number; w: number; d: number };
     cutlery: number;

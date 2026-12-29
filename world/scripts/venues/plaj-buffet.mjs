@@ -6,10 +6,10 @@
 // Behind the counter the robot works along the back fitting, facing north, in a corridor closed at both ends (the
 // book shelf at the west, the counter's cold end at the east), so nobody else ever walks behind the counter:
 //   - the drinks line (the café kitchen's drinks station measures, anim/kits/kafe/kitchen.ts KIT.drinks, from the
-//     centre of `drinks`): the blender, the glasses on the shelf above, the drinks fountain;
+//     centre of `drinks`): the blender and the drinks fountain, the glasses on a tray between them;
 //   - the dish bin the empties go into, at the fitting's west end;
 //   - the ice cream well;
-//   - the prep board with the plates and bowls on the shelf above it, the cutlery pot beside it;
+//   - the stacks of plates and bowls, the cutlery pot and the prep board;
 //   - the cold cabinet with two sliding doors: the cold trays of the buffet's meals behind the west one, the snacks
 //     behind the east one.
 
@@ -19,22 +19,26 @@ export const PLAJ_BUFFET = {
   // The counter's cold end that closes the robot's corridor at the east: a chilled bottle display.
   end: [26.0, 10.55, 27.4, 11.15],
   stand: 0.45,
-  // The café drinks station's box, laid over the back fitting's west end: its equipment offsets put the blender at
-  // 22.95, the glasses at 23.3 and the fountain at 23.75.
-  drinks: [22.3, 8.8, 25.5, 9.5],
-  bin: { x: 22.58, w: 0.3, d: 0.3, depth: 0.2 },
+  // The café drinks station's box, laid over the back fitting's west end 0.1 m forward of it (the robot works 0.1 m
+  // further out than in the café, clear of what stands at the top's front): its equipment offsets put the blender at
+  // 22.95 and the fountain at 23.75. Nothing hangs over the top: the robot leans over everything it works at.
+  drinks: [22.3, 8.9, 25.5, 9.6],
+  bin: { x: 22.58, w: 0.3, d: 0.3, depth: 0.45 },
+  glasses: 23.44,
   // The ice cream well (the house ice cream counter's three tubs under a sliding glass lid, its scoop in a cup of
   // water beside them), between the drinks line and the board.
-  ice: { x: 24.42, cup: 24.72 },
-  board: { x: 25.05, w: 0.36, d: 0.3 },
+  ice: { x: 24.2, cup: 24.39 },
+  board: { x: 25.23, w: 0.3, d: 0.3 },
   // The cutlery pot beside the board: forks, spoons and chopsticks standing in it.
-  cutlery: 25.34,
-  plates: 24.85,
-  bowls: 25.2,
-  cabinet: { box: [25.5, 8.8, 27.35, 9.5], split: 26.425, height: 1.9 },
-  // The robot's post (it waits there facing the back fitting), its working line along the fitting and the line it
-  // walks to in front of the counter.
-  robot: { id: "plaj_robot", post: [24.3, 9.7], work: 9.7, walk: 10.25 },
+  cutlery: 24.6,
+  // The stacks of plates and bowls the robot takes from, on the top beside the board.
+  plates: 24.96,
+  bowls: 24.74,
+  cabinet: { box: [25.6, 8.8, 27.35, 9.5], split: 26.65, height: 1.9 },
+  // The robot's post (it waits there facing the back fitting), its working line along the fitting (0.3 m off the
+  // top's front, so its hands clear what stands at the front as it walks along) and the line it walks to in front of
+  // the counter.
+  robot: { id: "plaj_robot", post: [24.3, 9.8], work: 9.8, walk: 10.2 },
   shelf: { box: [21.85, 9.6, 22.25, 10.8], reach: 0.45 },
 };
 
@@ -72,6 +76,7 @@ export function plajBuffet(v, at, out) {
       counter: bx(c),
       end: bx(B.end),
       bin: { x: wx(B.bin.x), w: B.bin.w, d: B.bin.d, depth: B.bin.depth },
+      glasses: wx(B.glasses),
       ice: { x: wx(B.ice.x), cup: wx(B.ice.cup) },
       board: { x: wx(B.board.x), w: B.board.w, d: B.board.d },
       cutlery: wx(B.cutlery),

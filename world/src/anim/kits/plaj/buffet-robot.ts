@@ -13,11 +13,11 @@ import { bodyRot, inHand, mixHold, type Hold } from "../../face";
 import { add3, lerp3, standing, stepBetween } from "../kit";
 import { sm } from "../salon/common";
 import { shapeOf } from "../salon/snacks";
-import { KIT, carryOf, gripOrder, moveSeconds, moveSteps, operate, path3, play, putOn, type Kitchen, type Step } from "../kafe/kitchen";
+import { KIT, carryOf, gripOrder, moveSeconds, moveSteps, operate, path3, pathLength, play, putOn, turnTime, type Kitchen, type Step } from "../kafe/kitchen";
 import { itemHeld, type Order } from "../kafe/order";
-import { crouch, eyes } from "../kafe/robot";
+import { crouch, eyes, turnFrame, walkEnd, walkFrame, walkStart } from "../kafe/robot";
 import { BUFFET_DIMS } from "./buffet-dims";
-import { BEACH_MEAL_IDS, ROBOT, clearSeconds, dished, drinkStation, robotSteps, type PlajOrder } from "./buffet-plan";
+import { BEACH_MEAL_IDS, ROBOT, WEST_TRAYS, clearSeconds, dished, drinkStation, robotSteps, trayDoorOf, type PlajOrder } from "./buffet-plan";
 
 // The beach buffet's robot: it works along the kiosk's back fitting facing north and turns round to the counter.
 // Every order is made in view from things that are always there: a glass off the shelf filled at the fountain or
@@ -33,6 +33,7 @@ export type Kiosk = {
   counter: [number, number, number, number];
   end: [number, number, number, number];
   bin: { x: number; w: number; d: number; depth: number };
+  glasses: number;
   ice: { x: number; cup: number };
   board: { x: number; w: number; d: number };
   cutlery: number;
@@ -52,13 +53,22 @@ export const SOUTH = 0;
 // to open, its pull bar `pull` in from its outer edge at `bar` high.
 export const CABINET = {
   wall: 0.04,
-  shelves: [0.98, 1.22, 1.46],
-  cols: 4,
+  // The tray shelves (the lowest a rack over the cabinet's floor, clear of the door track), two trays to each, side by side in the door's opening:
+  // three behind the west door, two behind the east door, below and above its snack shelf. None is higher than the
+  // robot reaches in level.
+  shelves: { west: [0.98, 1.16, 1.34], east: [0.98, 1.34] },
+  cols: 2,
+  pitch: 0.22,
   // The tray's front stands this far behind the cabinet's front face.
   inset: 0.05,
-  snack: { y: 1.12, inset: 0.16 },
-  door: { t: 0.016, back: 0.035, front: 0.015, slide: 0.8, pull: 0.07, bar: 1.32, h: 0.895 },
+  snack: { y: 1.12, inset: 0.12 },
+  // A door slides `slide` to open: the opening is as wide, beside the cabinet's side wall, and the robot works it
+  // from in front of the opening, its right hand on the bar.
+  door: { t: 0.016, back: 0.035, front: 0.015, slide: { west: 0.7, east: 0.62 }, pull: 0.12, bar: 1.32, h: 0.895 },
 };
+
+// The work top's stacks: three plates, two bowls, the top one taken; the glasses two by two on a tray.
+export const STACK = { plate: 0.013, plates: 3, bowl: 0.061, bowls: 2, z: 0.12, rack: 0.012, glass: { dx: 0.065, front: 0.22, back: 0.09 } };
 
 // The robot's side of the counter, and the order's place on it.
 export function counterSpot(k: Kiosk): Vec3 {
@@ -97,10 +107,18 @@ export function kitchenOf(k: Kiosk): Kitchen {
 const cx = (b: [number, number, number, number]) => (b[0] + b[2]) / 2;
 const cz = (b: [number, number, number, number]) => (b[1] + b[3]) / 2;
 
+// The back fitting's middle line, from which everything on the work top but the drinks line is placed. The drinks
+// line is placed from its own (café) station box, `drinks`, which stands a little forward of it so the café's
+// fountain and blender beats reach from the robot's working line as they do in the café.
+function topZ(k: Kiosk): number {
+  return cz(k.back);
+}
+
 // --- where things are ----------------------------------------------------------------------------------------
 
+// The glass the robot takes: the front row's west one, on the glass tray between the blender and the fountain.
 export function glassesBase(k: Kiosk): Vec3 {
-  return [cx(k.drinks) + KIT.drinks.glasses, KIT.shelf.y + KIT.shelf.t / 2, cz(k.drinks) + KIT.shelf.z];
+  return [k.glasses - STACK.glass.dx, KIT.top + STACK.rack + KIT.clear, topZ(k) + STACK.glass.front];
 }
 
 export function fillBase(k: Kiosk, o: Extract<PlajOrder, { kind: "drink" }>): Vec3 {
@@ -116,38 +134,52 @@ export function bowlish(o: Dished): boolean {
   return o.meal.family === "bowl" || o.meal.family === "pot";
 }
 
+// The top plate or bowl of its stack on the work top (the robot takes the top one).
 export function vesselShelf(k: Kiosk, o: Dished): Vec3 {
   const b = bowlish(o);
-  return [b ? k.bowls : k.plates, KIT.shelf.y + KIT.shelf.t / 2 + (b ? KIT.stack.bowls : KIT.stack.plates), cz(k.drinks) + KIT.shelf.cook];
+  return [b ? k.bowls : k.plates, KIT.top + (b ? STACK.bowl * (STACK.bowls - 1) : STACK.plate * (STACK.plates - 1)) + KIT.clear, topZ(k) + STACK.z];
 }
 
 export function boardBase(k: Kiosk): Vec3 {
-  return [k.board.x, KIT.top + KIT.boardH + KIT.clear, cz(k.drinks) + KIT.front];
+  return [k.board.x, KIT.top + KIT.boardH + KIT.clear, topZ(k) + KIT.front];
 }
 
 // A meal's cold tray in its slot: on its shelf, its front `inset` behind the cabinet's front.
 export function traySlot(k: Kiosk, id: string): Vec3 {
   const i = BEACH_MEAL_IDS.indexOf(id);
   if (i < 0) throw new Error(`no tray for ${id}`);
-  const C = k.cabinet.box;
-  const W = CABINET.wall;
-  const pitch = (k.cabinet.split - C[0] - W * 2) / CABINET.cols;
-  const col = i % CABINET.cols;
-  const row = Math.floor(i / CABINET.cols);
-  return [C[0] + W + (col + 0.5) * pitch, CABINET.shelves[row] + KIT.clear, C[3] - CABINET.inset - TRAY.d / 2];
+  const side = trayDoorOf(id);
+  const j = side === "west" ? i : i - WEST_TRAYS;
+  const col = j % CABINET.cols;
+  const row = Math.floor(j / CABINET.cols);
+  const mid = openingMid(k, side);
+  return [mid + (col - (CABINET.cols - 1) / 2) * CABINET.pitch, CABINET.shelves[side][row] + KIT.clear, k.cabinet.box[3] - CABINET.inset - TRAY.d / 2];
 }
 
-// Where a snack is taken from: the middle of the snack shelf behind the east door.
+// The middle of a door's opening once it is open: beside the cabinet's side wall, as wide as the door slides.
+export function openingMid(k: Kiosk, side: "west" | "east"): number {
+  const C = k.cabinet.box;
+  const W = CABINET.wall;
+  const D = CABINET.door;
+  return side === "west" ? C[0] + W + D.slide.west / 2 : C[2] - W - D.slide.east / 2;
+}
+
+// Where a snack is taken from: the middle of the snack shelf behind the east door's opening.
 export function snackSlot(k: Kiosk): Vec3 {
   const C = k.cabinet.box;
-  return [(k.cabinet.split + C[2]) / 2, CABINET.snack.y + KIT.clear, C[3] - CABINET.snack.inset];
+  return [openingMid(k, "east"), CABINET.snack.y + KIT.clear, C[3] - CABINET.snack.inset];
+}
+
+// Where the robot stands to work a door and reach through its opening.
+export function doorStand(k: Kiosk, side: "west" | "east"): Point {
+  return { x: openingMid(k, side), y: k.work };
 }
 
 // The doors: the west one (back track) slides east to open, the east one (front track) slides west. `open` 0..1.
 export function doorX(k: Kiosk, side: "west" | "east", open: number): number {
   const C = k.cabinet.box;
   const D = CABINET.door;
-  return side === "west" ? (C[0] + k.cabinet.split) / 2 + D.slide * open : (k.cabinet.split + C[2]) / 2 - D.slide * open;
+  return side === "west" ? (C[0] + k.cabinet.split) / 2 + D.slide.west * open : (k.cabinet.split + C[2]) / 2 - D.slide.east * open;
 }
 
 // A door's pull bar, on its outer edge (west door: west edge; east door: east edge).
@@ -160,14 +192,6 @@ export function pullOf(k: Kiosk, side: "west" | "east", open: number): Vec3 {
   return [x, D.bar, z];
 }
 
-// The robot stands `reach` beside a pull bar: right of it for the west door (its left hand on the bar), left of it
-// for the east door (its right hand).
-const PULL = { reach: 0.2 };
-
-function pullStand(k: Kiosk, side: "west" | "east", open: number): Point {
-  const p = pullOf(k, side, open);
-  return { x: p[0] + (side === "west" ? PULL.reach : -PULL.reach), y: k.work };
-}
 
 // --- what is held ------------------------------------------------------------------------------------------------
 
@@ -224,7 +248,7 @@ export function orderHeld(o: PlajOrder, base: Vec3, yaw: number, heading: number
 
 // The cutlery pot beside the board, and a utensil standing in it as the robot draws it out.
 export function cutleryBase(k: Kiosk): Vec3 {
-  return [k.cutlery, KIT.top + KIT.clear, cz(k.drinks) + KIT.front];
+  return [k.cutlery, KIT.top + KIT.clear, topZ(k) + KIT.front];
 }
 
 function inPot(k: Kiosk, m: Meal, heading: number, lift: number): Hold {
@@ -264,7 +288,7 @@ const ARM = { L: { elbow: [0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, -0.4] as Vec
 
 // A move along the back fitting in a fixed budget: a side-step (facing the fitting) when it is short, else the café
 // kitchen's turn, walk and turn; the rest of the budget is a pause at the end.
-const SIDE = { max: 0.85, base: 0.5, per: 0.55 };
+const SIDE = { max: KIT.side, base: 0.5, per: 0.55 };
 
 export function sideSeconds(len: number): number {
   return SIDE.base + SIDE.per * len;
@@ -272,7 +296,7 @@ export function sideSeconds(len: number): number {
 
 function along(a: Point, b: Point, heading: number, budget: number, t: number, hold: (f: Frame) => void): Step[] {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (len > SIDE.max) return moveSteps([a, b], heading, heading, budget, t, hold);
+  if (len > SIDE.max * 2) return moveSteps([a, b], heading, heading, budget, t, hold);
   const wait = (p: Point, dur: number): Step => ({
     dur,
     frame: (u) => {
@@ -282,23 +306,74 @@ function along(a: Point, b: Point, heading: number, budget: number, t: number, h
     },
   });
   if (len < 1e-3) return [wait(a, budget)];
-  const dur = sideSeconds(len);
-  return [
-    {
+  // Up to the café's side-step (KIT.side) in one step, up to twice it in two.
+  const n = len > SIDE.max ? 2 : 1;
+  const dur = sideSeconds(len / n);
+  const at = (q: number): Point => ({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q });
+  const steps: Step[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = at(i / n);
+    const q = at((i + 1) / n);
+    steps.push({
       dur,
       frame: (u) => {
-        const f = eyes(stepBetween(standing(a.x, a.y, heading, t + u), standing(b.x, b.y, heading, t + u), u / dur));
+        const f = eyes(stepBetween(standing(p.x, p.y, heading, t + u), standing(q.x, q.y, heading, t + u), u / dur));
         hold(f);
         return f;
       },
-    },
-    wait(b, budget - dur),
-  ];
+    });
+  }
+  return [...steps, wait(b, budget - dur * n)];
 }
 
 export function alongSeconds(a: Point, b: Point, heading: number): number {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  return len > SIDE.max ? moveSeconds([a, b], heading, heading) : len < 1e-3 ? 0 : sideSeconds(len);
+  return len > SIDE.max * 2 ? moveSeconds([a, b], heading, heading) : len < 1e-3 ? 0 : len > SIDE.max ? 2 * sideSeconds(len / 2) : sideSeconds(len);
+}
+
+// Carrying a cold tray between the cabinet and the board: a step back from the fitting, side-steps along, a step in,
+// so the tray held out in front never passes through the cabinet's front.
+export const TRAY_BACK = 0.24;
+export const TRAY_HOLD = 0.34;
+
+function trayWay(a: Point, b: Point, budget: number, t: number, hold: (f: Frame) => void): Step[] {
+  const a1 = { x: a.x, y: a.y + TRAY_BACK };
+  const b1 = { x: b.x, y: b.y + TRAY_BACK };
+  const back = sideSeconds(TRAY_BACK);
+  const mid = alongSeconds(a1, b1, NORTH);
+  return [...along(a, a1, NORTH, back, t, hold), ...along(a1, b1, NORTH, mid, t, hold), ...along(b1, b, NORTH, budget - back - mid, t, hold)];
+}
+
+// A carry in a fixed budget: the café kitchen's turn, walk and turn (kafe/kitchen.ts moveSteps), but turning at
+// `CARRY_TURN` times its pace, so an order held out in front never swings round faster than the hands may move.
+export const CARRY_TURN = 1.8;
+
+function carryTurn(from: number, to: number): number {
+  return turnTime(from, to) * CARRY_TURN;
+}
+
+export function carrySteps(points: Point[], start: number, end: number, budget: number, t: number, hold: (f: Frame) => void): Step[] {
+  const a = points[0];
+  const z = points[points.length - 1];
+  const held = (f: Frame) => {
+    hold(f);
+    return f;
+  };
+  const walk = pathLength(points) / KIT.speed;
+  const dir = walkStart(points);
+  const out = walkEnd(points);
+  const t0 = carryTurn(start, dir);
+  const t1 = carryTurn(out, end);
+  return [
+    ...(t0 > 0 ? [{ dur: t0, frame: (u: number) => held(turnFrame(a, start, dir, u / t0, t + u)) }] : []),
+    { dur: walk, frame: (u: number) => held(walkFrame(points, u / walk, walk, t + u, undefined)) },
+    ...(t1 > 0 ? [{ dur: t1, frame: (u: number) => held(turnFrame(z, out, end, u / t1, t + u)) }] : []),
+    { dur: budget - t0 - t1 - walk, frame: (u: number) => held(eyes(standing(z.x, z.y, end, t + u))) },
+  ];
+}
+
+export function carryMoveSeconds(points: Point[], start: number, end: number): number {
+  return carryTurn(start, walkStart(points)) + pathLength(points) / KIT.speed + carryTurn(walkEnd(points), end);
 }
 
 // From the working line, round to the counter's middle (it turns as it goes and ends facing south).
@@ -308,11 +383,11 @@ export function carryPath(k: Kiosk, from: Point): Point[] {
 }
 
 export function carrySeconds(k: Kiosk, from: Point): number {
-  return moveSeconds(carryPath(k, from), NORTH, SOUTH);
+  return carryMoveSeconds(carryPath(k, from), NORTH, SOUTH);
 }
 
 // At the counter line the robot steps up to the counter, and back from it before it turns to go.
-export const APPROACH = 0.1;
+export const APPROACH = 0.2;
 
 function atCounter(k: Kiosk, x = counterSpot(k)[0]): Point {
   return { x, y: k.walk + APPROACH };
@@ -336,10 +411,11 @@ function approachStep(k: Kiosk, t: number, hold: (f: Frame) => void, back = fals
 
 export type Doors = { west: number; east: number };
 
-// Sliding a door: the hand reaches the pull bar, the robot side-steps with the door as it slides it, the hand lets
-// go. `from` and `to` are the door's openness at the start and the end.
+// Sliding a door: from in front of its opening a hand reaches the pull bar, slides the door and lets go: the right
+// hand for the west door (its bar travels left to right), the left for the east door (right to left).
+// `from` and `to` are the door's openness at the start and the end.
 function slideDoor(k: Kiosk, side: "west" | "east", from: number, to: number, dur: number, t: number, doors: Doors, hold: (f: Frame) => void): Step {
-  const hand = side === "west" ? "L" : "R";
+  const at = doorStand(k, side);
   return {
     dur,
     frame: (u) => {
@@ -348,9 +424,8 @@ function slideDoor(k: Kiosk, side: "west" | "east", from: number, to: number, du
       const off = sm(u, dur - 0.25, dur);
       const open = from + (to - from) * slide;
       doors[side] = open;
-      const a = pullStand(k, side, from);
-      const b = pullStand(k, side, to);
-      const f = eyes(stepBetween(standing(a.x, a.y, NORTH, t + u), standing(b.x, b.y, NORTH, t + u), slide));
+      const f = eyes(standing(at.x, at.y, NORTH, t + u));
+      const hand = side === "west" ? "R" : "L";
       f.hands[hand] = { p: pullOf(k, side, open), w: reach * (1 - off), ...ARM[hand] };
       hold(f);
       return f;
@@ -404,6 +479,7 @@ export const ICE = {
   lidZ: 0.02,
   slide: 0.06,
   cupZ: 0.2,
+  serveZ: 0.27,
   cupH: 0.07,
   scoop: { len: 0.17, grip: -0.17 * 0.38, bowl: 0.17 * 0.3 },
   pitch: 0.8,
@@ -414,7 +490,12 @@ export const ICE = {
 };
 
 function iceZ(k: Kiosk, z: number): number {
-  return cz(k.drinks) + z;
+  return topZ(k) + z;
+}
+
+// Where the ice cream's bowl stands while it is filled: on the top in front of the well.
+export function iceServe(k: Kiosk): Vec3 {
+  return [k.ice.x, KIT.top + KIT.clear, iceZ(k, ICE.serveZ)];
 }
 
 export function scoopRest(k: Kiosk): Vec3 {
@@ -482,7 +563,7 @@ function drinkSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "drink" }>, t: numbe
     {
       dur: R.take,
       frame: (u) => {
-        const f = eyes(standing(shelfStand.x, shelfStand.y, NORTH, t + u));
+        const f = crouch(eyes(standing(shelfStand.x, shelfStand.y, NORTH, t + u)), KIT.lean * (sm(u, 0, R.take * 0.4) - sm(u, R.take * 0.55, R.take)));
         if (u < R.take * 0.45) {
           s.item = [];
           gripOrder(f, c, shelfBase, yaw + Math.PI, sm(u, 0, R.take * 0.45));
@@ -530,7 +611,7 @@ function drinkSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "drink" }>, t: numbe
         return f;
       },
     },
-    ...moveSteps(path, NORTH, SOUTH, R.carry.drink, t, carried),
+    ...carrySteps(path, NORTH, SOUTH, R.carry.drink, t, carried),
     approachStep(k, t, carried),
     {
       dur: R.put,
@@ -555,9 +636,11 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
   const board = boardBase(k);
   const boardStand = { x: board[0], y: k.work };
   const slot = traySlot(k, id);
-  const slotStand = { x: slot[0], y: k.work };
-  const openAt = pullStand(k, "west", 0);
-  const openTo = pullStand(k, "west", 1);
+  const side = trayDoorOf(id);
+  const slotStand = doorStand(k, side);
+  const east = side === "east";
+  // The robot bends to a tray on a low shelf, and reaches level into a high one.
+  const stoop = slot[1] < 1.1 ? KIT.lean * 0.6 : slot[1] < 1.2 ? KIT.lean * 0.3 : 0;
   const spot = counterSpot(k);
   // The tray is held across the body, its long side north-south, ears east and west.
   const trayYaw = NORTH;
@@ -581,14 +664,14 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
     s.tray = id;
   };
   // Carried in front of the robot at waist height, its long side across.
-  const trayCarry = (f: Frame): Vec3 => add3([f.x, 1.02, f.y], dirToWorld(f.heading, [0, 0, 0.34]));
+  const trayCarry = (f: Frame): Vec3 => add3([f.x, 1.02, f.y], dirToWorld(f.heading, [0, 0, TRAY_HOLD]));
   const path = carryPath(k, boardStand);
   return [
-    ...along(postOf(k), shelfStand, NORTH, R.near, t, () => (s.item = [])),
+    ...along(postOf(k), shelfStand, NORTH, R.mid, t, () => (s.item = [])),
     {
       dur: R.take,
       frame: (u) => {
-        const f = eyes(standing(shelfStand.x, shelfStand.y, NORTH, t + u));
+        const f = crouch(eyes(standing(shelfStand.x, shelfStand.y, NORTH, t + u)), KIT.lean * (sm(u, 0, R.take * 0.4) - sm(u, R.take * 0.55, R.take)));
         if (u < R.take * 0.45) {
           s.item = [];
           gripOrder(f, c, shelfBase, NORTH + (yaw - SOUTH), sm(u, 0, R.take * 0.45));
@@ -605,13 +688,12 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
         return f;
       },
     },
-    ...along(boardStand, openAt, NORTH, R.mid, t, onBoardEmpty),
-    slideDoor(k, "west", 0, 1, R.open, t, s.doors, onBoardEmpty),
-    ...along(openTo, slotStand, NORTH, R.mid, t, onBoardEmpty),
+    ...along(boardStand, slotStand, NORTH, east ? R.far : R.near, t, onBoardEmpty),
+    slideDoor(k, side, 0, 1, R.open, t, s.doors, onBoardEmpty),
     {
       dur: R.lift,
       frame: (u) => {
-        const f = crouch(eyes(standing(slotStand.x, slotStand.y, NORTH, t + u)), KIT.lean * 0.6 * (1 - sm(u, R.lift * 0.5, R.lift)));
+        const f = crouch(eyes(standing(slotStand.x, slotStand.y, NORTH, t + u)), stoop * (1 - sm(u, R.lift * 0.5, R.lift)));
         onBoardEmpty(f);
         const reach = sm(u, 0, R.lift * 0.4);
         if (u < R.lift * 0.4) {
@@ -631,7 +713,7 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
         return f;
       },
     },
-    ...along(slotStand, boardStand, NORTH, R.mid, t, (f) => {
+    ...trayWay(slotStand, boardStand, east ? R.trayFar : R.tray, t, (f) => {
       onBoardEmpty(f);
       holdTray(f, trayCarry(f), 0);
     }),
@@ -652,14 +734,14 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
         return f;
       },
     },
-    ...along(boardStand, slotStand, NORTH, R.mid, t, (f) => {
+    ...trayWay(boardStand, slotStand, east ? R.trayFar : R.tray, t, (f) => {
       s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false);
       holdTray(f, trayCarry(f), 0);
     }),
     {
       dur: R.stow,
       frame: (u) => {
-        const f = crouch(eyes(standing(slotStand.x, slotStand.y, NORTH, t + u)), KIT.lean * 0.6 * sm(u, 0, R.stow * 0.5));
+        const f = crouch(eyes(standing(slotStand.x, slotStand.y, NORTH, t + u)), stoop * sm(u, 0, R.stow * 0.5));
         s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false);
         const out = add3(slot, [0, 0.01, 0.26]);
         const k1 = sm(u, 0, R.stow * 0.3);
@@ -679,25 +761,17 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
         return f;
       },
     },
-    ...along(slotStand, openTo, NORTH, R.mid, t, (f) => (s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false))),
-    slideDoor(k, "west", 1, 0, R.close, t, s.doors, (f) => (s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false))),
-    ...along(openAt, boardStand, NORTH, R.mid, t, (f) => {
+    slideDoor(k, side, 1, 0, R.close, t, s.doors, (f) => (s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false))),
+    ...along(slotStand, boardStand, NORTH, east ? R.far : R.near, t, (f) => {
       s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading, 1, 1, false);
       s.tools = [];
       s.tray = null;
     }),
-    ...(hasTool(o)
-      ? [
-          {
-            dur: R.tool,
-            frame: (u: number) => layTool(k, o, boardStand, board, NORTH + (yaw - SOUTH), u, t, s),
-          },
-        ]
-      : []),
+    ...(hasTool(o) ? toolSteps(k, o, boardStand, board, NORTH + (yaw - SOUTH), t, s) : []),
     {
       dur: R.pick,
       frame: (u) => {
-        const f = crouch(eyes(standing(boardStand.x, boardStand.y, NORTH, t + u)), KIT.lean * (1 - sm(u, R.pick * 0.4, R.pick)));
+        const f = crouch(eyes(standing(boardStand.x, boardStand.y, NORTH, t + u)), KIT.lean * (1 - sm(u, R.pick * 0.6, R.pick)));
         if (u < R.pick * 0.35) {
           s.item = orderHeld(o, board, NORTH + (yaw - SOUTH), f.heading);
           gripOrder(f, c, board, NORTH + (yaw - SOUTH), sm(u, 0, R.pick * 0.35));
@@ -705,7 +779,7 @@ function mealSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" }>, t: number,
         return f;
       },
     },
-    ...moveSteps(path, NORTH, SOUTH, R.carry.meal, t, (f) => holdDish(f, carryOf(c, f, K))),
+    ...carrySteps(path, NORTH, SOUTH, R.carry.meal, t, (f) => holdDish(f, carryOf(c, f, K))),
     approachStep(k, t, (f) => holdDish(f, carryOf(c, f, K))),
     {
       dur: R.put,
@@ -729,13 +803,15 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
   const yaw = COUNTER_YAW;
   const shelfBase = vesselShelf(k, o);
   const shelfStand = { x: shelfBase[0], y: k.work };
-  const board = boardBase(k);
-  const boardStand = { x: board[0], y: k.work };
+  // The bowl stands in front of the well, the robot between the well and the cutlery pot.
+  const board = iceServe(k);
   const iceStand = { x: k.ice.x + ICE.stand, y: k.work };
+  const boardStand = iceStand;
   const spot = counterSpot(k);
   const tub = tubAt(k);
   const cup = scoopRest(k);
   const into = add3(board, [0, 0.11, 0]);
+  void boardBase;
   const itemYaw = (f: Frame) => f.heading + (yaw - SOUTH);
   const onBoard = NORTH + (yaw - SOUTH);
   const holdEmpty = (f: Frame, at: Vec3, w = 1) => {
@@ -761,7 +837,7 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
     {
       dur: R.take,
       frame: (u) => {
-        const f = at(shelfStand, u);
+        const f = at(shelfStand, u, KIT.lean * (sm(u, 0, R.take * 0.4) - sm(u, R.take * 0.55, R.take)));
         if (u < R.take * 0.45) {
           s.item = [];
           gripOrder(f, c, shelfBase, onBoard, sm(u, 0, R.take * 0.45));
@@ -778,22 +854,21 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
         return f;
       },
     },
-    ...along(boardStand, iceStand, NORTH, R.near, t, emptyOnBoard),
     {
       dur: R.lid,
       frame: (u) => {
-        const f = at(iceStand, u, KIT.lean * sm(u, 0, 0.4));
+        const f = at(iceStand, u, REACH_DOWN * sm(u, 0, 0.4));
         emptyOnBoard(f);
-        const open = sm(u, 0.35, R.lid - 0.2);
+        const open = sm(u, 0.35, R.lid - 0.35);
         s.lid = open;
-        rHand(f, lidFront(k, open), sm(u, 0, 0.35) * (1 - sm(u, R.lid - 0.15, R.lid)));
+        rHand(f, lidFront(k, open), sm(u, 0, 0.35) * (1 - sm(u, R.lid - 0.3, R.lid - 0.15)));
         return f;
       },
     },
     {
       dur: R.scoop.take,
       frame: (u) => {
-        const f = at(iceStand, u, KIT.lean);
+        const f = at(iceStand, u, REACH_DOWN);
         emptyOnBoard(f);
         s.lid = 1;
         const h = scoopHold(f, cup, ICE.pitch);
@@ -808,7 +883,7 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
       dur: R.scoop.dig,
       frame: (u) => {
         const D = R.scoop.dig;
-        const f = at(iceStand, u, KIT.lean);
+        const f = at(iceStand, u, REACH_DOWN);
         emptyOnBoard(f);
         s.lid = 1;
         const from = add3(cup, [0, 0.05, 0]);
@@ -824,7 +899,7 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
       dur: R.scoop.serve,
       frame: (u) => {
         const D = R.scoop.serve;
-        const f = at(iceStand, u, KIT.lean);
+        const f = at(iceStand, u, REACH_DOWN);
         s.lid = 1;
         const from: Vec3 = [tub[0], tub[1], tub[2] - 0.05];
         const bowl = path3(from, into, sm(u, 0, D * 0.55));
@@ -840,7 +915,7 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
       dur: R.scoop.back,
       frame: (u) => {
         const D = R.scoop.back;
-        const f = at(iceStand, u, KIT.lean);
+        const f = at(iceStand, u, REACH_DOWN);
         s.lid = 1;
         s.item = orderHeld(o, board, onBoard, f.heading, 1, 1, false);
         const k1 = sm(u, 0, D * 0.6);
@@ -858,25 +933,21 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
     {
       dur: R.lid,
       frame: (u) => {
-        const f = at(iceStand, u, KIT.lean * (1 - sm(u, R.lid - 0.4, R.lid)));
+        const f = at(iceStand, u, REACH_DOWN * (1 - sm(u, R.lid - 0.15, R.lid)));
         s.item = orderHeld(o, board, onBoard, f.heading, 1, 1, false);
         s.scoop = false;
         s.tools = [];
-        const open = 1 - sm(u, 0.35, R.lid - 0.2);
+        const open = 1 - sm(u, 0.35, R.lid - 0.35);
         s.lid = open;
-        rHand(f, lidFront(k, open), sm(u, 0, 0.35) * (1 - sm(u, R.lid - 0.15, R.lid)));
+        rHand(f, lidFront(k, open), sm(u, 0, 0.35) * (1 - sm(u, R.lid - 0.3, R.lid - 0.15)));
         return f;
       },
     },
-    ...along(iceStand, boardStand, NORTH, R.near, t, (f) => (s.item = orderHeld(o, board, onBoard, f.heading, 1, 1, false))),
-    {
-      dur: R.tool,
-      frame: (u: number) => layTool(k, o, boardStand, board, onBoard, u, t, s),
-    },
+    ...toolSteps(k, o, boardStand, board, onBoard, t, s),
     {
       dur: R.pick,
       frame: (u) => {
-        const f = at(boardStand, u, KIT.lean * (1 - sm(u, R.pick * 0.4, R.pick)));
+        const f = at(boardStand, u, KIT.lean * (1 - sm(u, R.pick * 0.6, R.pick)));
         if (u < R.pick * 0.35) {
           s.item = orderHeld(o, board, onBoard, f.heading);
           gripOrder(f, c, board, onBoard, sm(u, 0, R.pick * 0.35));
@@ -884,7 +955,7 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
         return f;
       },
     },
-    ...moveSteps(path, NORTH, SOUTH, R.carry.meal, t, (f) => holdDish(f, carryOf(c, f, K))),
+    ...carrySteps(path, NORTH, SOUTH, R.carry.meal, t, (f) => holdDish(f, carryOf(c, f, K))),
     approachStep(k, t, (f) => holdDish(f, carryOf(c, f, K))),
     {
       dur: R.put,
@@ -898,26 +969,61 @@ function iceSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "ice" }>, t: number, s
   ];
 }
 
-// Laying the utensil in the dish on the board: the right hand to the cutlery pot, the utensil drawn up out of it
-// (it is the order's from the moment the hand closes on it), over the dish and down into its resting place in it.
-function layTool(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" | "ice" }>, stand: Point, board: Vec3, yaw: number, u: number, t: number, s: { item: Held[] }): Frame {
-  const D = ROBOT.tool;
-  const f = crouch(eyes(standing(stand.x, stand.y, NORTH, t + u)), KIT.lean * 0.5);
-  s.item = orderHeld(o, board, yaw, f.heading, 1, 1, false);
-  const pot = inPot(k, o.meal, f.heading, 0);
-  const rest = toolRest(o.meal, yaw, board);
-  const reach = sm(u, 0, D * 0.3);
-  const off = sm(u, D * 0.8, D);
-  if (u < D * 0.3) {
-    f.hands.R = { p: pot.grip, w: reach, ...ARM.R };
-    return f;
-  }
-  const up = inPot(k, o.meal, f.heading, sm(u, D * 0.3, D * 0.45));
-  const h = u < D * 0.45 ? up : mixHold(inPot(k, o.meal, f.heading, 1), rest, sm(u, D * 0.45, D * 0.8));
-  f.hands.R = { p: h.grip, w: 1 - off, ...ARM.R };
-  s.item = [...s.item, { kind: mealKind(o.meal, "tool"), hand: null, opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
-  f.look = { p: board, w: 0.5 };
-  return f;
+// Laying the utensil in the dish on the board: a side-step to the cutlery pot, the left hand draws the utensil up
+// out of it (it is the order's from the moment the hand closes on it), a side-step back to the board carrying it,
+// and it goes down into its resting place in the dish. The dish stands on the board throughout.
+export const TOOL = { take: 0.9, lay: 1.2 };
+
+// How far the robot bends to reach the far side of a dish or the well's lid on the top (the café's KIT.lean bends to
+// what stands at the top's front).
+export const REACH_DOWN = 0.85;
+
+// The lean over the counter as a pack is set down on it or the empties are taken off it.
+export const OVER = 0.35;
+
+function potStand(k: Kiosk): Point {
+  return { x: k.cutlery + 0.15, y: k.work };
+}
+
+function toolSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" | "ice" }>, stand: Point, board: Vec3, yaw: number, t: number, s: { item: Held[] }): Step[] {
+  const at = potStand(k);
+  const side = (ROBOT.tool - TOOL.take - TOOL.lay) / 2;
+  const dish = (f: Frame) => (s.item = orderHeld(o, board, yaw, f.heading, 1, 1, false));
+  const withTool = (f: Frame, h: Hold) => {
+    f.hands.L = { p: h.grip, w: 1, ...ARM.L };
+    s.item = [...orderHeld(o, board, yaw, f.heading, 1, 1, false), { kind: mealKind(o.meal, "tool"), hand: null, opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
+  };
+  // Held up in front of the body once drawn out of the pot, the way it is carried along to the dish.
+  const raised = (f: Frame) => inHand(toolGripOf(o.meal), add3([f.x, 0, f.y], dirToWorld(f.heading, [0.1, 1.15, 0.3])), f.heading, [-Math.PI / 2 + 0.25, 0, 0]);
+  return [
+    ...along(stand, at, NORTH, side, t, dish),
+    {
+      dur: TOOL.take,
+      frame: (u) => {
+        const f = crouch(eyes(standing(at.x, at.y, NORTH, t + u)), KIT.lean * 0.7);
+        dish(f);
+        if (u < TOOL.take * 0.45) {
+          f.hands.L = { p: inPot(k, o.meal, f.heading, 0).grip, w: sm(u, 0, TOOL.take * 0.45), ...ARM.L };
+          return f;
+        }
+        const q = sm(u, TOOL.take * 0.45, TOOL.take);
+        withTool(f, q < 0.5 ? inPot(k, o.meal, f.heading, q * 2) : mixHold(inPot(k, o.meal, f.heading, 1), raised(standing(at.x, at.y, NORTH, 0)), q * 2 - 1));
+        return f;
+      },
+    },
+    ...along(at, stand, NORTH, side, t, (f) => withTool(f, raised(f))),
+    {
+      dur: TOOL.lay,
+      frame: (u) => {
+        const f = crouch(eyes(standing(stand.x, stand.y, NORTH, t + u)), REACH_DOWN * sm(u, 0, TOOL.lay * 0.5) * (1 - sm(u, TOOL.lay * 0.8, TOOL.lay)));
+        const h = mixHold(raised(f), toolRest(o.meal, yaw, board), sm(u, 0, TOOL.lay * 0.7));
+        withTool(f, h);
+        f.hands.L = { ...f.hands.L!, w: 1 - sm(u, TOOL.lay * 0.75, TOOL.lay) };
+        f.look = { p: board, w: 0.5 };
+        return f;
+      },
+    },
+  ];
 }
 
 // Setting a snack down on the counter: over it, down onto it, the hand up and back before it lets go.
@@ -926,13 +1032,13 @@ function putSnack(f: Frame, sn: Snack, spot: Vec3, yaw: number, u: number, carry
   const over = add3(spot, [0, KIT.over, 0]);
   const k = sm(u, 0, D * 0.55);
   const base = k < 0.5 ? lerp3(carry, over, k * 2) : lerp3(over, spot, k * 2 - 1);
-  const back = sm(u, D * 0.6, D * 0.85);
-  const w = 1 - sm(u, D * 0.85, D);
+  const back = sm(u, D * 0.55, D * 0.92);
+  const w = 1 - sm(u, D * 0.9, D);
   const grip = snackGrip(sn, base, yaw);
   const up = add3(grip, [0, 0.1, 0]);
-  const clear = add3([f.x, 0, f.y], dirToWorld(f.heading, [0.12, KIT.carry.high, 0.16]));
+  const clear = add3([f.x, 0, f.y], dirToWorld(f.heading, [-0.12, KIT.carry.high, 0.16]));
   const p = back <= 0 ? grip : back < 0.4 ? lerp3(grip, up, back / 0.4) : lerp3(up, clear, (back - 0.4) / 0.6);
-  f.hands.L = { p, w, ...ARM.L };
+  f.hands.R = { p, w, ...ARM.R };
   return [snackHeld(sn, base, yaw, f.heading)];
 }
 
@@ -942,26 +1048,23 @@ function snackSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "snack" }>, t: numbe
   const sn = o.snack;
   const yaw = COUNTER_YAW;
   const slot = snackSlot(k);
-  const openAt = pullStand(k, "east", 0);
-  const openTo = pullStand(k, "east", 1);
-  const takeStand = { x: slot[0], y: k.work };
+  const takeStand = doorStand(k, "east");
   const spot = counterSpot(k);
-  // Carried in the left hand at waist height, standing upright, rising over the counter on the way to it: the right
+  // Carried in the right hand at waist height, standing upright, rising over the counter on the way to it: the left
   // hand is the one that slides the east door shut.
   const carry = (f: Pick<Frame, "x" | "y" | "heading">): Vec3 => {
     const c = carryOf({ kind: "drink", drink: { vessel: "tumbler" } } as never, f, K);
-    return add3(c, dirToWorld(f.heading, [0.1, -0.06, 0]));
+    return add3(c, dirToWorld(f.heading, [-0.1, 0.06, -0.06]));
   };
   const holdAt = (f: Frame, base: Vec3, w = 1) => {
     const y = f.heading + (yaw - SOUTH);
-    f.hands.L = { p: snackGrip(sn, base, y), w, ...ARM.L };
+    f.hands.R = { p: snackGrip(sn, base, y), w, ...ARM.R };
     s.item = [snackHeld(sn, base, y, f.heading)];
   };
-  const path = carryPath(k, openAt);
+  const path = carryPath(k, takeStand);
   return [
-    ...along(postOf(k), openAt, NORTH, R.far, t, () => (s.item = [])),
+    ...along(postOf(k), takeStand, NORTH, R.far, t, () => (s.item = [])),
     slideDoor(k, "east", 0, 1, R.open, t, s.doors, () => (s.item = [])),
-    ...along(openTo, takeStand, NORTH, R.near, t, () => (s.item = [])),
     {
       dur: R.grab,
       frame: (u) => {
@@ -970,20 +1073,19 @@ function snackSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "snack" }>, t: numbe
         if (u < R.grab * 0.4) {
           // The hand goes into the cabinet; the pack is the order's from the moment the hand closes on it.
           s.item = [];
-          f.hands.L = { p: snackGrip(sn, slot, f.heading + (yaw - SOUTH)), w: reach, ...ARM.L };
+          f.hands.R = { p: snackGrip(sn, slot, f.heading + (yaw - SOUTH)), w: reach, ...ARM.R };
         } else holdAt(f, lerp3(slot, carry(standing(takeStand.x, takeStand.y, NORTH, 0)), sm(u, R.grab * 0.45, R.grab)));
         return f;
       },
     },
-    ...along(takeStand, openTo, NORTH, R.near, t, (f) => holdAt(f, carry(f))),
     slideDoor(k, "east", 1, 0, R.close, t, s.doors, (f) => holdAt(f, carry(f))),
-    ...moveSteps(path, NORTH, SOUTH, R.carry.snack, t, (f) => holdAt(f, carry(f))),
+    ...carrySteps(path, NORTH, SOUTH, R.carry.snack, t, (f) => holdAt(f, carry(f))),
     approachStep(k, t, (f) => holdAt(f, carry(f))),
     {
       dur: R.put,
       frame: (u) => {
         const end = atCounter(k);
-        const f = eyes(standing(end.x, end.y, SOUTH, t + u));
+        const f = crouch(eyes(standing(end.x, end.y, SOUTH, t + u)), OVER * Math.sin(Math.PI * Math.min(1, u / R.put)));
         s.item = putSnack(f, sn, spot, f.heading + yaw, u, carry(f));
         return f;
       },
@@ -1008,7 +1110,7 @@ function fresh(): State {
 // How far the cabinet's doors and the well's lid are open `s` into an order's preparation: shut until its open step,
 // sliding with the robot's hand through it (the same profile slideDoor and the lid's step play), open until its close
 // step, sliding shut through that.
-export const SLIDE = { door: [0.3, 0.3] as [number, number], lid: [0.35, 0.2] as [number, number] };
+export const SLIDE = { door: [0.3, 0.3] as [number, number], lid: [0.35, 0.35] as [number, number] };
 
 export function openness(o: PlajOrder, s: number): { doors: Doors; lid: number } {
   const out = { doors: { west: 0, east: 0 }, lid: 0 };
@@ -1027,7 +1129,7 @@ export function openness(o: PlajOrder, s: number): { doors: Doors; lid: number }
   const [a, b] = o.kind === "ice" ? SLIDE.lid : SLIDE.door;
   const v = s < op.at ? 0 : s < op.at + op.dur ? sm(s - op.at, a, op.dur - b) : s < cl.at ? 1 : s < cl.at + cl.dur ? 1 - sm(s - cl.at, a, cl.dur - b) : 0;
   if (o.kind === "ice") out.lid = v;
-  else if (o.kind === "meal") out.doors.west = v;
+  else if (o.kind === "meal") out.doors[trayDoorOf(o.meal.id)] = v;
   else out.doors.east = v;
   return out;
 }
@@ -1050,7 +1152,11 @@ export function robotFrame(k: Kiosk, o: PlajOrder, s: number, t: number): RobotA
 // The sum of the order's steps is its preparation (buffet-plan.ts robotSteps): this is the robot's own count of its
 // steps' budgets, for the tests to hold the two together.
 export function stepsSeconds(k: Kiosk, o: PlajOrder): number {
-  return stepsOf(k, o, 0, fresh()).reduce((a, x) => a + x.dur, 0);
+  return stepDurations(k, o).reduce((a, x) => a + x, 0);
+}
+
+export function stepDurations(k: Kiosk, o: PlajOrder): number[] {
+  return stepsOf(k, o, 0, fresh()).map((x) => x.dur);
 }
 
 // --- clearing the counter ----------------------------------------------------------------------------------------
@@ -1066,7 +1172,7 @@ export function emptiesHeld(o: PlajOrder, base: Vec3, yaw: number, heading: numb
 export const BIN = { slot: [0.1, 0.32] as [number, number], wall: 0.012, inside: 0.17 };
 
 export function binFront(k: Kiosk): number {
-  return cz(k.drinks) + KIT.front + k.bin.d / 2;
+  return topZ(k) + KIT.front + k.bin.d / 2;
 }
 
 // Where an item stands to go in: on the slot's sill, just out in front of the box; and where it goes to inside.
@@ -1116,7 +1222,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
       dur: R.take,
       frame: (u) => {
         const end = atCounter(k, x);
-        const f = eyes(standing(end.x, end.y, SOUTH, t + u));
+        const f = crouch(eyes(standing(end.x, end.y, SOUTH, t + u)), OVER * Math.sin(Math.PI * Math.min(1, u / R.take)));
         if (u < R.take * 0.4) grip(f, spot, sm(u, 0, R.take * 0.4));
         else {
           left = [];
@@ -1126,7 +1232,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
       },
     },
     approachStep(k, t, (f) => hold(f, carry(f)), true, x),
-    ...moveSteps(back, SOUTH, NORTH, R.back, t, (f) => hold(f, carry(f))),
+    ...carrySteps(back, SOUTH, NORTH, R.back, t, (f) => hold(f, carry(f))),
     {
       dur: R.drop,
       frame: (u) => {

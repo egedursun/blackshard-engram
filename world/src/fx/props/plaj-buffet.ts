@@ -2,19 +2,20 @@ import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
 import { HELD_CLOTH } from "../held";
 import { addProps } from "./index";
-import { lookOf, vessel } from "./meals";
+import { buildDish, buildTool, lookOf, mealKind, vessel } from "./meals";
 import { BEACH_MEALS, ICE_CREAM } from "../../anim/kits/plaj/buffet-plan";
 
-// The beach buffet's own props: the cold tray each meal is kept in (in the kiosk's cold cabinet, a steel 1/6
+// The beach buffet's own props: the cold tray each meal is kept in (in the kiosk's cold cabinet, a steel 1/9
 // gastronorm with its food), and each meal's empty house vessel that the food is turned out onto. Box-built, blocky.
 
 export const TRAY = {
-  w: 0.17,
-  d: 0.25,
+  // A 1/9 gastronorm (108 × 176 mm): narrow, so two stand side by side in a door's opening with room for the hands.
+  w: 0.11,
+  d: 0.18,
   h: 0.065,
   wall: 0.008,
-  // The ears the robot holds it by, on its two short ends.
-  ear: { w: 0.03, d: 0.08, h: 0.008 },
+  // The ears the robot holds it by, on its two sides.
+  ear: { w: 0.025, d: 0.07, h: 0.008 },
   // The food's top under the rim.
   food: 0.012,
 };
@@ -61,7 +62,11 @@ export function plajEmptyKind(id: string): string {
   return `plaj.empty.${id}`;
 }
 
+// The house ice cream is a pastime of its own (served at the terrace's counter in a cone), so the house registers no
+// dish for it: the beach serves it in its meal look, a bowl with its spoon.
 addProps({
+  [mealKind(ICE_CREAM, "dish")]: () => buildDish(ICE_CREAM, "dish"),
+  [mealKind(ICE_CREAM, "tool")]: () => buildTool(ICE_CREAM),
   "plaj.tray": tray,
   "plaj.tray.food": trayFood,
   ...Object.fromEntries(
