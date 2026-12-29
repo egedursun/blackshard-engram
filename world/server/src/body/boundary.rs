@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 const TICK_MS: i64 = 1_000;
 const ARRIVE_CAP_MS: i64 = 4 * 60_000;
 const HOLD_MS: i64 = 4_000;
+const RESTART_MS: i64 = 1_000;
 const SKIP_AFTER_MS: i64 = 6_000;
 /// A tick never jumps further than this: a clock gap over a minute counts as the computer sleeping (closed time).
 const SKIP_MAX_MS: i64 = 20_000;
@@ -102,12 +103,31 @@ struct Rec {
     views: Vec<Value>,
     closed: Option<(i64, i64)>,
     remembered: usize,
+    halted: bool,
+    walking_until: i64,
 }
 
 impl Rec {
     /// What `Asked::with_stage` does before it sends a batch: the stage keeps each actor's last play and its stop.
     fn sent(&mut self, st: &mut Stage) {
         st.remember(&self.out.events[self.remembered..]);
+        // A screen also reconnects at the instant each of the engram's walks starts after it halted or while another
+        // was under way (the boundary a snapshot must hand over exactly), whatever kind pairs with whatever.
+        for e in &self.out.events[self.remembered..] {
+            if let ServerEvent::ActorMove(m) = e {
+                if m.actor == AGENT {
+                    if std::mem::take(&mut self.halted) || self.walking_until > m.start {
+                        self.due.push(m.start);
+                    }
+                    self.walking_until = m.start + m.duration_ms;
+                }
+            } else if let ServerEvent::ActorTeleport(t) = e {
+                if t.actor == AGENT {
+                    self.halted = t.duration_ms == 0;
+                    self.walking_until = 0;
+                }
+            }
+        }
         self.remembered = self.out.events.len();
     }
 
@@ -181,6 +201,9 @@ enum Mode {
     Cut(At),
     /// The chat's stop.
     Stop(At),
+    /// Stopped on its way, and a second of standing later the second activity is asked: a halt, then a new walk
+    /// that starts after it, with a reconnect at the walk's start.
+    Restart,
     /// The world closes while the first activity runs and opens again.
     Close,
 }
@@ -270,6 +293,16 @@ fn run(s: &Scenario) -> Ran {
         }
         Mode::Stop(at) => {
             t = reach(&mut st, t, a, at, out);
+            ask(&mut st, None, true, false, t, out);
+        }
+        Mode::Restart => {
+            t = reach(&mut st, t, a, At::Walk, out);
+            ask(&mut st, None, true, false, t, out);
+            t = idle(&mut st, t, RESTART_MS, true, out);
+            let b = s.second.as_ref().map(|r| r.kind.name).unwrap_or(a);
+            ask(&mut st, s.second.clone(), false, false, t, out);
+            t = until(&mut st, t, ARRIVE_CAP_MS, out, |x| running(x, b));
+            t = idle(&mut st, t, HOLD_MS, true, out);
             ask(&mut st, None, true, false, t, out);
         }
         Mode::Close => {
@@ -367,6 +400,10 @@ fn scenarios() -> Vec<Scenario> {
             let modes = [
                 (Mode::Chain, Some(chained)),
                 (Mode::Cut(at), Some(next)),
+                // Every kind is also cut on its way by another, and stopped on its way and followed a second later by
+                // another, so a halt and a new walk (at once or after it) meet every kind, whatever the pairings.
+                (Mode::Cut(At::Walk), Some(all[(i * 11 + 5) % n])),
+                (Mode::Restart, Some(all[(i * 11 + 5) % n])),
                 (Mode::Stop(ats[(i + 1) % ats.len()]), None),
             ];
             for (mode, second) in modes {
