@@ -1327,14 +1327,14 @@ impl Stage {
         }
     }
 
-    pub(crate) fn orphans(&self, living: &HashSet<String>, now: i64) -> Vec<(String, Option<String>)> {
+    pub(crate) fn orphans(&self, living: &HashSet<String>) -> Vec<(String, Option<String>)> {
         let mut dead: Vec<(String, Option<String>)> = self
             .actors
             .iter()
             .filter(|(id, a)| {
                 a.back.is_none()
                     && self.life.opponent.as_deref() != Some(id.as_str())
-                    && !self.errand_owns(id, now)
+                    && !self.errand_owns(id)
                     && !a.job.as_ref().is_some_and(|j| living.contains(j))
                     && (a.copy.is_some() || a.queued.is_some() || a.robot || !a.steps.is_empty())
             })
@@ -1962,7 +1962,7 @@ impl App {
                 let now = now_ms();
                 let keep = now - st.rules.settle_keep_ms;
                 st.settles.retain(|_, at| *at >= keep);
-                let dead = st.orphans(&living, now);
+                let dead = st.orphans(&living);
                 for (aid, job) in &dead {
                     let job = job.clone().unwrap_or_default();
                     st.drop_job(aid, &job, Reply::Deny(Code::JobGone), None, now, out);

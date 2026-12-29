@@ -124,14 +124,19 @@ impl Stage {
         }
     }
 
-    pub(crate) fn errand_owns(&self, aid: &str, now: i64) -> bool {
+    // A robot belongs to its hand-off while its errand lives. The errand is stuck only when the errands pass itself has
+    // run a sweep interval past its due time and still holds it in that phase; judged by the sweep's own clock instead,
+    // a life tick that runs late (a busy body lock, the machine waking from sleep) would strand every robot due in
+    // between and drop its chore.
+    pub(crate) fn errand_owns(&self, aid: &str) -> bool {
         let grace = i64::try_from(self.rules.body_sweep_every_ms).unwrap_or(i64::MAX);
+        let ran = self.life.errands_at.unwrap_or(i64::MIN);
         self.life.errands.iter().any(|e| {
             let due = match e.phase {
                 Errand::Walking { arrive } => arrive,
                 Errand::Working { end, .. } => end,
             };
-            e.aid == aid && now <= due.saturating_add(grace)
+            e.aid == aid && ran <= due.saturating_add(grace)
         })
     }
 
@@ -363,6 +368,7 @@ impl Stage {
     }
 
     pub(crate) fn errands_tick(&mut self, now: i64, visible: bool, out: &mut Out) {
+        self.life.errands_at = Some(now);
         let list = std::mem::take(&mut self.life.errands);
         let mut kept = Vec::new();
         for mut e in list {
@@ -715,7 +721,8 @@ mod tests {
             .map(|n| format!("live-{n}"))
             .chain(["lift-live", "queue-live"].map(String::from))
             .collect();
-        let swept: Vec<String> = st.orphans(&living, now).into_iter().map(|(id, _)| id).collect();
+        st.life.errands_at = Some(now);
+        let swept: Vec<String> = st.orphans(&living).into_iter().map(|(id, _)| id).collect();
         let mut gone = vec![
             crate::rules::AGENT.to_string(),
             "robot:gone".into(),
@@ -730,9 +737,15 @@ mod tests {
         );
         assert!(!swept.contains(&walking) && !swept.contains(&working));
         let late = 1_000 + crate::rules::RULES.body_sweep_every_ms as i64;
+        st.life.errands_at = Some(late);
         assert!(
-            st.orphans(&living, late).iter().all(|(id, _)| *id != stuck),
+            st.orphans(&living).iter().all(|(id, _)| *id != stuck),
             "a chore only just due is not stuck yet"
+        );
+        st.life.errands_at = Some(500);
+        assert!(
+            st.orphans(&living).iter().all(|(id, _)| *id != stuck && *id != walking && *id != working),
+            "a life tick that runs late strands no robot: until the errands pass has seen a chore overdue, its robot is busy"
         );
     }
 
