@@ -129,9 +129,11 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
         const el = c.querySelector(sel(r.key))!;
         fireEvent.mouseEnter(el);
         const panel = c.querySelector(`[data-plan-inspect="${r.key}"]`)!;
-        const name = r.place!.section ? p.station.sections[r.place!.section as keyof typeof p.station.sections] : p.station.venues[r.place!.venue as keyof typeof p.station.venues];
+        const st = r.place!.street;
+        const name = st ? (st.kind === "airlock" ? p.station.airlock : p.station.streets.names[st.id]) : r.place!.section ? p.station.sections[r.place!.section as keyof typeof p.station.sections] : p.station.venues[r.place!.venue as keyof typeof p.station.venues];
+        expect(name, `${r.key} has a name in the copy`).toBeTruthy();
         expect(panel.textContent, r.key).toContain(name);
-        expect(panel.textContent, r.key).toContain(r.place!.pending ? p.station.soon : p.station.open);
+        expect(panel.textContent, r.key).toContain(st ? p.station.role.street[st.kind] : r.place!.pending ? p.station.soon : p.station.open);
         fireEvent.mouseLeave(el);
         const k = c.querySelector(card(r.key))!;
         expect(k.querySelector("h5")!.textContent).toBe(name);
@@ -182,6 +184,14 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
     expect(park!.pastimes.length).toBeGreaterThanOrEqual(10);
     // The owner's decision: in the park, the buffet's thermos meets thirst, as its picnic meets hunger.
     expect(park!.needs).toEqual(expect.arrayContaining(["hunger", "thirst"]));
+    // The camp: hunger from the grill and the trout, thirst from the cooler, sleep in the tent, and its fire, guitar,
+    // hammock and cezve.
+    const kamp = places.find((x) => x.key === "kamp");
+    expect(kamp).toBeDefined();
+    expect(kamp!.place!.pending).toBe(false);
+    expect(kamp!.pastimes).toEqual(expect.arrayContaining(["kamp_marshmallow", "kamp_guitar", "kamp_hammock", "turkish_coffee"]));
+    const sleep = LIFE_RULES.find(([act]) => act === "sleep")?.[1] ?? "sleep";
+    expect(kamp!.needs).toEqual(expect.arrayContaining(["hunger", "thirst", sleep]));
   });
 
   it("gives every venue one short role sentence, like a room's, and keeps the full list in the Here section", () => {
@@ -195,6 +205,27 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
         for (const a of r.pastimes) expect(role, `${lang} ${r.key}`).not.toContain((ACTIVITIES as Record<string, Record<string, string>>)[a][lang]);
       }
     }
+  });
+
+  it("lets nothing drawn outdoors catch the pointer unless it hovers, focuses and opens like a room", () => {
+    const { container: c } = show("en");
+    const station = c.querySelector("[data-plan-station]")!;
+    const passive = (e: Element) => {
+      for (let x: Element | null = e; x && x !== station.parentElement; x = x.parentElement) if ((x.getAttribute("class") ?? "").split(/\s+/).includes("pointer-events-none")) return true;
+      return false;
+    };
+    const bad: string[] = [];
+    for (const e of station.querySelectorAll("rect, polygon")) {
+      const place = e.closest("[data-plan-room]");
+      if (place) {
+        // A place answers as a room does: hover, focus, click and Enter.
+        if (place.getAttribute("role") !== "button" || place.getAttribute("tabindex") !== "0") bad.push(`${place.getAttribute("data-plan-room")}: not a button`);
+      } else if (!passive(e)) bad.push(`${e.tagName} ${[...e.attributes].map((a) => `${a.name}=${a.value}`).join(" ").slice(0, 120)}`);
+    }
+    expect(bad.slice(0, 10)).toEqual([]);
+    // Every piece of street furniture and planting is listed by a place: nothing is left on the bare street.
+    expect(c.querySelectorAll("[data-plan-street] [data-silhouette]").length).toBe(0);
+    for (const kind of ["road", "crossing", "airlock"]) expect(places.some((r) => r.place!.street?.kind === kind), kind).toBe(true);
   });
 });
 

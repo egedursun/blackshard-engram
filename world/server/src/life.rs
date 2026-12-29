@@ -42,7 +42,7 @@ pub const EXERCISES: [(&str, &str); 10] = [
     ("plaj_swim", "plaj_lane"),
 ];
 
-pub const LEISURE: [(&str, &str); 113] = [
+pub const LEISURE: [(&str, &str); 116] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -146,7 +146,7 @@ pub const LEISURE: [(&str, &str); 113] = [
     ("park_meditation", "park_mat"),
     ("park_music", "park_bench"),
     ("park_pond", "park_jetty"),
-    // The gallery (galeri.rs): only the gallery has these copies, so they always happen there.
+    // The gallery, named in galeri.rs: only the gallery has these copies, so they always happen there.
     ("galeri_painting", "galeri_artwork"),
     ("galeri_drawing", "galeri_drawing"),
     ("galeri_sculpture", "galeri_sculpture"),
@@ -157,6 +157,10 @@ pub const LEISURE: [(&str, &str); 113] = [
     ("plaj_sandcastle", "plaj_sandcastle"),
     ("plaj_sunset", "plaj_sunset_bench"),
     ("plaj_skip", "plaj_skip"),
+    // The camp: marshmallows and the guitar at a chair by the fire, and the hammock; kamp.rs names them the same.
+    ("kamp_marshmallow", "kamp_chair"),
+    ("kamp_guitar", "kamp_chair"),
+    ("kamp_hammock", "kamp_hammock"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -346,6 +350,12 @@ pub fn variants(name: &str) -> Vec<Option<&'static str>> {
     }
     if name == crate::rules::spa::MASSAGE {
         all.push(Some(crate::rules::spa::CHAIR));
+    }
+    if name == crate::kamp::MARSHMALLOW || name == crate::kamp::GUITAR {
+        all.push(Some(crate::kamp::LIGHT));
+    }
+    if name == choices::EAT {
+        all.push(Some(crate::kamp::TROUT));
     }
     if crate::greenhouse::is_kind(name) {
         all.extend(crate::greenhouse::ids(name).into_iter().map(Some));
@@ -716,7 +726,9 @@ pub fn pastime_choices(
         let base = leisure_weight(name, hour);
         let spots: Vec<&'static Item> = copies(item)
             .into_iter()
-            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && stay.is_none_or(|r| c.room == r))
+            .filter(|c| {
+                !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && crate::kamp::usable(name, c) && stay.is_none_or(|r| c.room == r)
+            })
             .collect();
         if spots.is_empty() || base == 0 {
             continue;
@@ -779,6 +791,10 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
         out.extend(crate::kafe::seats_for(name));
     }
+    if variant == Some(crate::kamp::TROUT) {
+        out.clear();
+    }
+    out.extend(crate::kamp::served_spots(name, variant));
     out.extend(crate::park::served_spots(name, variant));
     out.extend(crate::plaj::served_spots(name, variant));
     out
@@ -839,6 +855,9 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {
+    if let Some(m) = crate::kamp::move_of(name, variant, copy) {
+        return m;
+    }
     if let Some(m) = crate::kafe::move_of(name, variant, copy) {
         return m;
     }
@@ -867,7 +886,9 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) || crate::kamp::served(name, variant, Some(c)) => {
+            Some(c.item.as_str())
+        }
         Some(c) if crate::park::served(name, variant, Some(c)) || name == crate::park::MUSIC => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         Some(c) if crate::plaj::served(name, variant, Some(c)) => Some(c.item.as_str()),
@@ -948,6 +969,9 @@ pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
 }
 
 pub fn stops(name: &str, copy: &'static Item) -> Vec<Point> {
+    if let Some(s) = crate::kamp::stops(name, None, copy) {
+        return s;
+    }
     if let Some(s) = cook_stops(name, None, copy) {
         return s;
     }
@@ -1216,6 +1240,7 @@ fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, 
         Some(section) => crate::text::kafe::drank(section),
         None if park_thermos(t) => &crate::text::park::DRANK,
         None if crate::plaj::served_copy_id(&t.kind, t.copy.as_deref()) => &crate::text::plaj::DRANK,
+        None if crate::text::kamp::served_at(&t.kind, t.variant.as_deref(), t.copy.as_deref()).is_some() => crate::text::kamp::named(&t.kind).unwrap_or(phrase),
         None => phrase,
     };
     Some((phrase, beverage_words(t.variant.as_deref()?)?))
@@ -1253,7 +1278,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         Some((p, _)) => *p,
         None if t.kind == EXERCISE && t.variant.as_deref() == Some(crate::plaj::SWIM) => &crate::text::plaj::SWAM,
         None if t.kind == crate::plaj::ICE_CREAM && crate::plaj::served_copy_id(&t.kind, t.copy.as_deref()) => &crate::text::plaj::ICE_CREAM,
-        None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref()).or_else(|| phrase_of(&t.kind))?,
+        None => crate::text::greenhouse::room_phrase(&t.kind, t.copy.as_deref())
+            .or_else(|| crate::text::kamp::served_at(&t.kind, t.variant.as_deref(), t.copy.as_deref()).and_then(|_| crate::text::kamp::own(&t.kind)))
+            .or_else(|| phrase_of(&t.kind))?,
     };
     let paced = t.kind == SLEEP;
     let timed = gain_ms(&t.kind, &crate::rules::RULES).is_some() || t.kind == NAP;
@@ -1303,6 +1330,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     if let Some(m) = served(t).filter(|_| crate::park::event_name(choices::EAT, t.copy.as_deref()).is_some()) {
         return Some(park_meal_line(m, words, (rt, re)));
     }
+    if let Some(m) = served(t).filter(|_| crate::text::kamp::served_at(&t.kind, t.variant.as_deref(), t.copy.as_deref()).is_some()) {
+        return Some(kamp_meal_line(m, words, (rt, re)));
+    }
     if let Some(m) = served(t) {
         let cooked = crate::cooking::dish(t.variant.as_deref()).filter(|_| crate::cooking::copy_id_at_studio(t.copy.as_deref()));
         if let Some(d) = cooked {
@@ -1350,7 +1380,10 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
             .zip(crate::kafe::table_section(t.copy.as_deref()))
             .and_then(|(v, section)| crate::text::kafe::drinking(section, v))
             .or_else(|| t.variant.as_deref().filter(|_| park_thermos(t)).and_then(crate::text::park::drinking))
-        {
+            .or_else(|| {
+                crate::text::kamp::served_at(&t.kind, t.variant.as_deref(), t.copy.as_deref())
+                    .and_then(|_| crate::text::kamp::doing(&t.kind, t.variant.as_deref()))
+            }) {
             Some((tr, _)) => tr,
             None => doing_tr(&t.kind, t.variant.as_deref()),
         },
@@ -1413,6 +1446,16 @@ fn park_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str
     let (pt, pe) = said(ParkWords::Ate, m);
     let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
     let (dt, _) = said(ParkWords::Eating, m);
+    let (tt, te) = life_words(words);
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+fn kamp_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::kamp::{said, KampWords};
+    let (pt, pe) = said(KampWords::Ate, m);
+    let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
+    let (dt, _) = said(KampWords::Eating, m);
     let (tt, te) = life_words(words);
     let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
@@ -1815,6 +1858,58 @@ mod tests {
             shown,
             book: None,
             copy: None,
+        }
+    }
+
+    #[test]
+    fn what_the_engram_makes_itself_at_the_camp_is_told_where_it_happened() {
+        let at = |kind: &str, variant: Option<&str>, item: &str| Told {
+            kind: kind.to_string(),
+            status: "done".to_string(),
+            forced: false,
+            engine: false,
+            ran_ms: 600_000,
+            reason: None,
+            variant: variant.map(str::to_string),
+            shown: None,
+            book: None,
+            copy: house().copies_of(item).next().map(|c| c.id.clone()),
+        };
+        let line = |t: Told| {
+            told_lines(&t, None)
+                .into_iter()
+                .map(|(tr, en)| format!("{tr} | {en}"))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        };
+        for (t, want) in [
+            (at("drink", Some("cola"), crate::kamp::CHAIR), "from the cooler at the camp"),
+            (at("coffee", Some("espresso"), crate::kamp::CHAIR), "in the cezve on the camp stove"),
+            (at("turkish_coffee", None, crate::kamp::CHAIR), "in the cezve on the camp stove"),
+            (at(choices::EAT, Some("kofte"), crate::kamp::CHAIR), "at the camp"),
+            (
+                at(choices::EAT, Some(crate::kamp::TROUT), crate::kamp::FISHING),
+                "caught a trout in the camp's pond",
+            ),
+            (at(SLEEP, None, crate::kamp::TENT), "in a tent at the camp"),
+        ] {
+            let said = line(t);
+            assert!(said.contains(want), "{said}");
+            assert!(
+                !said.contains("kitchen") && !said.contains("mutfakta") && !said.contains("coffee machine"),
+                "{said}"
+            );
+        }
+        // At home the same kinds keep the house's words.
+        assert!(line(at("drink", Some("cola"), "synthesizer_food")).contains("kitchen"));
+        for (kind, variant) in [
+            ("drink", Some("cola")),
+            ("turkish_coffee", None),
+            (SLEEP, None),
+            (choices::EAT, Some(crate::kamp::TROUT)),
+        ] {
+            let (tr, en) = crate::text::kamp::doing(kind, variant).unwrap();
+            assert!(tr.starts_with("kamp") && en.contains("camp"), "{kind}: {tr} / {en}");
         }
     }
 

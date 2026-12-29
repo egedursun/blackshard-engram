@@ -2,6 +2,7 @@
 // stories name the place of such an item from it, and the About plan reads a venue's activities from its kit's moves.
 export const VENUE_ITEMS: Record<string, string> = {
   cafe_table: "kafe",
+  ...Object.fromEntries(["kamp_chair", "kamp_fire", "kamp_chest", "kamp_guitar_chest", "kamp_cooler", "kamp_grill", "kamp_stove", "kamp_fishing", "kamp_tent", "kamp_hammock"].map((i) => [i, "kamp"])),
   restoran_table: "restoran",
   ...Object.fromEntries(["bar_stool", "bar_high_table", "bar_station"].map((i) => [i, "barsokak"])),
   ...Object.fromEntries(["galeri_artwork", "galeri_drawing", "galeri_sculpture", "galeri_bench", "galeri_pool_seat"].map((k) => [k, "galeri"])),

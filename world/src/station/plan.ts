@@ -19,6 +19,9 @@ export type StationPlan = {
   marks: { box: Box; kind: "tree" | "lamp" }[];
   venues: ({ id: string; box: Box; gates: Box[]; pending: boolean; items: Box[]; walls: Box[]; sections: ({ id: string; box: Box; pending: boolean; items: Box[] } & PlaceKinds)[] } & PlaceKinds)[];
   airlock: Box;
+  // The open ground between the venues, each a place on the plan as a room is: every road (the layout's bands), every
+  // crossroads (its plazas) and the airlock, with the street furniture and planting standing on it.
+  streets: ({ id: string; kind: "road" | "crossing" | "airlock"; box: Box; items: Box[] } & PlaceKinds)[];
 };
 
 // What a venue or section holds and offers, read from the station data and the server's kinds table: everything its
@@ -86,6 +89,15 @@ export function stationPlan(station: Station = live): StationPlan {
     const sections = v.sections.map((s) => ({ id: s.id, box: s.box, pending: s.pending, items: claim(s.box), ...placeKinds(claimKinds(s.box)) }));
     return { id: v.id, box: v.box, gates: v.gates.map((g) => g.box), pending: v.pending, items: claim(v.box), walls: station.walls.filter((w) => w.kind === "building" && w.venue === v.id).map((w) => w.box), sections, ...placeKinds(claimKinds(v.box)) };
   });
+  // The airlock: its glazed bridge with the side rails along it.
+  const airlock = station.walls.filter((w) => w.kind === "bridge").reduce<Box>((b, w) => [Math.min(b[0], w.box[0]), Math.min(b[1], w.box[1]), Math.max(b[2], w.box[2]), Math.max(b[3], w.box[3])], station.airlock.bridge);
+  // The crossroads first (they lie where two roads meet), then the airlock, then the roads: each claims what stands on it.
+  const open: { id: string; kind: "road" | "crossing" | "airlock"; box: Box }[] = [
+    ...station.plazas.map((box, i) => ({ id: station.plazas.length > 1 ? `kavsak-${i + 1}` : "kavsak", kind: "crossing" as const, box })),
+    { id: "airlock", kind: "airlock" as const, box: airlock },
+    ...station.bands.map((b) => ({ id: b.id, kind: "road" as const, box: b.box })),
+  ];
+  const streets = open.map((o) => ({ ...o, items: claim(o.box), ...placeKinds(claimKinds(o.box)) }));
   return {
     hull: station.hull,
     houseBlock: station.house_block,
@@ -100,7 +112,7 @@ export function stationPlan(station: Station = live): StationPlan {
       return [{ box: [cx - r, cy - r, cx + r, cy + r] as Box, kind }];
     }),
     venues,
-    // The airlock: its glazed bridge with the side rails along it.
-    airlock: station.walls.filter((w) => w.kind === "bridge").reduce<Box>((b, w) => [Math.min(b[0], w.box[0]), Math.min(b[1], w.box[1]), Math.max(b[2], w.box[2]), Math.max(b[3], w.box[3])], station.airlock.bridge),
+    airlock,
+    streets,
   };
 }

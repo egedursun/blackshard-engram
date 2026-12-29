@@ -120,7 +120,8 @@ export function merged(parts: Parts, name: string): THREE.Mesh[] {
     if (sheer) geometry.deleteAttribute("color");
     const mesh = new THREE.Mesh(geometry, m);
     mesh.name = `${name}.${surface}`;
-    mesh.castShadow = !sheer;
+    // Lamps, light strips and glowing signs cast no shadow worth a second pass (they are the light, not what blocks it).
+    mesh.castShadow = !sheer && surface !== "lit";
     mesh.receiveShadow = true;
     out.push(mesh);
     for (const g of geos) g.dispose();

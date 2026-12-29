@@ -30,7 +30,7 @@ export const GUITAR_MOVE = {
 
 const score = SCORES.guitar;
 
-type Pose = { at: Vec3; quat: THREE.Quaternion };
+export type Pose = { at: Vec3; quat: THREE.Quaternion };
 
 function chairSeat(s: Spot): Seat {
   const c = itemPoint(s, GUITAR.chair.x, 0, GUITAR.chair.z);
@@ -44,7 +44,7 @@ function standPose(s: Spot): Pose {
   return { at, quat: q };
 }
 
-function lapPose(f: Frame): Pose {
+export function lapPose(f: Frame): Pose {
   const L = GUITAR_MOVE.lap;
   const hipsY = (f.rootY ?? 0) + 0.95 + f.body.hips[1];
   const at = toWorld(f, [L.x, hipsY + L.y, L.z]);
@@ -54,7 +54,7 @@ function lapPose(f: Frame): Pose {
   return { at, quat: align([1, 0, 0], [0, 0, 1], neck.applyMatrix4(rot), top.applyMatrix4(rot)) };
 }
 
-function carryPose(f: Frame): Pose {
+export function carryPose(f: Frame): Pose {
   const C = GUITAR_MOVE.carry;
   const at = toWorld(f, [C.x, C.y, C.z]);
   const rot = new THREE.Matrix4().makeRotationY(f.heading);
@@ -66,22 +66,22 @@ function mixPose(a: Pose, b: Pose, k: number): Pose {
   return { at: lerp3(a.at, b.at, q), quat: a.quat.clone().slerp(b.quat, q) };
 }
 
-function onGuitar(p: Pose, local: Vec3): Vec3 {
+export function onGuitar(p: Pose, local: Vec3): Vec3 {
   const v = new THREE.Vector3(local[0], local[1], local[2]).applyQuaternion(p.quat);
   return [p.at[0] + v.x, p.at[1] + v.y, p.at[2] + v.z];
 }
 
-function heldOf(f: Frame, p: Pose, opacity = 1): Held {
+export function heldOf(f: Frame, p: Pose, opacity = 1): Held {
   return { kind: "guitar", hand: null, opacity, at: p.at, rot: bodyRot({ at: p.at, quat: p.quat, grip: p.at }, f.heading) };
 }
 
-function neckGrip(p: Pose, fret: number): Vec3 {
+export function neckGrip(p: Pose, fret: number): Vec3 {
   const g = guitarPoint(fret, 2.5);
   const F = GUITAR_MOVE.fret;
   return onGuitar(p, [g[0], g[1] + F.below, F.behind]);
 }
 
-function bodyGrip(p: Pose): Vec3 {
+export function bodyGrip(p: Pose): Vec3 {
   return onGuitar(p, [0.17, -0.1, GUITAR.body.deep / 2 + 0.03]);
 }
 

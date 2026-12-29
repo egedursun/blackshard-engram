@@ -18,7 +18,7 @@ export type PlanCopy = {
   idleBody: string;
   open: string;
   stats: Record<"rooms" | "venues" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
-  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  purposes: Record<"life" | "work" | "leisure" | "soon" | "street", { title: string; body: string }>;
   size: string;
   area: string;
   between: string;
@@ -33,7 +33,7 @@ export type PlanCopy = {
   emptyBody: string;
   scale: string;
   spaces: Record<"court" | "reserved", string>;
-  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; what: Partial<Record<"kafe" | "restoran" | "bar" | "park" | "plaj" | "galeri" | "galeri_salon" | "galeri_havuz" | "galeri_bahce" | "kamp", string>> }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
+  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; what: Partial<Record<"kafe" | "restoran" | "bar" | "park" | "plaj" | "galeri" | "galeri_salon" | "galeri_havuz" | "galeri_bahce" | "kamp", string>>; street: Record<"road" | "crossing" | "airlock", string> }; streets: { road: string; crossing: string; names: Record<string, string> }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -167,7 +167,7 @@ const tr: InfoCopy = {
       rooms: { value: "25", label: "oda, kütüphaneden spa merkezine" },
       needs: { value: "7", label: "zamanla azalan ihtiyaç" },
       bays: { value: "10", label: "robot yuvası; fazlası alttaki depodan çıkar" },
-      pastimes: { value: "114", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
+      pastimes: { value: "117", label: "hiçbir ihtiyacı etkilemeyen oyalanma" },
     },
     flowSection: { kicker: "Nasıl çalışır", title: "Mesajından evin içinde bir yürüyüşe" },
     flow: {
@@ -288,7 +288,7 @@ const tr: InfoCopy = {
       },
       leisure: {
         title: "Oyalanmalar",
-        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 114 küçük an.",
+        body: "Kahve, kitap, satranç, teleskop, piyano: hiçbir ihtiyacı değiştirmeyen 117 küçük an.",
         points: ["İş yokken 1-3 dakikada bir, model çağırmadan birini seçer", "Kahve susuzluğu, atıştırma açlığı gidermez", "Kahve makinesinde 23 sıcak içecek, şarap köşesinde kırmızı, beyaz ya da roze şarap var", "Gelen her iş oyalanmayı hemen keser", "Etkinlik kaydı, istemezsen bunları gizler"],
       },
       wake: {
@@ -352,6 +352,7 @@ const tr: InfoCopy = {
         work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
         leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
         soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+        street: { title: "Yollar", body: "Mekânların arasındaki yollar, kavşak ve hava kilidi" },
       },
       size: "{v} m",
       area: "{n} m²",
@@ -386,9 +387,11 @@ const tr: InfoCopy = {
             galeri_salon: "resim ve çizim",
             galeri_havuz: "havuz başında oturma",
             galeri_bahce: "heykel ve bank",
-            kamp: "çadır ve kamp ateşi",
+            kamp: "ateş, mangal, balık ve çadır",
           },
+          street: { road: "ağaçlı, banklı ve lambalı yürüyüş yolu", crossing: "yolların buluştuğu yer", airlock: "evle istasyon arasındaki geçit" },
         },
+        streets: { road: "Yol", crossing: "Kavşak", names: { kuzey: "Kuzey yolu", bati: "Batı yolu", "kuzey-1": "Park yolu", "bati-1": "Galeri yolu", kavsak: "Kavşak" } },
         venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Galeri" },
         sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar", galeri_salon: "Galeri salonu", galeri_havuz: "Yansıma havuzu", galeri_bahce: "Heykel bahçesi" },
       },
@@ -547,7 +550,7 @@ const en: InfoCopy = {
       rooms: { value: "25", label: "rooms, from the library to the spa center" },
       needs: { value: "7", label: "needs that run down over time" },
       bays: { value: "10", label: "robot bays; more come up from the store below" },
-      pastimes: { value: "114", label: "pastimes that touch no need" },
+      pastimes: { value: "117", label: "pastimes that touch no need" },
     },
     flowSection: { kicker: "How it works", title: "From your message to a walk across the house" },
     flow: {
@@ -668,7 +671,7 @@ const en: InfoCopy = {
       },
       leisure: {
         title: "Pastimes",
-        body: "Coffee, a book, chess, the telescope, the piano: 114 small moments that change no need.",
+        body: "Coffee, a book, chess, the telescope, the piano: 117 small moments that change no need.",
         points: ["With no job, it picks one every 1 to 3 minutes without a model", "Coffee doesn't quench thirst and a snack doesn't ease hunger", "The coffee machine makes 23 hot drinks, and the wine corner pours red, white or rosé", "Any job cuts a pastime at once", "The activity log hides these unless you ask for them"],
       },
       wake: {
@@ -732,6 +735,7 @@ const en: InfoCopy = {
         work: { title: "Work", body: "Rooms where tools are used" },
         leisure: { title: "Leisure", body: "Places where pastimes happen" },
         soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+        street: { title: "Streets", body: "The roads between the venues, the crossroads and the airlock" },
       },
       size: "{v} m",
       area: "{n} m²",
@@ -766,9 +770,11 @@ const en: InfoCopy = {
             galeri_salon: "paintings and drawing",
             galeri_havuz: "sitting by the pool",
             galeri_bahce: "sculpture and a bench",
-            kamp: "tents and a campfire",
+            kamp: "the fire, the grill, fishing and a tent",
           },
+          street: { road: "a walk with trees, benches and lamps", crossing: "where the roads meet", airlock: "the way between the house and the station" },
         },
+        streets: { road: "Road", crossing: "Crossroads", names: { kuzey: "North road", bati: "West road", "kuzey-1": "Park road", "bati-1": "Gallery road", kavsak: "Crossroads" } },
         venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Gallery" },
         sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar", galeri_salon: "Gallery hall", galeri_havuz: "Reflection pool", galeri_bahce: "Sculpture garden" },
       },
