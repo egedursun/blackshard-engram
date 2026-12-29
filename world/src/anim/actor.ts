@@ -12,7 +12,8 @@ import { BAKE, bakeVersion, bendAt, curvesFor, type Curve } from "./bake";
 import { angleLerp, slice } from "./path";
 import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
-import { footPlants, pathOf, pathTrack, standing, walkAlong } from "./kits/kit";
+import { footPlants, pathOf, pathTrack, standing, walkAlong, WALK } from "./kits/kit";
+import { BOUNDARY } from "./boundary";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
@@ -43,11 +44,23 @@ export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; 
 
 type Segment =
   | { kind: "idle"; t0: number; origin: Origin }
-  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean; carry: Carry | null; brisk?: boolean }
+  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean; carry: Carry | null; brisk?: boolean; bridge?: boolean }
   | { kind: "play"; t0: number; play: Play; spot: Spot | null; turn: Turn }
   | { kind: "turn"; t0: number; t1: number; x: number; y: number; heading: number; turn: Turn; base: { seg: Segment; from: Frame | null } | null };
 
 type Entry = { seg: Segment; from: Frame | null };
+
+export type SegmentInfo = { kind: Segment["kind"]; move: string | null; phase: "enter" | "loop" | "exit" | "cut" | "done" | "walk" | "turn" | "idle"; t0: number };
+
+export type Seam = { t0: number; kind: "play" | "walk"; move: string | null; prev: SegmentInfo; gap: number; speed: number; length: number; bridged: boolean };
+
+function infoOf(seg: Segment, t: number): SegmentInfo {
+  if (seg.kind === "play") {
+    const pf = playAt(seg.play, t);
+    return { kind: "play", move: seg.play.move.id, phase: pf.phase === "exit" && pf.cut ? "cut" : pf.phase, t0: seg.t0 };
+  }
+  return { kind: seg.kind, move: null, phase: seg.kind === "walk" ? "walk" : seg.kind, t0: seg.t0 };
+}
 
 type Fold = { count: number; time: number; segs: Entry[]; lastSpot: Spot | null };
 
@@ -223,6 +236,16 @@ function joined(p: Point, pts: Point[]): Point[] {
 }
 
 export const PIVOT = { slack: 0.35, least: 0.6, early: 0.5 };
+
+// Memo keys for the frame a bridge walk arrives with (below every event's own keys, i and -1 - i).
+const BRIDGED = -1e9;
+
+// How long a bridge walk of `metres` takes: the server's stride time (rules::stride_ms) at the default walk speed.
+export function bridgeSeconds(metres: number): number {
+  const ramp = GAIT_IK.ramp;
+  const seconds = metres < WALK * ramp ? 2 * Math.sqrt((metres * ramp) / WALK) : metres / WALK + ramp;
+  return Math.max(seconds, MIN_WALK);
+}
 
 export const CARRY = { speed: 0.05, reach: 0.35, sharp: -0.2, brake: 0.6, decel: 4, edge: 1e-4, fast: 1.2, halt: 0.05, stop: 0.45, finish: 0.9, pace: 2.2 };
 
@@ -414,6 +437,7 @@ export class Actor {
     this.turns.clear();
     this.carries.clear();
     this.pivots.clear();
+    this.bridges.clear();
   }
 
   list(): readonly ActorEvent[] {
@@ -425,6 +449,7 @@ export class Actor {
   private turns = new Map<number, Turn>();
   private carries = new Map<number, Replan | null>();
   private pivots = new Map<number, { seg: Extract<Segment, { kind: "turn" }>; from: Frame } | null>();
+  private bridges = new Map<number, { points: Point[]; seconds: number; fade: boolean } | null>();
   private fold: Fold | null = null;
 
   private join(key: number, at: Frame, pts: Point[]): Point[] {
@@ -564,10 +589,39 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0 };
+        let ctx = { ...buildCtx(m, e.item, same && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0 };
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        const play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
+        // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
+        // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on
+        // arrival, instead of blending or planting the root across in a few frames.
+        if (!fresh && !same && !handoff && from.opacity >= 1) {
+          let b = this.bridges.get(i);
+          if (b === undefined) {
+            const first = playAt(play, t0).frame;
+            const gap = Math.hypot(first.x - from.x, first.y - from.y);
+            const at = { x: from.x, y: from.y };
+            const to = { x: first.x, y: first.y };
+            b = gap <= BOUNDARY.start ? null : gap <= BOUNDARY.walk ? { points: bridge(at, to), seconds: 0, fade: false } : { points: [at, to], seconds: TELEPORT_FADE, fade: true };
+            if (b && !b.fade) b.seconds = bridgeSeconds(pathOf(b.points).length);
+            this.bridges.set(i, b);
+          }
+          if (b) {
+            const walk: Walk = { kind: "walk", t0, t1: t0 + b.seconds, points: b.points, teleport: b.fade, carry: null, bridge: true };
+            segs.push({ seg: walk, from });
+            t0 += b.seconds;
+            let after = this.memo.get(BRIDGED - i);
+            if (!after) {
+              after = this.rawFrame(segs[segs.length - 1], t0);
+              this.memo.set(BRIDGED - i, after);
+            }
+            from = after;
+            ctx = { ...ctx, started: t0 };
+            play = { ...play, ctx, start: t0 };
+          }
+        }
         let turn = this.turns.get(i);
         if (turn === undefined) {
           turn = fresh ? { by: 0, lead: 0 } : turnOf(from, playAt(play, t0).frame);
@@ -674,6 +728,35 @@ export class Actor {
   frameAt(t: number): Frame {
     const { segs } = this.segments(t);
     return this.frameOf(segs[segs.length - 1], t);
+  }
+
+  // The segment the actor is in at `t` and the one before it, for the screen's snap log.
+  trail(t: number): { cur: SegmentInfo; prev: SegmentInfo | null } {
+    const { segs } = this.segments(t);
+    const n = segs.length;
+    return { cur: infoOf(segs[n - 1].seg, t), prev: n > 1 ? infoOf(segs[n - 2].seg, segs[n - 1].seg.t0) : null };
+  }
+
+  // Every segment boundary up to `upTo`: where the rendered root was when the segment began (`from`) against
+  // where the segment's own first frame puts it, and for walks the average speed the segment asks for.
+  seams(upTo = Infinity): Seam[] {
+    const { segs } = this.segments(upTo);
+    const out: Seam[] = [];
+    for (let k = 1; k < segs.length; k++) {
+      const { seg, from } = segs[k];
+      if (!from || seg.kind === "idle" || seg.kind === "turn") continue;
+      const prev = infoOf(segs[k - 1].seg, seg.t0);
+      if (seg.kind === "walk") {
+        if (seg.teleport && !seg.bridge) continue;
+        const length = pathOf(seg.points).length;
+        const start = seg.points[0];
+        out.push({ t0: seg.t0, kind: "walk", move: null, prev, gap: Math.hypot(start.x - from.x, start.y - from.y), speed: length / Math.max(seg.t1 - seg.t0, 1e-6), length, bridged: !!seg.bridge });
+      } else {
+        const f = playAt(seg.play, seg.t0).frame;
+        out.push({ t0: seg.t0, kind: "play", move: seg.play.move.id, prev, gap: from.opacity < 1 ? 0 : Math.hypot(f.x - from.x, f.y - from.y), speed: 0, length: 0, bridged: false });
+      }
+    }
+    return out;
   }
 
   at(t: number): ActorFrame {

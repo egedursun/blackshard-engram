@@ -77,8 +77,14 @@ export class Feed {
     for (const d of s.docks) for (const m of d.moves) if (m.kind !== "settle") this.dockMove(d.dock, m);
     for (const a of s.actors) {
       if (a.title) this.titles.set(a.actor, a.title);
-      const from = a.walking?.path[0] ?? a.at;
+      const from = a.replanned?.path[0] ?? a.walking?.path[0] ?? a.at;
       if (!this.cast.has(a.actor) && !(a.robot && this.exits.has(a.actor))) this.create(a.actor, a.robot, { x: from.x, y: from.y, heading: 0 }, -Infinity);
+      // The last play and its stop come first, so the body stands where that exit left it, as on a watching screen.
+      if (a.ended) {
+        this.timed({ type: "animation_start", e: a.ended.start });
+        this.timed({ type: "animation_stop", e: a.ended.stop });
+      }
+      if (a.replanned) this.timed({ type: "actor_move", e: a.replanned });
       if (a.walking) this.timed({ type: "actor_move", e: a.walking });
       if (a.animation) this.timed({ type: "animation_start", e: a.animation });
       if (a.animation && FEED.once.includes(a.animation.animation) && a.animation.first_cycle_ms > 0)

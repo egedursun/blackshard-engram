@@ -1,0 +1,425 @@
+//! The segment boundary gate, server half.
+//!
+//! Every life kind and every variant of it (enumerated from `life::kinds()` and `life::variants()`, never from a
+//! hand list) is run through the real `Stage` in chained, cut, stopped and closed-and-reopened sequences. The
+//! agent's and every robot's motion events are recorded into `world/tests/live/fixtures/boundary/*.json`, which
+//! `world/tests/live/boundary.test.ts` replays through the screen's real `Feed` and `Actor` and checks for
+//! root continuity and for the start pose of every segment. This test fails when the stored streams are stale:
+//! regenerate them with `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in `world/server`.
+//!
+//! It also checks the server half of the segment boundary rule directly: a play that names a placed item starts
+//! only where the server has put the body, at the move's entry stand.
+
+use super::*;
+use crate::body::Settings;
+use crate::rules::RULES;
+use serde_json::{json, Value};
+
+const TICK_MS: i64 = 1_000;
+const ARRIVE_CAP_MS: i64 = 4 * 60_000;
+const HOLD_MS: i64 = 4_000;
+const SKIP_AFTER_MS: i64 = 6_000;
+/// A tick never jumps further than this: a clock gap over a minute counts as the computer sleeping (closed time).
+const SKIP_MAX_MS: i64 = 20_000;
+const RECONNECT_MS: i64 = 1_000;
+const FLUSH_MS: i64 = 8_000;
+const CLOSED_MS: i64 = 45_000;
+
+fn stage() -> Stage {
+    let rules = Rules { cook_permille: 0, ..RULES };
+    let mut st = Stage::new(rules, Settings::defaults(&rules));
+    let settings = LifeSettings {
+        leisure: false,
+        forced_below: 0,
+        ..LifeSettings::defaults(&rules)
+    };
+    st.life_load(1, Arc::new(AtomicI64::new(0)), settings, None, 0);
+    st.life_tick(&tick(0, true), &mut Out::default());
+    st
+}
+
+fn tick(now: i64, open: bool) -> Tick<'static> {
+    Tick {
+        now,
+        skew: 0,
+        open,
+        hold: true,
+        visible: open,
+        alive: true,
+        holder: Some("j1"),
+        running_jobs: &[],
+        offset_ms: 0,
+    }
+}
+
+fn request(kind: Kind, variant: Option<&'static str>, place: Option<&'static str>) -> Request {
+    Request {
+        kind,
+        variant,
+        minutes: Some(1),
+        book: None,
+        game: None,
+        wear: None,
+        watch: None,
+        place,
+    }
+}
+
+fn ask(st: &mut Stage, r: Option<Request>, stop: bool, first: bool, now: i64, rec: &mut Rec) {
+    rec.reconnect_after(now, RECONNECT_MS);
+    let asked: Vec<Request> = r.into_iter().collect();
+    let ask = Ask {
+        job: "j1",
+        source: "chat",
+        embodied: true,
+        asked: &asked,
+        stop,
+        now: first,
+        holder: Some("j1"),
+        hold: true,
+    };
+    st.life_request(&ask, now, &mut rec.out);
+    rec.sent(st);
+}
+
+fn running(st: &Stage, kind: &str) -> bool {
+    st.life
+        .running
+        .as_ref()
+        .is_some_and(|a| a.kind.name == kind && matches!(a.phase, Phase::Running { .. }))
+}
+
+fn walking(st: &Stage) -> bool {
+    st.life.running.as_ref().is_some_and(|a| matches!(a.phase, Phase::Walking { .. }))
+}
+
+/// The recorded stream, and the moments a screen reconnects: at each one the actors' views (what a snapshot sends)
+/// are kept, so the gate can check that a fresh screen draws every root where the running one drew it.
+#[derive(Default)]
+struct Rec {
+    out: Out,
+    due: Vec<i64>,
+    views: Vec<Value>,
+    closed: Option<(i64, i64)>,
+    remembered: usize,
+}
+
+impl Rec {
+    /// What `Asked::with_stage` does before it sends a batch: the stage keeps each actor's last play and its stop.
+    fn sent(&mut self, st: &mut Stage) {
+        st.remember(&self.out.events[self.remembered..]);
+        self.remembered = self.out.events.len();
+    }
+
+    fn reconnect_after(&mut self, t: i64, ms: i64) {
+        self.due.push(t + ms);
+    }
+}
+
+fn step(st: &mut Stage, t: i64, open: bool, rec: &mut Rec) {
+    st.life_tick(&tick(t, open), &mut rec.out);
+    rec.sent(st);
+    if open && rec.due.iter().any(|d| *d <= t) {
+        rec.due.retain(|d| *d > t);
+        let (actors, _, _, docks) = st.view(t);
+        let seen = rec.out.events.iter().filter(|e| motion(e)).count();
+        rec.views.push(json!({ "at": t, "seen": seen, "actors": actors, "docks": docks }));
+    }
+}
+
+/// Ticks until `done` holds or the cap passes; returns the time reached.
+fn until(st: &mut Stage, mut t: i64, cap: i64, rec: &mut Rec, done: impl Fn(&Stage) -> bool) -> i64 {
+    let end = t + cap;
+    while !done(st) && t < end && !(st.life.running.is_none() && st.life.queue.is_empty()) {
+        t = next_tick(st, t).min(end);
+        step(st, t, true, rec);
+    }
+    t
+}
+
+/// The next tick: a running activity's loop holds nothing to decide until near its end, so the ticks skip to just
+/// before it, which keeps the gate fast while every boundary still lands on the server's own planned times.
+fn next_tick(st: &Stage, t: i64) -> i64 {
+    match st.life.running.as_ref().map(|a| a.phase) {
+        Some(Phase::Running { start, end }) if t > start + SKIP_AFTER_MS && end - t > 2 * TICK_MS + SKIP_AFTER_MS => (end - SKIP_AFTER_MS).min(t + SKIP_MAX_MS),
+        _ => t + TICK_MS,
+    }
+}
+
+fn idle(st: &mut Stage, mut t: i64, ms: i64, open: bool, rec: &mut Rec) -> i64 {
+    let end = t + ms;
+    while t < end {
+        t += TICK_MS;
+        step(st, t, open, rec);
+    }
+    t
+}
+
+/// Where in the first activity the second request or the stop lands.
+#[derive(Clone, Copy, Debug)]
+enum At {
+    Walk,
+    Enter,
+    Loop,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Mode {
+    /// The second activity is asked while the first runs and starts when it ends (the café latte then omelette).
+    Chain,
+    /// The second activity is asked to go first, cutting the first.
+    Cut(At),
+    /// The chat's stop.
+    Stop(At),
+    /// The world closes while the first activity runs and opens again.
+    Close,
+}
+
+fn reach(st: &mut Stage, t: i64, kind: &str, at: At, out: &mut Rec) -> i64 {
+    match at {
+        At::Walk => {
+            let t = until(st, t, ARRIVE_CAP_MS, out, walking);
+            idle(st, t, 1_000, true, out)
+        }
+        At::Enter => {
+            let t = until(st, t, ARRIVE_CAP_MS, out, |s| running(s, kind));
+            idle(st, t, TICK_MS, true, out)
+        }
+        At::Loop => {
+            let t = until(st, t, ARRIVE_CAP_MS, out, |s| running(s, kind));
+            idle(st, t, 6_000, true, out)
+        }
+    }
+}
+
+struct Scenario {
+    name: String,
+    start: Point,
+    first: Request,
+    second: Option<Request>,
+    mode: Mode,
+}
+
+fn motion(e: &ServerEvent) -> bool {
+    matches!(
+        e,
+        ServerEvent::ActorMove(_) | ServerEvent::ActorTeleport(_) | ServerEvent::AnimationStart(_) | ServerEvent::AnimationStop(_) | ServerEvent::RobotState(_)
+    )
+}
+
+struct Ran {
+    events: Vec<ServerEvent>,
+    starts: Vec<String>,
+    views: Vec<Value>,
+    closed: Option<(i64, i64)>,
+}
+
+fn run(s: &Scenario) -> Ran {
+    let mut st = stage();
+    {
+        // The scenario starts with the engram awake and standing at its start, already shown to the screen.
+        let a = st.actors.get_mut(AGENT).unwrap();
+        a.at = s.start;
+        a.walk = None;
+        a.playing = None;
+        a.pose = None;
+        st.played.remove(AGENT);
+    }
+    let mut rec = Rec::default();
+    // The screen that watches from the start connects with this snapshot.
+    let (actors, _, _, docks) = st.view(0);
+    rec.views.push(json!({ "at": 0, "seen": 0, "actors": actors, "docks": docks }));
+    let out = &mut rec;
+    let mut starts = Vec::new();
+    let mut t = 0;
+    ask(&mut st, Some(s.first.clone()), false, false, t, out);
+    let a = s.first.kind.name;
+    match s.mode {
+        Mode::Chain => {
+            t = reach(&mut st, t, a, At::Enter, out);
+            t = idle(&mut st, t, 2_000, true, out);
+            let was = st.life.running.as_ref().map(|r| r.id);
+            ask(&mut st, s.second.clone(), false, false, t, out);
+            let b = s.second.as_ref().map(|r| r.kind.name).unwrap_or(a);
+            t = until(&mut st, t, ARRIVE_CAP_MS, out, |x| {
+                running(x, b) && x.life.running.as_ref().map(|r| r.id) != was
+            });
+            t = idle(&mut st, t, HOLD_MS, true, out);
+            ask(&mut st, None, true, false, t, out);
+        }
+        Mode::Cut(at) => {
+            t = reach(&mut st, t, a, at, out);
+            let was = st.life.running.as_ref().map(|r| r.id);
+            ask(&mut st, s.second.clone(), false, true, t, out);
+            let b = s.second.as_ref().map(|r| r.kind.name).unwrap_or(a);
+            t = until(&mut st, t, ARRIVE_CAP_MS, out, |x| {
+                running(x, b) && x.life.running.as_ref().map(|r| r.id) != was
+            });
+            t = idle(&mut st, t, HOLD_MS, true, out);
+            ask(&mut st, None, true, false, t, out);
+        }
+        Mode::Stop(at) => {
+            t = reach(&mut st, t, a, at, out);
+            ask(&mut st, None, true, false, t, out);
+        }
+        Mode::Close => {
+            t = reach(&mut st, t, a, At::Loop, out);
+            let from = t;
+            t = idle(&mut st, t, CLOSED_MS, false, out);
+            // No screen watches a closed world: the screen that comes back reconnects with a snapshot.
+            out.closed = Some((from, t + TICK_MS));
+            out.reconnect_after(t, TICK_MS);
+            t = idle(&mut st, t, 2_000, true, out);
+            ask(&mut st, None, true, false, t, out);
+        }
+    }
+    idle(&mut st, t, FLUSH_MS, true, out);
+    for e in &rec.out.events {
+        if let ServerEvent::AnimationStart(a) = e {
+            starts.push(a.animation.clone());
+        }
+    }
+    Ran {
+        events: rec.out.events.into_iter().filter(motion).collect(),
+        starts,
+        views: rec.views,
+        closed: rec.closed,
+    }
+}
+
+fn scenarios() -> Vec<Scenario> {
+    let all: Vec<Kind> = life::kinds().collect();
+    let home = house().home_door();
+    let cafe = crate::kafe::tables().first().map(|t| point(t.stand)).unwrap_or(home);
+    let n = all.len();
+    let ats = [At::Walk, At::Enter, At::Loop];
+    let mut out = Vec::new();
+    for (i, k) in all.iter().enumerate() {
+        let next = all[(i * 7 + 3) % n];
+        let from = |p: Point| if crate::kafe::serves(k.name) && p == cafe { "cafe" } else { "home" };
+        let mut starts = vec![home];
+        if crate::kafe::serves(k.name) {
+            starts.push(cafe);
+        }
+        for start in starts {
+            let first = request(*k, None, None);
+            let at = ats[i % ats.len()];
+            // At the café a served order chains into the next served kind (a latte, then an omelette).
+            let served: Vec<Kind> = all.iter().copied().filter(|x| crate::kafe::serves(x.name)).collect();
+            let order = served.iter().position(|x| x.name == k.name).map(|p| served[(p + 1) % served.len()]);
+            let chained = if start == cafe { order.unwrap_or(next) } else { next };
+            let modes = [
+                (Mode::Chain, Some(chained)),
+                (Mode::Cut(at), Some(next)),
+                (Mode::Stop(ats[(i + 1) % ats.len()]), None),
+            ];
+            for (mode, second) in modes {
+                out.push(Scenario {
+                    name: format!("{} from {} {:?} then {}", k.name, from(start), mode, second.map_or("-", |s| s.name)),
+                    start,
+                    first: first.clone(),
+                    second: second.map(|s| request(s, None, None)),
+                    mode,
+                });
+            }
+            if i % 4 == 0 {
+                out.push(Scenario {
+                    name: format!("{} from {} closed and reopened", k.name, from(start)),
+                    start,
+                    first: first.clone(),
+                    second: None,
+                    mode: Mode::Close,
+                });
+            }
+        }
+        let vs: Vec<&'static str> = life::variants(k.name).into_iter().flatten().collect();
+        for (j, v) in vs.iter().enumerate() {
+            // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
+            // variant's exit and another's enter). A third of the café's are ordered at the café (its routes are
+            // the costly ones), the rest at home; each kind's natural-end chain runs in the per-kind pass above.
+            let start = if crate::kafe::serves(k.name) && j % 3 == 0 { cafe } else { home };
+            let then = vs[(j + 1) % vs.len()];
+            out.push(Scenario {
+                name: format!("{}.{v} from {} cut by {then}", k.name, if start == cafe { "cafe" } else { "home" }),
+                start,
+                first: request(*k, Some(v), None),
+                second: Some(request(*k, Some(then), None)),
+                mode: Mode::Cut(At::Enter),
+            });
+        }
+    }
+    out
+}
+
+/// The streams are recorded in `CHUNKS` parts, scenario `n` in part `n % CHUNKS`, so the parts run side by side.
+const CHUNKS: usize = 8;
+
+fn path(part: usize) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../tests/live/fixtures/boundary/{part}.json"))
+}
+
+fn recorded(part: usize) -> Value {
+    let mut list = Vec::new();
+    let mut moves = std::collections::BTreeSet::new();
+    let times = std::env::var_os("BOUNDARY_TIMES").is_some();
+    for s in scenarios().into_iter().skip(part).step_by(CHUNKS) {
+        let clock = std::time::Instant::now();
+        let ran = run(&s);
+        if times {
+            eprintln!("{:>6} ms {:>4} events  {}", clock.elapsed().as_millis(), ran.events.len(), s.name);
+        }
+        moves.extend(ran.starts.iter().cloned());
+        list.push(json!({ "name": s.name, "start": { "x": s.start.x, "y": s.start.y }, "events": ran.events, "views": ran.views, "closed": ran.closed }));
+    }
+    json!({ "scenarios": list, "moves": moves })
+}
+
+fn current(part: usize) {
+    let text = serde_json::to_string(&recorded(part)).unwrap() + "\n";
+    if std::env::var_os("ENGRAM_WORLD_WRITE_BOUNDARY").is_some() {
+        std::fs::create_dir_all(path(part).parent().unwrap()).unwrap();
+        std::fs::write(path(part), &text).unwrap();
+    }
+    let stored = std::fs::read_to_string(path(part)).unwrap_or_default();
+    assert!(
+        stored == text,
+        "the boundary streams (part {part}) are stale: run `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in world/server"
+    );
+}
+
+#[test]
+fn boundary_scenarios_cover_every_life_kind_and_every_variant() {
+    let all = scenarios();
+    for k in life::kinds() {
+        assert!(all.iter().any(|s| s.first.kind.name == k.name), "{} has no boundary scenario", k.name);
+        for v in life::variants(k.name).into_iter().flatten() {
+            assert!(
+                all.iter().any(|s| s.first.kind.name == k.name && s.first.variant == Some(v)),
+                "{}.{v} has no boundary scenario",
+                k.name
+            );
+        }
+    }
+}
+
+macro_rules! parts {
+    ($($name:ident = $n:expr),*) => {
+        $(
+            #[test]
+            fn $name() {
+                current($n);
+            }
+        )*
+    };
+}
+
+parts!(
+    boundary_streams_part_0_are_current = 0,
+    boundary_streams_part_1_are_current = 1,
+    boundary_streams_part_2_are_current = 2,
+    boundary_streams_part_3_are_current = 3,
+    boundary_streams_part_4_are_current = 4,
+    boundary_streams_part_5_are_current = 5,
+    boundary_streams_part_6_are_current = 6,
+    boundary_streams_part_7_are_current = 7
+);

@@ -645,6 +645,23 @@ pub struct ActorView {
     pub walking: Option<ActorMove>,
     pub animation: Option<AnimationStart>,
     pub title: Option<String>,
+    /// The actor's last play when it has been stopped (its start and its stop), so a screen that connects during or
+    /// after its exit draws the body where the exit leaves it, exactly as a screen that watched it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ended: Option<EndedPlay>,
+    /// The walk `walking` took over while it was still under way (a new order mid-walk), so a screen that connects
+    /// during the second walk draws it from where the first one was, as a watching screen does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub replanned: Option<ActorMove>,
+}
+
+/// A play and the stop that ended it, as the screen was sent them.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct EndedPlay {
+    pub start: AnimationStart,
+    pub stop: AnimationStop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]

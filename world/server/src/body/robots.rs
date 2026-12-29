@@ -563,7 +563,10 @@ impl Stage {
         let Some(aid) = self.life.opponent.take() else { return };
         let middle = self.actors.get(&aid).and_then(|a| a.dock).map(|d| self.docks[d].out);
         if let (Some(a), Some(middle)) = (self.actors.get_mut(&aid), middle) {
-            if now < a.leave_at {
+            // Still in its dock: it turns back from the dock's mouth, unless its walk out was already sent to the
+            // screen, which plays it; then it comes back from where that walk ends (the segment boundary rule).
+            let sent = a.walk.as_ref().is_some_and(|w| w.start + w.duration > now);
+            if now < a.leave_at && !sent {
                 a.at = middle;
             }
         }
