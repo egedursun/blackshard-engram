@@ -590,8 +590,8 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 108] = [
     ("park_music", [2, 3, 5, 6]),
     ("park_pond", [2, 4, 5, 6]),
     // The gallery: an afternoon and evening outing, a little in the morning, rarely at night.
-    ("galeri_painting", [1, 2, 5, 5]),
-    ("galeri_drawing", [1, 2, 5, 5]),
+    ("galeri_painting", [1, 3, 5, 5]),
+    ("galeri_drawing", [1, 3, 5, 5]),
     ("galeri_sculpture", [0, 3, 5, 4]),
     ("galeri_bench", [1, 2, 4, 5]),
     ("galeri_pool", [1, 2, 4, 6]),

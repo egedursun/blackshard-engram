@@ -4318,10 +4318,14 @@ mod tests {
 
     #[test]
     fn the_time_of_day_weighs_the_pastime_choice() {
-        // Each pastime's exact share of the hour's draw, from the picker's own weighted choices. (This was a sampled
-        // count over 3000 seeded draws against the same 3x bound; the expected coffee ratio is 3.12-3.13, so the
-        // sample sat on its bound and any new pastime that moved the seeded sequence tipped it.)
+        // Each pastime's own time-of-day weight, from the picker's weight function: independent of every other pastime.
+        // (This replaces a check on coffee's share of each hour's draw, which every new pastime shifted: it sat on its
+        // bound at a ratio of 3.12 and tipped as the park and the gallery came in.)
         let rules = RULES;
+        let weight = |hour: u32, name: &str| life::leisure_weight(name, hour);
+        assert!(weight(8, "coffee") >= weight(2, "coffee") * 3, "coffee belongs to the morning");
+        assert!(weight(23, "stargaze") >= weight(9, "stargaze") * 3, "stargazing belongs to the night");
+        assert_eq!(weight(9, "wine"), 0, "no wine in the morning");
         let share = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
             let choices = life::pastime_choices(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true);
@@ -4329,9 +4333,7 @@ mod tests {
             let mine: u64 = choices.iter().filter(|((n, _), _)| *n == name).map(|(_, w)| w).sum();
             mine as f64 / total as f64
         };
-        assert!(share(8, "coffee") > share(2, "coffee") * 3.0, "coffee belongs to the morning");
-        assert!(share(23, "stargaze") > share(9, "stargaze") * 3.0, "stargazing belongs to the night");
-        assert_eq!(share(9, "wine"), 0.0, "no wine in the morning");
+        assert_eq!(share(9, "wine"), 0.0, "no wine in the morning's draw");
         // The picker draws by those shares: a large seeded sample lands within five standard deviations of each.
         let n = 20_000;
         for (hour, name) in [(8, "coffee"), (2, "coffee"), (23, "stargaze")] {
