@@ -692,7 +692,7 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
         out.extend(crate::cooking::stove());
     }
     if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
-        out.extend(crate::kafe::tables());
+        out.extend(crate::kafe::seats_for(name));
     }
     out
 }
@@ -774,7 +774,7 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC || name == WARDROBE || (crate::kafe::serves(name) && crate::kafe::is_table(c)) => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
@@ -1065,10 +1065,9 @@ pub fn beverage_words(id: &str) -> Option<(&'static str, &'static str, String)> 
 
 fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, &'static str, String))> {
     let phrase = named_of(&t.kind)?;
-    let phrase = if crate::kafe::table_id(t.copy.as_deref()) {
-        &crate::text::kafe::DRANK
-    } else {
-        phrase
+    let phrase = match crate::kafe::table_section(t.copy.as_deref()) {
+        Some(section) => crate::text::kafe::drank(section),
+        None => phrase,
     };
     Some((phrase, beverage_words(t.variant.as_deref()?)?))
 }
@@ -1140,8 +1139,8 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         }
         return Some(snack_line(s, words, (rt, re)));
     }
-    if let Some(m) = served(t).filter(|_| crate::kafe::table_id(t.copy.as_deref())) {
-        return Some(kafe_meal_line(m, words, (rt, re)));
+    if let Some((m, section)) = served(t).zip(crate::kafe::table_section(t.copy.as_deref())) {
+        return Some(kafe_meal_line(m, section, words, (rt, re)));
     }
     if let Some(m) = served(t) {
         let cooked = crate::cooking::dish(t.variant.as_deref()).filter(|_| crate::cooking::copy_id_at_studio(t.copy.as_deref()));
@@ -1187,8 +1186,8 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         (None, None, None) => match t
             .variant
             .as_deref()
-            .filter(|_| crate::kafe::table_id(t.copy.as_deref()))
-            .and_then(crate::text::kafe::drinking)
+            .zip(crate::kafe::table_section(t.copy.as_deref()))
+            .and_then(|(v, section)| crate::text::kafe::drinking(section, v))
         {
             Some((tr, _)) => tr,
             None => doing_tr(&t.kind, t.variant.as_deref()),
@@ -1227,11 +1226,11 @@ fn meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &st
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
 }
 
-fn kafe_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+fn kafe_meal_line(m: &crate::rules::meals::Meal, section: &str, words: LifeWords, reason: (&str, &str)) -> (String, String) {
     use crate::text::kafe::{said, KafeWords};
-    let (pt, pe) = said(KafeWords::Ate, m);
+    let (pt, pe) = said(KafeWords::Ate, section, m);
     let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
-    let (dt, _) = said(KafeWords::Eating, m);
+    let (dt, _) = said(KafeWords::Eating, section, m);
     let (tt, te) = life_words(words);
     let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))

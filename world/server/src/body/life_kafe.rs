@@ -122,7 +122,7 @@ fn at_the_cafe_a_meal_is_served_at_a_cafe_table_with_the_cafe_move_and_leaves_no
     let enter = st.scaled((anims::get("kafe_eat.ramen").unwrap().enter.unwrap() * 1000.0).round() as i64);
     assert!(e - s > enter, "the meal lasts past the served order: {} vs {enter}", e - s);
     let seen = st.seen(at + 1000);
-    assert_eq!(seen.doing, Doing::Kafe("eat", "ramen"));
+    assert_eq!(seen.doing, Doing::Kafe("eat", "ramen", "kafe"));
     let row = finish(&mut st, at, &mut out);
     let event = crate::chores::event_of(&row).unwrap();
     assert_eq!(event.activity, "eat.kafe");
@@ -223,6 +223,95 @@ fn every_cafe_table_and_the_cafe_toilet_is_walked_to_from_the_house_and_back_on_
             let clear = crate::body::path_clearance(&path, &boxes);
             assert!(clear >= radius - 1e-3, "{}: the walk comes {clear:.3} m from a wall or piece", c.id);
             assert!(crate::kafe::here(stand), "{}: its stand counts as being at the café", c.id);
+        }
+    }
+}
+
+fn at_seat(id: &str) -> Point {
+    point(house().item(id).unwrap_or_else(|| panic!("{id} is in the station layout")).stand)
+}
+
+#[test]
+fn at_the_restaurant_a_meal_and_a_drink_are_served_at_a_restaurant_table_under_the_restaurant_moves() {
+    for (kind, variant, want, event) in [("eat", "ramen", "restoran_eat.ramen", "eat.restoran"), ("coffee", "latte", "restoran_drink.latte", "coffee.restoran")] {
+        let mut st = stage();
+        place_at(&mut st, at_seat("restoran_table_8"));
+        let mut out = Out::default();
+        ask(&mut st, kind, Some(variant), None, &mut out);
+        let at = arrive(&mut st, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(crate::kafe::RESTORAN_TABLE), "{kind}");
+        assert_eq!(started(&out).animation, want);
+        let (s, e) = match act.phase {
+            Phase::Running { start, end } => (start, end),
+            _ => unreachable!(),
+        };
+        let enter = st.scaled((anims::get(want).unwrap().enter.unwrap() * 1000.0).round() as i64);
+        assert!(e - s > enter, "{want}: the visit lasts past the served order");
+        if kind == "eat" {
+            assert_eq!(st.seen(at + 1000).doing, Doing::Kafe("eat", "ramen", "restoran"));
+        }
+        let row = finish(&mut st, at, &mut out);
+        assert_eq!(crate::chores::event_of(&row).unwrap().activity, event, "no dishes or table to wipe at home");
+    }
+}
+
+#[test]
+fn at_the_bar_a_bar_drink_is_served_at_a_stool_or_a_high_table_and_counts_towards_drunkenness() {
+    for (seat, item, prefix) in [("bar_stool_3", crate::kafe::STOOL, "barsokak_drink."), ("bar_table_2", crate::kafe::HIGH_TABLE, "barsokak_table.")] {
+        let mut st = stage();
+        place_at(&mut st, at_seat(seat));
+        let mut out = Out::default();
+        ask(&mut st, "bar", Some("negroni"), None, &mut out);
+        let at = arrive(&mut st, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(item), "{seat}");
+        assert_eq!(started(&out).animation, format!("{prefix}negroni"));
+        assert_eq!(st.drunk_level(at), 0);
+        let row = finish(&mut st, at, &mut out);
+        assert_eq!(row.status, LifeStatus::Done);
+        assert_eq!(st.life.drunk.level, 1, "{seat}: a drink at the bar counts like one at home");
+    }
+}
+
+#[test]
+fn at_home_a_bar_drink_is_still_made_at_the_house_bar() {
+    let mut st = stage();
+    place_at(&mut st, house().home_door());
+    let mut out = Out::default();
+    ask(&mut st, "bar", Some("negroni"), None, &mut out);
+    arrive(&mut st, &mut out);
+    let act = st.life.running.as_ref().unwrap();
+    assert_eq!(act.copy.map(|c| c.item.as_str()), Some("bar_counter"));
+    assert_eq!(started(&out).animation, "bar.negroni");
+}
+
+#[test]
+fn every_restaurant_table_bar_stool_and_high_table_is_walked_to_from_the_house_and_back_on_free_floor() {
+    let h = house();
+    let home = h.home_door();
+    let radius = RULES.actor_radius_mm as f64 / 1000.0;
+    let boxes: Vec<Rect> = h
+        .raw
+        .walls
+        .iter()
+        .map(|w| w.rect)
+        .chain(h.raw.items.iter().map(|i| i.rect))
+        .chain(h.raw.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.walls.iter().map(|w| w.rect))
+        .chain(h.outdoor.obstacles.iter().map(|o| o.rect))
+        .chain(h.outdoor.items.iter().map(|i| i.rect))
+        .collect();
+    let mine: Vec<&Item> = [crate::kafe::RESTORAN_TABLE, crate::kafe::STOOL, crate::kafe::HIGH_TABLE].iter().flat_map(|k| life::copies(k)).collect();
+    assert_eq!(mine.len(), 40 + 8 + 6, "40 restaurant tables (24 in the hall, 16 in the garden), 8 stools and 6 high tables");
+    for c in mine {
+        let stand = point(c.stand);
+        assert!(h.grid.is_free(stand), "{}: its stand is free floor", c.id);
+        for (from, to) in [(home, stand), (stand, home)] {
+            let path = h.grid.route(from, to).unwrap_or_else(|| panic!("{}: no route", c.id));
+            let clear = crate::body::path_clearance(&path, &boxes);
+            assert!(clear >= radius - 1e-3, "{}: the walk comes {clear:.3} m from a wall or piece", c.id);
+            assert!(crate::kafe::here(stand), "{}: its stand counts as being at Kafe sokak", c.id);
         }
     }
 }

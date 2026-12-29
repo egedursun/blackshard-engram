@@ -22,6 +22,10 @@ export const ITEMS: Record<string, Name> = {
   bench: { tr: "Bank", en: "Bench" },
   bookshelf: { tr: "Kitaplık", en: "Bookshelf" },
   cafe_table: { tr: "Kafe masası", en: "Café table" },
+  restoran_table: { tr: "Restoran masası", en: "Restaurant table" },
+  bar_stool: { tr: "Bar taburesi", en: "Bar stool" },
+  bar_high_table: { tr: "Bar masası", en: "High bar table" },
+  bar_station: { tr: "Barmen istasyonu", en: "Bartender's station" },
   chess_table: { tr: "Satranç masası", en: "Chess table" },
   coffee_machine: { tr: "Kahve makinesi", en: "Coffee machine" },
   coffee_table: { tr: "Sehpa", en: "Coffee table" },
@@ -396,6 +400,10 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("kafe_eat", { tr: "Kafede yemek", en: "Meal at the café" }, SERVED),
   ...variantNames("kafe_drink", { tr: "Kafede içecek", en: "Drink at the café" }, [...COLD, ...HOT]),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
+  ...variantNames("restoran_eat", { tr: "Restoranda yemek", en: "Meal at the restaurant" }, SERVED),
+  ...variantNames("restoran_drink", { tr: "Restoranda içecek", en: "Drink at the restaurant" }, [...COLD, ...HOT]),
+  ...variantNames("barsokak_drink", { tr: "Barda, tezgâhta", en: "At the bar counter" }, DRINKS),
+  ...variantNames("barsokak_table", { tr: "Barda, yüksek masada", en: "At a high bar table" }, DRINKS),
 };
 
 export const TOOLS: Record<string, Name> = {

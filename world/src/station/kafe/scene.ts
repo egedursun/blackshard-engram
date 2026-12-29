@@ -38,9 +38,9 @@ export const SHELL = {
 
 // A surface of the shell: which house material class it is drawn with, and its colour. The shell is merged into
 // one mesh per class, coloured per vertex, with the house's own class materials (no new shader, a handful of draws).
-type Surface = "matte" | "lit" | "metal" | "glass" | "frosted";
-type Paint = { surface: Surface; color: string };
-type Parts = Map<Surface, { geos: THREE.BufferGeometry[] }>;
+export type Surface = "matte" | "lit" | "metal" | "glass" | "frosted";
+export type Paint = { surface: Surface; color: string };
+export type Parts = Map<Surface, { geos: THREE.BufferGeometry[] }>;
 
 const MATTE = 0.6;
 const CLASS: Record<Exclude<Surface, "glass" | "frosted">, () => THREE.Material> = {
@@ -53,7 +53,7 @@ const SHEER: Record<"glass" | "frosted", () => THREE.Material> = {
   frosted: () => M.frosted(),
 };
 
-function add(parts: Parts, p: Paint, g: THREE.BufferGeometry): void {
+export function add(parts: Parts, p: Paint, g: THREE.BufferGeometry): void {
   const c = new THREE.Color(p.color);
   const n = g.getAttribute("position").count;
   const arr = new Float32Array(n * 3);
@@ -65,13 +65,13 @@ function add(parts: Parts, p: Paint, g: THREE.BufferGeometry): void {
   parts.set(p.surface, e);
 }
 
-function cube(parts: Parts, p: Paint, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+export function cube(parts: Parts, p: Paint, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
   const g = new THREE.BoxGeometry(Math.max(1e-3, x1 - x0), Math.max(1e-3, y1 - y0), Math.max(1e-3, z1 - z0));
   g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   add(parts, p, g.toNonIndexed());
 }
 
-function merged(parts: Parts, name: string): THREE.Mesh[] {
+export function merged(parts: Parts, name: string): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const [surface, { geos }] of parts) {
     const sheer = surface === "glass" || surface === "frosted";
@@ -221,8 +221,8 @@ function doors(parts: Parts, f: KafeFeature): void {
   }
 }
 
-// Block letters for the fascia: every stroke is a straight box.
-const GLYPHS: Record<string, [number, number, number, number][]> = {
+// Block letters for the fascias of Kafe sokak: every stroke is a straight box.
+export const GLYPHS: Record<string, [number, number, number, number][]> = {
   K: [
     [0, 0, 0.2, 1],
     [0.2, 0.4, 0.45, 0.6],
@@ -246,9 +246,47 @@ const GLYPHS: Record<string, [number, number, number, number][]> = {
     [0, 0.41, 0.5, 0.59],
     [0, 0, 0.65, 0.18],
   ],
+  R: [
+    [0, 0, 0.2, 1],
+    [0, 0.82, 0.62, 1],
+    [0.5, 0.5, 0.68, 0.84],
+    [0, 0.42, 0.62, 0.58],
+    [0.42, 0, 0.62, 0.42],
+  ],
+  S: [
+    [0, 0.82, 0.66, 1],
+    [0, 0.5, 0.2, 0.84],
+    [0, 0.41, 0.66, 0.59],
+    [0.46, 0.16, 0.66, 0.5],
+    [0, 0, 0.66, 0.18],
+  ],
+  T: [
+    [0, 0.82, 0.7, 1],
+    [0.25, 0, 0.45, 0.82],
+  ],
+  O: [
+    [0, 0, 0.2, 1],
+    [0.5, 0, 0.7, 1],
+    [0.2, 0.82, 0.5, 1],
+    [0.2, 0, 0.5, 0.18],
+  ],
+  N: [
+    [0, 0, 0.2, 1],
+    [0.5, 0, 0.7, 1],
+    [0.2, 0.62, 0.34, 0.84],
+    [0.34, 0.4, 0.5, 0.62],
+  ],
+  B: [
+    [0, 0, 0.2, 1],
+    [0.2, 0.82, 0.58, 1],
+    [0.2, 0.42, 0.58, 0.58],
+    [0.2, 0, 0.6, 0.18],
+    [0.5, 0.58, 0.66, 0.82],
+    [0.52, 0.18, 0.68, 0.42],
+  ],
 };
 
-function word(parts: Parts, text: string, cx: number, y: number, z: number, h: number, m: Paint): void {
+export function word(parts: Parts, text: string, cx: number, y: number, z: number, h: number, m: Paint): void {
   const widths = [...text].map((c) => Math.max(...GLYPHS[c].map((s) => s[2])) * h);
   const gap = SHELL.letter.gap;
   const total = widths.reduce((a, b) => a + b, 0) + gap * (text.length - 1);

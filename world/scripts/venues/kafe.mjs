@@ -1,5 +1,9 @@
+import { bar } from "./bar.mjs";
+import { restoran } from "./restoran.mjs";
+
 // Kafe sokak: the café section (south-west block beside the gate street), its terrace and street frontage,
-// and the gate street dressing. The restaurant and bar sections are returned as pending shells.
+// and the gate street dressing. The restaurant (restoran.mjs) and the bar (bar.mjs) fill the venue's other two
+// sections; `pending` keeps the name their boxes had while they were still to come.
 // Every coordinate below is venue-local (origin at the venue's top-left corner, x right, y down, metres);
 // `at()` turns a local box into world coordinates.
 
@@ -118,8 +122,8 @@ export function kafe(v, at) {
   const feature = (kind, name, b) => out.features.push({ kind, name, box: bx(b) });
 
   out.sections.push({ id: "kafe", box: bx(KAFE.section) });
-  out.sections.push({ id: "restoran", box: bx(KAFE.pending.restoran), pending: true });
-  out.sections.push({ id: "bar", box: bx(KAFE.pending.bar), pending: true });
+  out.sections.push({ id: "restoran", box: bx(KAFE.pending.restoran) });
+  out.sections.push({ id: "bar", box: bx(KAFE.pending.bar) });
 
   const [X0, Y0, X1, Y1] = KAFE.building;
   const w = KAFE.wall;
@@ -280,5 +284,7 @@ export function kafe(v, at) {
       },
     });
   }
+  restoran(v, at, out);
+  bar(v, at, out);
   return out;
 }
