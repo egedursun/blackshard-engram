@@ -104,15 +104,14 @@ pub fn event_name(activity: &'static str, copy: Option<&str>) -> Option<&'static
 }
 
 /// The copies to use from where the engram stands: in the park, the park's own copies when it has any; anywhere
-/// else, never the park's.
+/// else, never the park's, unless only the park has the thing (a walk round the park's loop is had in the park).
 pub fn local(copies: Vec<&'static Item>, at: Point) -> Vec<&'static Item> {
-    if here(at) {
-        let mine: Vec<&'static Item> = copies.iter().copied().filter(|c| at_park(c)).collect();
-        if !mine.is_empty() {
-            return mine;
-        }
+    let (mine, rest): (Vec<&'static Item>, Vec<&'static Item>) = copies.into_iter().partition(|c| at_park(c));
+    if (here(at) && !mine.is_empty()) || rest.is_empty() {
+        mine
+    } else {
+        rest
     }
-    copies.into_iter().filter(|c| !at_park(c)).collect()
 }
 
 /// The park's pastimes with more than one kind of place: the move names the place (`park_music.park_bench`).
