@@ -2,7 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { SERVED, mealMove } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { DRINKS } from "../items/drinks";
-import { BUFFET_LINES, BUFFET_STOPS } from "./kits/park/buffet-plan";
+import { BUFFET_LINES, BUFFET_STOPS } from "../items/park-menu";
 import type { Group } from "./kits/types";
 
 export type EkbLine = { id: string; group: Group; item: string | null; section: "B.0" | "B.1" | "B.2" };

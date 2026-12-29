@@ -1,4 +1,4 @@
-import { animations } from "../anim/animations";
+import { hasMove, move } from "../anim/kits";
 import type { LegTime } from "../anim/kits/types";
 import { walkMs } from "../anim/paced";
 import { beats, once, type Cue, type When } from "./rules";
@@ -77,8 +77,9 @@ export const PARK_TRIP_CUES: Record<string, { plan: Planned[]; loop: Cue[] }> = 
 
 export const PARK_CUE_SOUNDS = ["paper-out", "paper", "chair-sit", "book-close", "cloth", "pencil", ...PAGES];
 
-function legsOf(move: string): LegTime[] {
-  return ((animations.find((a) => a.id === move) as { legs?: LegTime[] } | undefined)?.legs ?? []) as LegTime[];
+function legsOf(id: string): LegTime[] {
+  // The move's own legs (the same ones animations.json records for the server); the shipped table keeps timings only.
+  return hasMove(id) ? (move(id).legs ?? []) : [];
 }
 
 function legSeconds(l: LegTime, walkMms: number | null): number {

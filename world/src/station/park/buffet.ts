@@ -65,6 +65,9 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
   const k = kioskOf(spot(item.id));
   const still = options.reducedMotion ?? false;
   const rig = buildRobotRig({ merged: true });
+  // The robot works under the kiosk's roof, in its shade: it casts no shadow of its own, which keeps the station inside
+  // its draw budget (tests/station-budget.test.ts).
+  rig.root.traverse((o) => (o.castShadow = false));
   dress(rig);
   const held: HeldLayer = heldLayer();
   group.add(rig.root, held.group);
