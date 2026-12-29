@@ -8,6 +8,7 @@ import { add3, bump, held } from "../kit";
 import { mouth } from "../salon/common";
 import { MEAL, pieceGrip, toolHand, type Side } from "../salon/meals";
 import { EAT } from "../salon/multistop";
+import { floorAt } from "../../spots";
 
 // The house meal styles (anim/kits/salon/meals.ts: the meal's own utensils, its bites, its chewing) eaten from a dish
 // standing anywhere: on a picnic blanket the dish is on the ground in front of the sitter, not on the dining table, so
@@ -74,6 +75,15 @@ function leftOn(m: Meal, h: Hold): Vec3 | null {
 
 // One bite cycle (MEAL timings, 3.2 s) at time `t`, eating from the dish standing at `plate`.
 export function eatAt(m: Meal, f: Frame, t: number, plate: Vec3): Frame {
+  // The mouth as it will be drawn: the screen lifts the body by the floor under it after this frame.
+  const root = f.rootY;
+  f.rootY = (root ?? 0) + floorAt(f.x, f.y);
+  eatAtDrawn(m, f, t, plate);
+  f.rootY = root;
+  return f;
+}
+
+function eatAtDrawn(m: Meal, f: Frame, t: number, plate: Vec3): Frame {
   const bite = bump(t, ...EAT.bite);
   const mo = mouth(f, 0.04);
   chew(f, t, bite);

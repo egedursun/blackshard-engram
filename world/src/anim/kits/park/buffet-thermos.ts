@@ -8,7 +8,7 @@ import { forwardOf, rightOf, type Point } from "../../../layout";
 import { PARK_DIMS } from "../../../station/park/dims";
 import { type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
-import { nearestOf } from "../../spots";
+import { floorAt, nearestOf } from "../../spots";
 import { add3, body, standing, type Seat } from "../kit";
 import { pivot, seatedOn, sitDown, sm, standUp } from "../salon/common";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
@@ -63,7 +63,18 @@ export function pours(cycle: number): boolean {
   return cycleOf(cycle).pour;
 }
 
-// --- the bench ------------------------------------------------------------------------------------------------------
+// --- the bench -------------------------------------------------------------------------------------------------------
+
+// The bench stands on the station floor while a walker is lifted onto the park's raised floor (floorAt): seated, the
+// body is on the bench's seat, so the raise is taken back as it sits (`k` of the way down).
+function onBench(f: Frame, k: number): Frame {
+  f.rootY = (f.rootY ?? 0) - floorAt(f.x, f.y) * k;
+  return f;
+}
+
+function onSeat(g: Geo, t: number): Frame {
+  return onBench(seatedOn(g.seat, t), 1);
+}
 
 type Geo = { seat: Seat; spot: Point; thermos: Vec3; heading: number; stand: Point };
 
@@ -95,7 +106,8 @@ function local(q: THREE.Quaternion, v: Vec3): Vec3 {
 // The cup's hold at rest and at the lips, mixed by `up`.
 function cupHold(f: Frame, up: number): Hold {
   const rest = inHand(CUP_GRIP, body(f, BENCH_AT.cup), f.heading, [0, CUP_TURN, 0]);
-  return up > 0 ? mixHold(rest, toFace(f, CUP_GRIP, LIPS_L), up) : rest;
+  // The face as it will be drawn: the screen lifts the body by the floor under it after this frame.
+  return up > 0 ? mixHold(rest, toFace({ ...f, rootY: (f.rootY ?? 0) + floorAt(f.x, f.y) }, CUP_GRIP, LIPS_L), up) : rest;
 }
 
 // The thermos at `tp`: 0 standing on the seat, 0.5 upright on the lap, 1 tipped over the cup with its mouth just
@@ -119,7 +131,7 @@ function lerp(a: Vec3, b: Vec3, k: number): Vec3 {
 
 // The sitter on the bench with the cup in the left hand (lifted by `up`), the thermos at `tp` (open), the level.
 export function benchPose(b: Poured, g: Geo, t: number, up: number, tp: number, level: number, pouring: number): Frame {
-  const f = seatedOn(g.seat, t);
+  const f = onSeat(g, t);
   const h = cupHold(f, up);
   f.hands.L = { p: h.grip, w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.3, 0, -0.3] };
   const cupBase = h.at;
@@ -209,14 +221,15 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       dur: E.sit,
       frame: (u) => {
         if (u < turn) return carrying(pivot(standing(g.stand.x, g.stand.y, arrive, u), arrive, g.heading, u / turn), c);
-        const f = sitDown(standing(g.stand.x, g.stand.y, g.heading, u), g.seat, (u - turn) / (E.sit - turn), u, 0.41);
+        const k = (u - turn) / (E.sit - turn);
+        const f = onBench(sitDown(standing(g.stand.x, g.stand.y, g.heading, u), g.seat, k, u, 0.41), sm(k, 0.35, 0.9));
         return carrying(f, c);
       },
     },
     {
       dur: E.set,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const put = E.set * 0.7;
         const from = c.hand(f);
         const to = add3(g.thermos, local(turnQ(g.heading, 0), FLASK_GRIP));
@@ -234,7 +247,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
     {
       dur: pause,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const sway = Math.sin((u / 9) * Math.PI * 2) * 0.6;
         f.look = { p: body({ ...f, heading: f.heading + sway }, [0, 1.1, 3]), w: 0.45 * Math.min(sm(u, 0, Math.min(1, pause / 2)), 1 - sm(u, pause - Math.min(1, pause / 2), pause)) };
         f.held = closedOnSeat(f);
@@ -245,7 +258,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       // The closed thermos up onto the lap.
       dur: E.lift,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const lap = body(f, BENCH_AT.lap);
         const base = lerp(g.thermos, lap, sm(u, E.lift * 0.3, E.lift));
         const grip = add3(base, local(turnQ(f.heading, 0), FLASK_GRIP));
@@ -258,7 +271,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       // The left hand twists the cup off the neck and lifts it.
       dur: E.unscrew,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const lap = body(f, BENCH_AT.lap);
         f.hands.R = { p: add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP)), w: 1, elbow: [-0.8, -1, -0.2], wrist: [-0.2, 0, 0.3] };
         const capC = cupCentre(add3(lap, [0, THERMOS_AT.top, 0]), true);
@@ -277,7 +290,7 @@ function seatedStages(b: Poured, ctx: Ctx, pause: number): Stage[] {
       // Turned upright in the hand and brought to rest in front of the chest.
       dur: E.flip,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const lap = body(f, BENCH_AT.lap);
         f.hands.R = { p: add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP)), w: 1, elbow: [-0.8, -1, -0.3], wrist: [-0.2, 0, 0.3] };
         const from = add3(cupCentre(add3(lap, [0, THERMOS_AT.top, 0]), true), [0, 0.06, 0]);
@@ -341,7 +354,7 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info, cutLevel: n
       // The thermos onto the lap, the empty cup turned over and screwed back on.
       dur: X.cap,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const lap = body(f, BENCH_AT.lap);
         const base = lerp(g.thermos, lap, sm(u, 0.3, 0.75));
         const grip = add3(base, local(turnQ(f.heading, 0), FLASK_GRIP));
@@ -364,7 +377,7 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info, cutLevel: n
       // A last moment on the bench with the thermos in hand; then down to the hip ready to go.
       dur: X.set + pause,
       frame: (u) => {
-        const f = seatedOn(g.seat, u);
+        const f = onSeat(g, u);
         const lap = body(f, BENCH_AT.lap);
         const to = c.hand(f);
         const from = add3(lap, local(turnQ(f.heading, 0), FLASK_GRIP));
@@ -380,7 +393,7 @@ function leaveStages(b: Poured, ctx: Ctx, pause: number, info: Info, cutLevel: n
       dur: X.rise,
       frame: (u) => {
         const up = X.rise - 0.6;
-        if (u < up) return carrying(standUp(standing(g.stand.x, g.stand.y, g.heading, u), g.seat, u / up, u, 0.41), c);
+        if (u < up) return carrying(onBench(standUp(standing(g.stand.x, g.stand.y, g.heading, u), g.seat, u / up, u, 0.41), 1 - sm(u / up, 0.1, 0.65)), c);
         return carrying(pivot(standing(g.stand.x, g.stand.y, g.heading, u), g.heading, back, (u - up) / 0.6), c);
       },
     },

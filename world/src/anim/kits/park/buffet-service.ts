@@ -2,6 +2,7 @@ import type { Point } from "../../../layout";
 import { PARK_DIMS } from "../../../station/park/dims";
 import type { Frame, Held } from "../../frame";
 import { sm } from "../salon/common";
+import { floorAt } from "../../spots";
 import type { FxState } from "../types";
 import { ROBOT_STEPS, backSeconds, stepStart, type BuffetOrder, type Times } from "./buffet-plan";
 import { CLOSED, basketHeld, counterSpot, counterYaw, rackBasket, rackThermos, stockYaw, thermosHeld, type Kiosk } from "./buffet-kiosk";
@@ -142,8 +143,11 @@ export function buffetAt(k: Kiosk, jobs: BuffetJob[], time: number, still = fals
     }
     if (j.cut !== null && time - j.cut > BUFFET_STEPS.fade && (aborted || j.returned === null) && !(prepping && !aborted)) finished.push(j.key);
   }
+  // The robot stands on the kiosk's raised floor (the buffet forecourt's).
+  const shown = frame ?? idleFrame(k, time);
+  shown.rootY = (shown.rootY ?? 0) + floorAt(shown.x, shown.y);
   return {
-    frame: frame ?? idleFrame(k, time),
+    frame: shown,
     props: [...item, ...(tools ?? restTools(k)), ...counter, ...stockHeld(k, baskets, thermoses)],
     counter,
     stock: { baskets: baskets.map((o) => o > 0.5), thermoses: thermoses.map((o) => o > 0.5) },
