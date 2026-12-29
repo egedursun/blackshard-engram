@@ -52,6 +52,7 @@ pub mod music;
 pub mod needs;
 pub mod note;
 pub mod offwork;
+pub mod park;
 pub mod path;
 pub mod pictures;
 pub mod prefs;

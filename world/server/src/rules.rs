@@ -480,7 +480,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 103] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -576,6 +576,15 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
     ("steam_room", [0, 1, 3, 3]),
     ("jacuzzi", [0, 1, 3, 5]),
     ("massage", [0, 1, 3, 4]),
+    // The park: out in the day and the early evening, little at night (the pavilion follows the real sky).
+    ("park_walk", [1, 6, 6, 5]),
+    ("park_bench", [1, 4, 5, 5]),
+    ("park_lawn", [0, 3, 6, 3]),
+    ("park_sketch", [0, 4, 5, 3]),
+    ("park_yoga", [0, 7, 3, 2]),
+    ("park_meditation", [2, 6, 3, 5]),
+    ("park_music", [2, 3, 5, 6]),
+    ("park_pond", [2, 4, 5, 6]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -659,7 +668,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 95] = [
+pub const LEISURE_MS: [(&str, u64); 103] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -755,6 +764,14 @@ pub const LEISURE_MS: [(&str, u64); 95] = [
     ("steam_room", spa::base_min(3) * 60 * 1000),
     ("jacuzzi", spa::base_min(4) * 60 * 1000),
     ("massage", spa::base_min(5) * 60 * 1000),
+    ("park_walk", 3 * 60 * 1000),
+    ("park_bench", 60 * 1000),
+    ("park_lawn", 2 * 60 * 1000),
+    ("park_sketch", 2 * 60 * 1000),
+    ("park_yoga", 2 * 60 * 1000),
+    ("park_meditation", 2 * 60 * 1000),
+    ("park_music", 2 * 60 * 1000),
+    ("park_pond", 90 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

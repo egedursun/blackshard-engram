@@ -29,15 +29,19 @@ pub const LIFE: [(&str, &str, &str, bool); 7] = [
     ("exercise", "movement", "", false),
 ];
 
-pub const EXERCISES: [(&str, &str); 5] = [
+pub const EXERCISES: [(&str, &str); 9] = [
     ("pull_up", "pull_up_bar"),
     ("weights", "weight_bench"),
     ("jump_rope", "jump_rope"),
     ("punch_bag", "punch_bag"),
     ("treadmill", "treadmill"),
+    (crate::park::EXERCISES[0].0, crate::park::EXERCISES[0].1),
+    (crate::park::EXERCISES[1].0, crate::park::EXERCISES[1].1),
+    (crate::park::EXERCISES[2].0, crate::park::EXERCISES[2].1),
+    (crate::park::EXERCISES[3].0, crate::park::EXERCISES[3].1),
 ];
 
-pub const LEISURE: [(&str, &str); 95] = [
+pub const LEISURE: [(&str, &str); 103] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -133,6 +137,14 @@ pub const LEISURE: [(&str, &str); 95] = [
     ("steam_room", "steam_room"),
     ("jacuzzi", "jacuzzi"),
     ("massage", "massage_table"),
+    ("park_walk", "park_trail"),
+    ("park_bench", crate::park::BENCH),
+    ("park_lawn", crate::park::LAWN),
+    ("park_sketch", crate::park::BENCH),
+    ("park_yoga", crate::park::MAT),
+    ("park_meditation", crate::park::MAT),
+    (crate::park::MUSIC, crate::park::BENCH),
+    ("park_pond", "park_jetty"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -174,7 +186,7 @@ pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 17] = [
     (
         crate::rules::music::RECORD_MOVE,
         &[
@@ -213,6 +225,27 @@ pub const STOPS: [(&str, &[(&str, bool)]); 12] = [
         ],
     ),
     ("dance_practice", &[("ballet_barre", false), ("dance_mark", false)]),
+    // The park: a book or a sketchbook from the book-exchange shelf and back, a mat from the rack and back.
+    (
+        "read.park_bench",
+        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
+    ),
+    (
+        "read.park_lawn",
+        &[(crate::park::SHELF, false), (crate::park::LAWN, false), (crate::park::SHELF, false)],
+    ),
+    (
+        "park_sketch",
+        &[(crate::park::SHELF, false), (crate::park::BENCH, false), (crate::park::SHELF, false)],
+    ),
+    (
+        "park_yoga",
+        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
+    ),
+    (
+        "park_meditation",
+        &[(crate::park::MAT_RACK, false), (crate::park::MAT, false), (crate::park::MAT_RACK, false)],
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -366,7 +399,7 @@ pub fn is_chore(name: &str) -> bool {
 }
 
 pub fn plays_music(name: &str) -> bool {
-    name == MUSIC || crate::dance::is_kind(name)
+    name == MUSIC || name == crate::park::MUSIC || crate::dance::is_kind(name)
 }
 
 pub fn variant_key(name: &str) -> &'static str {
@@ -678,6 +711,9 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if name == WARDROBE {
         return [WARDROBE, crate::rules::spa::CABIN].iter().flat_map(|kind| copies(kind)).collect();
     }
+    if name == crate::park::MUSIC {
+        return crate::park::SEATS.iter().flat_map(|kind| copies(kind)).collect();
+    }
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();
     }
@@ -694,6 +730,7 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     if crate::kafe::serves(name) && variant.is_none_or(|v| choices::named(name, v).is_some()) {
         out.extend(crate::kafe::tables());
     }
+    out.extend(crate::park::served_spots(name, variant));
     out
 }
 
@@ -755,6 +792,9 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
     if let Some(m) = crate::kafe::move_of(name, variant, copy) {
         return m;
     }
+    if let Some(m) = crate::park::move_of(name, variant, copy).or_else(|| crate::park::seat_move(name, copy)) {
+        return m;
+    }
     if name == MUSIC && copy.is_some_and(|c| c.item == crate::rules::music::RECORD) {
         return crate::rules::music::RECORD_MOVE.to_string();
     }
@@ -775,6 +815,7 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
         Some(c) if name == MUSIC || name == WARDROBE || (crate::kafe::serves(name) && crate::kafe::is_table(c)) => Some(c.item.as_str()),
+        Some(c) if crate::park::served(name, variant, Some(c)) || name == crate::park::MUSIC => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),
     }
@@ -788,14 +829,34 @@ pub fn music_spot(copy: Option<&str>) -> &'static str {
     }
 }
 
+/// The copy of a stop's item a visit to `copy` uses: the copy itself, else one in the same room or venue, else the
+/// first. A venue's visit never takes a stop from the house (a park book comes from the park's shelf).
+fn stop_copy(item: &str, copy: &'static Item) -> Option<&'static Item> {
+    if item == copy.item {
+        return Some(copy);
+    }
+    let all = copies(item);
+    all.iter().copied().find(|c| c.room == copy.room).or_else(|| all.first().copied())
+}
+
+/// The park buffet's served orders: to the kiosk counter, to the picnic place or the bench, and back to the counter.
+fn park_served_stops(name: &str, copy: &'static Item) -> Option<Vec<&'static Item>> {
+    if !crate::park::at_park(copy) || !crate::park::serves(name) || crate::park::served_spots(name, None).iter().all(|c| c.id != copy.id) {
+        return None;
+    }
+    let kiosk = stop_copy(crate::park::KIOSK, copy)?;
+    Some(vec![kiosk, copy, kiosk])
+}
+
 pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
+    if let Some(list) = park_served_stops(name, copy) {
+        return list;
+    }
     let key = act_anim(name, None, Some(copy));
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![copy];
     };
-    list.iter()
-        .filter_map(|(item, _)| if *item == copy.item { Some(copy) } else { copies(item).first().copied() })
-        .collect()
+    list.iter().filter_map(|(item, _)| stop_copy(item, copy)).collect()
 }
 
 pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<Point>> {
@@ -806,9 +867,12 @@ pub fn cook_stops(name: &str, variant: Option<&str>, copy: &Item) -> Option<Vec<
     Some(crate::cooking::stops(m))
 }
 
-pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
+pub fn stops(name: &str, copy: &'static Item) -> Vec<Point> {
     if let Some(s) = cook_stops(name, None, copy) {
         return s;
+    }
+    if let Some(list) = park_served_stops(name, copy) {
+        return list.iter().map(|c| point(c.stand)).collect();
     }
     // A served seat is the whole visit: never the home route of the same kind (eat: synthesizer, then table).
     if crate::kafe::served_seat(Some(copy)) {
@@ -824,7 +888,7 @@ pub fn stops(name: &str, copy: &Item) -> Vec<Point> {
     };
     list.iter()
         .filter_map(|(item, alt)| {
-            let found = if *item == copy.item { Some(copy) } else { copies(item).first().copied() }?;
+            let found = stop_copy(item, copy)?;
             Some(match (alt, &found.alt) {
                 (true, Some(a)) => point(a.stand),
                 _ => point(found.stand),
@@ -1069,8 +1133,11 @@ pub fn beverage_words(id: &str) -> Option<(&'static str, &'static str, String)> 
 
 fn named_line(t: &Told) -> Option<(&'static crate::text::Phrase, (&'static str, &'static str, String))> {
     let phrase = named_of(&t.kind)?;
+    let park = park_thermos(t);
     let phrase = if crate::kafe::table_id(t.copy.as_deref()) {
         &crate::text::kafe::DRANK
+    } else if park {
+        &crate::text::park::DRANK
     } else {
         phrase
     };
@@ -1147,6 +1214,9 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
     if let Some(m) = served(t).filter(|_| crate::kafe::table_id(t.copy.as_deref())) {
         return Some(kafe_meal_line(m, words, (rt, re)));
     }
+    if let Some(m) = served(t).filter(|_| crate::park::event_name(choices::EAT, t.copy.as_deref()).is_some()) {
+        return Some(park_meal_line(m, words, (rt, re)));
+    }
     if let Some(m) = served(t) {
         let cooked = crate::cooking::dish(t.variant.as_deref()).filter(|_| crate::cooking::copy_id_at_studio(t.copy.as_deref()));
         if let Some(d) = cooked {
@@ -1193,6 +1263,7 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
             .as_deref()
             .filter(|_| crate::kafe::table_id(t.copy.as_deref()))
             .and_then(crate::text::kafe::drinking)
+            .or_else(|| t.variant.as_deref().filter(|_| park_thermos(t)).and_then(crate::text::park::drinking))
         {
             Some((tr, _)) => tr,
             None => doing_tr(&t.kind, t.variant.as_deref()),
@@ -1236,6 +1307,26 @@ fn kafe_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str
     let (pt, pe) = said(KafeWords::Ate, m);
     let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
     let (dt, _) = said(KafeWords::Eating, m);
+    let (tt, te) = life_words(words);
+    let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
+    (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))
+}
+
+/// A thermos drink from the park buffet, drunk on a park bench.
+fn park_thermos(t: &Told) -> bool {
+    let bench = t
+        .copy
+        .as_deref()
+        .and_then(|id| house().item(id))
+        .is_some_and(|c| crate::park::at_park(c) && c.item == crate::park::BENCH);
+    bench && crate::park::THERMOS_KINDS.contains(&t.kind.as_str()) && t.variant.as_deref().is_some_and(crate::park::thermos_drink)
+}
+
+fn park_meal_line(m: &crate::rules::meals::Meal, words: LifeWords, reason: (&str, &str)) -> (String, String) {
+    use crate::text::park::{said, ParkWords};
+    let (pt, pe) = said(ParkWords::Ate, m);
+    let (nt, ne) = crate::text::meals::said(crate::text::meals::MealWords::Noun, m);
+    let (dt, _) = said(ParkWords::Eating, m);
     let (tt, te) = life_words(words);
     let tr = turkish(&fill(tt, &pt, &nt, 0, reason.0, ""), &nt, &dt);
     (capital_tr(&tr), capital(&fill(te, &pe, &ne, 0, reason.1, "")))

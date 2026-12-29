@@ -149,8 +149,10 @@ impl Stage {
             let cabin = a.copy.is_some_and(|c| c.item == crate::rules::spa::CABIN);
             let cooked = food.filter(|_| crate::cooking::studio_copy(a.copy) && crate::rules::cooking::on_menu(food.unwrap_or_default()));
             let kafe = a.variant.filter(|_| crate::kafe::table_copy(a.copy) && crate::kafe::serves(a.kind.name));
+            let park = a.variant.filter(|_| crate::park::served(a.kind.name, a.variant, a.copy));
             let doing = match (food, sip) {
                 _ if kafe.is_some() => Doing::Kafe(a.kind.name, kafe.unwrap_or_default()),
+                _ if park.is_some() => Doing::Park(a.kind.name, park.unwrap_or_default()),
                 _ if cooked.is_some() => Doing::Cooking(cooked.unwrap_or_default(), !self.mid_cook(a, now)),
                 _ if dressing.is_some_and(|d| d.restyle()) && cabin => Doing::Life(crate::rules::spa::RESTYLING_CABIN),
                 _ if dressing.is_some() && cabin => Doing::Life(crate::rules::spa::DRESSING_CABIN),

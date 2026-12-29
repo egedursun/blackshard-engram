@@ -300,9 +300,10 @@ export function park(v, at) {
   hedge([P1 - K - HEDGE, P0 + K + HEDGE, P1 - K, 13.3], "west");
   deco(LAMP, [A1 + K, 6.7, A1 + K + 0.9, 7.6], "east");
   light(A1 + K + 0.45, 7.15, 3.4, "lamp");
-  deco(ISLAND("kar"), [A1 + K, 8.6, 22.9, 10.2], "south");
-  deco(TREE("hus"), [23.3, 8.5, 25.3, 10.4], "south");
-  deco(ISLAND("gul"), [25.7, 8.6, P1 - K - HEDGE, 10.2], "south");
+  // The middle row leaves two 1 m walks through to the mats and the rack.
+  deco(ISLAND("kar"), [A1 + K, 8.6, 22.0, 10.2], "south");
+  deco(TREE("hus"), [23.0, 8.5, 25.0, 10.4], "south");
+  deco(ISLAND("gul"), [26.0, 8.6, P1 - K - HEDGE, 10.2], "south");
   deco(MEADOW("kar"), [A1 + K, 10.6, 19.9, 13.3], "east");
   deco(MEADOW("gul"), [A1 + K, 13.4, 22.8, A0 - K], "north");
   deco(TREE("fistik"), [23.1, 13.4, 25.0, A0 - K], "north");
