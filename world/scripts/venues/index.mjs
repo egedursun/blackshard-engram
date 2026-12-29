@@ -10,6 +10,7 @@
 import { bar } from "./bar.mjs";
 import { kafe } from "./kafe.mjs";
 import { kamp } from "./kamp.mjs";
+import { park } from "./park.mjs";
 import { restoran } from "./restoran.mjs";
 
 // Kafe sokak: the café's recipe (with the gate street and the venue's sections), then the restaurant and the bar.
@@ -20,4 +21,4 @@ export function kafeSokak(v, at) {
   return out;
 }
 
-export const RECIPES = { kafe: kafeSokak, kamp };
+export const RECIPES = { kafe: kafeSokak, park, kamp };

@@ -213,6 +213,9 @@ pub struct Rules {
     pub cook_permille: u64,
     pub leisure_recent_room_permille: u64,
     pub leisure_near_mm: u64,
+    /// How many of a venue's own pastimes an outing the engine chose stays for, at least and at most: a few minutes
+    /// each with the walks and pauses between, so 15-45 minutes out (DISARI.md "Kim karar verir").
+    pub outing_picks: (usize, usize),
     pub leisure_long_ms: u64,
     pub leisure_long_gap_ms: i64,
     pub beat_gap_min_ms: u64,
@@ -438,6 +441,7 @@ pub const RULES: Rules = Rules {
     cook_permille: crate::rules::cooking::COOK_PERMILLE,
     leisure_recent_room_permille: 350,
     leisure_near_mm: 12_000,
+    outing_picks: (4, 10),
     leisure_long_ms: 5 * 60 * 1000,
     leisure_long_gap_ms: 60 * 60 * 1000,
     beat_gap_min_ms: 9_000,
@@ -480,7 +484,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 98] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 106] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -579,6 +583,15 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 98] = [
     ("kamp_marshmallow", [3, 0, 2, 8]),
     ("kamp_guitar", [3, 0, 3, 7]),
     ("kamp_hammock", [1, 2, 7, 4]),
+    // The park: out in the day and the early evening, little at night (the pavilion follows the real sky).
+    ("park_walk", [1, 6, 6, 5]),
+    ("park_bench", [1, 4, 5, 5]),
+    ("park_lawn", [0, 3, 6, 3]),
+    ("park_sketch", [0, 4, 5, 3]),
+    ("park_yoga", [0, 7, 3, 2]),
+    ("park_meditation", [2, 6, 3, 5]),
+    ("park_music", [2, 3, 5, 6]),
+    ("park_pond", [2, 4, 5, 6]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -662,7 +675,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 98] = [
+pub const LEISURE_MS: [(&str, u64); 106] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -761,6 +774,14 @@ pub const LEISURE_MS: [(&str, u64); 98] = [
     ("kamp_marshmallow", 3 * 60 * 1000),
     ("kamp_guitar", 4 * 60 * 1000),
     ("kamp_hammock", 5 * 60 * 1000),
+    ("park_walk", 3 * 60 * 1000),
+    ("park_bench", 60 * 1000),
+    ("park_lawn", 2 * 60 * 1000),
+    ("park_sketch", 2 * 60 * 1000),
+    ("park_yoga", 2 * 60 * 1000),
+    ("park_meditation", 2 * 60 * 1000),
+    ("park_music", 2 * 60 * 1000),
+    ("park_pond", 90 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;
