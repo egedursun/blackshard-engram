@@ -421,7 +421,7 @@ void main() {
     sea = mix(sea, seaDusk, glow);
     sea *= 0.82 + 0.18 * (1.0 - down);
     // Near the panel's foot the painted sea turns to the lagoon's shallows, so the lagoon runs on into it.
-    sea = mix(sea, shallows * mix(0.25, 1.0, daylight) * (1.0 - 0.35 * glow), smoothstep(0.35, 1.0, down) * 0.85);
+    sea = mix(sea, shallows * mix(0.1, 1.0, daylight) * (1.0 - 0.35 * glow), smoothstep(0.35, 1.0, down) * mix(0.5, 0.85, daylight));
     float lines = step(0.85, fract(m.y * 6.0 + 0.5 * floor(m.x * 0.6)));
     sea = mix(sea, sea * 1.12, lines * 0.5);
     // The sun's reflection: short horizontal dashes under it, wider near the horizon.
