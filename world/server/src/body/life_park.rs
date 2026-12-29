@@ -78,18 +78,22 @@ fn ask(st: &mut Stage, kind: &str, variant: Option<&'static str>, place: Option<
 }
 
 fn arrive_from(st: &mut Stage, from: i64, out: &mut Out) -> i64 {
+    // Arrival is the activity's own move starting on the body at or after `from` (it may start inside the request,
+    // with the body already at its stand, and a need met at once may end within one tick).
+    let found = |out: &Out| {
+        out.events.iter().find_map(|e| match e {
+            ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE && a.item.is_some() && a.start >= from => Some(a.start),
+            _ => None,
+        })
+    };
     let mut t = from;
     loop {
+        if let Some(start) = found(out) {
+            return start;
+        }
         t += 250;
         assert!(t < from + 900_000, "never arrived");
         st.life_tick(&tick(t), out);
-        if let Some(a) = st.life.running.as_ref() {
-            if let Phase::Running { start, .. } = a.phase {
-                if start >= from {
-                    return t;
-                }
-            }
-        }
     }
 }
 
@@ -116,6 +120,12 @@ fn finish(st: &mut Stage, from: i64, out: &mut Out) -> i64 {
         st.life_tick(&tick(t), out);
     }
     t
+}
+
+/// The place the last started activity plays at, and its entry stand.
+fn entry(out: &Out, kind: &str) -> (&'static Item, Point) {
+    let copy = house().item(started(out).item.as_deref().unwrap_or_default()).expect("a placed move");
+    (copy, life::stops(kind, copy)[0])
 }
 
 /// Every walk the agent was sent on: its whole path.
@@ -243,21 +253,22 @@ fn every_park_activity_started_in_the_park_walks_only_inside_the_park_and_its_st
             let mut out = Out::default();
             ask(&mut st, kind, variant, None, &mut out);
             arrive(&mut st, &mut out);
-            let act = st.life.running.as_ref().unwrap();
-            let copy = act.copy.unwrap_or_else(|| panic!("{kind} {variant:?}: a place"));
+            let start = started(&out);
+            let copy = house()
+                .item(start.item.as_deref().unwrap_or_default())
+                .unwrap_or_else(|| panic!("{kind} {variant:?}: a place"));
             let what = format!("{kind} {variant:?} from {from} at {}", copy.id);
             assert!(crate::park::at_park(copy), "{what}: happens in the park");
-            for s in &act.stops {
+            let stops = life::stops(kind, copy);
+            for s in &stops {
                 assert_eq!(region(*s), crate::park::ROOM, "{what}: every stop is the park's");
             }
             for c in life::stop_items(kind, copy) {
                 assert!(crate::park::at_park(c), "{what}: stop item {} is the park's, never the house's", c.id);
             }
             walked_in_park(&out, &what);
-            let start = started(&out);
-            assert_eq!(start.item.as_deref(), Some(copy.id.as_str()), "{what}");
             let here = st.actors.get(AGENT).unwrap().position(start.start);
-            assert!(distance(here, act.stops[0]) < 1e-3, "{what}: the move starts at its entry stand");
+            assert!(distance(here, stops[0]) < 1e-3, "{what}: the move starts at its entry stand");
         }
     }
 }
@@ -327,16 +338,16 @@ fn in_the_park_exercise_is_on_its_equipment_and_at_home_never_is() {
         let mut out = Out::default();
         ask(&mut st, "exercise", None, None, &mut out);
         arrive(&mut st, &mut out);
-        let act = st.life.running.as_ref().unwrap();
-        assert!(act.copy.is_some_and(crate::park::at_park), "in the park: {:?}", act.copy.map(|c| &c.id));
-        assert!(crate::park::EXERCISES.iter().any(|(v, _)| Some(*v) == act.variant));
+        let (copy, _) = entry(&out, "exercise");
+        assert!(crate::park::at_park(copy), "in the park: {}", copy.id);
+        assert!(crate::park::EXERCISES.iter().any(|(_, item)| *item == copy.item), "{}", copy.item);
         let mut st = stage();
         place_at(&mut st, house().home_door());
         let mut out = Out::default();
         ask(&mut st, "exercise", None, None, &mut out);
         arrive(&mut st, &mut out);
-        let act = st.life.running.as_ref().unwrap();
-        assert!(act.copy.is_some_and(|c| !crate::park::at_park(c)), "at home: {:?}", act.copy.map(|c| &c.id));
+        let (copy, _) = entry(&out, "exercise");
+        assert!(!crate::park::at_park(copy), "at home: {}", copy.id);
     }
 }
 
@@ -348,8 +359,7 @@ fn asked_for_the_park_from_home_the_engram_walks_out_to_exercise_or_picnic_there
         let mut out = Out::default();
         ask(&mut st, kind, None, Some(crate::park::ROOM), &mut out);
         arrive(&mut st, &mut out);
-        let act = st.life.running.as_ref().unwrap();
-        let copy = act.copy.unwrap();
+        let (copy, _) = entry(&out, kind);
         assert!(crate::park::at_park(copy), "{kind}: {}", copy.id);
         assert!(anims::get(&started(&out).animation).is_some(), "{kind}: {}", started(&out).animation);
     }
@@ -383,8 +393,7 @@ fn park_pastimes_chained_walk_from_place_to_place_inside_the_park_and_never_snap
         ask_at(&mut st, kind, variant, None, t, &mut asked);
         out.events.extend(asked.events);
         t = arrive_from(&mut st, t, &mut out);
-        let act = st.life.running.as_ref().unwrap();
-        let stand = act.stops[0];
+        let (_, stand) = entry(&out, kind);
         let here = st.actors.get(AGENT).unwrap().position(t);
         assert!(distance(here, stand) < 1e-3, "{kind}: starts at its stand");
         if let Some(prev) = last {

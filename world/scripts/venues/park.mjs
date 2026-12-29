@@ -309,7 +309,8 @@ export function park(v, at) {
   deco(ISLAND("gul"), [26.0, 8.6, P1 - K - HEDGE, 10.2], "south");
   deco(MEADOW("kar"), [A1 + K, 10.6, 19.9, 13.3], "east");
   deco(MEADOW("gul"), [A1 + K, 13.4, 22.8, A0 - K], "north");
-  deco(TREE("fistik"), [23.1, 13.4, 25.0, A0 - K], "north");
+  // A low gravel garden, not a tree, south of the mats: from the camera a canopy here hid the mat places.
+  deco("istasyon cakil bahcesi", [23.1, 13.4, 25.0, A0 - K], "north");
   deco(MEADOW("kar"), [25.3, 13.4, P1 - K, A0 - K], "north");
 
   // ---- the picnic lawn (south-west) ------------------------------------------------------------------------------
