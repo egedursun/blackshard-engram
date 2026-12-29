@@ -463,7 +463,7 @@ function shrubs(g: THREE.Group, a: Area, size: number, tones: string[], seed: nu
 // The artificial horizon's static frame, in front of the hull's glazing: a stone plinth, slim steel posts on the
 // hull's 3.2 m rhythm and a top rail. The sky itself is the venue scene's (it follows the clock). Local frame: x along
 // the panel, +z east (towards the beach).
-export const HORIZON = { plinth: 0.3, top: 6.6, post: 0.1, step: 3.2, sky: 0.2 };
+export const HORIZON = { plinth: 0.1, top: 6.6, post: 0.1, step: 3.2, sky: 0.2 };
 function horizonFrame(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plaj ufuk siniri";

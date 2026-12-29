@@ -409,9 +409,9 @@ void main() {
   float r = (m.y - hy) / sunH;
   if (evening * glow > 0.02 && r >= 0.0 && r < 1.0) {
     float row = floor(r * rows);
-    float half = 1.15 * sqrt(max(0.0, 1.0 - pow((row + 0.5) / rows, 2.0)));
+    float bar = 1.15 * sqrt(max(0.0, 1.0 - pow((row + 0.5) / rows, 2.0)));
     float inRow = fract(r * rows);
-    float edge = step(abs(dx), half) * step(0.16, inRow);
+    float edge = step(abs(dx), bar) * step(0.16, inRow);
     sky = mix(sky, mix(sunColor, sunCore, 1.0 - (row + 0.5) / rows), edge * glow * evening);
   }
   vec3 color = sky;
