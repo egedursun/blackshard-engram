@@ -246,7 +246,8 @@ export function stationFacts(plan: StationPlan | null): RoomFacts[] {
   const out: RoomFacts[] = [];
   const add = (key: string, venue: string, section: string | null, pending: boolean, box: Box, silhouettes: Box[], k: PlaceKinds) => {
     const items = pending ? [] : k.kinds;
-    const needs = pending ? [] : k.needs;
+    // The kinds table names a need by its activity (eat); the plan names it by the need (hunger), as for rooms.
+    const needs = pending ? [] : [...new Set(k.needs.map((act) => LIFE_RULES.find(([x]) => x === act)?.[1] ?? act))];
     const pastimes = pending ? [] : k.pastimes;
     const walls = plan.venues.find((v) => v.id === venue)!.walls.filter((w) => (w[0] + w[2]) / 2 >= box[0] && (w[0] + w[2]) / 2 <= box[2] && (w[1] + w[3]) / 2 >= box[1] && (w[1] + w[3]) / 2 <= box[3]);
     out.push({ key, rect: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } as HouseRoom, place: { venue, section, pending, box, silhouettes, walls }, items, placed: items.reduce((a, i) => a + i.count, 0), needs, pastimes, tools: [], purpose: pending ? "soon" : "leisure" });

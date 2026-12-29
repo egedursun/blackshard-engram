@@ -436,7 +436,7 @@ function placeRole(r: RoomFacts, lang: Lang, p: PlanCopy, roles: Record<string, 
   if (!pl) return roles[r.key] ?? "";
   const where = pl.section ? fill(p.station.role.inVenue, { v: p.station.venues[pl.venue as keyof PlanCopy["station"]["venues"]] ?? pl.venue }) : p.station.role.outside;
   const state = pl.pending ? p.station.soon : p.station.open;
-  const doing = [...r.needs, ...r.pastimes].map((a) => name(ACTIVITIES, a, lang));
+  const doing = [...r.needs.map((n) => name(NEEDS, n, lang)), ...r.pastimes.map((a) => name(ACTIVITIES, a, lang))];
   return [`${where}, ${state}.`, doing.length ? fill(p.station.role.here, { v: doing.join(", ") }) : ""].filter(Boolean).join(" ");
 }
 

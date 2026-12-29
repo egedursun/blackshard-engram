@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { ACTIVITIES, NEEDS } from "../../src/names";
 import { INFO } from "../../src/panel/info-copy";
 import { RoomsSection } from "../../src/panel/rooms";
 import { PLAN_DATA, stationFacts } from "../../src/panel/rooms-data";
@@ -86,9 +87,14 @@ function actions(c: HTMLElement, key: string): Record<string, boolean> {
 describe("venues and sections on the About plan behave exactly like rooms", () => {
   const places = stationFacts(stationPlan());
 
-  it("has station places to check, open and coming soon", () => {
+  it("has station places to check, open and coming soon, whose needs and pastimes are named like a room's", () => {
     expect(places.length).toBeGreaterThan(3);
     expect(places.some((r) => !r.place!.pending)).toBe(true);
+    expect(places.some((r) => r.needs.length > 0)).toBe(true);
+    for (const r of places) {
+      for (const n of r.needs) expect(Object.keys(NEEDS), `${r.key} need ${n}`).toContain(n);
+      for (const a of r.pastimes) expect(Object.keys(ACTIVITIES), `${r.key} pastime ${a}`).toContain(a);
+    }
   });
 
   for (const lang of LANGS)
