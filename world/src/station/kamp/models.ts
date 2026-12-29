@@ -606,6 +606,12 @@ function reeds(s: Size): THREE.Group {
 
 // ---- the tent ----------------------------------------------------------------------------------------------------
 
+// How wide the door is at wall layer k of `layers` (from the floor): a triangle inside the front A-frame's poles (its
+// width at the layer's top, so the opening stays inside the poles all the way up), wide enough to crawl through.
+export function doorAt(k: number, layers: number): number {
+  return Math.max(0, D.tent.door * (1 - (k + 1) / layers));
+}
+
 // A ridge tent: groundsheet, two flysheet planes from the ridge to the pegs, a stepped back wall, a front wall with
 // the door flap (its own part, rolled up by the fx when the engram goes in), poles, guys and pegs; inside, the sleeping
 // pad, the sleeping bag (its top a separate part the fx folds open) and the pillow, and a small lantern on the ridge.
@@ -630,38 +636,47 @@ export function tent(s: Size): THREE.Group {
       const lh = P.ridge / layers;
       const lw = hw * 2 * (1 - (k + 0.5) / layers);
       const y = (k + 0.5) * lh;
-      if (zEnd < 0 || lw < P.door * (1 - k / layers)) {
+      if (zEnd < 0 || lw < doorAt(k, layers)) {
         if (zEnd < 0) put(g, G.box(lw, lh + 0.002, 0.025), deep, [0, y, z], { name: "tent.wall" });
         continue;
       }
-      const open = P.door * (1 - k / layers);
+      const open = doorAt(k, layers);
       const pw = (lw - open) / 2;
       for (const sx of [-1, 1]) if (pw > 0.01) put(g, G.box(pw, lh + 0.002, 0.025), deep, [sx * (open / 2 + pw / 2), y, z], { name: "tent.wall" });
     }
   }
-  // The door flap: hinged along its top at the ridge, its own group (`kamp_tent.flap`), closed by default.
-  const front = -0.1 + len / 2 - 0.02;
-  const flap = new THREE.Group();
-  flap.name = "kamp_tent.flap";
-  flap.position.set(0, P.ridge - 0.04, front + 0.025);
-  g.add(flap);
-  for (let k = 0; k < layers - 1; k++) {
-    const lh = P.ridge / layers;
-    const open = P.door * (1 - (k + 0.5) / layers) + 0.02;
-    put(flap, G.box(open, lh + 0.002, 0.016), fly, [0, -(P.ridge - 0.04) + (k + 0.5) * lh, 0], { name: "kamp_tent.flap.panel" });
-  }
-  put(flap, G.box(0.02, P.ridge - 0.1, 0.02), mat(T.frame), [0, -(P.ridge - 0.04) / 2, 0.012], { name: "kamp_tent.flap.zip" });
+  // The door flap is the camp scene's (station/kamp/flaps.ts): it rolls up for whoever comes to the door.
   put(g, G.box(0.07, 0.07, 0.07), deep, [0, P.ridge + 0.035, -0.1], { name: "tent.ridge.cap" });
   put(g, G.box(0.05, 0.05, len + 0.16), deep, [0, P.ridge + 0.005, -0.1], { name: "tent.ridge" });
-  for (const zEnd of [-1, 1]) {
-    const z = -0.1 + zEnd * (len / 2 + 0.06);
-    put(g, G.box(0.03, P.ridge + 0.04, 0.03), mat(T.frame, { metal: true }), [0, (P.ridge + 0.04) / 2, z], { name: "tent.pole" });
-    const reach = 0.28;
-    const guy = Math.hypot(P.ridge, reach);
-    put(g, G.box(0.008, guy, 0.008), mat(T.rope), [0, P.ridge / 2, z + zEnd * (reach / 2)], { name: "tent.guy", rot: [zEnd * Math.atan2(reach, P.ridge), 0, 0] });
-    put(g, G.box(0.03, 0.1, 0.03), mat(T.steel, { metal: true }), [0, 0.04, z + zEnd * reach], { name: "tent.peg" });
-    for (const sx of [-1, 1]) put(g, G.box(0.03, 0.1, 0.03), mat(T.steel, { metal: true }), [sx * (hw + 0.03), 0.04, z], { name: "tent.peg" });
+  // The back: one upright pole and a guy line straight back. The front: an A-frame of two poles either side of the door
+  // (just in front of the wall) and two guy lines out to the sides, so the way in is clear.
+  const pole = (from: [number, number, number], to: [number, number, number], name: string, w: number, m: THREE.Material) => {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const dz = to[2] - from[2];
+    const l = Math.hypot(dx, dy, dz);
+    const o = put(g, G.box(w, l, w), m, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2], { name });
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / l, dy / l, dz / l));
+  };
+  const steel = mat(T.frame, { metal: true });
+  const rope = mat(T.rope);
+  const peg = (x: number, z: number) => put(g, G.box(0.03, 0.1, 0.03), mat(T.steel, { metal: true }), [x, 0.04, z], { name: "tent.peg" });
+  {
+    const z = -0.1 - (len / 2 + 0.06);
+    put(g, G.box(0.03, P.ridge + 0.04, 0.03), steel, [0, (P.ridge + 0.04) / 2, z], { name: "tent.pole" });
+    pole([0, P.ridge, z], [0, 0.02, z - 0.3], "tent.guy", 0.008, rope);
+    peg(0, z - 0.3);
   }
+  {
+    const z = -0.1 + len / 2 + 0.02;
+    const foot = P.door / 2 + 0.06;
+    for (const sx of [-1, 1]) {
+      pole([0, P.ridge + 0.02, z], [sx * foot, 0, z], "tent.pole", 0.03, steel);
+      pole([0, P.ridge, z], [sx * (hw + 0.05), 0.02, z + 0.25], "tent.guy", 0.008, rope);
+      peg(sx * (hw + 0.05), z + 0.25);
+    }
+  }
+  for (const zEnd of [-1, 1]) for (const sx of [-1, 1]) peg(sx * (hw + 0.03), -0.1 + zEnd * (len / 2 + 0.06));
   // Inside: the pad, the sleeping bag (a base and a top part), the pillow.
   const B = P.bag;
   put(g, G.box(B.w + 0.08, P.mat, B.len + 0.1), mat(T.groundsheet), [B.x * hw, 0.012 + P.mat / 2, -0.1], { name: "tent.pad" });
@@ -675,8 +690,10 @@ export function tent(s: Size): THREE.Group {
   const [px, py, pz] = P.pillow;
   put(g, G.bev(px, py, pz, 0.02), mat(T.pillow), [B.x * hw, 0.012 + P.mat + py / 2 - SINK, -0.1 - B.len / 2 + pz / 2 + 0.04], { name: "tent.pillow" });
   put(g, G.bev(0.32, 0.4, 0.22, 0.03), mat(T.pack), [hw * 0.5, 0.2 + 0.01, -0.1 - len / 2 + 0.3], { name: "tent.pack" });
-  lanternHead(g, [0, P.ridge - 0.34, -0.1 - len / 4], 0.1);
-  put(g, G.box(0.008, 0.16, 0.008), mat(T.frame), [0, P.ridge - 0.12, -0.1 - len / 4], { name: "tent.lantern.cord" });
+  // The lantern hangs from the ridge over the pillow, back from where the engram sits up.
+  const lz = -0.1 - len / 2 + 0.2;
+  lanternHead(g, [0, P.ridge - 0.34, lz], 0.1);
+  put(g, G.box(0.008, 0.16, 0.008), mat(T.frame), [0, P.ridge - 0.12, lz], { name: "tent.lantern.cord" });
   return g;
 }
 
@@ -710,43 +727,71 @@ export function hammock(s: Size): THREE.Group {
       tuft(holder, rx, (rnd(i, x + 3) - 0.5) * 0.5, 0.22, i + x * 7);
     }
   }
+  // The bed swings about the line between the two ties: its group pivots there, the slats hang in an inner group.
   const bed = new THREE.Group();
   bed.name = "kamp_hammock.bed";
+  bed.position.set(0, H.tie, 0);
   holder.add(bed);
-  hammockBed(bed, span, 0);
-  ground(put(holder, G.box(L - 0.1, 0.006, Math.min(s.d, s.w) - 0.1), mat(T.needle), [0, 0.011, 0], { name: "kamp.litter" }));
+  const shape = new THREE.Group();
+  shape.name = "kamp_hammock.bed.shape";
+  shape.position.set(0, -H.tie, 0);
+  bed.add(shape);
+  hammockBed(shape, span);
   return g;
 }
 
-// The bed's slats and ropes for a sag `extra` below the resting curve (m), in the hammock holder's frame: x along the
-// hammock between the trunks at ±span/2.
-export function hammockBed(bed: THREE.Object3D, span: number, extra: number): void {
+// The bed at rest: a shallow catenary between the spreader bars, its low point `low` at the middle, `sag` below the
+// bars' height.
+export function hammockEnds(): number {
+  return D.hammock.bed / 2;
+}
+
+export function hammockRest(x: number): number {
+  const H = D.hammock;
+  const e = hammockEnds();
+  return H.low + H.sag * Math.min(1, (x / e) ** 2);
+}
+
+// The bed's slats (their centre line `yAt`, the cloth below it), the spreader bars and the ropes to the ties, in the
+// holder's frame (x along the hammock, the trunks at ±span/2). Built once; called again on the same group it lays the
+// same pieces to a new shape (the kit fx shapes the bed under the engram: anim/kits/kamp/hammock.ts).
+export function hammockBed(shape: THREE.Object3D, span: number, yAt: (x: number) => number = hammockRest): void {
   const H = D.hammock;
   const bar = H.bar / 2;
-  const ends = span / 2 - 0.45;
-  const n = 11;
-  const curve = (x: number) => H.low + H.sag * (x / ends) ** 2 - extra * (1 - (x / ends) ** 2);
+  const ends = hammockEnds();
+  const n = H.slats;
+  const build = shape.children.length === 0;
+  const parts = build ? [] : shape.children;
+  let k = 0;
+  const lay = (make: () => THREE.Mesh, at: [number, number, number], len: number, rz: number, ry = 0, order: THREE.EulerOrder = "XYZ") => {
+    const m = build ? make() : (parts[k] as THREE.Mesh);
+    k++;
+    if (build) m.userData.len = len;
+    m.position.set(...at);
+    m.rotation.order = order;
+    m.rotation.set(0, ry, rz);
+    m.scale.x = len / (m.userData.len as number);
+  };
   for (let i = 0; i < n; i++) {
     const x0 = -ends + (i * 2 * ends) / n;
     const x1 = x0 + (2 * ends) / n;
-    const y0 = curve(x0);
-    const y1 = curve(x1);
+    const y0 = yAt(x0) - H.cloth / 2;
+    const y1 = yAt(x1) - H.cloth / 2;
     const len = Math.hypot(x1 - x0, y1 - y0) + 0.004;
-    put(bed, G.box(len, H.cloth, H.width - (i % 2) * 0.004), mat(i % 3 === 1 ? T.hammockStripe : T.hammock), [(x0 + x1) / 2, (y0 + y1) / 2, 0], { name: "kamp_hammock.bed.slat", rot: [0, 0, Math.atan2(y1 - y0, x1 - x0)] });
+    const w = H.width - (i % 2) * 0.004;
+    lay(() => put(shape, G.box(len, H.cloth, w), mat(i % 6 === 2 || i % 6 === 3 ? T.hammockStripe : T.hammock), [0, 0, 0], { name: "kamp_hammock.bed.slat" }), [(x0 + x1) / 2, (y0 + y1) / 2, 0], len, Math.atan2(y1 - y0, x1 - x0));
   }
   for (const x of [-1, 1]) {
     const bx = x * ends;
-    const by = curve(bx);
-    put(bed, G.box(0.04, 0.04, H.width + 0.08), mat(T.woodDeep), [bx, by + 0.01, 0], { name: "kamp_hammock.bed.bar" });
+    const by = yAt(bx);
+    lay(() => put(shape, G.box(0.04, 0.04, H.width + 0.08), mat(T.woodDeep), [0, 0, 0], { name: "kamp_hammock.bed.bar" }), [bx, by + 0.01, 0], 0.04, 0);
     const tx = x * (span / 2 - D.hammock.trunk / 2);
     for (const z of [-bar, 0, bar]) {
       const dx = tx - bx;
       const dy = H.tie - by;
       const dz = -z;
       const len = Math.hypot(dx, dy, dz);
-      const rope = put(bed, G.box(len, 0.01, 0.01), mat(T.rope), [(bx + tx) / 2, (by + H.tie) / 2, z / 2], { name: "kamp_hammock.bed.rope" });
-      rope.rotation.order = "YZX";
-      rope.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)));
+      lay(() => put(shape, G.box(len, 0.01, 0.01), mat(T.rope), [0, 0, 0], { name: "kamp_hammock.bed.rope" }), [(bx + tx) / 2, (by + H.tie) / 2, z / 2], len, Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(-dz, dx), "YZX");
     }
   }
 }

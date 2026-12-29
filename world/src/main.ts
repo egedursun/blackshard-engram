@@ -887,7 +887,7 @@ function render(): void {
       drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
     }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
-    outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    outdoor?.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     // The venues' robots as drawn this frame (after their update, so a root is never one frame stale).
     if (snaps) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, nowMs / 1000, r);
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
@@ -968,7 +968,7 @@ function render(): void {
     drones?.update(DRONE_STILL_MS + time * 1000, time);
     mops?.update(mopsNow());
     building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
-    outdoor?.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    outdoor?.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
@@ -1001,7 +1001,7 @@ function render(): void {
   drones?.update(DRONE_STILL_MS + time * 1000, animTime);
   mops?.update(mopsNow());
   building.update(animTime, opts.frozenAt === null ? dt : 1, doorwayActors([{ x: state.x, y: state.y }]));
-  outdoor?.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  outdoor?.update(animTime, opts.frozenAt === null ? dt : 1, doorwayActors([{ x: state.x, y: state.y }]));
   outdoorAt = { x: state.x, y: state.y };
   items.update(animTime);
   station?.update(animTime);
