@@ -79,13 +79,15 @@ world/server/src/
 ├── conversations.rs, messages.rs, memory.rs   Conversations, attachments and summaries
 ├── mirror.rs, collective.rs, controls.rs      BlackShard chats, Obsidian Collective, shells, helpers, approvals and rewind
 ├── body.rs, body/, path.rs, layout.rs         Bodies, walking, the house layout
+├── body/drones.rs                              The three maintenance drones: docks placed from the layout, rounds, flights, facts
+├── mops.rs, body/mops.rs                       The six mop robots: docks computed from the layout, zones and lanes, outings, yielding, facts
 ├── needs.rs, life.rs, living.rs, drunk.rs     Needs, activities, pastimes and the world tools
 ├── timers.rs                                  Life timers that freeze while the world is closed
 ├── calendar.rs, greenhouse.rs                 The date, the season, the time of day and the plants
 ├── wake.rs, continuity.rs                     Waking on its own, quiet hours, time zone
 ├── robots.rs, crew.rs                         Robot reports and the background panel
 ├── books.rs, tv.rs, music.rs, games.rs, wardrobe.rs   Catalogues
-├── minigames.rs, minigames/                   Chess, dama, tavla, darts, pool, bowling and archery
+├── minigames.rs, minigames/                   Chess, dama, tavla, Go, darts, pool, bowling and archery
 └── tests/, testkit/                            Integration tests and a fake BlackShard
 ```
 
@@ -95,7 +97,7 @@ world/server/src/
 2. **Listen.** It binds `127.0.0.1:7740`. The standalone server accepts `--host` and `--port`; a host other than loopback is refused unless `--tls-cert` and `--tls-key` are given.
 3. **Connect.** For each connection it checks BlackShard every 10 seconds. After 30 seconds without an answer, the worlds on that connection count as closed even with a screen open, and the panel says why.
 4. **Sign in.** A screen signs in with a BlackShard API key. The server checks the key with BlackShard (`GET /v1/models`) and opens the world bound to that key or to the person it belongs to.
-5. **Live.** While a screen is visible, the world is open: needs run down, the engram passes the time, wakes now and then and answers. 30 seconds after the last screen closes, the world closes: the engram goes into the cryo pod, and its needs, the house chores, the greenhouse's water and its drunkenness freeze. A clock gap of more than 60 seconds, as when the computer sleeps, counts as closed time. The closed span has one source. `Stage::freeze_to` moves the needs' time forward without decay. The next needs write applies the span to the live timers (`Stage::shift_timers`: the plants' watering times, the drunkenness, the beat and visit memories) and carries it to the store, which moves the stored timers by it in the same transaction (`timers::freeze`: the chores' time anchors, `plants.watered_at` and every row of `life_timers`). Any new wall clock timer in life state must move at that same point. Two guards enforce this: `timers::tests` fails for a stored time column that is neither frozen nor listed as a record, and `body::life::frozen` fails to compile when a `Life` field is added without being classified. Times that only record when something happened (activity rows, books read, films watched, works made, picks) stay as they are. The life support station's readings are pure functions of the clock and stand for machines that run on their own, so they stay on the wall clock and keep running while the world is closed.
+5. **Live.** While a screen is visible, the world is open: needs run down, the engram passes the time, wakes now and then and answers. 30 seconds after the last screen closes, the world closes: the engram goes into the cryo pod, the maintenance drones fly home, and its needs, the house chores, the greenhouse's water and its drunkenness freeze. A clock gap of more than 60 seconds, as when the computer sleeps, counts as closed time. The closed span has one source. `Stage::freeze_to` moves the needs' time forward without decay. The next needs write applies the span to the live timers (`Stage::shift_timers`: the plants' watering times, the drunkenness, the beat and visit memories, the maintenance drones' next rounds) and carries it to the store, which moves the stored timers by it in the same transaction (`timers::freeze`: the chores' time anchors, `plants.watered_at` and every row of `life_timers`). Any new wall clock timer in life state must move at that same point. The mop robots keep their plans outside `Life`: from the close they hold still and on the reopening every leg moves by the closed span (`body::mops`), so they neither drift nor jump. Two guards enforce this: `timers::tests` fails for a stored time column that is neither frozen nor listed as a record, and `body::life::frozen` fails to compile when a `Life` field is added without being classified. Times that only record when something happened (activity rows, books read, films watched, works made, picks) stay as they are. The life support station's readings are pure functions of the clock and stand for machines that run on their own, so they stay on the wall clock and keep running while the world is closed.
 6. **Maintain.** Every hour it prunes old hook answers and makes a daily `VACUUM INTO` backup when the last one is older than 24 hours.
 
 ### Persistence
@@ -112,7 +114,7 @@ world/src/
 ├── house.ts, layout.ts           The house built from layout/ev-yerlesimi.json
 ├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
 ├── sky/                          The space backdrop around the station, loaded after the scene starts
-├── items/                        Furniture and the items tools are used at
+├── items/                        Furniture and the items tools are used at; items/mops/ draws the mop robots, loaded after startup
 ├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
 ├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes
 ├── live/                         Live state, the clock, motion and visibility
@@ -139,7 +141,7 @@ world/desktop/src/
 ├── screen.rs      Serving the bundled screen, the sound effects and the music with a fixed CSP
 ├── bridge.rs      Commands the screen may call: keys, notifications, admin token, language
 ├── devices.rs     Hears macOS output device changes, wake and unlock, and tells the screen to rebuild its sound
-├── stuck.rs       Notices WebKit's audio output stuck while the page makes sound, and recovers it step by step
+├── stuck.rs       Notices WebKit's audio output stuck, recovers it step by step, and recycles World's own GPU process on return, wake and unlock
 ├── menu.rs        The tray and app menus
 ├── updater.rs     Update checks and installs
 ├── launch.rs      Start at login

@@ -139,6 +139,7 @@ pub const ITEMS: [(&str, &str, &str); 136] = [
     ("pull_up_bar", "barfiks barı", "pull-up bar"),
     ("punch_bag", "kum torbası", "punching bag"),
     ("robot_bay", "robot yuvası", "robot bay"),
+    ("mop_dock", "paspas robotu yuvası", "mop robot dock"),
     ("robot_station", "robot istasyonu", "robot station"),
     ("samovar", "semaver", "samovar"),
     ("sand_stove", "kum ocağı", "hot-sand stove"),

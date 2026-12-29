@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use engram_world_desktop::shell;
-use engram_world_desktop::stuck::{self, Heard, Step, Verdict, Watchdog, AUDIBLE_FRESH, STUCK_CHECKS};
+use engram_world_desktop::stuck::{self, Heard, Recycler, Step, Verdict, Watchdog, Why, AUDIBLE_FRESH, RECYCLE_AWAY, RECYCLE_GAP, STUCK_CHECKS};
 use tauri::test::{mock_builder, mock_context, noop_assets};
 use tauri::WebviewUrl;
 
@@ -21,13 +21,13 @@ fn a_page_making_sound_while_no_output_runs_is_stuck_and_recovery_escalates_from
         acted(&seen),
         vec![
             Verdict::Stuck(Step::Resume),
-            Verdict::Stuck(Step::Reload),
             Verdict::Stuck(Step::Gpu),
+            Verdict::Stuck(Step::Reload),
             Verdict::GaveUp
         ]
     );
     assert_eq!(seen[..(STUCK_CHECKS - 1) as usize], vec![Verdict::Waiting; (STUCK_CHECKS - 1) as usize]);
-    assert_eq!(dog.observe(true, Some(true)), Verdict::Recovered(Step::Gpu));
+    assert_eq!(dog.observe(true, Some(true)), Verdict::Recovered(Step::Reload));
     assert_eq!(dog.observe(true, Some(true)), Verdict::Fine);
     assert_eq!(acted(&run(&mut dog, true, Some(false), STUCK_CHECKS)), vec![Verdict::Stuck(Step::Resume)]);
 }
@@ -95,5 +95,46 @@ fn each_verdict_is_logged_with_its_step_and_quiet_ones_do_nothing() {
     assert!(!shell::stuck_tick(&handle), "no watch, no tick");
     assert!(shell::watch_stuck(&handle));
     assert!(shell::stuck_tick(&handle));
+    shell::stop(&handle);
+}
+
+#[test]
+fn the_gpu_process_is_recycled_only_after_a_real_absence_and_never_twice_in_a_row() {
+    let r = Recycler::default();
+    let t0 = Instant::now();
+    assert!(!r.returned(t0), "no absence, no recycle");
+    r.left(t0);
+    r.left(t0 + Duration::from_secs(10));
+    assert!(!r.returned(t0 + RECYCLE_AWAY - Duration::from_millis(1)));
+    r.left(t0);
+    assert!(r.returned(t0 + RECYCLE_AWAY), "the absence counts from when focus first left");
+    assert!(!r.returned(t0 + RECYCLE_AWAY * 2), "once per return");
+    assert!(r.allow(t0));
+    assert!(!r.allow(t0 + RECYCLE_GAP - Duration::from_millis(1)));
+    assert!(r.allow(t0 + RECYCLE_GAP));
+    assert_eq!(
+        [Why::Return, Why::Wake, Why::Unlock, Why::Stuck].map(Why::word),
+        ["return", "wake", "unlock", "stuck"]
+    );
+}
+
+#[test]
+fn coming_back_after_a_while_recycles_our_own_gpu_process_and_nothing_else() {
+    let app = mock_builder().build(mock_context(noop_assets())).unwrap();
+    let handle = app.handle().clone();
+    let t0 = Instant::now();
+    assert!(!shell::focus_moved(&handle, false, t0), "no watch yet");
+    assert!(!shell::recycle_gpu(&handle, Why::Wake));
+    assert!(shell::watch_stuck(&handle));
+    assert!(!shell::recycle_gpu(&handle, Why::Wake), "no window");
+    shell::open_window(&handle, WebviewUrl::App("index.html".into())).unwrap();
+    assert!(!shell::focus_moved(&handle, false, t0));
+    assert!(!shell::focus_moved(&handle, true, t0 + RECYCLE_AWAY / 2), "a short absence leaves it alone");
+    assert!(!shell::focus_moved(&handle, false, t0));
+    assert!(shell::focus_moved(&handle, true, t0 + RECYCLE_AWAY));
+    assert!(!shell::focus_moved(&handle, false, t0 + RECYCLE_AWAY));
+    assert!(!shell::focus_moved(&handle, true, t0 + RECYCLE_AWAY * 3), "the gap holds a second recycle back");
+    assert!(!shell::recycle_pid(&handle, 0, Why::Stuck), "no process, nothing ended");
+    assert!(!shell::recycle_pid(&handle, std::process::id() as i32, Why::Stuck), "never this process");
     shell::stop(&handle);
 }

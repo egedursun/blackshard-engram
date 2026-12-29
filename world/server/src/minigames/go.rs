@@ -553,8 +553,9 @@ pub fn estimate_dead(cells: &[u8], size: usize, first: Color) -> Vec<Point> {
     }
     let mut rng = Seeded::new(hash(cells), size as i64);
     let mut lost = vec![0u32; cells.len()];
-    for _ in 0..GO_ESTIMATE_PLAYOUTS {
-        let end = playout(cells, size, first, &mut rng);
+    for k in 0..GO_ESTIMATE_PLAYOUTS {
+        let opening = if k % 2 == 0 { first } else { first.other() };
+        let end = playout(cells, size, opening, &mut rng);
         let owners = count(&end, size, &[]).territory;
         for p in 0..cells.len() {
             if cells[p] != EMPTY && owners[p] != cells[p] {
@@ -574,7 +575,7 @@ pub fn estimate_dead(cells: &[u8], size: usize, first: Color) -> Vec<Point> {
         }
         let gone: u32 = stones.iter().map(|s| lost[*s]).sum();
         let total = GO_ESTIMATE_PLAYOUTS * stones.len() as u32;
-        if f64::from(gone) >= f64::from(total) * GO_ESTIMATE_DEAD_SHARE {
+        if f64::from(gone) > f64::from(total) * GO_ESTIMATE_DEAD_SHARE {
             dead.extend(stones.iter().map(|s| *s as Point));
         }
     }
@@ -862,6 +863,8 @@ mod tests {
         assert_eq!(dead, vec![parse_point("C7", 9).unwrap()], "{}", g.diagram());
         assert_eq!(estimate_dead(&g.cells(), 9, Color::Black), dead, "the guess is the same every time");
         assert!(estimate_dead(&Go::new(9).cells(), 9, Color::Black).is_empty());
+        let invaded = Go::from_rows(&["....X.O..", "....X.O..", "....X.O..", "....X.O..", "..O.X.O..", "....X.O..", "....X.O..", "....X.O..", "....X.O.."], Color::Black);
+        assert_eq!(estimate_dead(&invaded.cells(), 9, Color::Black), vec![parse_point("C5", 9).unwrap()], "a lone invader in an open area is guessed dead, the walls alive");
     }
 
     #[test]

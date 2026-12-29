@@ -1,6 +1,8 @@
 pub mod chores;
+pub mod drones;
 pub mod here;
 pub mod life;
+pub mod mops;
 mod pace;
 pub mod robots;
 
@@ -153,6 +155,7 @@ pub struct Stage {
     seq: u64,
     clock: Option<fn() -> i64>,
     pub(crate) life: life::Life,
+    pub(crate) mops: mops::Mops,
 }
 
 #[derive(Default)]
@@ -174,6 +177,8 @@ pub type LifeView = (
     Option<crate::protocol::ActivityView>,
     Option<crate::protocol::HobbyView>,
     Option<crate::protocol::GreenhouseView>,
+    Option<crate::protocol::MopsView>,
+    Option<crate::protocol::DronesView>,
 );
 
 pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
@@ -185,9 +190,11 @@ pub fn life_in(stages: &HashMap<i64, Stage>, world: i64) -> LifeView {
                 activity,
                 st.life.loaded.then(|| st.hobby_view()),
                 st.life.loaded.then(|| st.garden_view()),
+                st.mops.started.then(|| st.mops_view()),
+                st.life.loaded.then(|| st.drones_view()),
             )
         }
-        None => (None, None, None, None),
+        None => (None, None, None, None, None, None),
     }
 }
 
@@ -399,11 +406,13 @@ impl Stage {
             seq: 0,
             clock: None,
             life: life::Life::default(),
+            mops: mops::Mops::default(),
         }
     }
 
     fn clocked(mut self) -> Stage {
         self.clock = Some(crate::db::now_ms);
+        self.mops.enabled = true;
         self
     }
 

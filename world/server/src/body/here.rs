@@ -44,7 +44,7 @@ impl Stage {
         }
     }
 
-    fn fleet(&self) -> Fleet {
+    fn fleet(&self, now: i64) -> Fleet {
         let opponent = self
             .life
             .opponent
@@ -62,6 +62,8 @@ impl Stage {
             bays: self.docks.len(),
             idle: self.docks.iter().filter(|d| d.occupied).count(),
             opponent,
+            mops: self.mops_seen(now),
+            drones: self.drones_seen(now),
         }
     }
 
@@ -117,7 +119,7 @@ impl Stage {
         let Some(agent) = self.actors.get(AGENT) else {
             return Seen {
                 robots,
-                fleet: self.fleet(),
+                fleet: self.fleet(now),
                 ..asleep(now)
             };
         };
@@ -190,7 +192,7 @@ impl Stage {
             showing: self.showing(),
             singing: self.singing(),
             chores: Vec::new(),
-            fleet: self.fleet(),
+            fleet: self.fleet(now),
             waiting: self.waiting(),
         }
     }
@@ -223,6 +225,8 @@ fn docked() -> Fleet {
         bays,
         idle: bays,
         opponent: None,
+        mops: Vec::new(),
+        drones: crate::body::drones::docked_seen(),
     }
 }
 

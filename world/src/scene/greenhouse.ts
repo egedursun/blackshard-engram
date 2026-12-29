@@ -18,6 +18,7 @@ export const SHELL = {
   bay: 1.2,
   roofBay: 2.0,
   transom: 1.7,
+  doorHead: 2.25,
   post: 0.045,
   bar: 0.022,
   sill: 0.07,
@@ -120,8 +121,8 @@ function walls(r: HouseRoom, openings: Opening[], frame: THREE.BufferGeometry[],
     for (const [a, b] of cuts) {
       bar(a - S.post, a, S.knee * 0, S.eave, S.post * 1.6);
       bar(b, b + S.post, 0, S.eave, S.post * 1.6);
-      bar(a - S.post, b + S.post, S.transom + 0.35, S.transom + 0.35 + S.post, S.post * 1.6);
-      const [gx, gy, gz] = at((a + b) / 2, (S.transom + 0.35 + S.post + S.eave) / 2);
+      bar(a - S.post, b + S.post, S.doorHead, S.doorHead + S.post, S.post * 1.6);
+      const [gx, gy, gz] = at((a + b) / 2, (S.doorHead + S.post + S.eave) / 2);
       glass.push(sd.hz ? piece(b - a, S.eave - S.transom - 0.35 - S.post, 0.012, gx, gy, gz) : piece(0.012, S.eave - S.transom - 0.35 - S.post, b - a, gx, gy, gz));
     }
   }

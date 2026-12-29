@@ -44,6 +44,7 @@ function chess(over: Partial<GameView> = {}): GameView {
     },
     dama: null,
     tavla: null,
+    go: null,
     darts: null,
     archery: null,
     bowling: null,
@@ -173,7 +174,7 @@ describe("the game pane", () => {
       await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
-      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Dart", "Bilardo", "Bowling", "Okçuluk"] : ["Chess", "Turkish draughts", "Backgammon", "Darts", "Pool", "Bowling", "Archery"]);
+      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Go", "Dart", "Bilardo", "Bowling", "Okçuluk"] : ["Chess", "Turkish draughts", "Backgammon", "Go", "Darts", "Pool", "Bowling", "Archery"]);
       expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Oyunu başlat · Satranç" : "Start the game · Chess");
       fireEvent.click(r.$('[data-kind="dama"]')!);
       fireEvent.click(r.$('[data-action="start-game"]')!);

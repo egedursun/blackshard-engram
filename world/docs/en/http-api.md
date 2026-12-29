@@ -96,8 +96,8 @@ These are passed on to BlackShard with your key, so BlackShard still makes and r
 | Method and path | Purpose |
 |---|---|
 | `GET /api/game` | The games pane: the live game, if any, and an open offer from the engram. |
-| `POST /api/game` | Start a game: `{ kind, color?, conversation_id?, options? }`, where `kind` is `chess`, `dama`, `tavla`, `darts`, `pool`, `bowling` or `archery`, and `options` carries the game's options, for now `{ start: 301 }` or `{ start: 501 }` in darts. |
-| `POST /api/game/move` | Your move or shot: `{ text? , from?, to?, promo?, path?, aim? }`. An illegal move is refused with the reason. |
+| `POST /api/game` | Start a game: `{ kind, color?, conversation_id?, options? }`, where `kind` is `chess`, `dama`, `tavla`, `go`, `darts`, `pool`, `bowling` or `archery`, and `options` carries the game's options: `{ start: 301 }` or `{ start: 501 }` in darts and `{ size: 9 }`, `{ size: 13 }` or `{ size: 19 }` in Go (19 when left out). |
+| `POST /api/game/move` | Your move or shot: `{ text? , from?, to?, promo?, path?, aim? }`. Go takes `text` only: a point such as `D4` or `pass`, and while counting `dead D4`, `alive D4`, `accept` or `resume`. An illegal move is refused with the reason. |
 | `POST /api/game/{verb}` | `pause`, `resume`, `resign`, `roll` (tavla), `undo` and `ask` (ask the engram again) on the live game. |
 | `POST /api/game/offers/{id}/{verb}` | Accept or decline the engram's offer of a game. |
 

@@ -113,3 +113,18 @@ export function Checker({ shade, className }: { shade: PieceShade; className?: s
     </svg>
   );
 }
+
+const STONE_OUT = ring(20, 20, 18.4);
+const STONE_TOP = ring(20, 17.6, 12.6);
+const STONE_GLINT = "M12.6 11.8l4.4-3.2h5.2l-1.4 2.2h-4.4l-2.6 2.6z";
+
+export function GoStone({ shade, className }: { shade: PieceShade; className?: string }) {
+  const s = SHADE[shade];
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" data-go-stone={shade} className={cn("size-full", s.glow, className)}>
+      <path d={STONE_OUT} className={cn(s.body, s.rim)} strokeWidth={1.5} strokeLinejoin="miter" />
+      <path d={STONE_TOP} className={cn(s.rim, "opacity-30")} fill="none" strokeWidth={1.1} />
+      <path d={STONE_GLINT} className={shade === "light" ? "fill-piece-light-shade" : "fill-piece-dark-rim opacity-60"} />
+    </svg>
+  );
+}

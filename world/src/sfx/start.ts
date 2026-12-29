@@ -9,12 +9,15 @@ import { SoundBank } from "./bank";
 import { SFX_CATALOGUE } from "./catalogue";
 import { SFX } from "./rules";
 import { Player, SfxDirector, type Later, type Seen } from "./director";
+import { MopSounds } from "./mops";
+import type { Heard } from "../items/mops/layer";
 
 export type Sfx = {
   director: SfxDirector;
   bank: SoundBank;
   take(batch: readonly ServerEnvelope[]): void;
   frame(frames: Map<string, ActorFrame>, doors: number[], now: number): void;
+  mops(heard: Heard[], now: number, quiet: boolean): void;
   dispose(): void;
 };
 
@@ -43,7 +46,9 @@ export function whenIdle(host: IdleHost = globalThis as IdleHost): (run: () => v
 }
 
 export function startSfx(engine: AudioEngine, part: DayPart, bank = new SoundBank(() => engine.context())): Sfx {
-  const director = new SfxDirector(new Player(engine, bank, later, Math.random), part);
+  const player = new Player(engine, bank, later, Math.random);
+  const director = new SfxDirector(player, part);
+  const mops = new MopSounds(player);
   bank.warm(SFX_CATALOGUE.sounds.map((s) => s.id), whenIdle());
   return {
     director,
@@ -57,7 +62,11 @@ export function startSfx(engine: AudioEngine, part: DayPart, bank = new SoundBan
     frame(frames, doors, now) {
       director.frame([...frames].map(([name, f]) => seenOf(name, f)), doors, now);
     },
+    mops(heard, now, quiet) {
+      mops.frame(heard, now, quiet);
+    },
     dispose() {
+      mops.dispose();
       director.dispose();
     },
   };
