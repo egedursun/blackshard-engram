@@ -30,6 +30,7 @@ export function galeriScene(v: Venue, options: { reducedMotion?: boolean } & Dra
     redraw: (ask) => scene.drawings.redraw(ask),
     doors: () => scene.doors.doors(),
     leaves: () => scene.doors.leaves(),
+    sliding: scene.doors,
   };
 }
 

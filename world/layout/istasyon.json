@@ -1859,19 +1859,6 @@
    "box": [
     -36.169,
     46.315,
-    -30.219,
-    46.435
-   ],
-   "kind": "building",
-   "height": "glass",
-   "side": "front",
-   "venue": "galeri",
-   "part": "galeri"
-  },
-  {
-   "box": [
-    -28.419,
-    46.315,
     -16.819,
     46.435
    ],
@@ -13544,28 +13531,6 @@
     -30.48
    ],
    "venue": "park"
-  },
-  {
-   "kind": "door",
-   "name": "galeri kapi",
-   "box": [
-    -30.219,
-    46.315,
-    -28.419,
-    46.435
-   ],
-   "venue": "galeri"
-  },
-  {
-   "kind": "floor",
-   "name": "galeri esik",
-   "box": [
-    -30.219,
-    46.315,
-    -28.419,
-    46.435
-   ],
-   "venue": "galeri"
   },
   {
    "kind": "door",

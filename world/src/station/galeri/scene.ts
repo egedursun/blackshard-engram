@@ -55,7 +55,8 @@ const tone = {
   gravelDeep: () => paint("matte", T.gravelDeep),
   pad: () => paint("matte", T.pad),
   padEdge: () => paint("matte", T.padEdge),
-  steel: () => paint("metal", T.steel),
+  // Dark steel, drawn matte: the shell keeps to matte, glass and lit, a draw each.
+  steel: () => paint("matte", T.steel),
   glass: () => paint("glass", T.glassTint),
   cove: () => paint("lit", T.lamp),
   sign: () => paint("lit", T.venue),
@@ -224,10 +225,8 @@ function sign(parts: Parts, f: GaleriFeature): void {
   letters(parts, "GALERİ", cx, S.head + 0.02, f.box[3] + 0.004, tone.sign());
 }
 
-// The hall doors' leaves: tall glass in slim steel frames with a brass pull.
-// They cast no shadow: a thin glass leaf's shadow is lost on the oak and would cost a shadow draw per material.
-const leaf = glassLeaf(tone.steel(), { surface: "metal", color: T.bronze }, tone.glass(), "galeri.door");
-export const GALERI_LEAF = (w: number, h: number): THREE.Mesh[] => leaf(w, h).map((m) => ((m.castShadow = false), m));
+// The hall door's leaves: tall glass in slim steel frames with a bronze pull (drawn with every venue's leaves).
+export const GALERI_LEAF = glassLeaf(tone.steel(), { surface: "metal", color: T.bronze }, tone.glass());
 
 export type GaleriScene = {
   group: THREE.Group;
@@ -255,8 +254,8 @@ export function buildGaleri(data: GaleriData, options: { reducedMotion?: boolean
     cube(parts, tone.steel(), x0 - 0.04, S.door.head, z0 - 0.02, x1 + 0.04, S.door.head + 0.08, z1 + 0.02);
     cube(parts, tone.glass(), x0 + 0.04, S.door.head + 0.08, (z0 + z1) / 2 - 0.006, x1 - 0.04, S.head, (z0 + z1) / 2 + 0.006);
   }
-  // Only the plaster and stone cast shadows: the lit cove and letters and the slim steel of the glass walls would each
-  // cost a shadow draw for a shadow too thin to see.
+  // Only the matte shell (plaster, stone, steel) casts shadows: the lit cove and letters would cost a shadow draw for
+  // a shadow nobody sees.
   for (const m of merged(parts, "galeri.shell")) {
     if (!m.name.endsWith(".matte")) m.castShadow = false;
     group.add(m);
@@ -268,7 +267,6 @@ export function buildGaleri(data: GaleriData, options: { reducedMotion?: boolean
     doorFeatures.map((f, k): DoorSpec => ({ name: `${f.name} ${k + 1}`, box: f.box, height: S.door.head - 0.06, leaves: 2, face: -1, leaf: GALERI_LEAF })),
     { still },
   );
-  group.add(doors.group);
 
   const drawings = buildDrawings(data.features, options);
   group.add(drawings.group);

@@ -188,18 +188,20 @@ describe("the engram's drawings on the gallery wall", () => {
 describe("the hall's doors", () => {
   const doors = data.features.filter((f) => f.kind === "door");
 
-  it("has a sliding glass door into each room", () => {
-    expect(doors.length).toBe(2);
+  it("has one entrance, a sliding glass door from the east room (the gate's side) onto the terrace", () => {
+    expect(doors.length).toBe(1);
+    const east = data.features.filter((f) => f.kind === "floor" && f.name === "galeri salon").sort((a, b) => b.box[0] - a.box[0])[0];
+    expect(doors[0].box[0]).toBeGreaterThanOrEqual(east.box[0]);
+    expect(doors[0].box[2]).toBeLessThanOrEqual(east.box[2]);
   });
 
-  it("opens each door for the engram coming near and closes it behind, and for anything that passes through doors", () => {
+  it("opens the door for the engram coming near and closes it behind, and for anything that passes through doors", () => {
     const layer = galeriScene(venue, { reducedMotion: true, list: async () => [] });
     const open = () => layer.doors!().map((d) => d.open);
-    expect(open()).toEqual([0, 0]);
+    expect(open()).toEqual([0]);
     for (const [k, d] of layer.doors!().entries()) {
       layer.update!(0, 1, [{ x: d.center.x, y: d.center.y - 1.0 }]);
       expect(open()[k], `door ${k} opens for the engram`).toBe(1);
-      expect(open()[1 - k], `the other door stays shut`).toBe(0);
       layer.update!(0, 1, [{ x: d.center.x, y: d.center.y + 5 }]);
       expect(open()[k], `door ${k} shuts behind it`).toBe(0);
       const off = passThroughDoors("galeri-test", () => [{ x: d.center.x + 0.5, y: d.center.y + 1.2 }]);

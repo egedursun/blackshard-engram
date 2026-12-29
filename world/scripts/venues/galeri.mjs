@@ -13,16 +13,14 @@ export const GALERI_GATE = [14.094, 17.694];
 
 export const GALERI = {
   // The hall: walls 0.2 m thick (plaster on the far sides, glass on the camera's), split into two rooms by a low wall
-  // with a wide opening, a sliding glass door from each room onto the terrace.
+  // with a wide opening. One entrance, a sliding glass door from the east room (the gate's side) onto the terrace;
+  // the west room is reached through the opening.
   hall: [0.45, 0.55, 27.45, 13.2],
   wall: 0.2,
   glass: 0.12,
   partition: [13.875, 14.025],
   opening: [5.3, 8.3],
-  doors: [
-    [6.4, 8.2],
-    [19.8, 21.6],
-  ],
+  doors: [[19.8, 21.6]],
   // Rooms' inner floors.
   west: [0.65, 0.75, 13.875, 13.08],
   east: [14.025, 0.75, 27.3, 13.08],
@@ -208,7 +206,7 @@ export function galeri(v, at) {
   feature("floor", "galeri salon", G.west);
   feature("floor", "galeri salon", G.east);
   feature("floor", "galeri gecit", [P0, G.opening[0], P1, G.opening[1]]);
-  feature("fascia", "galeri tabelasi", [G.doors[1][0] - 0.6, Y1 - g, G.doors[1][1] + 0.6, Y1]);
+  feature("fascia", "galeri tabelasi", [G.doors[0][0] - 0.6, Y1 - g, G.doors[0][1] + 0.6, Y1]);
 
   // The engram's drawings: five slots on the west room's north wall, each with its picture rail and spot.
   const north = G.west[1];

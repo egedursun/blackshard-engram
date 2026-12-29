@@ -9,6 +9,7 @@ import { parkFloors } from "./park/floors";
 import { registerStation, type StationBrief } from "./registry";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
+import { doorLeaves } from "./venues/doors";
 import "./kafe";
 import "./galeri";
 import { seeThroughAll } from "./seethrough";
@@ -61,6 +62,9 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
   const scene = buildStationScene(options);
   const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
   for (const v of venues) scene.group.add(v.group);
+  // Every venue's door leaves, drawn together: a draw per material for all the station's doors.
+  const doors = doorLeaves(venues.flatMap((v) => (v.sliding ? [v.sliding] : [])));
+  scene.group.add(doors.group);
   // Every surface of the station and of every venue's scene can be seen through to the engram (seethrough.ts).
   seeThroughAll(scene.group);
   let heard = false;
@@ -72,6 +76,7 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
     update(time, dt, actors) {
       scene.update(time, dt, actors);
       for (const v of venues) v.update?.(time, dt, actors);
+      doors.update();
     },
     moving: (seen) => scene.moving(seen) || venues.some((v) => v.moving?.(seen) ?? false),
     listen(audio, bank) {
