@@ -167,7 +167,6 @@ export function kafe(v, at) {
     out.items.push({ id, item: "cafe_table", room: v.id, name: "kafe masası", box: bx(t.box), stand: pt(t.stand), look: pt(t.look), pose: pt(t.pose), pose_look: pt(t.pose_look) });
   };
   for (const cy of KAFE.hall.rows) for (const cx of KAFE.hall.cols) add("hall", cx, cy);
-  for (const t of tables) feature("pendant", "kafe sarkit lamba", [t.cx - 0.15, t.cy - 0.15, t.cx + 0.15, t.cy + 0.15]);
   for (const cy of KAFE.terrace.rows) for (const cx of KAFE.terrace.cols) add("terrace", cx, cy);
 
   // Terrace frontage: a slim service station by the door, a planter rail on the road side, a hedge on the
@@ -214,6 +213,21 @@ export function kafe(v, at) {
   for (const [name, a, b] of run) deco(name, [M[0], a, M[1], b], "south");
   deco("kafe tabela", [17.4, 32.6, 18.1, 33.1], "south");
 
+  // Warm light at night: the hall's table rows, the counter, the kitchen and WC, under both awnings, the second
+  // terrace row (its table lanterns) and the street frontage.
+  for (const [x, y, h] of [
+    [3.05, 25.7, 2.6],
+    [9.75, 25.7, 2.6],
+    [5.5, 22.8, 2.2],
+    [4.5, 19.1, 2.0],
+    [10.0, 19.2, 1.8],
+    [3.0, 31.0, 2.4],
+    [10.0, 31.0, 2.4],
+    [3.0, 33.7, 1.5],
+    [10.0, 33.7, 1.5],
+    [13.8, 24.0, 2.2],
+  ])
+    out.lights.push({ at: pt([x, y]), height: h, kind: "feature" });
   out.lights.push({ at: pt([6.4, 31.0]), height: 2.7, kind: "feature" });
   out.lights.push({ at: pt([17.75, 24.1]), height: 3.4, kind: "lamp" });
   out.lights.push({ at: pt([17.75, 31.4]), height: 3.4, kind: "lamp" });

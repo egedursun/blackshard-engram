@@ -5116,94 +5116,6 @@
     -23.15
    ],
    "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    -1.983,
-    -19.48,
-    -1.683,
-    -19.18
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    0.317,
-    -19.48,
-    0.617,
-    -19.18
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    4.717,
-    -19.48,
-    5.017,
-    -19.18
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    7.017,
-    -19.48,
-    7.317,
-    -19.18
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    -1.983,
-    -16.88,
-    -1.683,
-    -16.58
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    0.317,
-    -16.88,
-    0.617,
-    -16.58
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    4.717,
-    -16.88,
-    5.017,
-    -16.58
-   ],
-   "venue": "kafe"
-  },
-  {
-   "kind": "pendant",
-   "name": "kafe sarkit lamba",
-   "box": [
-    7.017,
-    -16.88,
-    7.317,
-    -16.58
-   ],
-   "venue": "kafe"
   }
  ],
  "lights": [
@@ -5774,6 +5686,96 @@
    ],
    "height": 0.5,
    "kind": "feature"
+  },
+  {
+   "at": [
+    -0.683,
+    -18.03
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.017,
+    -18.03
+   ],
+   "height": 2.6,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    1.767,
+    -20.93
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    0.767,
+    -24.63
+   ],
+   "height": 2,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.267,
+    -24.53
+   ],
+   "height": 1.8,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    -0.733,
+    -12.73
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.267,
+    -12.73
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    -0.733,
+    -10.03
+   ],
+   "height": 1.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    6.267,
+    -10.03
+   ],
+   "height": 1.5,
+   "kind": "feature",
+   "venue": "kafe"
+  },
+  {
+   "at": [
+    10.067,
+    -19.73
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "kafe"
   },
   {
    "at": [

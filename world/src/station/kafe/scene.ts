@@ -12,8 +12,8 @@ import { KAFE_TONES as T } from "./theme";
 // The café building and its frontage, drawn from the same recipe data the walkers use (walls and features of
 // scripts/venues/kafe.mjs): plaster back walls, cut-height partitions with the kitchen pass, a glazed shopfront
 // with a lit fascia sign on the camera side, wood and tile floors, stone terrace paving, cantilevered striped
-// awnings (no posts or beams on the floor) that fade while someone sits under them, light rails with pendants
-// over the hall tables, and the service robots. Static parts are merged per material, so the whole shell costs
+// awnings (no posts or beams on the floor) that fade while someone sits under them, and the service robots. The
+// tables carry their own lanterns (models.ts), so nothing hangs across the hall. Static parts are merged per material, so the whole shell costs
 // one draw per material.
 
 export type KafeWall = { box: Box; height: "full" | "cut"; side: string };
@@ -33,8 +33,6 @@ export const SHELL = {
   paver: 0.6,
   border: 0.3,
   awning: { high: 2.75, low: 2.3, stripe: 0.5, valance: 0.22, fade: 0.18, rate: 6 },
-  rail: 2.85,
-  pendant: { drop: 0.75, w: 0.3, h: 0.2 },
   letter: { h: 0.26, t: 0.045, gap: 0.08, depth: 0.03 },
 };
 
@@ -298,23 +296,6 @@ function interior(parts: Parts, list: KafeWall[]): void {
   }
 }
 
-function rails(parts: Parts, features: KafeFeature[], salon: KafeFeature | undefined): void {
-  if (!salon) return;
-  const pend = features.filter((f) => f.kind === "pendant" && f.box[0] > salon.box[0] && f.box[2] < salon.box[2] && f.box[1] > salon.box[1] && f.box[3] < salon.box[3]);
-  const rows = [...new Set(pend.map((f) => Math.round(((f.box[1] + f.box[3]) / 2) * 100) / 100))];
-  const P = SHELL.pendant;
-  for (const z of rows) {
-    cube(parts, tone.iron(), salon.box[0], SHELL.rail, z - 0.04, salon.box[2], SHELL.rail + 0.08, z + 0.04);
-    for (const f of pend.filter((p) => Math.abs((p.box[1] + p.box[3]) / 2 - z) < 0.01)) {
-      const x = (f.box[0] + f.box[2]) / 2;
-      const low = SHELL.rail - P.drop;
-      cube(parts, tone.brass(), x - 0.008, low + P.h, z - 0.008, x + 0.008, SHELL.rail, z + 0.008);
-      cube(parts, tone.brass(), x - P.w / 2, low + 0.04, z - P.w / 2, x + P.w / 2, low + P.h, z + P.w / 2);
-      cube(parts, tone.lamp(), x - P.w / 2 + 0.03, low, z - P.w / 2 + 0.03, x + P.w / 2 - 0.03, low + 0.04, z + P.w / 2 - 0.03);
-    }
-  }
-}
-
 // One awning bay: striped fabric sloping from the fascia to a front bar, a valance, folding arms in the air and
 // a warm strip light under the front bar. Its own material, so it can fade while someone sits beneath it.
 function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THREE.BufferGeometry[]; glow: THREE.BufferGeometry[]; box: Box } {
@@ -385,7 +366,6 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
   for (const f of data.features.filter((x) => x.kind === "door")) doors(parts, f);
   signs(parts, data.features);
   interior(parts, data.walls);
-  rails(parts, data.features, data.features.find((f) => f.name === "kafe salon"));
   const south = data.walls.find((w) => w.side === "south");
   const facadeZ = south ? (south.box[1] + south.box[3]) / 2 : 0;
   const bays = data.features.filter((f) => f.kind === "awning" || f.kind === "canopy").map((f) => awning(f, facadeZ));

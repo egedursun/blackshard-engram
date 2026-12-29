@@ -84,7 +84,14 @@ function kafeTable(): THREE.Group {
   const vase = [0.22, top, 0.22] as V3;
   put(g, G.bev(0.06, 0.11, 0.06, 0.008), mat(T.ceramic), [vase[0], top + 0.055, vase[2]], { name: "table.vase" });
   blooms(g, [vase[0], top + 0.11, vase[2]], 0.025, 3, 2, flowers(), 0.08);
-  put(g, G.bev(0.08, 0.05, 0.03, 0.004), brass(), [-0.24, top + 0.025, 0.24], { name: "table.number" });
+  // A small brass-and-glass lantern on the far corner: the table's own light, so nothing hangs across the hall.
+  const lx = -0.24;
+  const lz = 0.24;
+  put(g, G.bev(0.08, 0.015, 0.08, 0.003), brass(), [lx, top + 0.0075, lz], { name: "table.lantern" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.box(0.008, 0.11, 0.008), brass(), [lx + sx * 0.032, top + 0.07, lz + sz * 0.032], { name: "table.lantern" });
+  put(g, G.box(0.06, 0.1, 0.06), glass(), [lx, top + 0.065, lz], { name: "table.lantern.glass" });
+  put(g, G.box(0.025, 0.045, 0.025), warm(), [lx, top + 0.045, lz], { name: "glow.kafe.lantern" });
+  put(g, G.bev(0.085, 0.015, 0.085, 0.003), brass(), [lx, top + 0.13, lz], { name: "table.lantern" });
   return g;
 }
 
