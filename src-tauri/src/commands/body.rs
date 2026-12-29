@@ -441,7 +441,7 @@ for line in sys.stdin:
             let _seams = seams_for(resources.path(), Some(tools.path()), Some(&server));
             engine_files(resources.path(), "body-engine", BODY_WORKER, &[]);
             fake_uv(tools.path(), false);
-            let status = install_rejects_tampering_then_succeeds(&desk, &server, "body_install", &body::test_assets(&desk.models()), &crate::t!("core.body.download_unverified"));
+            let status = install_rejects_tampering_then_succeeds(&desk, &server, "body_install", &body::test_assets(&desk.models()), "core.body.download_unverified");
             assert_eq!(status["ready"], true, "{status}");
             assert!(uv_calls(tools.path())[0].starts_with("venv --python 3.11"));
             let l = body::layout(&desk.models());

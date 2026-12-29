@@ -4824,9 +4824,9 @@
   {
    "name": "kafe servis istasyonu",
    "box": [
-    3.717,
+    4.317,
     -14.31,
-    4.617,
+    5.217,
     -13.91
    ],
    "face": "south",
@@ -10815,6 +10815,17 @@
     -26.48,
     15.617,
     -26.33
+   ],
+   "venue": "kafe"
+  },
+  {
+   "kind": "door",
+   "name": "restoran bahce kapisi",
+   "box": [
+    18.467,
+    -40.28,
+    18.617,
+    -38.53
    ],
    "venue": "kafe"
   },

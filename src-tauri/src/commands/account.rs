@@ -388,6 +388,7 @@ mod tests {
 
         #[test]
         fn signing_in_switching_and_changing_the_password_go_through_the_real_commands() {
+            let _turn = crate::collective::testkit::turn_blocking();
             std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
             let signed = Signed::new("account-sign-in");
             let ipc = ipc(&signed);

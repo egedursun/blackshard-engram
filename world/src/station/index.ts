@@ -10,6 +10,8 @@ import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import "./kafe";
 import "./plaj";
+import { seeThroughAll } from "./seethrough";
+export { seeThroughAll, updateSeeThrough } from "./seethrough";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 import type { SkyInput } from "../scene/daylight";
@@ -58,6 +60,8 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
   const scene = buildStationScene(options);
   const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
   for (const v of venues) scene.group.add(v.group);
+  // Every surface of the station and of every venue's scene can be seen through to the engram (seethrough.ts).
+  seeThroughAll(scene.group);
   let heard = false;
   return {
     ...scene,

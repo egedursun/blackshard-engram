@@ -333,6 +333,7 @@ mod tests {
 
         #[tokio::test]
         async fn talking_needs_cloud_sync_and_a_server() {
+            let _turn = testkit::turn().await;
             let p = testkit::profile("talk-needs-sync");
             std::env::set_var(crate::collective::client::ENV, "http://127.0.0.1:9");
             assert_eq!(Me::of(&p.state, &p.data).err().unwrap().to_string(), crate::i18n::t("core.collective.search.needs_sync"));

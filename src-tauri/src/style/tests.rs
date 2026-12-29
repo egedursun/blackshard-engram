@@ -273,8 +273,8 @@ fn a_seeded_roll_renders_the_exact_block_in_both_languages() {
         let lines: Vec<String> = drawn.iter().map(|id| block::capital(lang, &t_in(lang, &format!("ai.style.option.{id}")))).collect();
         block::render(lang, &lines, Some(example))
     };
-    assert_eq!(render(Lang::Tr, "Merhaba."), "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
-    assert_eq!(render(Lang::En, "Hi."), "\n\nYour style:\n- A hypothetical situation is posed.\n- The tone is warm.\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    assert_eq!(render(Lang::Tr, "Merhaba."), "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf:\nMerhaba.");
+    assert_eq!(render(Lang::En, "Hi."), "\n\nYour style:\n- A hypothetical situation is posed.\n- The tone is warm.\n\nA paragraph the person wrote before:\nHi.");
     for lang in Lang::ALL {
         assert!(!render(lang, "x").contains('%'), "no percentages in the block");
     }
@@ -323,9 +323,9 @@ fn a_seeded_roll_with_negatives_renders_the_exact_block_in_both_languages() {
         }
     };
     let tr = block::render(Lang::Tr, &block::compose(Lang::Tr, &drawn, fixture(Lang::Tr)), Some("Merhaba."));
-    assert_eq!(tr, "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Paragrafın ardından ayırıcı çizgi gelmez.\n- Noktalı virgül kullanılmaz.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
+    assert_eq!(tr, "\n\nÜslubun:\n- Varsayımsal bir durum kurulur.\n- Paragrafın ardından ayırıcı çizgi gelmez.\n- Noktalı virgül kullanılmaz.\n\nKişinin daha önce yazdığı bir paragraf:\nMerhaba.");
     let en = block::render(Lang::En, &block::compose(Lang::En, &drawn, fixture(Lang::En)), Some("Hi."));
-    assert_eq!(en, "\n\nYour style:\n- A hypothetical situation is posed.\n- No horizontal rule follows the paragraph.\n- No semicolons are used.\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    assert_eq!(en, "\n\nYour style:\n- A hypothetical situation is posed.\n- No horizontal rule follows the paragraph.\n- No semicolons are used.\n\nA paragraph the person wrote before:\nHi.");
     let without = block::compose(Lang::Tr, &drawn, |_| None);
     assert_eq!(without, vec!["Varsayımsal bir durum kurulur.".to_string()], "an option with no negative sentence adds no line");
     assert_eq!(block::negative(Lang::Tr, "TNM-03.1"), None, "a multiple-choice option has no negative sentence");
@@ -365,8 +365,8 @@ fn the_block_names_no_cell_and_carries_the_example_note() {
             assert!(!full.contains(word), "{word} in {full}");
         }
     }
-    assert_eq!(block::render(Lang::Tr, &["Ton sıcaktır.".into()], Some("Merhaba.")), "\n\nÜslubun:\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf (yalnızca üslubu göstermek için; içeriğini, adlarını ya da cümlelerini kullanma):\nMerhaba.");
-    assert_eq!(block::render(Lang::En, &[], Some("Hi.")), "\n\nYour style:\n\nA paragraph the person wrote before (only to show the style; do not use its content, names or sentences):\nHi.");
+    assert_eq!(block::render(Lang::Tr, &["Ton sıcaktır.".into()], Some("Merhaba.")), "\n\nÜslubun:\n- Ton sıcaktır.\n\nKişinin daha önce yazdığı bir paragraf:\nMerhaba.");
+    assert_eq!(block::render(Lang::En, &[], Some("Hi.")), "\n\nYour style:\n\nA paragraph the person wrote before:\nHi.");
 }
 
 #[test]
@@ -418,9 +418,9 @@ fn the_hidden_note_ends_with_the_style_block_after_the_crumbs() {
 }
 
 #[test]
-fn the_association_note_says_its_crumbs_are_for_content_not_style() {
-    assert!(t_in(Lang::Tr, "ai.chat.association").contains("Bu kırıntılarda başkalarının sözleri ve senin sonradan yazdıkların da olabilir; içerik içindir, üslubun için değil."));
-    assert!(t_in(Lang::En, "ai.chat.association").contains("These fragments may include other people's words and things you wrote later; they are for content, not for your style."));
+fn the_association_note_says_whose_words_its_crumbs_may_hold() {
+    assert!(t_in(Lang::Tr, "ai.chat.association").contains("Bu kırıntılarda başkalarının sözleri ve senin sonradan yazdıkların da olabilir."));
+    assert!(t_in(Lang::En, "ai.chat.association").contains("These fragments may include other people's words and things you wrote later."));
 }
 
 #[test]
