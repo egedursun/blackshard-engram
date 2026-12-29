@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { G, M, block, group, mat, put } from "../kit";
+import { BEVEL, G, M, block, group, mat, put } from "../kit";
 import type { Size } from "../spec";
 import { MUTFAK_TONES as T } from "./dims";
 import { CRATE_FLOOR, P, produceCrate, tableTopPlate } from "./models";
@@ -84,12 +84,12 @@ export function openShelves(s: Size): THREE.Group {
 export function panRail(s: Size): THREE.Group {
   const g = new THREE.Group();
   const back = -s.d / 2;
-  block(g, s.w, 0.025, 0.025, P.copper(), [0, 1.9, back + 0.04], { name: "mutfak.rail.bar", sharp: true });
-  for (const sx of [-1, 1]) block(g, 0.02, 0.02, 0.05, P.copperDeep(), [sx * (s.w / 2 - 0.02), 1.9, back + 0.02], { name: "mutfak.rail.mount", sharp: true });
+  block(g, s.w, 0.025, 0.025, P.copper(), [0, 1.9, back + 0.04], { name: "mutfak.rail.bar" });
+  for (const sx of [-1, 1]) block(g, 0.02, 0.02, 0.05, P.copperDeep(), [sx * (s.w / 2 - 0.02), 1.9, back + 0.02], { name: "mutfak.rail.mount" });
   const sizes = [0.12, 0.1, 0.14, 0.09];
   sizes.forEach((r, k) => {
     const x = -s.w / 2 + 0.12 + (k * (s.w - 0.24)) / (sizes.length - 1);
-    block(g, 0.012, 0.18, 0.012, P.copperDeep(), [x, 1.72, back + 0.05 + (k % 2) * 0.03], { name: "mutfak.rail.handle", sharp: true });
+    block(g, 0.012, 0.18, 0.012, P.copperDeep(), [x, 1.72, back + 0.05 + (k % 2) * 0.03], { name: "mutfak.rail.handle", r: BEVEL.min });
     put(g, G.facet(r, r * 0.9, 0.05, 10), k % 2 ? P.copper() : P.grill(), [x, 1.72 - r, back + 0.06 + (k % 2) * 0.03], { rot: [Math.PI / 2, 0, 0], name: "mutfak.rail.pan" });
   });
   return g;
@@ -148,11 +148,11 @@ export function menuBoard(s: Size): THREE.Group {
   const back = -s.d / 2;
   const w = s.w;
   block(g, w, 0.9, 0.03, P.butcherDeep(), [0, 1.1, back + 0.015], { name: "mutfak.menu.frame" });
-  block(g, w - 0.08, 0.82, 0.012, P.chalk(), [0, 1.14, back + 0.032], { name: "mutfak.menu.slate", sharp: true });
-  block(g, w * 0.5, 0.03, 0.006, P.chalkAccent(), [0, 1.86, back + 0.04], { name: "mutfak.menu.title", sharp: true });
+  block(g, w - 0.08, 0.82, 0.012, P.chalk(), [0, 1.14, back + 0.032], { name: "mutfak.menu.slate", r: BEVEL.min });
+  block(g, w * 0.5, 0.03, 0.006, P.chalkAccent(), [0, 1.86, back + 0.04], { name: "mutfak.menu.title", r: BEVEL.min });
   for (const [cx, cy, draw] of METHOD_ICONS) draw(g, -w / 4 + cx * (w / 2), 1.72 - cy * 0.17, back + 0.042);
   block(g, w - 0.06, 0.03, 0.06, P.butcherDeep(), [0, 1.06, back + 0.05], { name: "mutfak.menu.ledge" });
-  block(g, 0.05, 0.02, 0.02, P.chalkInk(), [w * 0.3, 1.09, back + 0.06], { name: "mutfak.menu.chalk", sharp: true });
+  block(g, 0.05, 0.02, 0.02, P.chalkInk(), [w * 0.3, 1.09, back + 0.06], { name: "mutfak.menu.chalk" });
   return g;
 }
 
@@ -182,7 +182,7 @@ export function cookbookShelf(s: Size): THREE.Group {
 
 export function serviceCart(s: Size): THREE.Group {
   const g = new THREE.Group();
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.025, 0.82, 0.025, P.steel(), [sx * (s.w / 2 - 0.02), 0.05, sz * (s.d / 2 - 0.02)], { name: "mutfak.service.post", sharp: true });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.025, 0.82, 0.025, P.steel(), [sx * (s.w / 2 - 0.02), 0.05, sz * (s.d / 2 - 0.02)], { name: "mutfak.service.post" });
   for (const y of [0.25, 0.82]) block(g, s.w, 0.02, s.d, P.butcher(), [0, y, 0], { name: "mutfak.service.tier" });
   for (let k = 0; k < 4; k++) tableTopPlate(g, [-s.w / 2 + 0.16 + k * 0.004, 0.27 + k * 0.016, 0]);
   block(g, 0.16, 0.08, 0.1, mat("#e9e4d8", { rough: 0.4 }), [0.12, 0.84, -0.05], { name: "mutfak.service.bowl", r: 0.03 });
@@ -238,7 +238,7 @@ export function recipePoster(s: Size): THREE.Group {
   const g = new THREE.Group();
   const back = -s.d / 2;
   block(g, s.w, 0.8, 0.025, P.butcherDeep(), [0, 1.3, back + 0.0125], { name: "mutfak.poster.frame" });
-  block(g, s.w - 0.08, 0.72, 0.006, P.poster(), [0, 1.34, back + 0.028], { name: "mutfak.poster.paper", sharp: true });
+  block(g, s.w - 0.08, 0.72, 0.006, P.poster(), [0, 1.34, back + 0.028], { name: "mutfak.poster.paper", r: BEVEL.min });
   put(g, G.facet(0.18, 0.16, 0.006, 10), P.plate(), [0, 1.78, back + 0.032], { rot: [Math.PI / 2, 0, 0], name: "mutfak.poster.plate" });
   block(g, 0.18, 0.1, 0.008, P.posterAccent(), [0, 1.78, back + 0.036], { name: "mutfak.poster.dish", r: 0.02 });
   for (let k = 0; k < 5; k++) block(g, s.w * (0.6 - (k % 2) * 0.15), 0.014, 0.004, P.posterInk(), [0, 1.52 - k * 0.05, back + 0.032], { name: "mutfak.poster.line", sharp: true });

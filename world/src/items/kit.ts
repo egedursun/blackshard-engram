@@ -198,6 +198,12 @@ export const G = {
     return shared(`bev:${r3(w)}:${r3(h)}:${r3(d)}:${r3(q)}`, () => chamferBox(w, h, d, q));
   },
   rbox: (w: number, h: number, d: number, r: number) => G.bev(w, h, d, Math.min(r, BEVEL.max * 1.5)),
+  // A block whose chamfer is real: the kit's bevel, or the smallest one (BEVEL.min) on a block too thin for it; a block
+  // thinner than two of those has no room for a chamfer and stays a sharp box.
+  edged: (w: number, h: number, d: number): THREE.BufferGeometry => {
+    if (bevelSize(w, h, d) > 0) return G.bev(w, h, d);
+    return bevelSize(w, h, d, BEVEL.min) > 0 ? G.bev(w, h, d, BEVEL.min) : G.box(w, h, d);
+  },
   cyl: (rt: number, rb: number, h: number, seg = 24, open = false) => shared(`cyl:${r3(rt)}:${r3(rb)}:${r3(h)}:${Facet.facets(seg)}:${open}`, () => Facet.cylinder(rt, rb, h, seg, 1, open)),
   sphere: (r: number, _ws = 20, _hs = 14) => shared(`sph:${r3(r)}`, () => Facet.ball(r)),
   hemi: (r: number) => shared(`hemi:${r3(r)}`, () => Facet.dome(r)),
