@@ -738,10 +738,7 @@ mod tests {
         assert!(!swept.contains(&walking) && !swept.contains(&working));
         let late = 1_000 + crate::rules::RULES.body_sweep_every_ms as i64;
         st.life.errands_at = Some(late);
-        assert!(
-            st.orphans(&living).iter().all(|(id, _)| *id != stuck),
-            "a chore only just due is not stuck yet"
-        );
+        assert!(st.orphans(&living).iter().all(|(id, _)| *id != stuck), "a chore only just due is not stuck yet");
         st.life.errands_at = Some(500);
         assert!(
             st.orphans(&living).iter().all(|(id, _)| *id != stuck && *id != walking && *id != working),
