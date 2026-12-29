@@ -76,6 +76,27 @@ export function blendToZone(view: View, zone: View, map: View): THREE.Vector3 {
   return near.lerp(map.target, f * f * (3 - 2 * f));
 }
 
+// Past this share of the whole map's width, a view the viewer has panned eases to the map's centre.
+export const FREE_EASE_FROM = 0.85;
+
+// Where the camera looks this frame. Following, it eases to the zone (house or station) and then the whole map as it
+// zooms out. Once the viewer has taken the camera (drag, keys, wheel), it stays where they put it at every zoom, so any
+// part of the station can be brought to the centre; only the last stretch of zoom eases to the map's centre.
+export function framedTarget(view: View, follow: boolean, zone: View, map: View): THREE.Vector3 {
+  if (follow) return blendToZone(view, zone, map);
+  const from = map.width * FREE_EASE_FROM;
+  const f = map.width - from <= 0 ? 0 : Math.min(Math.max((view.width - from) / (map.width - from), 0), 1);
+  return view.target.clone().lerp(map.target, f * f * (3 - 2 * f));
+}
+
+// Keeps a camera target over the box: the floor point it looks at stays inside, whatever height the target sits at.
+export function clampTarget(target: THREE.Vector3, box: Box): THREE.Vector3 {
+  const floor = groundTarget(target, 0);
+  target.x += Math.min(Math.max(floor.x, box[0]), box[2]) - floor.x;
+  target.z += Math.min(Math.max(floor.z, box[1]), box[3]) - floor.z;
+  return target;
+}
+
 export function blendToHouse(view: View, house: View): THREE.Vector3 {
   const span = house.width - FOLLOW_WIDTH;
   const f = span <= 0 ? 1 : Math.min(Math.max((view.width - FOLLOW_WIDTH) / span, 0), 1);

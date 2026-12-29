@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:796",
+     "at": "src/main.ts:792",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:796",
+     "at": "src/main.ts:792",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:796",
+     "at": "src/main.ts:792",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:899",
+     "at": "src/main.ts:895",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:796",
+     "at": "src/main.ts:792",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:798",
+     "at": "src/main.ts:794",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13222,7 +13222,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:928",
      "has": "if (controls.follow) {"
     },
     {
@@ -13230,7 +13230,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:819",
+     "at": "src/main.ts:815",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13252,7 +13252,7 @@
    "text": "The person can drag and zoom.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:108",
+     "at": "src/scene/camera.ts:129",
      "has": "export function attachControls"
     },
     {
@@ -13260,7 +13260,7 @@
      "has": "export function zoomAt"
     },
     {
-     "at": "src/scene/camera.ts:90",
+     "at": "src/scene/camera.ts:111",
      "has": "export function keyMove"
     }
    ],
@@ -13279,7 +13279,7 @@
    "text": "A double-click returns the camera to following.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:160",
+     "at": "src/scene/camera.ts:181",
      "has": "const dbl"
     }
    ],
@@ -13558,7 +13558,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:972",
+     "at": "src/main.ts:968",
      "has": "const hook"
     }
    ],
@@ -14369,7 +14369,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:804",
+     "at": "src/main.ts:800",
      "has": "building.update("
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:760",
+     "at": "src/main.ts:756",
      "has": "const live"
     },
     {
@@ -14576,7 +14576,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:811",
+     "at": "src/main.ts:807",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -17519,11 +17519,11 @@
    "text": "The camera follows the character and can be dragged.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:108",
+     "at": "src/scene/camera.ts:129",
      "has": "export function attachControls"
     },
     {
-     "at": "src/scene/camera.ts:179",
+     "at": "src/scene/camera.ts:200",
      "has": "canvas.addEventListener("
     },
     {
@@ -17531,7 +17531,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:819",
+     "at": "src/main.ts:815",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17922,7 +17922,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:796",
+     "at": "src/main.ts:792",
      "has": "if (live && world) {"
     }
    ],
