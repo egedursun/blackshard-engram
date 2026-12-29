@@ -12,6 +12,7 @@ import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
 import { doorLeaves } from "./venues/doors";
 import "./kafe";
+import "./kamp";
 import "./plaj";
 import "./galeri";
 import { StationWalls } from "./ghostwalls";
@@ -107,6 +108,10 @@ export function loadStation(options: { reducedMotion?: boolean } = {}): StationL
       for (const v of venues) v.update?.(time, dt, actors);
       // Sliding leaves are ghosted where they stand now.
       for (const m of doors.update()) walls.moved(m);
+    },
+    setNight(amount) {
+      scene.setNight(amount);
+      for (const v of venues) v.setNight?.(amount);
     },
     moving: (seen) => scene.moving(seen) || venues.some((v) => v.moving?.(seen) ?? false),
     listen(audio, bank) {

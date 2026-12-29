@@ -34,6 +34,7 @@ pub mod hobby;
 pub mod hooks;
 pub mod http;
 pub mod kafe;
+pub mod kamp;
 pub mod karaoke;
 pub mod layout;
 pub mod life;

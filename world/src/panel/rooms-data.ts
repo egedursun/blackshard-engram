@@ -159,6 +159,9 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["plaj_sandcastle", "plaj_sandcastle"],
   ["plaj_sunset", "plaj_sunset_bench"],
   ["plaj_skip", "plaj_skip"],
+  ["kamp_marshmallow", "kamp_chair"],
+  ["kamp_guitar", "kamp_chair"],
+  ["kamp_hammock", "kamp_hammock"],
 ];
 
 export const CORRIDOR = "koridor";

@@ -22,6 +22,8 @@ pub enum Doing {
     Kafe(&'static str, &'static str, &'static str),
     Park(&'static str, &'static str),
     Plaj(&'static str, &'static str),
+    // A camp act the camp serves (kamp.rs served): the kind and its variant ("" for none).
+    Kamp(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -499,6 +501,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             }
         }
         Doing::Plaj(kind, id) => match crate::text::plaj::doing(kind, id) {
+            Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Kamp(kind, id) => match crate::text::kamp::doing(kind, Some(*id).filter(|v| !v.is_empty())) {
             Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
