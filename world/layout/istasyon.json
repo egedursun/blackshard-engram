@@ -218,16 +218,40 @@
      ]
     }
    ],
-   "sections": [],
-   "pending": true,
-   "soon": [
-    [
-     -36.419,
-     33.535,
-     -8.863,
-     64.822
-    ]
-   ]
+   "sections": [
+    {
+     "id": "galeri_salon",
+     "box": [
+      -36.169,
+      33.785,
+      -9.169,
+      46.435
+     ],
+     "pending": false
+    },
+    {
+     "id": "galeri_havuz",
+     "box": [
+      -36.169,
+      46.435,
+      -8.863,
+      51.835
+     ],
+     "pending": false
+    },
+    {
+     "id": "galeri_bahce",
+     "box": [
+      -36.169,
+      51.835,
+      -8.863,
+      64.822
+     ],
+     "pending": false
+    }
+   ],
+   "pending": false,
+   "soon": []
   }
  ],
  "bands": [
@@ -1807,54 +1831,101 @@
   },
   {
    "box": [
-    -26.941,
-    43.979,
-    -26.851,
-    44.879
+    -36.169,
+    33.785,
+    -9.169,
+    33.985
    ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "galeri"
-  },
-  {
-   "box": [
-    -18.431,
-    43.979,
-    -18.341,
-    44.879
-   ],
-   "kind": "verge",
-   "side": "south",
-   "venue": "galeri"
-  },
-  {
-   "box": [
-    -26.941,
-    53.479,
-    -26.851,
-    54.379
-   ],
-   "kind": "verge",
+   "kind": "building",
+   "height": "full",
    "side": "north",
-   "venue": "galeri"
+   "venue": "galeri",
+   "part": "galeri"
   },
   {
    "box": [
-    -18.431,
-    53.479,
-    -18.341,
-    54.379
+    -36.169,
+    33.985,
+    -35.969,
+    46.315
    ],
-   "kind": "verge",
-   "side": "north",
-   "venue": "galeri"
+   "kind": "building",
+   "height": "full",
+   "side": "west",
+   "venue": "galeri",
+   "part": "galeri"
   },
   {
    "box": [
-    -27.841,
-    44.879,
-    -26.941,
-    44.969
+    -36.169,
+    46.315,
+    -16.819,
+    46.435
+   ],
+   "kind": "building",
+   "height": "glass",
+   "side": "front",
+   "venue": "galeri",
+   "part": "galeri"
+  },
+  {
+   "box": [
+    -15.019,
+    46.315,
+    -9.169,
+    46.435
+   ],
+   "kind": "building",
+   "height": "glass",
+   "side": "front",
+   "venue": "galeri",
+   "part": "galeri"
+  },
+  {
+   "box": [
+    -9.289,
+    33.985,
+    -9.169,
+    46.315
+   ],
+   "kind": "building",
+   "height": "glass",
+   "side": "side",
+   "venue": "galeri",
+   "part": "galeri"
+  },
+  {
+   "box": [
+    -22.744,
+    33.985,
+    -22.594,
+    38.535
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "partition",
+   "venue": "galeri",
+   "part": "galeri"
+  },
+  {
+   "box": [
+    -22.744,
+    41.535,
+    -22.594,
+    46.315
+   ],
+   "kind": "building",
+   "height": "cut",
+   "side": "partition",
+   "venue": "galeri",
+   "part": "galeri"
+  },
+  {
+   "box": [
+    -33.619,
+    46.785,
+    -32.319,
+    46.875
    ],
    "kind": "verge",
    "side": "east",
@@ -1862,10 +1933,10 @@
   },
   {
    "box": [
-    -27.841,
-    53.388,
-    -26.941,
-    53.479
+    -33.619,
+    51.445,
+    -32.319,
+    51.535
    ],
    "kind": "verge",
    "side": "east",
@@ -1873,10 +1944,538 @@
   },
   {
    "box": [
-    -18.341,
-    44.879,
-    -17.441,
-    44.969
+    -14.419,
+    46.555,
+    -14.329,
+    47.235
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.159,
+    46.555,
+    -9.069,
+    47.235
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -14.419,
+    51.035,
+    -14.329,
+    51.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.159,
+    51.035,
+    -9.069,
+    51.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -13.019,
+    48.585,
+    -12.929,
+    49.685
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -11.109,
+    48.585,
+    -11.019,
+    49.685
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -32.219,
+    46.555,
+    -32.129,
+    47.235
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -31.409,
+    46.555,
+    -31.319,
+    47.235
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -32.069,
+    63.135,
+    -31.979,
+    64.035
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -28.159,
+    63.135,
+    -28.069,
+    64.035
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -17.169,
+    63.135,
+    -17.079,
+    64.035
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -13.259,
+    63.135,
+    -13.169,
+    64.035
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.869,
+    51.955,
+    -35.779,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -34.309,
+    51.955,
+    -34.219,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -31.719,
+    51.955,
+    -31.629,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -28.509,
+    51.955,
+    -28.419,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -25.919,
+    51.955,
+    -25.829,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.509,
+    51.955,
+    -24.419,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -20.819,
+    51.955,
+    -20.729,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -19.409,
+    51.955,
+    -19.319,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -16.819,
+    51.955,
+    -16.729,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -13.609,
+    51.955,
+    -13.519,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -11.019,
+    51.955,
+    -10.929,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.209,
+    51.955,
+    -9.119,
+    52.655
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -30.569,
+    54.585,
+    -29.569,
+    54.675
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -30.569,
+    56.245,
+    -29.569,
+    56.335
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -30.569,
+    60.335,
+    -29.569,
+    60.425
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -30.569,
+    62.245,
+    -29.569,
+    62.335
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -15.669,
+    54.585,
+    -14.669,
+    54.675
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -15.669,
+    56.245,
+    -14.669,
+    56.335
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -15.669,
+    60.335,
+    -14.669,
+    60.425
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -15.669,
+    62.245,
+    -14.669,
+    62.335
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -34.019,
+    57.835,
+    -33.929,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -31.909,
+    57.835,
+    -31.819,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -28.319,
+    57.835,
+    -28.229,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -26.209,
+    57.835,
+    -26.119,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -19.119,
+    57.835,
+    -19.029,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -17.009,
+    57.835,
+    -16.919,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -13.419,
+    57.835,
+    -13.329,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -11.309,
+    57.835,
+    -11.219,
+    58.835
+   ],
+   "kind": "verge",
+   "side": "south",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.869,
+    64.135,
+    -35.779,
+    64.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.009,
+    64.135,
+    -23.919,
+    64.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -21.319,
+    64.135,
+    -21.229,
+    64.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.209,
+    64.135,
+    -9.119,
+    64.735
+   ],
+   "kind": "verge",
+   "side": "north",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.919,
+    52.835,
+    -35.219,
+    52.925
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.919,
+    57.045,
+    -35.219,
+    57.135
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.919,
+    59.535,
+    -35.219,
+    59.625
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -35.919,
+    63.545,
+    -35.219,
+    63.635
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.819,
+    52.835,
+    -9.119,
+    52.925
    ],
    "kind": "verge",
    "side": "west",
@@ -1884,10 +2483,120 @@
   },
   {
    "box": [
-    -18.341,
-    53.388,
-    -17.441,
-    53.479
+    -9.819,
+    57.045,
+    -9.119,
+    57.135
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.819,
+    59.535,
+    -9.119,
+    59.625
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -9.819,
+    63.545,
+    -9.119,
+    63.635
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.419,
+    52.335,
+    -23.769,
+    52.425
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.419,
+    57.545,
+    -23.769,
+    57.635
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -21.469,
+    52.335,
+    -20.819,
+    52.425
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -21.469,
+    57.545,
+    -20.819,
+    57.635
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.419,
+    59.035,
+    -23.769,
+    59.125
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -24.419,
+    63.445,
+    -23.769,
+    63.535
+   ],
+   "kind": "verge",
+   "side": "east",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -21.469,
+    59.035,
+    -20.819,
+    59.125
+   ],
+   "kind": "verge",
+   "side": "west",
+   "venue": "galeri"
+  },
+  {
+   "box": [
+    -21.469,
+    63.445,
+    -20.819,
+    63.535
    ],
    "kind": "verge",
    "side": "west",
@@ -7708,160 +8417,1038 @@
    "soon": true
   },
   {
-   "name": "istasyon yakinda adasi:galeri",
+   "name": "galeri vitrini",
    "box": [
-    -25.141,
-    46.679,
-    -20.141,
-    51.679
-   ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:gul",
-   "box": [
-    -26.851,
-    43.979,
-    -23.091,
-    44.879
+    -26.119,
+    40.235,
+    -25.319,
+    41.035
    ],
    "face": "south",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "galeri vitrini",
    "box": [
-    -23.091,
-    43.979,
-    -22.191,
-    44.879
+    -29.019,
+    41.735,
+    -28.219,
+    42.535
    ],
    "face": "south",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "galeri vitrini",
    "box": [
-    -22.191,
-    43.979,
-    -18.431,
-    44.879
+    -33.119,
+    44.335,
+    -32.319,
+    45.135
    ],
    "face": "south",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "galeri vitrini",
    "box": [
-    -26.851,
-    53.479,
-    -23.091,
-    54.379
+    -31.419,
+    44.435,
+    -30.619,
+    45.235
    ],
-   "face": "north",
-   "venue": "galeri",
-   "soon": true
+   "face": "south",
+   "venue": "galeri"
   },
   {
-   "name": "istasyon lambasi",
+   "name": "galeri vitrini",
    "box": [
-    -23.091,
-    53.479,
-    -22.191,
-    54.379
+    -26.619,
+    43.735,
+    -25.819,
+    44.535
    ],
-   "face": "north",
-   "venue": "galeri",
-   "soon": true
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri vitrini",
+   "box": [
+    -24.419,
+    43.035,
+    -23.619,
+    43.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -33.334,
+    36.31,
+    -32.884,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -30.834,
+    36.31,
+    -30.384,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -28.334,
+    36.31,
+    -27.884,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -25.834,
+    36.31,
+    -25.384,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -33.544,
+    38.41,
+    -33.094,
+    38.86
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -33.544,
+    41.01,
+    -33.094,
+    41.46
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -33.544,
+    43.66,
+    -33.094,
+    44.11
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -29.659,
+    39.935,
+    -29.059,
+    40.535
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -25.719,
+    38.135,
+    -25.119,
+    38.735
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -27.819,
+    44.635,
+    -27.219,
+    45.235
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -20.319,
+    38.235,
+    -19.719,
+    38.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -12.219,
+    38.235,
+    -11.619,
+    38.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -19.934,
+    36.31,
+    -19.484,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -17.434,
+    36.31,
+    -16.984,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -14.934,
+    36.31,
+    -14.484,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -12.434,
+    36.31,
+    -11.984,
+    36.76
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -20.569,
+    40.385,
+    -19.869,
+    41.085
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -12.069,
+    40.385,
+    -11.369,
+    41.085
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -22.069,
+    43.185,
+    -21.369,
+    43.885
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -10.569,
+    43.185,
+    -9.869,
+    43.885
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -17.919,
+    44.335,
+    -17.319,
+    44.935
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri kaidesi",
+   "box": [
+    -14.619,
+    44.335,
+    -14.019,
+    44.935
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri sergi masasi",
+   "box": [
+    -17.459,
+    40.635,
+    -14.459,
+    41.435
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri saksisi",
+   "box": [
+    -35.819,
+    45.435,
+    -35.119,
+    46.135
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri saksisi",
+   "box": [
+    -23.619,
+    45.435,
+    -22.919,
+    46.135
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri saksisi",
+   "box": [
+    -22.419,
+    45.435,
+    -21.719,
+    46.135
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri saksisi",
+   "box": [
+    -10.169,
+    45.435,
+    -9.469,
+    46.135
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri saksisi",
+   "box": [
+    -22.419,
+    34.135,
+    -21.719,
+    34.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri yansima havuzu",
+   "box": [
+    -30.019,
+    47.885,
+    -15.219,
+    50.185
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    -35.919,
+    46.785,
+    -34.219,
+    48.485
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    -35.919,
+    49.885,
+    -34.219,
+    51.585
+   ],
+   "face": "east",
+   "venue": "galeri"
   },
   {
    "name": "istasyon ada tarhi:gul",
    "box": [
-    -22.191,
-    53.479,
-    -18.431,
-    54.379
+    -33.619,
+    46.875,
+    -32.319,
+    49.185
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -33.619,
+    49.185,
+    -32.319,
+    51.445
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "galeri anit heykeli",
+   "box": [
+    -31.769,
+    48.285,
+    -30.669,
+    49.385
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -14.329,
+    46.555,
+    -12.019,
+    47.235
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -12.019,
+    46.555,
+    -11.119,
+    47.235
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -11.119,
+    46.555,
+    -9.159,
+    47.235
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -14.329,
+    51.035,
+    -12.019,
+    51.735
    ],
    "face": "north",
-   "venue": "galeri",
-   "soon": true
-  },
-  {
-   "name": "istasyon ada tarhi:gul",
-   "box": [
-    -27.841,
-    44.969,
-    -26.941,
-    48.729
-   ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    -27.841,
-    48.729,
-    -26.941,
-    49.629
+    -12.019,
+    51.035,
+    -11.119,
+    51.735
    ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -11.119,
+    51.035,
+    -9.159,
+    51.735
+   ],
+   "face": "north",
+   "venue": "galeri"
   },
   {
    "name": "istasyon ada tarhi:deniz",
    "box": [
-    -27.841,
-    49.629,
-    -26.941,
-    53.388
+    -12.929,
+    48.585,
+    -11.109,
+    49.685
    ],
-   "face": "east",
-   "venue": "galeri",
-   "soon": true
+   "face": "south",
+   "venue": "galeri"
   },
   {
-   "name": "istasyon ada tarhi:deniz",
+   "name": "galeri pilonu",
    "box": [
-    -18.341,
-    44.969,
-    -17.441,
-    48.729
+    -13.869,
+    48.835,
+    -13.269,
+    49.435
    ],
-   "face": "west",
-   "venue": "galeri",
-   "soon": true
+   "face": "east",
+   "venue": "galeri"
   },
   {
    "name": "istasyon lambasi",
    "box": [
-    -18.341,
-    48.729,
-    -17.441,
-    49.629
+    -32.129,
+    46.555,
+    -31.409,
+    47.235
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:hus",
+   "box": [
+    -30.919,
+    57.485,
+    -29.219,
+    59.185
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:sakura",
+   "box": [
+    -16.019,
+    57.485,
+    -14.319,
+    59.185
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    -36.069,
+    57.485,
+    -34.369,
+    59.185
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:servi",
+   "box": [
+    -10.719,
+    57.485,
+    -9.019,
+    59.185
    ],
    "face": "west",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    -30.919,
+    52.735,
+    -29.219,
+    54.435
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ornek agaci:fistik",
+   "box": [
+    -16.019,
+    52.735,
+    -14.319,
+    54.435
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -31.979,
+    63.135,
+    -30.519,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -30.519,
+    63.135,
+    -29.619,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -29.619,
+    63.135,
+    -28.159,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -17.079,
+    63.135,
+    -15.619,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon lambasi",
+   "box": [
+    -15.619,
+    63.135,
+    -14.719,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -14.719,
+    63.135,
+    -13.259,
+    64.035
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -35.779,
+    51.955,
+    -34.309,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -31.629,
+    51.955,
+    -28.509,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -25.829,
+    51.955,
+    -24.509,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -20.729,
+    51.955,
+    -19.409,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -16.729,
+    51.955,
+    -13.609,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -10.929,
+    51.955,
+    -9.209,
+    52.655
+   ],
+   "face": "north",
+   "venue": "galeri"
   },
   {
    "name": "istasyon ada tarhi:gul",
    "box": [
-    -18.341,
-    49.629,
-    -17.441,
-    53.388
+    -30.569,
+    54.675,
+    -29.569,
+    56.245
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -30.569,
+    60.425,
+    -29.569,
+    62.245
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -15.669,
+    54.675,
+    -14.669,
+    56.245
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -15.669,
+    60.425,
+    -14.669,
+    62.245
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -33.929,
+    57.835,
+    -31.909,
+    58.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -28.229,
+    57.835,
+    -26.209,
+    58.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -19.029,
+    57.835,
+    -17.009,
+    58.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -13.329,
+    57.835,
+    -11.309,
+    58.835
+   ],
+   "face": "south",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -35.779,
+    64.135,
+    -34.519,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon cakil bahcesi",
+   "box": [
+    -34.519,
+    64.135,
+    -31.319,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -31.319,
+    64.135,
+    -28.819,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon cakil bahcesi",
+   "box": [
+    -28.819,
+    64.135,
+    -25.619,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -25.619,
+    64.135,
+    -24.009,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -21.229,
+    64.135,
+    -19.619,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon cakil bahcesi",
+   "box": [
+    -19.619,
+    64.135,
+    -16.419,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -16.419,
+    64.135,
+    -13.919,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon cakil bahcesi",
+   "box": [
+    -13.919,
+    64.135,
+    -10.719,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -10.719,
+    64.135,
+    -9.209,
+    64.735
+   ],
+   "face": "north",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -35.919,
+    52.925,
+    -35.219,
+    57.045
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:deniz",
+   "box": [
+    -35.919,
+    59.625,
+    -35.219,
+    63.545
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -9.819,
+    52.925,
+    -9.119,
+    57.045
    ],
    "face": "west",
-   "venue": "galeri",
-   "soon": true
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon tarhi:gul",
+   "box": [
+    -9.819,
+    59.625,
+    -9.119,
+    63.545
+   ],
+   "face": "west",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -24.419,
+    52.425,
+    -23.769,
+    57.545
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -21.469,
+    52.425,
+    -20.819,
+    57.545
+   ],
+   "face": "west",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:gul",
+   "box": [
+    -24.419,
+    59.125,
+    -23.769,
+    63.445
+   ],
+   "face": "east",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon ada tarhi:deniz",
+   "box": [
+    -21.469,
+    59.125,
+    -20.819,
+    63.445
+   ],
+   "face": "west",
+   "venue": "galeri"
+  },
+  {
+   "name": "istasyon pergola banki",
+   "box": [
+    -23.819,
+    63.685,
+    -21.419,
+    64.785
+   ],
+   "face": "north",
+   "venue": "galeri"
   }
  ],
  "items": [
@@ -10524,6 +12111,874 @@
     49.474,
     -9.61
    ]
+  },
+  {
+   "id": "galeri_drawing_1",
+   "item": "galeri_drawing",
+   "room": "galeri",
+   "name": "galeri çizim yeri",
+   "box": [
+    -35.109,
+    33.985,
+    -33.609,
+    34.045
+   ],
+   "stand": [
+    -34.359,
+    35.535
+   ],
+   "look": [
+    -34.359,
+    33.985
+   ],
+   "pose": [
+    -34.359,
+    35.535
+   ],
+   "pose_look": [
+    -34.359,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_drawing_2",
+   "item": "galeri_drawing",
+   "room": "galeri",
+   "name": "galeri çizim yeri",
+   "box": [
+    -32.609,
+    33.985,
+    -31.109,
+    34.045
+   ],
+   "stand": [
+    -31.859,
+    35.535
+   ],
+   "look": [
+    -31.859,
+    33.985
+   ],
+   "pose": [
+    -31.859,
+    35.535
+   ],
+   "pose_look": [
+    -31.859,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_drawing_3",
+   "item": "galeri_drawing",
+   "room": "galeri",
+   "name": "galeri çizim yeri",
+   "box": [
+    -30.109,
+    33.985,
+    -28.609,
+    34.045
+   ],
+   "stand": [
+    -29.359,
+    35.535
+   ],
+   "look": [
+    -29.359,
+    33.985
+   ],
+   "pose": [
+    -29.359,
+    35.535
+   ],
+   "pose_look": [
+    -29.359,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_drawing_4",
+   "item": "galeri_drawing",
+   "room": "galeri",
+   "name": "galeri çizim yeri",
+   "box": [
+    -27.609,
+    33.985,
+    -26.109,
+    34.045
+   ],
+   "stand": [
+    -26.859,
+    35.535
+   ],
+   "look": [
+    -26.859,
+    33.985
+   ],
+   "pose": [
+    -26.859,
+    35.535
+   ],
+   "pose_look": [
+    -26.859,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_drawing_5",
+   "item": "galeri_drawing",
+   "room": "galeri",
+   "name": "galeri çizim yeri",
+   "box": [
+    -25.109,
+    33.985,
+    -23.609,
+    34.045
+   ],
+   "stand": [
+    -24.359,
+    35.535
+   ],
+   "look": [
+    -24.359,
+    33.985
+   ],
+   "pose": [
+    -24.359,
+    35.535
+   ],
+   "pose_look": [
+    -24.359,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_artwork_1",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -35.969,
+    36.535,
+    -35.909,
+    38.035
+   ],
+   "stand": [
+    -34.419,
+    37.285
+   ],
+   "look": [
+    -35.969,
+    37.285
+   ],
+   "pose": [
+    -34.419,
+    37.285
+   ],
+   "pose_look": [
+    -35.969,
+    37.285
+   ]
+  },
+  {
+   "id": "galeri_artwork_2",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -35.969,
+    39.335,
+    -35.909,
+    40.535
+   ],
+   "stand": [
+    -34.419,
+    39.935
+   ],
+   "look": [
+    -35.969,
+    39.935
+   ],
+   "pose": [
+    -34.419,
+    39.935
+   ],
+   "pose_look": [
+    -35.969,
+    39.935
+   ]
+  },
+  {
+   "id": "galeri_artwork_3",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -35.969,
+    41.735,
+    -35.909,
+    43.435
+   ],
+   "stand": [
+    -34.419,
+    42.585
+   ],
+   "look": [
+    -35.969,
+    42.585
+   ],
+   "pose": [
+    -34.419,
+    42.585
+   ],
+   "pose_look": [
+    -35.969,
+    42.585
+   ]
+  },
+  {
+   "id": "galeri_artwork_4",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -35.969,
+    44.535,
+    -35.909,
+    45.835
+   ],
+   "stand": [
+    -34.419,
+    45.185
+   ],
+   "look": [
+    -35.969,
+    45.185
+   ],
+   "pose": [
+    -34.419,
+    45.185
+   ],
+   "pose_look": [
+    -35.969,
+    45.185
+   ]
+  },
+  {
+   "id": "galeri_artwork_5",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -21.609,
+    33.985,
+    -20.309,
+    34.045
+   ],
+   "stand": [
+    -20.959,
+    35.535
+   ],
+   "look": [
+    -20.959,
+    33.985
+   ],
+   "pose": [
+    -20.959,
+    35.535
+   ],
+   "pose_look": [
+    -20.959,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_artwork_6",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -19.309,
+    33.985,
+    -17.609,
+    34.045
+   ],
+   "stand": [
+    -18.459,
+    35.535
+   ],
+   "look": [
+    -18.459,
+    33.985
+   ],
+   "pose": [
+    -18.459,
+    35.535
+   ],
+   "pose_look": [
+    -18.459,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_artwork_7",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -16.709,
+    33.985,
+    -15.209,
+    34.045
+   ],
+   "stand": [
+    -15.959,
+    35.535
+   ],
+   "look": [
+    -15.959,
+    33.985
+   ],
+   "pose": [
+    -15.959,
+    35.535
+   ],
+   "pose_look": [
+    -15.959,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_artwork_8",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -14.059,
+    33.985,
+    -12.859,
+    34.045
+   ],
+   "stand": [
+    -13.459,
+    35.535
+   ],
+   "look": [
+    -13.459,
+    33.985
+   ],
+   "pose": [
+    -13.459,
+    35.535
+   ],
+   "pose_look": [
+    -13.459,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_artwork_9",
+   "item": "galeri_artwork",
+   "room": "galeri",
+   "name": "galeri eseri",
+   "box": [
+    -11.759,
+    33.985,
+    -10.159,
+    34.045
+   ],
+   "stand": [
+    -10.959,
+    35.535
+   ],
+   "look": [
+    -10.959,
+    33.985
+   ],
+   "pose": [
+    -10.959,
+    35.535
+   ],
+   "pose_look": [
+    -10.959,
+    33.985
+   ]
+  },
+  {
+   "id": "galeri_bench_1",
+   "item": "galeri_bench",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -30.459,
+    37.96,
+    -28.259,
+    38.51
+   ],
+   "stand": [
+    -29.359,
+    37.54
+   ],
+   "look": [
+    -29.359,
+    34.235
+   ],
+   "pose": [
+    -29.359,
+    38.235
+   ],
+   "pose_look": [
+    -29.359,
+    34.235
+   ]
+  },
+  {
+   "id": "galeri_bench_2",
+   "item": "galeri_bench",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -32.144,
+    40.735,
+    -31.594,
+    42.935
+   ],
+   "stand": [
+    -32.564,
+    41.835
+   ],
+   "look": [
+    -35.869,
+    41.835
+   ],
+   "pose": [
+    -31.869,
+    41.835
+   ],
+   "pose_look": [
+    -35.869,
+    41.835
+   ]
+  },
+  {
+   "id": "galeri_bench_3",
+   "item": "galeri_bench",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -17.059,
+    37.96,
+    -14.859,
+    38.51
+   ],
+   "stand": [
+    -15.959,
+    37.54
+   ],
+   "look": [
+    -15.959,
+    34.235
+   ],
+   "pose": [
+    -15.959,
+    38.235
+   ],
+   "pose_look": [
+    -15.959,
+    34.235
+   ]
+  },
+  {
+   "id": "galeri_bench_4",
+   "item": "galeri_bench",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -20.519,
+    43.26,
+    -18.319,
+    43.81
+   ],
+   "stand": [
+    -19.419,
+    42.84
+   ],
+   "look": [
+    -19.419,
+    39.535
+   ],
+   "pose": [
+    -19.419,
+    43.535
+   ],
+   "pose_look": [
+    -19.419,
+    39.535
+   ]
+  },
+  {
+   "id": "galeri_bench_5",
+   "item": "galeri_bench",
+   "room": "galeri",
+   "name": "galeri bankı",
+   "box": [
+    -13.619,
+    43.26,
+    -11.419,
+    43.81
+   ],
+   "stand": [
+    -12.519,
+    42.84
+   ],
+   "look": [
+    -12.519,
+    39.535
+   ],
+   "pose": [
+    -12.519,
+    43.535
+   ],
+   "pose_look": [
+    -12.519,
+    39.535
+   ]
+  },
+  {
+   "id": "galeri_pool_seat_1",
+   "item": "galeri_pool_seat",
+   "room": "galeri",
+   "name": "havuz kenarı oturağı",
+   "box": [
+    -28.869,
+    50.215,
+    -27.169,
+    50.715
+   ],
+   "stand": [
+    -28.019,
+    51.165
+   ],
+   "look": [
+    -28.019,
+    56.465
+   ],
+   "pose": [
+    -28.019,
+    50.465
+   ],
+   "pose_look": [
+    -28.019,
+    56.465
+   ]
+  },
+  {
+   "id": "galeri_pool_seat_2",
+   "item": "galeri_pool_seat",
+   "room": "galeri",
+   "name": "havuz kenarı oturağı",
+   "box": [
+    -25.269,
+    50.215,
+    -23.569,
+    50.715
+   ],
+   "stand": [
+    -24.419,
+    51.165
+   ],
+   "look": [
+    -24.419,
+    56.465
+   ],
+   "pose": [
+    -24.419,
+    50.465
+   ],
+   "pose_look": [
+    -24.419,
+    56.465
+   ]
+  },
+  {
+   "id": "galeri_pool_seat_3",
+   "item": "galeri_pool_seat",
+   "room": "galeri",
+   "name": "havuz kenarı oturağı",
+   "box": [
+    -21.669,
+    50.215,
+    -19.969,
+    50.715
+   ],
+   "stand": [
+    -20.819,
+    51.165
+   ],
+   "look": [
+    -20.819,
+    56.465
+   ],
+   "pose": [
+    -20.819,
+    50.465
+   ],
+   "pose_look": [
+    -20.819,
+    56.465
+   ]
+  },
+  {
+   "id": "galeri_pool_seat_4",
+   "item": "galeri_pool_seat",
+   "room": "galeri",
+   "name": "havuz kenarı oturağı",
+   "box": [
+    -18.069,
+    50.215,
+    -16.369,
+    50.715
+   ],
+   "stand": [
+    -17.219,
+    51.165
+   ],
+   "look": [
+    -17.219,
+    56.465
+   ],
+   "pose": [
+    -17.219,
+    50.465
+   ],
+   "pose_look": [
+    -17.219,
+    56.465
+   ]
+  },
+  {
+   "id": "galeri_sculpture_1",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -33.369,
+    54.885,
+    -32.469,
+    55.785
+   ],
+   "stand": [
+    -32.919,
+    56.535
+   ],
+   "look": [
+    -32.919,
+    55.335
+   ],
+   "pose": [
+    -32.919,
+    56.535
+   ],
+   "pose_look": [
+    -32.919,
+    55.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_2",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -27.669,
+    54.885,
+    -26.769,
+    55.785
+   ],
+   "stand": [
+    -27.219,
+    56.535
+   ],
+   "look": [
+    -27.219,
+    55.335
+   ],
+   "pose": [
+    -27.219,
+    56.535
+   ],
+   "pose_look": [
+    -27.219,
+    55.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_3",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -33.369,
+    60.885,
+    -32.469,
+    61.785
+   ],
+   "stand": [
+    -32.919,
+    62.535
+   ],
+   "look": [
+    -32.919,
+    61.335
+   ],
+   "pose": [
+    -32.919,
+    62.535
+   ],
+   "pose_look": [
+    -32.919,
+    61.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_4",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -27.669,
+    60.885,
+    -26.769,
+    61.785
+   ],
+   "stand": [
+    -27.219,
+    62.535
+   ],
+   "look": [
+    -27.219,
+    61.335
+   ],
+   "pose": [
+    -27.219,
+    62.535
+   ],
+   "pose_look": [
+    -27.219,
+    61.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_5",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -18.469,
+    54.885,
+    -17.569,
+    55.785
+   ],
+   "stand": [
+    -18.019,
+    56.535
+   ],
+   "look": [
+    -18.019,
+    55.335
+   ],
+   "pose": [
+    -18.019,
+    56.535
+   ],
+   "pose_look": [
+    -18.019,
+    55.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_6",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -12.769,
+    54.885,
+    -11.869,
+    55.785
+   ],
+   "stand": [
+    -12.319,
+    56.535
+   ],
+   "look": [
+    -12.319,
+    55.335
+   ],
+   "pose": [
+    -12.319,
+    56.535
+   ],
+   "pose_look": [
+    -12.319,
+    55.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_7",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -18.469,
+    60.885,
+    -17.569,
+    61.785
+   ],
+   "stand": [
+    -18.019,
+    62.535
+   ],
+   "look": [
+    -18.019,
+    61.335
+   ],
+   "pose": [
+    -18.019,
+    62.535
+   ],
+   "pose_look": [
+    -18.019,
+    61.335
+   ]
+  },
+  {
+   "id": "galeri_sculpture_8",
+   "item": "galeri_sculpture",
+   "room": "galeri",
+   "name": "heykel",
+   "box": [
+    -12.769,
+    60.885,
+    -11.869,
+    61.785
+   ],
+   "stand": [
+    -12.319,
+    62.535
+   ],
+   "look": [
+    -12.319,
+    61.335
+   ],
+   "pose": [
+    -12.319,
+    62.535
+   ],
+   "pose_look": [
+    -12.319,
+    61.335
+   ]
   }
  ],
  "features": [
@@ -11076,6 +13531,476 @@
     -30.48
    ],
    "venue": "park"
+  },
+  {
+   "kind": "door",
+   "name": "galeri kapi",
+   "box": [
+    -16.819,
+    46.315,
+    -15.019,
+    46.435
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri esik",
+   "box": [
+    -16.819,
+    46.315,
+    -15.019,
+    46.435
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri salon",
+   "box": [
+    -35.969,
+    33.985,
+    -22.744,
+    46.315
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri salon",
+   "box": [
+    -22.594,
+    33.985,
+    -9.319,
+    46.315
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri gecit",
+   "box": [
+    -22.744,
+    38.535,
+    -22.594,
+    41.535
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "fascia",
+   "name": "galeri tabelasi",
+   "box": [
+    -17.419,
+    46.315,
+    -14.419,
+    46.435
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "slot",
+   "name": "galeri cizim",
+   "box": [
+    -35.109,
+    33.985,
+    -33.609,
+    34.045
+   ],
+   "at": 0,
+   "w": 1.5,
+   "h": 1.5,
+   "label": [
+    -33.489,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "slot",
+   "name": "galeri cizim",
+   "box": [
+    -32.609,
+    33.985,
+    -31.109,
+    34.045
+   ],
+   "at": 1,
+   "w": 1.5,
+   "h": 1.5,
+   "label": [
+    -30.989,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "slot",
+   "name": "galeri cizim",
+   "box": [
+    -30.109,
+    33.985,
+    -28.609,
+    34.045
+   ],
+   "at": 2,
+   "w": 1.5,
+   "h": 1.5,
+   "label": [
+    -28.489,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "slot",
+   "name": "galeri cizim",
+   "box": [
+    -27.609,
+    33.985,
+    -26.109,
+    34.045
+   ],
+   "at": 3,
+   "w": 1.5,
+   "h": 1.5,
+   "label": [
+    -25.989,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "slot",
+   "name": "galeri cizim",
+   "box": [
+    -25.109,
+    33.985,
+    -23.609,
+    34.045
+   ],
+   "at": 4,
+   "w": 1.5,
+   "h": 1.5,
+   "label": [
+    -23.489,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "card",
+   "name": "galeri bos kart",
+   "box": [
+    -29.859,
+    33.985,
+    -28.859,
+    34.025
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -35.969,
+    36.535,
+    -35.909,
+    38.035
+   ],
+   "at": 0,
+   "w": 1.5,
+   "h": 1.2,
+   "wall": "west",
+   "label": [
+    -35.969,
+    36.415
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -35.969,
+    39.335,
+    -35.909,
+    40.535
+   ],
+   "at": 1,
+   "w": 1.2,
+   "h": 1.6,
+   "wall": "west",
+   "label": [
+    -35.969,
+    39.215
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -35.969,
+    41.735,
+    -35.909,
+    43.435
+   ],
+   "at": 2,
+   "w": 1.7,
+   "h": 1.25,
+   "wall": "west",
+   "label": [
+    -35.969,
+    41.615
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -35.969,
+    44.535,
+    -35.909,
+    45.835
+   ],
+   "at": 3,
+   "w": 1.3,
+   "h": 1.3,
+   "wall": "west",
+   "label": [
+    -35.969,
+    44.415
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -21.609,
+    33.985,
+    -20.309,
+    34.045
+   ],
+   "at": 4,
+   "w": 1.3,
+   "h": 1.65,
+   "wall": "north",
+   "label": [
+    -20.189,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -19.309,
+    33.985,
+    -17.609,
+    34.045
+   ],
+   "at": 5,
+   "w": 1.7,
+   "h": 1.2,
+   "wall": "north",
+   "label": [
+    -17.489,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -16.709,
+    33.985,
+    -15.209,
+    34.045
+   ],
+   "at": 6,
+   "w": 1.5,
+   "h": 1.5,
+   "wall": "north",
+   "label": [
+    -15.089,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -14.059,
+    33.985,
+    -12.859,
+    34.045
+   ],
+   "at": 7,
+   "w": 1.2,
+   "h": 1.6,
+   "wall": "north",
+   "label": [
+    -12.739,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "work",
+   "name": "galeri eser",
+   "box": [
+    -11.759,
+    33.985,
+    -10.159,
+    34.045
+   ],
+   "at": 8,
+   "w": 1.6,
+   "h": 1.1,
+   "wall": "north",
+   "label": [
+    -10.039,
+    33.985
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri teras",
+   "box": [
+    -36.169,
+    46.455,
+    -8.863,
+    51.835
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pool",
+   "name": "galeri yansima havuzu",
+   "box": [
+    -30.019,
+    47.885,
+    -15.219,
+    50.185
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri bahce",
+   "box": [
+    -36.169,
+    51.835,
+    -8.863,
+    64.822
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "floor",
+   "name": "galeri aks",
+   "box": [
+    -23.669,
+    51.835,
+    -21.569,
+    64.822
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -34.519,
+    53.735,
+    -31.319,
+    56.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -28.819,
+    53.735,
+    -25.619,
+    56.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -34.519,
+    59.735,
+    -31.319,
+    62.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -28.819,
+    59.735,
+    -25.619,
+    62.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -19.619,
+    53.735,
+    -16.419,
+    56.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -13.919,
+    53.735,
+    -10.719,
+    56.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -19.619,
+    59.735,
+    -16.419,
+    62.935
+   ],
+   "venue": "galeri"
+  },
+  {
+   "kind": "pad",
+   "name": "galeri heykel zemini",
+   "box": [
+    -13.919,
+    59.735,
+    -10.719,
+    62.935
+   ],
+   "venue": "galeri"
   }
  ],
  "lights": [
@@ -12553,17 +15478,296 @@
   },
   {
    "at": [
-    -22.641,
-    49.179
+    -34.359,
+    34.885
    ],
-   "height": 2.6,
-   "kind": "soon",
+   "height": 2.8,
+   "kind": "feature",
    "venue": "galeri"
   },
   {
    "at": [
-    -22.641,
-    44.429
+    -31.859,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -29.359,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -26.859,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -24.359,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    37.285
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    39.935
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    42.585
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    45.185
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -20.959,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -18.459,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.959,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -13.459,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -10.959,
+    34.885
+   ],
+   "height": 2.8,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -29.359,
+    38.235
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -31.869,
+    41.835
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.959,
+    38.235
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -19.419,
+    43.535
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -12.519,
+    43.535
+   ],
+   "height": 2.4,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -29.359,
+    36.435
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -33.419,
+    40.235
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -29.359,
+    42.235
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.959,
+    36.435
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.959,
+    41.835
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -24.619,
+    45.435
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -20.619,
+    45.435
+   ],
+   "height": 3.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -29.419,
+    49.035
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -22.619,
+    49.035
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.819,
+    49.035
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -31.219,
+    48.835
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    47.635
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -35.069,
+    50.735
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -11.569,
+    46.895
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -12571,8 +15775,8 @@
   },
   {
    "at": [
-    -22.641,
-    53.929
+    -11.569,
+    51.385
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -12580,8 +15784,17 @@
   },
   {
    "at": [
-    -27.391,
-    49.179
+    -13.569,
+    49.135
+   ],
+   "height": 1.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -31.769,
+    46.895
    ],
    "height": 3.4,
    "kind": "lamp",
@@ -12589,11 +15802,119 @@
   },
   {
    "at": [
-    -17.891,
-    49.179
+    -32.919,
+    55.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -27.219,
+    55.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -32.919,
+    61.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -27.219,
+    61.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -18.019,
+    55.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -12.319,
+    55.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -18.019,
+    61.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -12.319,
+    61.335
+   ],
+   "height": 0.6,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -30.069,
+    63.585
    ],
    "height": 3.4,
    "kind": "lamp",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.169,
+    63.585
+   ],
+   "height": 3.4,
+   "kind": "lamp",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -22.619,
+    64.335
+   ],
+   "height": 2.2,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -30.069,
+    58.335
+   ],
+   "height": 0.5,
+   "kind": "feature",
+   "venue": "galeri"
+  },
+  {
+   "at": [
+    -15.169,
+    58.335
+   ],
+   "height": 0.5,
+   "kind": "feature",
    "venue": "galeri"
   }
  ],

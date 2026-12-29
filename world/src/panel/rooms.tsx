@@ -91,6 +91,8 @@ import {
   Volleyball,
   WashingMachine,
   Waves,
+  Frame,
+  Shapes,
   Waypoints,
   Wind,
   Wine,
@@ -483,7 +485,7 @@ export const SILHOUETTE = "fill-foreground/[0.09]";
 // Street furniture sits on the bare station deck, so it is drawn a little stronger, each piece kept apart by a hairline.
 export const STREET = "fill-foreground/[0.2]";
 
-export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini };
+export const SECTION_ICON: Record<string, LucideIcon> = { kafe: Coffee, restoran: UtensilsCrossed, bar: Martini, galeri_salon: Frame, galeri_havuz: Waves, galeri_bahce: Shapes };
 
 export function StationLayer({ plan, p }: { plan: StationPlan; p: PlanCopy }) {
   return (

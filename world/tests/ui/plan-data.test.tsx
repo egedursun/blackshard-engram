@@ -341,6 +341,11 @@ const FEATURE_KINDS = {
   pass: "the ledge along a kitchen partition, which is drawn",
   pergola: "overhead; its posts are furniture and drawn",
   pond: "the park pond's water, a floor finish inside the park; the venue tone covers it",
+  slot: "a drawing's hanging place on the gallery's wall, which is drawn; its panel is furniture",
+  card: "the gallery's 'no works yet' card on a wall, which is drawn",
+  work: "a work hung on the gallery's wall; its panel is furniture and drawn",
+  pool: "the reflection pool's water inside its coping, which is furniture and drawn",
+  pad: "a floor finish under a sculpture; the section tone covers it",
 };
 
 describe("the About plan leaves out nothing it has not decided to leave out", () => {

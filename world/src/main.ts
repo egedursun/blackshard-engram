@@ -213,6 +213,8 @@ const stationDone = lateItems
     for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
     layer.setNight(poolLevel);
     outdoor = layer;
+    // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
+    layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
     if (opts.frozenAt === null) loop.wake();

@@ -3,6 +3,7 @@ import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import type { Box } from "../../house";
 import type { Venue } from "../layout";
+import type { VenueDoors } from "./doors";
 
 // A venue's own scene, drawn inside its footprint over the station's floor, kerb, gate and lights.
 // update: every drawn frame, with every visible actor's floor position (time is 0 under reduced motion).
@@ -19,6 +20,11 @@ export type VenueLayer = {
   // The venue's sliding doors (station/venues/doors.ts): each door and how far open it is, and every leaf's box.
   doors?(): { name: string; center: { x: number; y: number }; box: Box; open: number }[];
   leaves?(): { door: string; box: Box }[];
+  // The doors' leaves, which the station draws together with every other venue's (station/venues/doors.ts).
+  sliding?: VenueDoors;
+  // Asks for a frame when something the venue draws changed between frames (a texture that finished loading), so a
+  // screen that draws only on demand (a still, an idle loop) shows it.
+  redraw?(ask: () => void): void;
 };
 
 export const VENUE_SCENES: Record<string, (venue: Venue) => VenueLayer> = {};
