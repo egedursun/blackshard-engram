@@ -17,7 +17,28 @@ export type Animation = {
 export const TOOL_TURN_MIN = 2;
 export const TOOL_TURN_MAX = 4;
 
-export const animations: Animation[] = data.animations as Animation[];
+// The keys whose null is a value (no item, nothing in hand); any other null in a shipped row is a key the move has not.
+export const ANIMATION_NULLABLE = ["item", "held"];
+
+type Columns = { keys: readonly string[]; rows: unknown[][] };
+type Table = { animations?: unknown[] } | Columns;
+
+// The table as the build ships it (vite.config.ts shippedAnimations: columns of the keys the screen reads), or as the
+// file holds it in development and tests (one object per move).
+export function readAnimations(d: Table): Animation[] {
+  if (!("rows" in d)) return (d.animations ?? []) as Animation[];
+  return d.rows.map((row) => {
+    const a: Record<string, unknown> = {};
+    d.keys.forEach((k, i) => {
+      const v = row[i];
+      if (v === undefined || (v === null && !ANIMATION_NULLABLE.includes(k))) return;
+      a[k] = v;
+    });
+    return a as Animation;
+  });
+}
+
+export const animations: Animation[] = readAnimations(data as unknown as Table);
 
 export function animation(id: string): Animation {
   const found = animations.find((a) => a.id === id);

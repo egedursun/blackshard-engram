@@ -1,5 +1,7 @@
 import { coolerShown } from "./kamp/drink";
 import { DRINK_MOVES } from "./kamp/drink";
+import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
+import { TENT_MOVES, tentFx } from "./kamp/tent";
 import type { FxState, Kit, Live } from "./types";
 import { KAMP_DIMS as D } from "../../station/kamp/dims";
 import { FISH_MOVE, FISH_MOVES } from "./kamp/fish";
@@ -77,6 +79,8 @@ export const KAMP_KITS: Kit[] = [
   { kind: "kamp_cooler", moves: [], fx: coolerFx },
   { kind: "kamp_grill", moves: [], fx: grillFx },
   { kind: "kamp_fishing", moves: [...FISH_MOVES], fx: rackFx },
+  { kind: "kamp_hammock", moves: [...HAMMOCK_MOVES], fx: hammockFx },
+  { kind: "kamp_tent", moves: [...TENT_MOVES], fx: tentFx },
 ];
 
 export const KITS: Kit[] = KAMP_KITS;

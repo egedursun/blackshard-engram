@@ -58,7 +58,12 @@ pub const GRILL_MEALS: [&str; 5] = ["kofte", "kebab", "grilled_chicken", "grille
 pub const COFFEE_KINDS: [&str; 2] = ["coffee", "turkish_coffee"];
 
 /// How the chores and logs see a meal or drink at the camp: it leaves no dishes at home.
-pub const EVENTS: [(&str, &str); 4] = [(crate::choices::EAT, "eat.kamp"), ("drink", "drink.kamp"), ("coffee", "coffee.kamp"), ("turkish_coffee", "turkish_coffee.kamp")];
+pub const EVENTS: [(&str, &str); 4] = [
+    (crate::choices::EAT, "eat.kamp"),
+    ("drink", "drink.kamp"),
+    ("coffee", "coffee.kamp"),
+    ("turkish_coffee", "turkish_coffee.kamp"),
+];
 
 /// The fire after the engram has left the camp: it burns on for `DIM_MS`, falls to embers and is out `OUT_MS` after
 /// the engram left.
@@ -138,7 +143,11 @@ pub fn move_of(kind: &str, variant: Option<&str>, copy: Option<&Item>) -> Option
         ("drink", CHAIR) => variant.filter(|v| cooler_drink(v)).map(|v| format!("{DRINK_MOVE}.{v}")),
         ("coffee" | "turkish_coffee", CHAIR) => Some(COFFEE_MOVE.to_string()),
         (crate::life::SLEEP, TENT) => Some(SLEEP_MOVE.to_string()),
-        (MARSHMALLOW | GUITAR, CHAIR) => Some(if variant == Some(LIGHT) { format!("{kind}.{LIGHT}") } else { kind.to_string() }),
+        (MARSHMALLOW | GUITAR, CHAIR) => Some(if variant == Some(LIGHT) {
+            format!("{kind}.{LIGHT}")
+        } else {
+            kind.to_string()
+        }),
         _ => None,
     }
 }
@@ -174,8 +183,13 @@ pub const FIRE_REACH: f64 = 1.6;
 
 /// Whether a chair is one of the two at the fire.
 pub fn at_fire(c: &Item) -> bool {
-    let Some(fire) = crate::life::copies(FIRE).into_iter().find(|f| at_kamp(f)) else { return false };
-    let mid = |r: [f64; 4]| Point { x: (r[0] + r[2]) / 2.0, y: (r[1] + r[3]) / 2.0 };
+    let Some(fire) = crate::life::copies(FIRE).into_iter().find(|f| at_kamp(f)) else {
+        return false;
+    };
+    let mid = |r: [f64; 4]| Point {
+        x: (r[0] + r[2]) / 2.0,
+        y: (r[1] + r[3]) / 2.0,
+    };
     c.item == CHAIR && crate::path::distance(crate::layout::point(c.pose), mid(fire.rect)) <= FIRE_REACH
 }
 
@@ -301,7 +315,11 @@ mod tests {
 
     #[test]
     fn the_grill_dishes_are_the_cooking_studios_grill_dishes() {
-        let studio: Vec<&str> = crate::rules::cooking::MENU.iter().filter(|d| d.method == crate::rules::cooking::Method::Grill).map(|d| d.id).collect();
+        let studio: Vec<&str> = crate::rules::cooking::MENU
+            .iter()
+            .filter(|d| d.method == crate::rules::cooking::Method::Grill)
+            .map(|d| d.id)
+            .collect();
         assert_eq!(studio, GRILL_MEALS.to_vec());
         for m in GRILL_MEALS {
             assert!(crate::rules::meals::meal_of(m).is_some(), "{m} is a house meal");
@@ -322,7 +340,10 @@ mod tests {
 
     #[test]
     fn the_fire_burns_until_the_engram_leaves_then_dies_down_and_is_out_five_minutes_later() {
-        let mut c = Camp { lit_at: Some(1000), ..Camp::default() };
+        let mut c = Camp {
+            lit_at: Some(1000),
+            ..Camp::default()
+        };
         assert!(!c.burning(999) && c.burning(1000));
         c.left_at = Some(50_000);
         assert!(!c.burning(60_000));
@@ -331,5 +352,3 @@ mod tests {
         assert_eq!(c.shifted(5).lit_at, Some(1005));
     }
 }
-
-

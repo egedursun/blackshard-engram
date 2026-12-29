@@ -46,9 +46,9 @@ export const KAMP_DIMS = {
   // enamel cups.
   stove: { top: 0.72, burner: [-0.32, 0.0] as [number, number], burnerTop: 0.82, cezve: [-0.06, 0.0, 0.06] as V3, tin: [0.12, 0.0, -0.12] as V3, water: [0.42, 0.0, -0.1] as V3, tap: [0.42, 0.13, 0.03] as V3, cups: [0.18, 0.0, 0.12] as V3 },
   // The ridge tent: two sloped flysheet planes on two poles; the door flap rolls up; a sleeping bag along the left.
-  tent: { ridge: 1.3, inset: 0.12, door: 0.86, roll: 0.1, bag: { w: 0.66, h: 0.1, len: 1.7, x: -0.42 }, pillow: [0.42, 0.09, 0.26] as V3, mat: 0.03 },
+  tent: { ridge: 1.3, inset: 0.12, door: 1.7, roll: 0.1, bag: { w: 0.66, h: 0.1, len: 1.7, x: -0.4 }, pillow: [0.42, 0.06, 0.26] as V3, mat: 0.03 },
   // The hammock: two birch trunks, a canvas bed slung between spreader bars on ropes; `sag` its low point.
-  hammock: { trunk: 0.16, tie: 1.55, bar: 0.95, bed: 2.2, width: 0.86, low: 0.62, sag: 0.34, cloth: 0.02 },
+  hammock: { trunk: 0.16, tie: 1.55, bar: 0.95, bed: 2.5, width: 0.86, low: 0.62, sag: 0.34, cloth: 0.02, slats: 24 },
   // The rod rack beside the fishing deck: an upright with two hooks, the rod resting in them, the tackle box below.
   rack: { post: 1.25, rod: 2.1, hooks: [0.55, 1.05] as [number, number], tilt: 0.12 },
   // The pond: a granite rim round a sheet of water, `level` under the rim's top; the fishing deck's floor top.

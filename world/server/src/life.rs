@@ -680,7 +680,9 @@ pub fn pick_pastime(
         let base = leisure_weight(name, hour);
         let spots: Vec<&'static Item> = copies(item)
             .into_iter()
-            .filter(|c| !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && crate::kamp::usable(name, c) && stay.is_none_or(|r| c.room == r))
+            .filter(|c| {
+                !recent.spots.contains(&c.id) && crate::greenhouse::tends_at(name, c) && crate::kamp::usable(name, c) && stay.is_none_or(|r| c.room == r)
+            })
             .collect();
         if spots.is_empty() || base == 0 {
             continue;
@@ -834,7 +836,9 @@ pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> Strin
 
 pub fn log_item(name: &str, variant: Option<&str>, copy: Option<&'static Item>) -> Option<&'static str> {
     match copy {
-        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) || crate::kamp::served(name, variant, Some(c)) => Some(c.item.as_str()),
+        Some(c) if name == MUSIC || name == WARDROBE || crate::kafe::seat_serves(c, name) || crate::kamp::served(name, variant, Some(c)) => {
+            Some(c.item.as_str())
+        }
         Some(c) if crate::park::served(name, variant, Some(c)) || name == crate::park::MUSIC => Some(c.item.as_str()),
         Some(c) if crate::cooking::is_meal(name) && crate::cooking::at_studio(c) => Some(c.item.as_str()),
         _ => item_of(name, variant),

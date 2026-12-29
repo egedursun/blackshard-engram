@@ -50,7 +50,7 @@ export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|kamp|kamp-meals)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|park|park-calm|kamp|kamp-meals)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -91,41 +91,33 @@ export function shippedLayout(text: string): string {
   return JSON.stringify(d);
 }
 
+export const ANIMATIONS_FILE = /[\\/]assets[\\/]animations\.json$/;
+
+// What the screen reads from the timing table (src/anim/animations.ts `Animation`); the rest (walking legs, paced rows,
+// stops, walk-outs, seated offsets, marks) is the server's and the tests' copy of what the moves define in code, which
+// the screen reads from the moves themselves. Shipping only these keys keeps the startup bundle to what it uses.
+export const ANIMATION_KEYS = ["id", "group", "item", "turn", "enter", "loop", "exit", "held", "beats"] as const;
+
+// Shipped as columns: one row of values per move in ANIMATION_KEYS order, so the keys are not repeated for each of the
+// thousand-odd moves (src/anim/animations.ts readAnimations reads it back). A key the move does not have is null, or
+// left off the row's end; `item` and `held` keep their own nulls (ANIMATION_NULLABLE).
+export function shippedAnimations(text: string): string {
+  const d = JSON.parse(text) as { version?: unknown; animations: Record<string, unknown>[] };
+  const rows = d.animations.map((a) => {
+    const row = ANIMATION_KEYS.map((k) => (k in a ? a[k] : null));
+    while (row.length > 0 && row[row.length - 1] === null && !(ANIMATION_KEYS[row.length - 1] in a)) row.pop();
+    return row;
+  });
+  return JSON.stringify({ version: d.version, keys: ANIMATION_KEYS, rows });
+}
+
 export function layoutTrim(): Plugin {
   return {
     name: "engram-world-layout-trim",
     apply: "build",
     enforce: "pre",
     transform(code, id) {
-      return LAYOUT_FILE.test(id) ? { code: shippedLayout(code), map: null } : null;
-    },
-  };
-}
-
-// The moves' timings as the screen ships them. The server reads a trip between places (a walkOut move, such as the
-// camp's cooler drinks) from here: its stops, its legs and their times at each walking speed (`stops`, `walkOut`,
-// `legs`, `paced`). The screen builds all of that from the move's own definition (anim/kits/kamp/trip.ts tripLegs,
-// MoveDef.paced and stops), so it never reads them from this file; it reads a move's legs only for the house meal's
-// sounds, which is not a trip. Leaving the rest out keeps the startup JavaScript in its budget.
-export const ANIMATIONS_FILE = /[\\/]assets[\\/]animations\.json$/;
-
-export function shippedAnimations(text: string): string {
-  const d = JSON.parse(text) as { animations: { walkOut?: boolean; stops?: unknown; legs?: unknown; paced?: unknown }[] };
-  for (const a of d.animations) {
-    if (a.walkOut) delete a.legs;
-    delete a.paced;
-    delete a.stops;
-    delete a.walkOut;
-  }
-  return JSON.stringify(d);
-}
-
-export function animationsTrim(): Plugin {
-  return {
-    name: "engram-world-animations-trim",
-    apply: "build",
-    enforce: "pre",
-    transform(code, id) {
+      if (LAYOUT_FILE.test(id)) return { code: shippedLayout(code), map: null };
       return ANIMATIONS_FILE.test(id) ? { code: shippedAnimations(code), map: null } : null;
     },
   };
@@ -303,7 +295,7 @@ const SERVER = process.env.ENGRAM_WORLD_SERVER;
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles(), layoutTrim(), animationsTrim()],
+  plugins: [tailwindcss(), buildGate(shippedProblems), serverNote(SERVER), startupBudget(), highlightBudget(), musicFiles(), layoutTrim()],
   server: {
     port: 5390,
     strictPort: true,
@@ -329,10 +321,10 @@ export default defineConfig({
             { name: "late", test: /[\\/]src[\\/](items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|mutfak[\\/]|drones[\\/]|mops[\\/]|music(-room)?\.ts$)|cinema[\\/]|panel[\\/]games[\\/]bowling[\\/]rules\.ts$|tv[\\/]font\.ts$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dance", test: /[\\/](src[\\/](dance[\\/]|music[\\/]catalogue\.ts$)|assets[\\/]music\.json$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "cooking", test: /[\\/]src[\\/](anim[\\/]kits[\\/]cooking(\.ts$|[\\/])|cooking[\\/]|fx[\\/]props[\\/]cooking\.ts$|sfx[\\/]cooking\.ts$|protocol[\\/]cooking\.json$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
-            // The station's pieces that its moves and props in the hand share with its scene (the camp's furniture and
-            // stock, the station's rules): one late chunk, so none of them is pulled into the startup scene.
-            { name: "station-parts", test: /[\\/]src[\\/]station[\\/](rules|kamp[\\/](theme|stock|dims|models))\.ts$/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "moves", test: LAZY[0], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
+            // The station's own modules and its layout stay in the station's lazy chunk, also when a lazy move or prop
+            // (the park's) reads its sizes or its layout: never pulled into the startup scene group as a dependency.
+            { name: "station", test: /[\\/](src[\\/]station[\\/](?!registry\.ts$)|layout[\\/]istasyon\.json$)/, priority: 11, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "aim", test: LAZY[LAZY.length - 1], priority: 14, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "rooms", test: /[\\/]src[\\/](karaoke[\\/]lyrics\.ts$|items[\\/]hobby[\\/]|hobby[\\/]|scene[\\/]theme-hobby\.ts$|items[\\/]greenhouse\.ts$|garden[\\/])/, priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },

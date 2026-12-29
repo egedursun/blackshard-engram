@@ -5,6 +5,8 @@ import { hash } from "../../items/kit";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
 import { fireAt, type FireShown } from "./fire";
+import { buildFlaps, type Flaps } from "./flaps";
+import type { Placement } from "../../items/spec";
 
 // The camp's own scene over the station floor: the packed-earth floors and trails (merged into the house's matte
 // class, coloured per vertex: one draw), the fishing deck's boards, and the fire: layered tongues of ember, orange,
@@ -12,7 +14,7 @@ import { fireAt, type FireShown } from "./fire";
 // throws on the chairs and logs round it (one additive draw), all following the camp's fire state (fire.ts).
 
 export type KampFeature = { kind: string; name: string; box: Box };
-export type KampData = { features: KampFeature[]; fire: Box | null; zone: Box };
+export type KampData = { features: KampFeature[]; fire: Box | null; zone: Box; tents?: Placement[] };
 
 export const FLAME = {
   // Tongues: [x, z, height, width] in the pit's frame, each three stacked blocks narrowing upwards.
@@ -83,6 +85,7 @@ function poolTexture(size = 64): THREE.DataTexture {
 
 export type KampScene = {
   group: THREE.Group;
+  flaps: Flaps;
   update(time: number, now: number): void;
   setNight(amount: number): void;
   moving(): boolean;
@@ -95,7 +98,13 @@ export function buildKamp(data: KampData, options: { reducedMotion?: boolean } =
   group.name = "venue.kamp";
   const parts: Parts = new Map();
   data.features.forEach((f, k) => floorTiles(parts, f, k));
-  for (const m of merged(parts, "kamp.floor")) group.add(m);
+  // The tents' door flaps go into the same matte mesh (station/kamp/flaps.ts).
+  const flaps = buildFlaps(data.tents ?? []);
+  flaps.addTo(parts);
+  for (const m of merged(parts, "kamp.floor")) {
+    group.add(m);
+    if (m.name.endsWith(".matte")) flaps.bind(m);
+  }
 
   // The fire, at the pit's centre.
   const pit = data.fire;
@@ -165,6 +174,7 @@ export function buildKamp(data: KampData, options: { reducedMotion?: boolean } =
   draw(0);
   return {
     group,
+    flaps,
     update(time, now) {
       shown = fireAt(now);
       draw(time);
