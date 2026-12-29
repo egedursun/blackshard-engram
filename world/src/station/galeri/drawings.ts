@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { listMade, madeFileUrl, type MadeDrawing } from "../../panel/library-api";
 import { pickLang, type Lang } from "../../life/words";
+import { NO_GHOST } from "../ghostwalls";
 import { cube, merged, type Paint, type Parts } from "../kafe/scene";
 import { HANG } from "./models";
 import { GALERI_TONES as T } from "./theme";
@@ -90,6 +91,9 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
   const lang = options.lang ?? (typeof window === "undefined" ? "tr" : pickLang(window.location.search, navigator.language));
   const group = new THREE.Group();
   group.name = "galeri.drawings";
+  // Never ghosted (station/ghostwalls.ts): it lies flat on the hall's far wall, which never stands between the camera
+  // and the engram, and it is laid out again after the station loads, which a load-time split cannot follow.
+  group.userData[NO_GHOST] = true;
   // The wall's plane: every slot lies on the same north wall face, the panels' faces stand `face` proud of it.
   const wallZ = slots.length ? slots[0].box[1] : card?.[1] ?? 0;
   const faceZ = wallZ + H.face;

@@ -200,16 +200,14 @@ let cinema: import("./cinema/stage").CinemaStage | null = null;
 // The station around the house loads after the house is on screen; until then the house is the whole map.
 let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
-let seeThrough: Pick<typeof import("./station"), "updateSeeThrough"> | null = null;
 const stationDone = lateItems
   .then(() => import("./station"))
-  .then(({ loadStation, seeThroughAll, updateSeeThrough }) => {
+  .then(({ loadStation }) => {
     const layer = loadStation({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     items.extend(layer.pieces);
-    // The station's own surfaces carry the see-through cut from loadStation; the batches its pieces join get it here.
-    seeThroughAll(items.group);
-    seeThrough = { updateSeeThrough };
+    // The house's own walls ghost the same way for an engram outside, behind them.
+    layer.walls.register(building.group);
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
@@ -818,7 +816,11 @@ function focusOccluders(): string[] {
 
 function updateGhosts(x: number, z: number, time: number, body: ActorFrame | null = null): void {
   const live = keepOf(world ? world.lives.values() : [], body);
-  const now = new Set(opts.focus ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(body ? framePoints(body) : bodyPoints(x, z), { x, z }, time, live));
+  const points = body ? framePoints(body) : bodyPoints(x, z);
+  // Framing one item ghosts what hides that item; any other view ghosts what hides the engram.
+  const now = new Set(focusOwner ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(points, { x, z }, time, live));
+  // The station's walls, partitions, frames and kerbs ghost the same way while the engram is on the station floor.
+  outdoor?.walls.update(!focusOwner && outdoor.outside({ x, y: z }) ? points : null, { x, z }, time);
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
@@ -841,11 +843,8 @@ function stepScreen(time: number): void {
   cinema?.step(time, view);
 }
 
-// Draws the frame. While the engram is on the station floor, station surfaces between it and the camera turn to a
-// screen-door so it stays visible (scene/seethrough.ts); the cut eases in and out, which keeps frames coming.
-function draw(dt: number): void {
-  const at = outdoor && outdoorAt && onStationFloor(outdoorAt) ? { x: outdoorAt.x, z: outdoorAt.y } : null;
-  if (seeThrough?.updateSeeThrough(stage.camera, at, opts.frozenAt === null ? dt : 1) && opts.frozenAt === null) loop.wake();
+// Draws the frame.
+function draw(_dt: number): void {
   stage.renderer.render(stage.scene, stage.camera);
 }
 
