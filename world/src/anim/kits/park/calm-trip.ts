@@ -1,0 +1,215 @@
+import { HELD_FADE } from "../../play";
+import { blend, type Frame } from "../../frame";
+import { smooth } from "../../sequence";
+import { nearestOf } from "../../spots";
+import { clamp01, spotOf, walkAlong } from "../kit";
+import { GAIT_IK, trapezoid, trapezoidSpeed } from "../../gait";
+import type { Path } from "../../path";
+import { pivot } from "../salon/common";
+import type { Ctx, Info, LegTime, MoveDef, Phase, Spot } from "../types";
+import { budgetAt, CUT, paceScale, route, tripEnter, tripExit, releaseAt, walkSpec, type TripTimes } from "./calm-geo";
+import { upAt } from "./calm-pose";
+
+// The trip moves' common timeline (read, sketch, yoga, meditation): take the stock copy at the source, walk to the
+// spot, settle in, the loop, then back the same way and put the copy where it came from. Each move gives its stages;
+// this file strings them on the shared clock (calm-geo TRIPS), so the stock layer's take and release frames are the
+// frames the hands take and release.
+
+export type Stages = {
+  // 0..core at the source's stand: the hand closes on the copy at trip.grip and it is in hand from then on.
+  take(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame;
+  // At the source's stand with the copy in hand while the walk's budget has time to spare (lt 0..slack).
+  wait(ctx: Ctx, src: Spot, s: Spot, lt: number, slack: number, t: number): Frame;
+  // The copy carried on a walking or standing frame.
+  carry(ctx: Ctx, f: Frame): Frame;
+  // 0..1 from standing at the spot's stand, copy in hand, into the loop's first frame.
+  settle(ctx: Ctx, s: Spot, q: number, t: number): Frame;
+  work(ctx: Ctx, s: Spot, t: number): Frame;
+  // The loop goes on while the walk back has time to spare (lt 0..slack).
+  linger(ctx: Ctx, s: Spot, lt: number, slack: number, t: number): Frame;
+  // 0..1 from the loop's first frame back up to standing at the spot's stand, copy in hand.
+  leave(ctx: Ctx, s: Spot, q: number, t: number): Frame;
+  // 0..put at the source's stand: the hand lets go at trip.release; ends standing at the stand facing the source.
+  put(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame;
+};
+
+export const TURN_BACK = 0.5;
+
+// The time a walk of `metres` takes at `v` m/s with the screen's ramps (the server's stride time, rules stride_ms):
+// a short way back is a few unhurried steps, never a dart.
+export function strideSeconds(metres: number, v: number): number {
+  const ramp = GAIT_IK.ramp;
+  return metres < v * ramp ? 2 * Math.sqrt((metres * ramp) / v) : metres / v + ramp;
+}
+
+// A walk along `path` over `seconds`, q 0..1: the screen's own walk profile (gait trapezoid), so a trip's walks move
+// and step like the walks the server sends.
+export function stroll(path: Path, q: number, seconds: number, t: number, endHeading: number): Frame {
+  const k = trapezoid(clamp01(q), seconds, path.length) * path.length;
+  return walkAlong(path, k, t, endHeading, undefined, undefined, undefined, trapezoidSpeed(seconds, path.length));
+}
+
+function headingOut(path: { points: { x: number; y: number }[] }): number {
+  const [a, b] = path.points;
+  return Math.atan2(b.x - a.x, b.y - a.y);
+}
+
+export function places(ctx: Ctx): { src: Spot; s: Spot } {
+  const s = spotOf(ctx);
+  return { src: ctx.stops[0] ?? s, s: ctx.stops[1] ?? s };
+}
+
+export function tripFrame(trip: TripTimes, st: Stages) {
+  return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
+    const { src, s } = places(ctx);
+    if (phase === "loop") return st.work(ctx, s, t);
+    const scale = paceScale(ctx.walk);
+    const budget = budgetAt(trip, ctx.walk);
+    const there = route(src.stand, s.stand);
+    const w = there.seconds / scale;
+    const slack = Math.max(0, budget - w);
+    if (phase === "enter") {
+      if (t < trip.core) return st.take(ctx, src, s, t, t);
+      if (t < trip.core + slack) return st.wait(ctx, src, s, t - trip.core, slack, t);
+      const a = trip.core + slack;
+      if (t < a + trip.pivot) return st.carry(ctx, pivot(upAt(src.stand, src.look, t), src.look, headingOut(there.path), (t - a) / trip.pivot));
+      const b = a + trip.pivot;
+      if (t < b + w) return st.carry(ctx, stroll(there.path, (t - b) / w, w, t, s.look));
+      return st.settle(ctx, s, clamp01((t - b - w) / trip.settle), t);
+    }
+    const exit = tripExit(trip, ctx.walk);
+    const f = info.cut ? cutExit(trip, st, ctx, src, s, t, info, exit, scale) : backHome(trip, st, ctx, src, s, t, slack, w);
+    return info.cut ? unfaded(f, t / exit) : f;
+  };
+}
+
+function backHome(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, slack: number, w: number): Frame {
+  if (t < slack) return st.linger(ctx, s, t, slack, t);
+  const up = trip.leave - TURN_BACK;
+  if (t < slack + up) return st.leave(ctx, s, (t - slack) / up, t);
+  const back = route(s.stand, src.stand);
+  if (t < slack + trip.leave) return st.carry(ctx, pivot(upAt(s.stand, s.look, t), s.look, headingOut(back.path), (t - slack - up) / TURN_BACK));
+  const a = slack + trip.leave;
+  if (t < a + w) return st.carry(ctx, stroll(back.path, (t - a) / w, w, t, src.look));
+  return st.put(ctx, src, s, Math.min(trip.put, t - a - w), t);
+}
+
+// The loop's clock while it lingers in the exit for `slack` seconds: it starts where the loop ended and ends on the
+// loop's first frame (where the way up starts), stretched or folded so a page turn is never cut off half way.
+export function lingerTime(lt: number, slack: number, loop: number): number {
+  const n = Math.round(slack / loop);
+  if (n >= 1) return (lt * n * loop) / slack;
+  return slack / 2 - Math.abs(lt - slack / 2);
+}
+
+// Whether the copy had left its place when the move was stopped.
+export function took(trip: TripTimes, info: Pick<Info, "stopped">): boolean {
+  const st = info.stopped;
+  return !st || st.phase !== "enter" || st.t >= trip.grip;
+}
+
+// Whether the body had reached the spot (settling in or in the loop) when the move was stopped.
+function settled(trip: TripTimes, ctx: Ctx, info: Pick<Info, "stopped">): boolean {
+  const st = info.stopped;
+  if (!st || st.phase !== "enter") return true;
+  return st.t >= tripEnter(trip, ctx.walk) - trip.settle;
+}
+
+// A cut runs the whole exit (walkOut): up from the spot or from where the walk was stopped, back to the source at a
+// brisk pace, the copy put back at CUT.put of the exit, then standing there to the exit's end.
+function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: number, info: Info, exit: number, scale: number): Frame {
+  const from = info.from;
+  const home = upAt(src.stand, src.look, t);
+  if (!took(trip, info)) return from ? blend(from, home, smooth(clamp01(t / CUT.take))) : home;
+  const release = releaseAt(trip, ctx.walk, true);
+  const putAt = release - trip.release;
+  const ease = (f: Frame) => (from && t < CUT.take ? blend(from, f, smooth(t / CUT.take)) : f);
+  let start: { x: number; y: number };
+  let a: number;
+  if (settled(trip, ctx, info)) {
+    // From the spot: a stop while settling in runs the settling back from where it had got; a stop in the loop eases
+    // from the stopped pose into the way up.
+    const stp = info.stopped;
+    const settleStart = tripEnter(trip, ctx.walk) - trip.settle;
+    const q0 = stp && stp.phase === "enter" ? 1 - clamp01((stp.t - settleStart) / trip.settle) : 0;
+    const up = (trip.leave - TURN_BACK) * CUT.rise;
+    if (t < up) {
+      const f = st.leave(ctx, s, q0 + (1 - q0) * (t / up), t);
+      return q0 > 0 ? f : ease(f);
+    }
+    start = s.stand;
+    a = up;
+  } else {
+    start = from ? { x: from.x, y: from.y } : src.stand;
+    a = 0;
+  }
+  const back = route(start, src.stand);
+  const turn = TURN_BACK * 0.8;
+  const h0 = from && a === 0 ? from.heading : s.look;
+  if (t < a + turn) return ease(st.carry(ctx, pivot(upAt(start, h0, t), h0, headingOut(back.path), (t - a) / turn)));
+  const w = strideSeconds(back.path.length, CUT.pace * scale);
+  const b = a + turn;
+  if (t < b + w) return st.carry(ctx, stroll(back.path, (t - b) / w, w, t, src.look));
+  if (t < putAt) return st.carry(ctx, upAt(src.stand, src.look, t));
+  if (t < putAt + trip.put) return st.put(ctx, src, s, t - putAt, t);
+  void exit;
+  return st.put(ctx, src, s, trip.put, t);
+}
+
+// The screen fades a cut move's held things over HELD_FADE of its exit (play.ts); a trip's copy stays solid in hand
+// until it is put back, before then, so its opacity is raised by exactly the fade it is about to get.
+function unfaded(f: Frame, k: number): Frame {
+  const fade = 1 - smooth(k / HELD_FADE);
+  if (fade >= 1 || !f.held.length) return f;
+  f.held = f.held.map((h) => ({ ...h, opacity: fade > 1e-4 ? h.opacity / fade : h.opacity }));
+  return f;
+}
+
+// The move's legs for the server (anims::paced): the walk legs at the act's pace, the rest fixed.
+export function tripLegs(trip: TripTimes, walk: number | null): LegTime[] {
+  const spec = walkSpec(trip);
+  const dur = budgetAt(trip, walk);
+  const leg = (phase: "enter" | "exit", kind: string, station: string, d: number): LegTime => ({ phase, kind, station, dur: d });
+  const stroll = (phase: "enter" | "exit"): LegTime => ({ phase, kind: "walk", station: trip.kind, dur, ease_mm: spec.easeMm, min_ms: spec.minMs, grain_ms: spec.grainMs });
+  return [leg("enter", "take", trip.source, trip.core + trip.pivot), stroll("enter"), leg("enter", "settle", trip.kind, trip.settle), leg("exit", "leave", trip.kind, trip.leave), stroll("exit"), leg("exit", "put", trip.source, trip.put)];
+}
+
+const paced = new WeakMap<MoveDef, Map<number, MoveDef>>();
+
+export function tripMove(id: string, trip: TripTimes, held: string, loop: number, st: Stages, extra: Partial<MoveDef> = {}): MoveDef {
+  const m: MoveDef = {
+    id,
+    group: "idle_time",
+    item: trip.kind,
+    held,
+    enter: tripEnter(trip, null),
+    loop,
+    exit: tripExit(trip, null),
+    stops: [trip.source, trip.kind, trip.source],
+    legs: tripLegs(trip, null),
+    walkOut: true,
+    facing: "free",
+    exitBlend: 0.02,
+    startAt: (s) => {
+      const src = ctxSource(trip, s);
+      return { x: src.stand.x, y: src.stand.y, heading: src.look };
+    },
+    paced(walkMms: number): MoveDef {
+      let byPace = paced.get(m);
+      if (!byPace) paced.set(m, (byPace = new Map()));
+      const hit = byPace.get(walkMms);
+      if (hit) return hit;
+      const out: MoveDef = { ...m, enter: tripEnter(trip, walkMms), exit: tripExit(trip, walkMms), legs: tripLegs(trip, walkMms) };
+      byPace.set(walkMms, out);
+      return out;
+    },
+    frame: tripFrame(trip, st),
+    ...extra,
+  };
+  return m;
+}
+
+
+function ctxSource(trip: TripTimes, s: Spot): Spot {
+  return nearestOf(trip.source, s.stand);
+}

@@ -5,6 +5,7 @@ import { copiesOf, nearestOf, walkRoute } from "../../spots";
 import { pathOf } from "../kit";
 import type { Path } from "../../path";
 import type { Phase, Spot, Stopped } from "../types";
+import { STAGE_WALK_MMS, paceOf, walkMs, type WalkSpec } from "../../paced";
 
 // The calm park moves' shared geometry and timelines. The moves (calm-*.ts) and the stock layer that draws the
 // shelf's and rack's movable copies (station/park/calm.ts) both read these, so the frame a hand takes a book and the
@@ -26,7 +27,7 @@ export const PACE = 1.4;
 // The budget covers the longest route of the kind (the gate tests/park/calm-trips.test.ts checks every copy); a
 // nearer copy walks at the same pace and spends what is left where a person would: leafing through the book at the
 // shelf, finishing the page before getting up, or a last look over the grass before unrolling the mat.
-export const BUDGET = { park_bench: 17.5, park_lawn: 11.0, park_mat: 5.0 } as Record<string, number>;
+export const BUDGET = { park_bench: 20.0, park_lawn: 13.0, park_mat: 7.0 } as Record<string, number>;
 
 export type Kind = "park_bench" | "park_lawn" | "park_mat";
 
@@ -87,8 +88,9 @@ export function bookSlot(shelf: Spot, k: number, size: { h: number; w: number })
   return { at: shelf.model(x, S.shelves[k] + size.h / 2, front - size.w / 2), yaw: facing(shelf) };
 }
 
+// A bench reader takes the middle shelf's book, a reader on the grass the top shelf's: both at a standing reach.
 export function bookSlotFor(s: Spot): number {
-  return copyIndex(s) % S.slots.length;
+  return s.kind === "park_lawn" ? 2 : 1;
 }
 
 // The sketchbooks lie flat on the cubby floor, stacked; the pencil lies on the top one. The engram takes the top one.
@@ -123,14 +125,59 @@ export function rackSlotFor(s: Spot): number {
 
 // ---- the shared trip timeline ----------------------------------------------------------------------------------------
 
-// A trip move takes its stock copy at `take` s into its enter and puts it back at `put` s into its exit, whatever the
-// copy, the pace or a cut: the exit always runs whole (walkOut), so the copy always comes home.
-export type Trip = { take: number; put: number };
+// A trip: take the stock copy at the source (`core` s, the hand closing on it at `grip`), turn to the route
+// (`pivot`), walk to the spot within the budget (what the walk leaves over is spent at the source), settle in
+// (`settle`), the loop, then in the exit linger at the spot (what the walk back will leave over), get up and turn to
+// the route (`leave`), walk back, and put the copy back (`put`, the hand letting go at `release`).
+export type TripTimes = { kind: Kind; source: "park_book_shelf" | "park_mat_rack"; core: number; grip: number; pivot: number; settle: number; leave: number; put: number; release: number };
 
-export function out(trip: Trip, phase: Phase | "idle", t: number, stopped: Stopped | null): boolean {
+export const TRIPS: Record<string, TripTimes> = {
+  "read.park_bench": { kind: "park_bench", source: "park_book_shelf", core: 2.0, grip: 1.1, pivot: 0.6, settle: 3.4, leave: 3.1, put: 2.2, release: 1.2 },
+  "read.park_lawn": { kind: "park_lawn", source: "park_book_shelf", core: 2.0, grip: 1.1, pivot: 0.6, settle: 4.2, leave: 4.4, put: 2.2, release: 1.2 },
+  park_sketch: { kind: "park_bench", source: "park_book_shelf", core: 3.0, grip: 1.5, pivot: 0.6, settle: 3.6, leave: 3.2, put: 3.0, release: 1.5 },
+  park_yoga: { kind: "park_mat", source: "park_mat_rack", core: 2.2, grip: 1.0, pivot: 0.6, settle: 6.0, leave: 7.4, put: 2.2, release: 1.2 },
+  park_meditation: { kind: "park_mat", source: "park_mat_rack", core: 2.2, grip: 1.0, pivot: 0.6, settle: 6.2, leave: 6.2, put: 2.2, release: 1.2 },
+};
+
+export function tripOf(id: string | null | undefined): TripTimes | null {
+  return id ? (TRIPS[id] ?? null) : null;
+}
+
+// The walk leg the server times at the act's pace (anims::paced): the budget at the stage pace, scaled by the pace.
+export function walkSpec(trip: TripTimes): WalkSpec {
+  return { easeMm: Math.round(budgetOf(trip.kind) * STAGE_WALK_MMS), minMs: 0, grainMs: 1 };
+}
+
+export function budgetAt(trip: TripTimes, walk: number | null | undefined): number {
+  return walkMs(walkSpec(trip), walk) / 1000;
+}
+
+// How much faster or slower than the stage pace the engram walks at this pace.
+export function paceScale(walk: number | null | undefined): number {
+  return paceOf(walk) / STAGE_WALK_MMS;
+}
+
+export function tripEnter(trip: TripTimes, walk: number | null | undefined): number {
+  return trip.core + trip.pivot + budgetAt(trip, walk) + trip.settle;
+}
+
+export function tripExit(trip: TripTimes, walk: number | null | undefined): number {
+  return trip.leave + budgetAt(trip, walk) + trip.put;
+}
+
+// A cut runs the whole exit (walkOut) but the screen fades what is in hand over its first HELD_FADE (play.ts), so a
+// cut brings the copy home sooner: it lets go at CUT_PUT of the exit, walking back at CUT_PACE (scaled by the pace).
+export const CUT = { put: 0.66, pace: 2.0, take: 0.4, rise: 0.7 };
+
+export function releaseAt(trip: TripTimes, walk: number | null | undefined, cut: boolean): number {
+  return cut ? CUT.put * tripExit(trip, walk) : trip.leave + budgetAt(trip, walk) + trip.release;
+}
+
+export function out(trip: TripTimes, phase: Phase | "idle", t: number, stopped: Stopped | null, cut: boolean, walk: number | null | undefined, exitT: number): boolean {
   if (phase === "idle") return false;
-  if (phase === "enter") return t >= trip.take;
+  if (phase === "enter") return t >= trip.grip;
   if (phase === "loop") return true;
-  const took = !stopped || stopped.phase !== "enter" || stopped.t >= trip.take;
-  return took && t < trip.put;
+  const took = !stopped || stopped.phase !== "enter" || stopped.t >= trip.grip;
+  void t;
+  return took && exitT < releaseAt(trip, walk, cut);
 }
