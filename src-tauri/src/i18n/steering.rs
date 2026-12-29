@@ -58,7 +58,6 @@ const ALLOWED: &[(&str, &[Allowed])] = &[
             ("ai.chat.turn_reminder", "en", "tell"),
             ("ai.chat.turn_reminder", "tr", "anlat"),
             ("ai.chat.turn_reminder", "tr", "söyle"),
-            ("ai.specter.basics_hidden", "tr", "söyle"),
             ("ai.specter.basics_private", "en", "tell"),
             ("ai.specter.basics_private", "tr", "söyle"),
             ("ai.specter.who_unnamed", "tr", "anlat"),

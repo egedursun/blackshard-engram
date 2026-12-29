@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 111] = [
+const PASTIMES: [(&str, &str, u64); 116] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -132,12 +132,17 @@ const PASTIMES: [(&str, &str, u64); 111] = [
     ("galeri_sculpture", "galeri_sculpture", 90),
     ("galeri_bench", "galeri_bench", 120),
     ("galeri_pool", "galeri_pool_seat", 120),
+    ("plaj_sunbathe", "plaj_lounger", 900),
+    ("plaj_towel", "plaj_towel", 900),
+    ("plaj_sandcastle", "plaj_sandcastle", 660),
+    ("plaj_sunset", "plaj_sunset_bench", 660),
+    ("plaj_skip", "plaj_skip", 360),
     ("kamp_marshmallow", "kamp_chair", 120),
     ("kamp_guitar", "kamp_chair", 150),
     ("kamp_hammock", "kamp_hammock", 180),
 ];
 
-const MANY: [&str; 25] = [
+const MANY: [&str; 28] = [
     "galeri_painting",
     "galeri_drawing",
     "galeri_sculpture",
@@ -162,6 +167,10 @@ const MANY: [&str; 25] = [
     "park_yoga",
     "park_meditation",
     "park_music",
+    // The beach's loungers, towel places and sunset benches.
+    "plaj_sunbathe",
+    "plaj_towel",
+    "plaj_sunset",
     // The camp's chairs by the fire (two of its four chairs).
     "kamp_marshmallow",
     "kamp_guitar",
@@ -631,7 +640,8 @@ async fn a_forced_activity_waits_for_a_pending_one_and_cuts_an_engine_pastime_at
         assert!(sim.running().is_none(), "no forced drink while an activity is still pending");
         assert_eq!(sim.on(|st| st.life.queue.len()), 1);
     }
-    t += 1000;
+    // The engine's pastime may have been at a station venue, whose walk back keeps the body busy a while longer.
+    t = sim.free_at().max(t + 1000);
     sim.tick(t, None);
     let slept = sim.running().unwrap();
     assert_eq!((slept.kind.name, slept.forced), ("sleep", false), "the pending sleep goes first");

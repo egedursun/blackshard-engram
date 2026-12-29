@@ -22,6 +22,7 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
   ["park_pull_up", "park_pull_up_bar"],
   ["park_dips", "park_parallel_bars"],
   ["park_stretch", "park_stretch"],
+  ["plaj_swim", "plaj_lane"],
 ];
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
@@ -153,6 +154,11 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["galeri_sculpture", "galeri_sculpture"],
   ["galeri_bench", "galeri_bench"],
   ["galeri_pool", "galeri_pool_seat"],
+  ["plaj_sunbathe", "plaj_lounger"],
+  ["plaj_towel", "plaj_towel"],
+  ["plaj_sandcastle", "plaj_sandcastle"],
+  ["plaj_sunset", "plaj_sunset_bench"],
+  ["plaj_skip", "plaj_skip"],
   ["kamp_marshmallow", "kamp_chair"],
   ["kamp_guitar", "kamp_chair"],
   ["kamp_hammock", "kamp_hammock"],

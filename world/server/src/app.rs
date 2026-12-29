@@ -924,7 +924,7 @@ impl App {
 
     fn snapshot(&self, world_id: i64, parts: Parts, live: Option<&Live>, body: crate::body::View, life: crate::body::LifeView) -> ServerEvent {
         let (actors, items, approvals, docks) = body;
-        let (needs, activity, hobby, garden, mops, drones, camp) = life;
+        let (needs, activity, hobby, garden, mops, drones, plaj, camp) = life;
         let Parts {
             calendar,
             chores,
@@ -966,6 +966,7 @@ impl App {
             hobby,
             mops,
             drones: Some(drones.unwrap_or_else(crate::body::drones::docked_view)),
+            plaj,
             camp,
         }))
     }

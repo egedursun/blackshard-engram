@@ -139,6 +139,9 @@ export type Live = {
   parts(prefix: string): THREE.Object3D[];
   update(s: FxState): void;
   veil?: number;
+  // A copy drawn off the scene (the GPU warm-up's lit copies): its effects draw it, but never publish to the state
+  // the venues' robots and layers read (TABLE_STATES, PARK_STATES and their clocks), which belongs to the placed items.
+  detached?: boolean;
 };
 
 export type FxUpdate = (s: FxState) => void;

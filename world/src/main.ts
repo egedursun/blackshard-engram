@@ -150,6 +150,7 @@ function sky(dt: number): boolean {
   poolLevel = l.pools;
   latePools?.set(l.pools);
   outdoor?.setNight(l.pools);
+  outdoor?.sky(daylight.input);
   building.space.setSky(planetLook(daylight.input.mix, daylight.input.turn, planet, daylight.input));
   backdrop?.sky(daylight.input);
   if (mixMoved(seasonSeen, daylight.input.mix)) {
@@ -213,6 +214,7 @@ const stationDone = lateItems
     for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
     layer.setNight(poolLevel);
+    layer.sky(daylight.input);
     outdoor = layer;
     // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
     layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));

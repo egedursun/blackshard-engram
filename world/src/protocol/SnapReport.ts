@@ -6,6 +6,10 @@
  */
 export type SnapReport = { actor: string, kind: string, from_x: number, from_y: number, to_x: number, to_y: number, distance_m: number, dt_ms: number, move: string, phase: string, segment_ms: number, prev_move: string, prev_phase: string, prev_segment_ms: number, activity: string, reconnect_ms: number, return_ms: number, 
 /**
+ * The average speed (mm/s) the current walk segment asks for, or -1 when it is not a walk.
+ */
+segment_speed_mms: number, 
+/**
  * How many frames the episode had and how long it lasted: breaches of one actor less than half a second apart are
  * one episode, logged once.
  */

@@ -11,7 +11,7 @@ import { ROOM_ICON, RoomsSection, SECTION_ICON, SPACE_ICON, SPACE_LOOK, TONE, VE
 import { CORRIDOR, PLAN_DATA, bounds, byPurpose, planData, type HouseData, type PlanData } from "../../src/panel/rooms-data";
 import { ROOMS as ROOM_NAMES } from "../../src/panel/story";
 import { station as liveStation, type Station } from "../../src/station/layout";
-import { stationPlan, type StationPlan } from "../../src/station/plan";
+import { PLAN_FEATURES, stationPlan, type StationPlan } from "../../src/station/plan";
 
 // The About plan, its legend, stats, room cards and station layer are drawn only from the house and station data:
 // every outline, label, tone, dash, icon and furniture silhouette here is read back from the rendered page and compared
@@ -45,13 +45,14 @@ function houseFurniture(h: HouseData): Map<string, Box[]> {
   return out;
 }
 
-// The same for the station: items, decor and bed end curbs, each in the first section, else the venue, else the street.
+// The same for the station: items, decor, bed end curbs and the lagoon, each in the first section, else the venue, else the street.
 function stationFurniture(st: Station): { sections: Map<string, Box[]>; venues: Map<string, Box[]>; street: Box[]; walls: Map<string, Box[]> } {
   const sections = new Map<string, Box[]>();
   const venues = new Map<string, Box[]>();
   const walls = new Map<string, Box[]>();
   const street: Box[] = [];
-  const all = [...st.items.map((i) => i.box), ...st.obstacles.map((o) => o.box), ...st.walls.filter((w) => w.kind === "verge").map((w) => w.box)];
+  const feats = (st as unknown as { features?: { kind: string; box: Box }[] }).features ?? [];
+  const all = [...st.items.map((i) => i.box), ...st.obstacles.map((o) => o.box), ...st.walls.filter((w) => w.kind === "verge" || w.kind === "water").map((w) => w.box), ...feats.filter((f) => PLAN_FEATURES.includes(f.kind)).map((f) => f.box)];
   for (const b of all) {
     let placed = false;
     for (const v of st.venues) {
@@ -177,7 +178,7 @@ function checkAll(c: HTMLElement, lang: (typeof LANGS)[number], data: PlanData, 
       expect(drawn(g, "[data-plan-wall]"), `${v.id} walls from the data`).toEqual(sorted(f.walls.get(v.id) ?? []));
     }
     expect(drawn(c.querySelector("[data-plan-street]")), "street from the data").toEqual(sorted(f.street));
-    const total = raw.items.length + raw.obstacles.length + raw.walls.filter((w) => w.kind === "verge").length;
+    const total = raw.items.length + raw.obstacles.length + raw.walls.filter((w) => w.kind === "verge" || w.kind === "water").length + ((raw as unknown as { features?: { kind: string }[] }).features ?? []).filter((x) => PLAN_FEATURES.includes(x.kind)).length;
     expect(c.querySelectorAll("[data-plan-station] [data-silhouette]").length).toBe(total);
   }
 }
@@ -330,7 +331,7 @@ const STATION_FIELDS = {
     service: "the café robots' rails and the park's running and walking loops",
   },
 };
-const WALL_KINDS = { far: "station outline", near: "station outline", parapet: "the house's edge", bridge: "the airlock", venue: "venue outline", verge: "drawn with the street furniture", building: "venue walls" };
+const WALL_KINDS = { far: "station outline", near: "station outline", parapet: "the house's edge", bridge: "the airlock", venue: "venue outline", verge: "drawn with the street furniture", building: "venue walls", water: "the beach lagoon, drawn with the venue's furniture" };
 const FEATURE_KINDS = {
   floor: "a floor finish; the venue or section tone covers it",
   door: "a door in a venue's walls, which are drawn",
@@ -340,6 +341,14 @@ const FEATURE_KINDS = {
   blade: "a sign on a wall",
   pass: "the ledge along a kitchen partition, which is drawn",
   pergola: "overhead; its posts are furniture and drawn",
+  deck: "a floor finish; the venue tone covers it",
+  hole: "the beach's water cut into the station deck (the pool's shell, the lagoon), drawn as the venue's furniture",
+  rails: "the pool steps' rails on the coping, drawn as the venue's furniture",
+  sunk: "the beach's water; the pool's lanes and the lagoon are drawn",
+  steps: "inside the pool, whose lanes are drawn",
+  horizon: "the beach's painted sky on the hull glazing, which the station outline draws",
+  jetty: "a deck over the lagoon, walkable floor",
+  kiosk: "the buffet; its counter and back counter are furniture and drawn",
   pond: "the park pond's water, a floor finish inside the park; the venue tone covers it",
   slot: "a drawing's hanging place on the gallery's wall, which is drawn; its panel is furniture",
   card: "the gallery's 'no works yet' card on a wall, which is drawn",

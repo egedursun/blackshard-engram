@@ -50,7 +50,7 @@ export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|park|park-calm|kamp|kamp-fire|kamp-meals)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|park|park-calm|plaj|plaj-buffet|kamp|kamp-fire|kamp-meals)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -98,17 +98,11 @@ export const ANIMATIONS_FILE = /[\\/]assets[\\/]animations\.json$/;
 // the screen reads from the moves themselves. Shipping only these keys keeps the startup bundle to what it uses.
 export const ANIMATION_KEYS = ["id", "group", "item", "turn", "enter", "loop", "exit", "held", "beats"] as const;
 
-// Shipped as columns: one row of values per move in ANIMATION_KEYS order, so the keys are not repeated for each of the
-// thousand-odd moves (src/anim/animations.ts readAnimations reads it back). A key the move does not have is null, or
-// left off the row's end; `item` and `held` keep their own nulls (ANIMATION_NULLABLE).
+// The table ships as one row of values per move, in ANIMATION_KEYS order (null where the move has none), which the
+// screen expands (src/anim/animations.ts expandAnimations): over a thousand moves would otherwise repeat every key.
 export function shippedAnimations(text: string): string {
-  const d = JSON.parse(text) as { version?: unknown; animations: Record<string, unknown>[] };
-  const rows = d.animations.map((a) => {
-    const row = ANIMATION_KEYS.map((k) => (k in a ? a[k] : null));
-    while (row.length > 0 && row[row.length - 1] === null && !(ANIMATION_KEYS[row.length - 1] in a)) row.pop();
-    return row;
-  });
-  return JSON.stringify({ version: d.version, keys: ANIMATION_KEYS, rows });
+  const d = JSON.parse(text) as { animations: Record<string, unknown>[] };
+  return JSON.stringify({ keys: ANIMATION_KEYS, rows: d.animations.map((a) => ANIMATION_KEYS.map((k) => a[k] ?? null)) });
 }
 
 export function layoutTrim(): Plugin {

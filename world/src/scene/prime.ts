@@ -93,6 +93,8 @@ export async function litCopies(moves: readonly MoveDef[], add: (o: THREE.Object
     const first = copiesOf(kind)[0];
     if (!first) continue;
     const live = buildLive(first.place);
+    // Off the scene: its kit effects must not tell the venues' robots that the first table or seat has a guest.
+    live.detached = true;
     compactLive(live);
     live.update({ ...emptyFx(0), lit: 1, flash: 0.5, lock: 1 });
     await pause();

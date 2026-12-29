@@ -17,28 +17,18 @@ export type Animation = {
 export const TOOL_TURN_MIN = 2;
 export const TOOL_TURN_MAX = 4;
 
-// The keys whose null is a value (no item, nothing in hand); any other null in a shipped row is a key the move has not.
-export const ANIMATION_NULLABLE = ["item", "held"];
+// The timing table as built ships one row of values per move (vite.config.ts shippedAnimations); in development and
+// the tests it is the whole file. A null in a row is a field the move does not have, apart from `item` and `held`,
+// whose null is their value.
+export type ShippedTable = { keys: readonly string[]; rows: unknown[][] };
+const ABSENT_WHEN_NULL = new Set(["turn", "enter", "loop", "exit", "beats"]);
 
-type Columns = { keys: readonly string[]; rows: unknown[][] };
-type Table = { animations?: unknown[] } | Columns;
-
-// The table as the build ships it (vite.config.ts shippedAnimations: columns of the keys the screen reads), or as the
-// file holds it in development and tests (one object per move).
-export function readAnimations(d: Table): Animation[] {
-  if (!("rows" in d)) return (d.animations ?? []) as Animation[];
-  return d.rows.map((row) => {
-    const a: Record<string, unknown> = {};
-    d.keys.forEach((k, i) => {
-      const v = row[i];
-      if (v === undefined || (v === null && !ANIMATION_NULLABLE.includes(k))) return;
-      a[k] = v;
-    });
-    return a as Animation;
-  });
+export function expandAnimations(table: { animations: Animation[] } | ShippedTable): Animation[] {
+  if ("animations" in table) return table.animations;
+  return table.rows.map((row) => Object.fromEntries(table.keys.flatMap((k, i) => (row[i] === null && ABSENT_WHEN_NULL.has(k) ? [] : [[k, row[i]]]))) as Animation);
 }
 
-export const animations: Animation[] = readAnimations(data as unknown as Table);
+export const animations: Animation[] = expandAnimations(data as unknown as Parameters<typeof expandAnimations>[0]);
 
 export function animation(id: string): Animation {
   const found = animations.find((a) => a.id === id);
