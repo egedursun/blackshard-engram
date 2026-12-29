@@ -53,7 +53,7 @@ function holder(g: THREE.Group, s: Size): { h: THREE.Group; len: number; dep: nu
 // ---- the guest table ------------------------------------------------------------------------------------------
 
 export const RESTORAN_TABLE_TOP = 0.7;
-const CLOTH = { over: 0.012, drop: 0.06, t: 0.004, skin: 0 };
+const CLOTH = { over: 0.012, drop: 0.03, t: 0.004, skin: 0 };
 
 export function restoranChair(): THREE.Group {
   const g = new THREE.Group();
@@ -76,7 +76,7 @@ export function restoranChair(): THREE.Group {
 }
 
 // A place setting for the seat on +z: a square charger with a folded napkin, fork and knife either side, a tumbler
-// and a wine glass top right. Laid only at the seat opposite the guest: the guest's own place gets the house meal's
+// and a wine glass beyond the knife. Laid only at the seat opposite the guest: the guest's own place gets the house meal's
 // own plate and cutlery when it is served.
 function setting(g: THREE.Group, z: number, top: number): void {
   const y = top - SINK;
@@ -85,13 +85,16 @@ function setting(g: THREE.Group, z: number, top: number): void {
   for (const side of [-1, 1]) {
     put(g, G.box(0.018, 0.006, 0.19), mat(T.steel, { metal: true }), [side * 0.16, y + 0.003, z], { name: "table.cutlery" });
   }
-  const gx = -0.17;
-  const gz = z - 0.17;
-  put(g, G.bev(0.055, 0.1, 0.055, 0.004), glass(), [gx, y + 0.05, gz], { name: "table.glass" });
+  // The glasses stand out at the far corner, on the setting's right beyond the knife, clear of the guest's reach.
+  const tx = 0.3;
+  const tz = z + 0.03;
+  put(g, G.bev(0.055, 0.1, 0.055, 0.004), glass(), [tx, y + 0.05, tz], { name: "table.glass" });
   // Wine glass: a square foot, a slim stem and a faceted bowl.
-  put(g, G.box(0.06, 0.006, 0.06), glass(), [gx + 0.09, y + 0.003, gz + 0.02], { name: "table.glass" });
-  put(g, G.box(0.008, 0.09, 0.008), glass(), [gx + 0.09, y + 0.05, gz + 0.02], { name: "table.glass" });
-  put(g, G.bev(0.07, 0.085, 0.07, 0.012), glass(), [gx + 0.09, y + 0.135, gz + 0.02], { name: "table.glass" });
+  const wx = 0.23;
+  const wz = z + 0.1;
+  put(g, G.box(0.06, 0.006, 0.06), glass(), [wx, y + 0.003, wz], { name: "table.glass" });
+  put(g, G.box(0.008, 0.09, 0.008), glass(), [wx, y + 0.05, wz], { name: "table.glass" });
+  put(g, G.bev(0.07, 0.085, 0.07, 0.012), glass(), [wx, y + 0.135, wz], { name: "table.glass" });
 }
 
 function restoranTable(): THREE.Group {
@@ -99,9 +102,10 @@ function restoranTable(): THREE.Group {
   const w = RESTORAN_TABLE_TOP;
   const top = TABLE_H;
   // Walnut top and apron under a linen cloth: the cloth's top is a hair above the wood, its skirt hangs just outside
-  // the wood's edge and stops 6 cm down, clear of the seated guest's knees.
-  put(g, G.bev(w, 0.035, w, 0.006), walnut(), [0, top - 0.0175 - CLOTH.t, 0], { name: "table.board" });
-  put(g, G.bev(w - 0.1, 0.05, w - 0.1, 0.006), walnutDeep(), [0, top - 0.065 - CLOTH.t, 0], { name: "table.apron" });
+  // the wood's edge and stops 3 cm down, clear of the guest's thighs as it sits down and rises (the apron is where the
+  // café table has it).
+  put(g, G.bev(w, 0.035, w, 0.006), walnut(), [0, top - 0.0175 - CLOTH.t, 0], { name: "table.top" });
+  put(g, G.bev(w - 0.1, 0.05, w - 0.1, 0.006), walnutDeep(), [0, top - 0.065, 0], { name: "table.apron" });
   const outer = w / 2 + CLOTH.over;
   put(g, G.box(outer * 2, CLOTH.t, outer * 2), linen(), [0, top - CLOTH.t / 2, 0], { name: "table.top" });
   for (const [x, z, sw, sd] of [
@@ -115,7 +119,7 @@ function restoranTable(): THREE.Group {
     put(g, G.box(sw, CLOTH.drop, sd), mat(T.linenShade), [sx, top - CLOTH.drop / 2 - CLOTH.skin, sz], { name: "table.edge" });
   }
   const leg = w / 2 - 0.06;
-  const legH = top - 0.09 - CLOTH.t;
+  const legH = top - 0.09;
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
       put(g, G.bev(0.045, legH, 0.045, 0.006), walnutDeep(), [sx * leg, legH / 2, sz * leg], { name: "table.leg" });

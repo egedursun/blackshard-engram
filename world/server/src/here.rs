@@ -177,7 +177,10 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 })
                 .collect();
             out.push(fill(w(lang, HereWords::VenueParts), &[("venue", name), ("parts", &parts.join(", "))]));
-            let inside = v.sections.iter().find(|s| !s.pending && seen.at.x >= s.rect[0] && seen.at.x <= s.rect[2] && seen.at.y >= s.rect[1] && seen.at.y <= s.rect[3]);
+            let inside = v
+                .sections
+                .iter()
+                .find(|s| !s.pending && seen.at.x >= s.rect[0] && seen.at.x <= s.rect[2] && seen.at.y >= s.rect[1] && seen.at.y <= s.rect[3]);
             if let Some(part) = inside.map(|s| section_name(&s.id).map(|n| lang.pick(n)).unwrap_or(s.id.as_str())) {
                 out.push(fill(w(lang, HereWords::InPart), &[("part", part)]));
             }

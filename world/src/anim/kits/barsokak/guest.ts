@@ -1,10 +1,12 @@
 import type { Vec3 } from "../../../character/pose";
 import { BAR } from "../../../items/bar";
 import { DRINKS, type Drink } from "../../../items/drinks";
-import { along as alongOf } from "../private/util";
+import { along as alongOf, toCam } from "../private/util";
+import { rightOf } from "../../../layout";
 import { blend, type Frame, type Held } from "../../frame";
 import { BAR_ALLOW, barLeft, dismounted, drinkKind, glassHold, inHandHeld, mix, mounted, onStool, putAt, sipping } from "../bar/moves";
 import { BAR_MOVE, type BarGeo } from "../bar/common";
+import { nudge } from "../../stance";
 import { spotOf } from "../kit";
 import { sm } from "../salon/common";
 import { clamp01 as clamp, lookTo, reachTo, smooth, stand, step } from "../private/util";
@@ -29,7 +31,12 @@ export function seatGeo(s: Spot, at: BarSeat): BarGeo {
   if (hit && hit.s === s) return hit;
   const front = s.poseLook;
   const G = at === "counter" ? SEAT_BAR.counter : SEAT_BAR.table;
-  const p = alongOf(s.pose, front, G.forward, G.right);
+  // At the counter the guest sits turned a little towards the camera, as at the house bar (its face stays in view);
+  // the glass then stands in front of its drinking shoulder. At a high table it faces the table and the camera.
+  const heading = at === "counter" ? toCam(front, BAR_MOVE.swivel) : front;
+  const shoulder = alongOf(s.pose, heading, BAR_MOVE.shoulder.ahead, BAR_MOVE.shoulder.side);
+  const side = at === "counter" ? (shoulder.x - s.pose.x) * rightOf(front).x + (shoulder.y - s.pose.y) * rightOf(front).y : G.right;
+  const p = alongOf(s.pose, front, G.forward, side);
   const zero = (): Vec3 => [0, 0, 0];
   const g: BarGeo = {
     s,
@@ -38,7 +45,7 @@ export function seatGeo(s: Spot, at: BarSeat): BarGeo {
     under: zero,
     counter: () => ({ p: s.stand, heading: front }),
     slot: (index: number, kind: string) => ({ at: zero(), root: { p: s.stand, heading: front }, index, kind }),
-    seat: { x: s.pose.x, y: s.pose.y, heading: front, height: BAR.stool.seat, feet: BAR_MOVE.feet.fwd },
+    seat: { x: s.pose.x, y: s.pose.y, heading, height: BAR.stool.seat, feet: BAR_MOVE.feet.fwd },
     front,
     aside: s.stand,
     guest: [p.x, BAR.counterH + BAR_MOVE.rest.lift, p.y],
@@ -52,7 +59,7 @@ export function seatGeo(s: Spot, at: BarSeat): BarGeo {
 // The glass standing in front of the guest, turned with the seat (its world yaw is the seat's facing), so the
 // bartender's, the waiter's and the guest's copies of it always stand alike.
 export function glassAt(d: Drink, g: BarGeo, level: number, heading: number, opacity = 1): Held {
-  return { kind: drinkKind(d, level), hand: null, opacity, at: g.guest, rot: [0, g.front - heading, 0] };
+  return { kind: drinkKind(d, level), hand: null, opacity, at: g.guest, rot: [0, g.seat.heading - heading, 0] };
 }
 
 // Seated and empty-handed: a slow look round the bar, then towards the glass as it comes.
@@ -106,9 +113,32 @@ function exitFrame(g: BarGeo, d: Drink, T: BarTimes, t: number, info: Info): Fra
   const inHand = !st || st.phase === "loop" || st.t >= T.handed;
   const left = barLeft(st, info.cycle);
   const down = glassAt(d, g, left, 0);
+  const yaw = g.seat.heading;
+  if (info.cut) {
+    // Cut while seated: the house bar's cut. The body eases off the stool from wherever it was, and the hand puts the
+    // glass straight down where it stands and lets go; the glass stays there.
+    const k = clamp(t / BAR_SEAT_EXIT);
+    const base = dismounted(g, t, k);
+    const from = info.from ?? sipping(g, d, 0);
+    const f = k < M.cutSettle ? blend(from, base, smooth(k / M.cutSettle)) : base;
+    nudge(f.body, "spine", M.reachLean * Math.sin(Math.PI * clamp(k / 0.8)));
+    const h = from.hands.R;
+    let hand: Vec3 | null = null;
+    if (h && h.w > 1e-3) {
+      const a: Vec3 = [h.p[0], h.p[1] + (from.rootY ?? 0), h.p[2]];
+      hand = mix(a, putAt(g, d), k / M.cutPut[0]);
+      reachTo(f, "R", hand, 1 - smooth(clamp((k - M.cutPut[0]) / (M.cutPut[1] - M.cutPut[0]))), { elbow: h.elbow ?? M.elbowR });
+    }
+    if (!has) f.held = [];
+    else if (inHand && hand && k < M.cutPut[0]) f.held = [inHandHeld(f, d, glassHold(f, d, hand), left)];
+    else f.held = [{ ...down, kind: drinkKind(d, inHand ? left : 1), rot: [0, yaw - f.heading, 0] }];
+    return f;
+  }
   if (t < M.place) {
     const k = t / M.place;
     const base = blend(info.from ?? sipping(g, d, 0), onStool(g, t), smooth(Math.min(1, k * 2)));
+    // The house bar's lean into the counter as the glass goes down.
+    nudge(base.body, "spine", M.reachLean * Math.sin(Math.PI * clamp(k / 0.9)));
     if (!has) {
       base.held = [];
       return base;
@@ -122,11 +152,11 @@ function exitFrame(g: BarGeo, d: Drink, T: BarTimes, t: number, info: Info): Fra
     const p = k < 0.7 ? mix(fromHand, putAt(g, d), k / 0.6) : mix(putAt(g, d), lap.p, (k - 0.7) / 0.3);
     const e = clamp((k - 0.7) / 0.3);
     reachTo(base, "R", p, 1, { elbow: mix(M.elbowR, lap.elbow ?? M.elbowR, e), wrist: mix([0, 0, 0], lap.wrist ?? [0, 0, 0], e) });
-    base.held = [k < 0.7 ? inHandHeld(base, d, glassHold(base, d, p), left) : { ...down, rot: [0, g.front - base.heading, 0] }];
+    base.held = [k < 0.7 ? inHandHeld(base, d, glassHold(base, d, p), left) : { ...down, rot: [0, yaw - base.heading, 0] }];
     return base;
   }
   const f = dismounted(g, t, (t - M.place) / M.rise);
-  f.held = has ? [{ ...down, kind: drinkKind(d, inHand ? left : 1), rot: [0, g.front - f.heading, 0] }] : [];
+  f.held = has ? [{ ...down, kind: drinkKind(d, inHand ? left : 1), rot: [0, yaw - f.heading, 0] }] : [];
   return f;
 }
 

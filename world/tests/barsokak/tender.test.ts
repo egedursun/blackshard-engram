@@ -9,7 +9,8 @@ import { SEAT_BAR, STREET_BAR, TENDER, counterMove, tableMove } from "../../src/
 import { clearFrame, clearSeconds, deliveryOf, moveSeconds, prepAt, serveAfter, serveSeconds, stationGeo, tenderBeats, tenderPrep, type Delivery } from "../../src/anim/kits/barsokak/tender";
 import { stoolTimes, tableTimes } from "../../src/anim/kits/barsokak/times";
 import { loadAt, passYaw, railOf, serveFrame, type Rail } from "../../src/anim/kits/kafe/robot";
-import type { BarGeo } from "../../src/anim/kits/bar/common";
+import { BAR_MOVE, type BarGeo } from "../../src/anim/kits/bar/common";
+import { toCam } from "../../src/anim/kits/private/util";
 import { spot } from "../../src/anim/spots";
 import { applyPose } from "../../src/character/pose";
 import { buildRobotRig } from "../../src/character/robot";
@@ -36,14 +37,14 @@ const RITUALS: Drink[] = [...new Map(DRINKS.map((d) => [`${d.ritual}:${d.touch}`
 
 const stoolOf = (item: string): Delivery => {
   const g = seatGeo(spot(item), "counter");
-  return deliveryOf(G, g.guest, g.front);
+  return deliveryOf(G, g.guest, g.seat.heading);
 };
 
 const railFor = (table: string): Rail => {
   const s = WAITER.seats.find((x) => x.item === table)!;
   const sp = spot(table);
   const g = seatGeo(sp, "table");
-  return railOf(s.route, WAITER.pass, [sp.lookAt.x, TABLE_H, sp.lookAt.y], g.guest, g.front, 9.0);
+  return railOf(s.route, WAITER.pass, [sp.lookAt.x, TABLE_H, sp.lookAt.y], g.guest, g.seat.heading, 9.0);
 };
 
 const passOf = (table: string): Delivery => {
@@ -269,7 +270,10 @@ describe("the bar: the guest sits on the stool from its seat and faces the count
       for (const t of [SEAT_BAR.mount + 0.1, m.enter - 0.1, m.enter + 2]) {
         const f = run.actor.at(t);
         expect(Math.hypot(f.x - sp.pose.x, f.y - sp.pose.y), `${s}: on the seat at ${t}`).toBeLessThan(0.08);
-        expect(angleGap(f.heading, sp.poseLook), `${s}: faces the ${s.startsWith("bar_stool") ? "counter" : "table"} at ${t}`).toBeLessThan(0.05);
+        // At the counter the guest sits turned towards the camera by the house bar's swivel, as at home.
+        const want = s.startsWith("bar_stool") ? toCam(sp.poseLook, BAR_MOVE.swivel) : sp.poseLook;
+        expect(angleGap(f.heading, want), `${s}: faces the ${s.startsWith("bar_stool") ? "counter" : "table"} at ${t}`).toBeLessThan(0.05);
+        expect(angleGap(f.heading, sp.poseLook), `${s}: never turned further from it than the swivel`).toBeLessThanOrEqual(BAR_MOVE.swivel + 1e-6);
       }
     }
   });

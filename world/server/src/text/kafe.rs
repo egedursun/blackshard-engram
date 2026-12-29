@@ -28,7 +28,10 @@ pub fn meal_words(words: KafeWords) -> (&'static str, &'static str) {
 pub fn said(words: KafeWords, section: &str, m: &Meal) -> (String, String) {
     let (tr, en) = meal_words(words);
     let (at, there) = place(section);
-    (tr.replace("{at}", at).replace("{tr}", m.tr), en.replace("{en_a}", m.en_a).replace("{en}", m.en).replace("{place}", there))
+    (
+        tr.replace("{at}", at).replace("{tr}", m.tr),
+        en.replace("{en_a}", m.en_a).replace("{en}", m.en).replace("{place}", there),
+    )
 }
 
 pub const DRANK: Phrase = Phrase {

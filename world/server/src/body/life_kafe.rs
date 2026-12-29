@@ -237,7 +237,10 @@ fn at_seat(id: &str) -> Point {
 
 #[test]
 fn at_the_restaurant_a_meal_and_a_drink_are_served_at_a_restaurant_table_under_the_restaurant_moves() {
-    for (kind, variant, want, event) in [("eat", "ramen", "restoran_eat.ramen", "eat.restoran"), ("coffee", "latte", "restoran_drink.latte", "coffee.restoran")] {
+    for (kind, variant, want, event) in [
+        ("eat", "ramen", "restoran_eat.ramen", "eat.restoran"),
+        ("coffee", "latte", "restoran_drink.latte", "coffee.restoran"),
+    ] {
         let mut st = stage();
         place_at(&mut st, at_seat("restoran_table_8"));
         let mut out = Out::default();
@@ -262,7 +265,10 @@ fn at_the_restaurant_a_meal_and_a_drink_are_served_at_a_restaurant_table_under_t
 
 #[test]
 fn at_the_bar_a_bar_drink_is_served_at_a_stool_or_a_high_table_and_counts_towards_drunkenness() {
-    for (seat, item, prefix) in [("bar_stool_3", crate::kafe::STOOL, "barsokak_drink."), ("bar_table_2", crate::kafe::HIGH_TABLE, "barsokak_table.")] {
+    for (seat, item, prefix) in [
+        ("bar_stool_3", crate::kafe::STOOL, "barsokak_drink."),
+        ("bar_table_2", crate::kafe::HIGH_TABLE, "barsokak_table."),
+    ] {
         let mut st = stage();
         place_at(&mut st, at_seat(seat));
         let mut out = Out::default();
@@ -306,8 +312,15 @@ fn every_restaurant_table_bar_stool_and_high_table_is_walked_to_from_the_house_a
         .chain(h.outdoor.obstacles.iter().map(|o| o.rect))
         .chain(h.outdoor.items.iter().map(|i| i.rect))
         .collect();
-    let mine: Vec<&Item> = [crate::kafe::RESTORAN_TABLE, crate::kafe::STOOL, crate::kafe::HIGH_TABLE].iter().flat_map(|k| life::copies(k)).collect();
-    assert_eq!(mine.len(), 40 + 8 + 6, "40 restaurant tables (24 in the hall, 16 in the garden), 8 stools and 6 high tables");
+    let mine: Vec<&Item> = [crate::kafe::RESTORAN_TABLE, crate::kafe::STOOL, crate::kafe::HIGH_TABLE]
+        .iter()
+        .flat_map(|k| life::copies(k))
+        .collect();
+    assert_eq!(
+        mine.len(),
+        40 + 8 + 6,
+        "40 restaurant tables (24 in the hall, 16 in the garden), 8 stools and 6 high tables"
+    );
     for c in mine {
         let stand = point(c.stand);
         assert!(h.grid.is_free(stand), "{}: its stand is free floor", c.id);
@@ -466,7 +479,12 @@ fn chained(seat: &str, first: (&str, &'static str), second: (&str, &'static str)
     while t < end + 180_000 {
         t += 250;
         st.life_tick(&tick(t), &mut out);
-        if let Some(a) = st.life.running.as_ref().filter(|a| a.kind.name == second.0 && matches!(a.phase, Phase::Running { .. })) {
+        if let Some(a) = st
+            .life
+            .running
+            .as_ref()
+            .filter(|a| a.kind.name == second.0 && matches!(a.phase, Phase::Running { .. }))
+        {
             second_copy = a.copy.map(|c| c.id.clone());
         }
     }
@@ -484,9 +502,15 @@ fn a_second_order_at_the_restaurant_or_the_bar_is_served_at_the_same_seat_withou
         assert_eq!(a.as_deref(), Some(seat));
         assert_eq!(b.as_deref(), Some(seat), "{seat}: the second order at the same seat");
         let s = starts(&ev);
-        let next = s.iter().find(|(m, _, t)| m.starts_with(prefix) && *t >= end).unwrap_or_else(|| panic!("{seat}: {ev:?}"));
+        let next = s
+            .iter()
+            .find(|(m, _, t)| m.starts_with(prefix) && *t >= end)
+            .unwrap_or_else(|| panic!("{seat}: {ev:?}"));
         assert_eq!(next.2, end, "{seat}: the second starts the moment the first ends");
-        assert!(!ev.iter().any(|e| matches!(e, Ev::Move(_, _, s, _) if *s >= end - 1 && *s <= next.2)), "{seat}: no walk between the two");
+        assert!(
+            !ev.iter().any(|e| matches!(e, Ev::Move(_, _, s, _) if *s >= end - 1 && *s <= next.2)),
+            "{seat}: no walk between the two"
+        );
     }
 }
 

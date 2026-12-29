@@ -27,7 +27,7 @@ export const SEAT_BAR = {
   show: 0.15,
   settle: 1.4,
   // Where the glass stands in front of the seat: this far forward of the seat and to the guest's right.
-  counter: { forward: 0.52, right: 0.12 },
+  counter: { forward: 0.475, right: 0.12 },
   table: { forward: 0.4, right: 0.12 },
   look: { up: 1.45, period: 8.0, around: 0.3 },
 };
@@ -39,7 +39,7 @@ export const TENDER = {
   budget: 8.6,
   step: 0.5,
   // How far the bartender steps up from the work line to the counter to set a glass down.
-  front: 0.19,
+  front: 0.22,
   place: 1.8,
   set: 0.9,
   hand: 1.2,

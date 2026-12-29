@@ -95,7 +95,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const tenderEntry = entries.find(isTender) ?? null;
   const highSeat = (sp: Spot) => {
     const g = seatGeo(sp, "table");
-    return { plate: [sp.lookAt.x, TABLE_H, sp.lookAt.y] as [number, number, number], cup: g.guest, guest: g.front };
+    return { plate: [sp.lookAt.x, TABLE_H, sp.lookAt.y] as [number, number, number], cup: g.guest, guest: g.seat.heading };
   };
   const waiter = buildService(waiterEntries, { ...options, name: "bar", reach: BAR_REACH, livery: BAR_LIVERY, serves: (m) => barSeatMove(m) && !atCounter(m), seat: highSeat });
   group.add(waiter.group);
@@ -147,7 +147,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   const deliveryFor = (seat: string, counter: boolean): { del: Delivery; rail: Rail | null } => {
     if (counter) {
       const g = seatGeo(spot(seat), "counter");
-      return { del: deliveryOf(geo!, g.guest, g.front), rail: null };
+      return { del: deliveryOf(geo!, g.guest, g.seat.heading), rail: null };
     }
     const rail = rails.get(seat)!;
     return { del: deliveryOf(geo!, rail.pass, passYaw(rail)), rail };
@@ -261,6 +261,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
     waiter,
     update(animTime, actors = []) {
       guests = actors;
+      // The seats' clock, read before the waiter's service moves the frame count on.
       const time = TABLE_CLOCK.frame === TABLE_CLOCK.now ? TABLE_CLOCK.time : animTime;
       waiter.update(animTime, actors);
       if (!rig || !geo) return;

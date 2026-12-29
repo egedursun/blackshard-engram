@@ -2234,9 +2234,7 @@ impl Stage {
         let here: Vec<(&'static str, u64)> = self
             .offered(kind, now)
             .into_iter()
-            .filter(|(id, _)| {
-                crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()) || crate::kafe::seat_serves(spot, kind.name)
-            })
+            .filter(|(id, _)| crate::choices::item_of(kind.name, id) == Some(spot.item.as_str()) || crate::kafe::seat_serves(spot, kind.name))
             .collect();
         life::Seeded::slot(self.rules.life_seed, self.life.world, now).weighted(&here)
     }

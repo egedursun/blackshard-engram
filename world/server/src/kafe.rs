@@ -17,7 +17,11 @@ pub const DRINK_MOVE: &str = "kafe_drink";
 pub const KINDS: [&str; 3] = [crate::choices::EAT, "drink", "coffee"];
 pub const BAR_KINDS: [&str; 1] = [crate::life::BAR];
 pub const EVENTS: [(&str, &str); 3] = [(crate::choices::EAT, "eat.kafe"), ("drink", "drink.kafe"), ("coffee", "coffee.kafe")];
-pub const RESTORAN_EVENTS: [(&str, &str); 3] = [(crate::choices::EAT, "eat.restoran"), ("drink", "drink.restoran"), ("coffee", "coffee.restoran")];
+pub const RESTORAN_EVENTS: [(&str, &str); 3] = [
+    (crate::choices::EAT, "eat.restoran"),
+    ("drink", "drink.restoran"),
+    ("coffee", "coffee.restoran"),
+];
 
 /// A kind of guest seat: the item it is, the section it is in, what it serves, the move prefixes for a meal and for
 /// a drink, and the names its orders are logged under (none: the house name, as for the bar).
@@ -111,7 +115,10 @@ pub fn table_id(copy: Option<&str>) -> bool {
 
 /// The section a seat copy is in, for the café and the restaurant tables (whose orders are told with their place).
 pub fn table_section(copy: Option<&str>) -> Option<&'static str> {
-    copy.and_then(|id| house().item(id)).and_then(seat_of).filter(|s| !s.events.is_empty()).map(|s| s.section)
+    copy.and_then(|id| house().item(id))
+        .and_then(seat_of)
+        .filter(|s| !s.events.is_empty())
+        .map(|s| s.section)
 }
 
 /// The café's guest tables.
@@ -121,7 +128,11 @@ pub fn tables() -> Vec<&'static Item> {
 
 /// Every guest seat at Kafe sokak that serves this kind.
 pub fn seats_for(kind: &str) -> Vec<&'static Item> {
-    SEATS.iter().filter(|s| s.kinds.contains(&kind)).flat_map(|s| crate::life::copies(s.item)).collect()
+    SEATS
+        .iter()
+        .filter(|s| s.kinds.contains(&kind))
+        .flat_map(|s| crate::life::copies(s.item))
+        .collect()
 }
 
 /// The seat's move for an order: `kafe_eat.<meal>`, `restoran_drink.<beverage>`, `barsokak_drink.<bar drink>` and so on.
