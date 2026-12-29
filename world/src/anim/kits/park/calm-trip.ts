@@ -32,7 +32,7 @@ export type Stages = {
   put(ctx: Ctx, src: Spot, s: Spot, lt: number, t: number): Frame;
 };
 
-export const TURN_BACK = 0.5;
+export const TURN_BACK = CUT.turnBack;
 
 // The time a walk of `metres` takes at `v` m/s with the screen's ramps (the server's stride time, rules stride_ms):
 // a short way back is a few unhurried steps, never a dart.
@@ -188,7 +188,7 @@ function cutExit(trip: TripTimes, st: Stages, ctx: Ctx, src: Spot, s: Spot, t: n
   const h0 = from && a === 0 ? from.heading : s.look;
   // Turning round to walk back takes longer the further round it goes.
   const gap = Math.abs(Math.atan2(Math.sin(headingOut(back.path) - h0), Math.cos(headingOut(back.path) - h0)));
-  const turn = 0.35 + 0.55 * (gap / Math.PI);
+  const turn = 0.35 + (CUT.turn - 0.35) * (gap / Math.PI);
   if (t < a + turn) return ease(st.carry(ctx, pivot(upAt(start, h0, t), h0, headingOut(back.path), (t - a) / turn)));
   const w = strideSeconds(back.path.length, CUT.pace * scale);
   const b = a + turn;
