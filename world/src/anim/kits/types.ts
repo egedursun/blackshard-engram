@@ -122,6 +122,9 @@ export type FxState = {
   flash: number;
   lock: number;
   actor: Solved | null;
+  // The body that plays it (its build), for an item that shapes itself to that body (the camp's hammock bed).
+  body?: BodyType;
+  build?: Build;
   time: number;
   robot: boolean;
 };

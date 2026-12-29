@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Actor, type ItemFx } from "../../src/anim/actor";
 import { animation, animations } from "../../src/anim/animations";
 import { EXTRA_IDS } from "../../src/anim/ekb";
-import { spot } from "../../src/anim/spots";
+import { copiesOf, spot } from "../../src/anim/spots";
 import type { AudioEngine } from "../../src/audio/engine";
 import { house } from "../../src/house";
 import { GAME_CUE_SOUNDS } from "../../src/panel/games/cues";
@@ -19,6 +19,10 @@ import { hitsFor, type Hit } from "../../src/sfx/games";
 import { FLOWS, SFX, type Cue, type When } from "../../src/sfx/rules";
 import { seenOf } from "../../src/sfx/start";
 import { bytesOf, fakeBank, sfxRig } from "./fake";
+import { useStation } from "../station-setup";
+
+// The station registered as the screen has it, so a station move (the camp's guitar) is heard at its own item.
+useStation();
 
 const DELAY = 0.2;
 const STEP = 1 / 60;
@@ -61,7 +65,9 @@ async function run(r: Rig, until: number, frame: (t: number) => Seen[]) {
 
 const itemOf = (move: string): string | null => {
   const kind = animations.find((m) => m.id === move)?.item ?? EXTRA_IDS.find((l) => l.id === move)?.item ?? null;
-  return kind ? (house.items.find((i) => i.item === kind)?.id ?? null) : null;
+  // The camp's guitar by the fire plays the music room's instrument hits at a camp chair: heard at the first chair.
+  const station = move.startsWith("kamp_guitar") && kind ? (copiesOf(kind)[0]?.id ?? null) : null;
+  return kind ? (house.items.find((i) => i.item === kind)?.id ?? station) : null;
 };
 
 const firstAt = (c: Cue): { phase: When; at: number; sounds: string[] } => {

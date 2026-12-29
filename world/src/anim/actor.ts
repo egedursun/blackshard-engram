@@ -16,7 +16,7 @@ import { footPlants, pathOf, pathTrack, standing, walkAlong, WALK } from "./kits
 import { BOUNDARY } from "./boundary";
 import { CATCH_UP } from "../live/catchup";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
-import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
+import { EXIT_BLEND, keepsHeld, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { beatsPut } from "./dress";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
@@ -826,9 +826,17 @@ export class Actor {
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
+        body: seg.play.ctx.body,
+        build: seg.play.ctx.build,
         time: t,
         robot: this.robot,
       });
+      // A trip between places (a walkOut move with stops, such as the camp's cooler drinks) works at each of its
+      // stops in turn: every stop's item sees the same play, so the cooler's lid and stock follow the hand there.
+      if (keepsHeld(m)) {
+        const own = items[items.length - 1];
+        for (const stop of seg.play.ctx.stops) if (stop && !items.some((x) => x.id === stop.id)) items.push({ ...own, id: stop.id, lit: 0 });
+      }
     }
     for (const [key, b] of borrowed) {
       const own = items.findIndex((x) => x.id === key);

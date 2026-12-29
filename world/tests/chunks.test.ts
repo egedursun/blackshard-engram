@@ -160,3 +160,4 @@ describe("the shipped house layout", () => {
     expect(reads).toEqual([]);
   });
 });
+

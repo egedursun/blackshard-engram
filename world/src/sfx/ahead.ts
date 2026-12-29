@@ -132,7 +132,13 @@ export function chordOf(root: number): number[] {
   return (minor ? CHORD.minor : CHORD.major).map((i) => root + i);
 }
 
-function instrument(move: string, phase: When): Hit[] | null {
+// The camp's guitar by the fire is the music room's guitar (anim/kits/kamp/guitar.ts plays its score).
+function instrumentOf(move: string): string {
+  return move === "kamp_guitar" || move === "kamp_guitar.light" ? "guitar" : move;
+}
+
+function instrument(at: string, phase: When): Hit[] | null {
+  const move = instrumentOf(at);
   const kind = INSTRUMENTS[move];
   const score = kits.SCORES?.[move];
   if (!kind || !score) return null;

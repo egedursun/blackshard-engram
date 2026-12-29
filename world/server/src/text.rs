@@ -15,6 +15,7 @@ pub mod greenhouse;
 pub mod here;
 pub mod hobby;
 pub mod kafe;
+pub mod kamp;
 pub mod karaoke;
 pub mod meals;
 pub mod minigames;
@@ -523,7 +524,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 121] = [
+pub const PHRASES: [Phrase; 124] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -864,6 +865,24 @@ pub const PHRASES: [Phrase; 121] = [
         "massage",
         ("spa merkezinde masaj yaptırdım", "had a massage in the spa center"),
         ("masajım", "my massage"),
+    ),
+    phrase(
+        "kamp_marshmallow",
+        (
+            "kamp alanında ateşi yakıp marshmallow kızarttım",
+            "lit the campfire at the camp and toasted marshmallows",
+        ),
+        ("ateş başında marshmallow keyfim", "my marshmallows by the fire"),
+    ),
+    phrase(
+        "kamp_guitar",
+        ("kamp alanında ateşin başında gitar çaldım", "played the guitar by the campfire at the camp"),
+        ("ateş başında gitarım", "my guitar by the fire"),
+    ),
+    phrase(
+        "kamp_hammock",
+        ("kamp alanında hamakta uzandım", "lay in the hammock at the camp"),
+        ("hamaktaki molam", "my rest in the hammock"),
     ),
     phrase(
         "park_walk",
