@@ -610,6 +610,10 @@ pub const FACIAL_HAIR_KINDS: [&str; 2] = ["shave", "beard_trim"];
 pub const CARE_MS_MIN: u64 = 3 * 60 * 1000;
 pub const CARE_MS_MAX: u64 = 10 * 60 * 1000;
 pub const WOKEN_BY_A_JOB: [&str; 2] = ["sleep", "nap"];
+/// A sleep cut after it started keeps the share of its whole planned gain it had slept, but
+/// never less than this share. Every other started need activity counts in full when cut.
+/// Owner rule of 29 Dec 2026.
+pub const SLEEP_CUT_FLOOR: f64 = 0.2;
 pub const HERE_ROBOTS_LISTED: usize = 8;
 pub const BEAT_PLAN_GRIDS: usize = 8;
 pub const CLEAR_PROBE_MM: u64 = 250;

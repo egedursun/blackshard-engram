@@ -1758,18 +1758,19 @@ impl Stage {
         out.life.push(LifeWrite::Leftover { id: act.id, reason: why });
     }
 
-    fn meet_need(&mut self, act: &Act, n: usize, planned: i64, now_value: f64) -> f64 {
+    fn meet_need(&mut self, act: &Act, n: usize, values: &[f64; COUNT]) -> f64 {
         let full = self.rules.need_full as f64;
-        let (from, to) = match life::gain_ms(act.kind.name, &self.rules) {
-            Some(whole) => (
-                act.begin_value,
-                act.begin_value + planned as f64 * full / needs::paced(whole, &self.rules).max(1.0),
-            ),
-            None => (now_value, full),
-        };
-        let to = to.min(full).max(now_value);
+        if let Some(whole) = life::gain_ms(act.kind.name, &self.rules) {
+            let Phase::Running { start, end } = act.phase else { return 0.0 };
+            let planned = ((end - start) as f64 * full / needs::paced(whole, &self.rules).max(1.0)).min(full - act.begin_value);
+            let ran = self.gained_now(act, values).unwrap_or(0.0);
+            let to = (act.begin_value + life::cut_gain(act.kind.name, ran, planned)).min(full).max(values[n]);
+            self.life.needs.values[n] = to;
+            return to - act.begin_value;
+        }
+        let to = full.max(values[n]);
         self.life.needs.values[n] = to;
-        to - from
+        to - values[n]
     }
 
     pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
@@ -1781,7 +1782,7 @@ impl Stage {
         self.opponent_home(now, out);
         self.listeners_home(now, true, out);
         match act.phase {
-            Phase::Running { start, end } => {
+            Phase::Running { start, .. } => {
                 self.drank(&act, now, out);
                 if act.made.is_some() {
                     out.events.push(ServerEvent::Hobby(self.life.works.view(None)));
@@ -1789,7 +1790,7 @@ impl Stage {
                 let cooking = self.mid_cook(&act, now);
                 let gained = match act.kind.class {
                     Class::Need(_) if cooking => None,
-                    Class::Need(n) => Some(self.meet_need(&act, n, end - start, values[n])),
+                    Class::Need(n) => Some(self.meet_need(&act, n, &values)),
                     Class::Leisure | Class::Chore => None,
                 };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
@@ -3097,7 +3098,7 @@ mod tests {
     }
 
     #[test]
-    fn a_started_need_counts_in_full_when_cut_and_one_cut_on_the_way_gives_nothing() {
+    fn a_started_meal_counts_in_full_when_cut_a_woken_sleep_keeps_at_least_a_fifth_and_one_cut_on_the_way_gives_nothing() {
         let mut st = stage(quiet());
         let mut out = Out::default();
         st.life_set_need(2, 40.0, 0, &mut out);
@@ -3134,12 +3135,14 @@ mod tests {
                 _ => None,
             })
             .unwrap();
+        let whole = 30.0 * 60_000.0 * 100.0 / RULES.sleep_full_ms as f64;
+        let floor = whole * crate::rules::SLEEP_CUT_FLOOR;
         assert!(
-            (cut.gained.unwrap() - 50.0).abs() < 1e-6,
-            "a woken sleep gains its whole 30 minutes: {:?}",
+            (cut.gained.unwrap() - floor).abs() < 1e-6,
+            "a sleep woken after one of its 30 minutes keeps the floor, a fifth of its whole gain: {:?}",
             cut.gained
         );
-        assert!((st.life_values(start + 60_000)[2] - 90.0).abs() < 1e-6);
+        assert!((st.life_values(start + 60_000)[2] - (40.0 + floor)).abs() < 1e-6);
         let late = cut.ended_at.unwrap() - (start + 60_000);
         assert!(
             (0..=crate::rules::RULES.exit_cut_ms as i64).contains(&late),
@@ -3149,7 +3152,7 @@ mod tests {
         assert_eq!(cut.cut_by.as_deref(), Some("j2"));
         assert!(
             !out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { .. })),
-            "a met need leaves nothing unfinished"
+            "a woken sleep is told to the job that woke it, never left over"
         );
         let mut st = stage(quiet());
         let mut out = Out::default();
@@ -3202,6 +3205,274 @@ mod tests {
         st.life_cut(500, Some("j2"), Reason::Cut, &mut out);
         assert_eq!(states(&out.events), [("eat".to_string(), LifeStatus::Cancelled)]);
         assert!((st.life_values(500)[0] - before).abs() < 1e-9, "a meal cut on the way gives nothing");
+    }
+
+    fn running_since(st: &mut Stage, name: &str, minutes: Option<u64>) -> (i64, i64, f64) {
+        ask(st, "j1", name, minutes, 0);
+        st.life_job_gone("j1", 0);
+        let mut t = 0;
+        loop {
+            let mut out = Out::default();
+            st.life_tick(&tick(t, None), &mut out);
+            if let Some(act) = st.life.running.as_ref().filter(|a| a.kind.name == name) {
+                if let Phase::Running { start, end } = act.phase {
+                    return (start, end, act.begin_value);
+                }
+            }
+            assert!(t < 120_000, "{name} starts");
+            t += 100;
+        }
+    }
+
+    fn ended_row(out: &Out, status: LifeStatus) -> LifeRow {
+        out.life
+            .iter()
+            .find_map(|w| match w {
+                LifeWrite::Row(r) if r.status == status => Some((**r).clone()),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("a {status:?} row"))
+    }
+
+    #[test]
+    fn a_sleep_woken_by_a_job_after_ten_seconds_gains_a_fifth_of_its_whole_gain() {
+        let sleep = needs::index("sleep").unwrap();
+        let mut st = stage(quiet());
+        let mut out = Out::default();
+        st.life_set_need(sleep, 40.0, 0, &mut out);
+        let (start, end, begin) = running_since(&mut st, "sleep", Some(60));
+        assert_eq!(end - start, 36 * 60_000, "the sleep would fill the need in 36 minutes");
+        let whole = 100.0 - begin;
+        let mut out = Out::default();
+        st.life_job_came("trigger-1", start + 10_000, &mut out);
+        assert!(st.life.running.is_none(), "the job wakes it");
+        let cut = ended_row(&out, LifeStatus::Cut);
+        let gained = cut.gained.unwrap();
+        assert!(
+            (gained - 0.2 * whole).abs() < 1e-6,
+            "ten seconds of sleep keep 20% of a full sleep: {gained} of {whole}"
+        );
+        let after = st.life_values(start + 10_000)[sleep];
+        assert!((after - (begin + 0.2 * whole)).abs() < 1e-6, "{after}");
+        assert!(after < 60.0, "a sleep woken at once is nowhere near full: {after}");
+        assert_eq!(cut.cut_by.as_deref(), Some("trigger-1"));
+    }
+
+    #[test]
+    fn a_sleep_cut_at_ten_seconds_gains_a_fifth_at_seventy_percent_seventy_and_a_whole_one_fills_as_before() {
+        let sleep = needs::index("sleep").unwrap();
+        let per_ms = 100.0 / RULES.sleep_full_ms as f64;
+        for (cut_after, share) in [(Some(10_000), 0.2), (Some(-7), 0.7), (None, 1.0)] {
+            let mut st = stage(quiet());
+            let mut out = Out::default();
+            st.life_set_need(sleep, 40.0, 0, &mut out);
+            let (start, end, begin) = running_since(&mut st, "sleep", Some(30));
+            assert_eq!(end - start, 30 * 60_000, "the planned span");
+            let whole = (end - start) as f64 * per_ms;
+            let (row, at) = match cut_after {
+                Some(after) => {
+                    let at = if after < 0 { start + (end - start) * 7 / 10 } else { start + after };
+                    run(&mut st, start, at - 1, 1_000, None);
+                    let mut out = Out::default();
+                    st.life_job_came("j2", at, &mut out);
+                    (ended_row(&out, LifeStatus::Cut), at)
+                }
+                None => {
+                    let mut done = Out::default();
+                    let mut t = start;
+                    while t <= end {
+                        t += 500;
+                        st.life_tick(&tick(t, None), &mut done);
+                    }
+                    (ended_row(&done, LifeStatus::Done), end)
+                }
+            };
+            let gained = row.gained.unwrap();
+            assert!(
+                (gained - share * whole).abs() < 1e-6,
+                "{cut_after:?}: {share} of its whole gain {whole}, got {gained}"
+            );
+            let after = st.life_values(at)[sleep];
+            assert!((after - (begin + share * whole)).abs() < 1e-6, "{cut_after:?}: the need keeps it: {after}");
+        }
+    }
+
+    #[test]
+    fn a_workout_cut_midway_still_gains_its_whole_planned_span_as_a_finished_one_does() {
+        let movement = needs::index("movement").unwrap();
+        let per_ms = 100.0 / RULES.exercise_full_ms as f64;
+        for cut in [true, false] {
+            let mut st = stage(quiet());
+            let mut out = Out::default();
+            st.life_set_need(movement, 40.0, 0, &mut out);
+            let (start, end, begin) = running_since(&mut st, "exercise", Some(2));
+            assert_eq!(end - start, 2 * 60_000, "the planned span");
+            let whole = (end - start) as f64 * per_ms;
+            let mut out = Out::default();
+            let row = if cut {
+                let mid = start + (end - start) / 2;
+                run(&mut st, start, mid - 1, 1_000, None);
+                st.life_cut(mid, Some("j2"), Reason::Cut, &mut out);
+                ended_row(&out, LifeStatus::Cut)
+            } else {
+                let mut t = start;
+                while t <= end {
+                    t += 500;
+                    st.life_tick(&tick(t, None), &mut out);
+                }
+                ended_row(&out, LifeStatus::Done)
+            };
+            assert!(
+                (row.gained.unwrap() - whole).abs() < 1e-6,
+                "cut {cut}: the whole gain {whole}: {:?}",
+                row.gained
+            );
+            let at = if cut { start + (end - start) / 2 } else { end };
+            assert!((st.life_values(at)[movement] - (begin + whole)).abs() < 1e-6, "cut {cut}: the need is met");
+        }
+    }
+
+    #[test]
+    fn a_cut_sleep_with_its_floor_goes_back_to_bed_by_the_usual_pick_once_the_need_falls_below_the_threshold() {
+        let sleep = needs::index("sleep").unwrap();
+        let below = LifeSettings::defaults(&RULES).forced_below as f64;
+        let mut st = stage(quiet());
+        let mut out = Out::default();
+        st.life_set_need(sleep, 5.0, 0, &mut out);
+        let mut t = 0;
+        let start = loop {
+            let mut out = Out::default();
+            st.life_tick(&tick(t, None), &mut out);
+            if let Some(Phase::Running { start, .. }) = st.life.running.as_ref().filter(|a| a.kind.name == "sleep" && a.forced).map(|a| a.phase) {
+                break start;
+            }
+            assert!(t < 120_000, "a sleep need of 5 sends the engram to bed on its own");
+            t += 100;
+        };
+        let woke = start + 10_000;
+        run(&mut st, t, woke - 1, 1_000, None);
+        let mut out = Out::default();
+        st.life_job_came("trigger-1", woke, &mut out);
+        assert!(st.life.running.is_none(), "the trigger wakes it");
+        let floored = st.life_values(woke)[sleep];
+        assert!(floored > below, "the floor lifts the need over the threshold: {floored}");
+        run(&mut st, woke, woke + 60_000, 1_000, Some("trigger-1"));
+        st.life_job_gone("trigger-1", woke + 60_000);
+        let mut t = woke + 60_000;
+        let mut did = BTreeSet::new();
+        let back = loop {
+            t += 1_000;
+            let mut out = Out::default();
+            st.life_tick(&tick(t, None), &mut out);
+            if let Some(a) = st.life.running.as_ref() {
+                if a.kind.name == "sleep" {
+                    if let Phase::Running { start, .. } = a.phase {
+                        break start;
+                    }
+                } else {
+                    did.insert(a.kind.name);
+                }
+            }
+            assert!(t < woke + 4 * 3_600_000, "back in bed within four hours");
+        };
+        let at_bed = st.life_values(back)[sleep];
+        assert!(at_bed < below, "it goes to bed once sleep is below {below}: {at_bed}");
+        assert!(st.life.running.as_ref().is_some_and(|a| a.forced), "by the need-driven pick");
+        assert!(!did.is_empty(), "it did other things in between");
+        let fell_at = woke as f64 + (floored - below) * 8.0 * 3_600_000.0 / 100.0;
+        assert!(
+            (back as f64) >= fell_at,
+            "never before the need falls below the threshold: back at {back}, below at {fell_at}"
+        );
+    }
+
+    #[test]
+    fn a_nap_cut_after_ten_seconds_or_halfway_or_left_whole_changes_no_need() {
+        let sleep = needs::index("sleep").unwrap();
+        let decay = 100.0 / (8.0 * 3_600_000.0);
+        for cut_after in [Some(10_000), Some(15 * 60_000 / 2), None] {
+            let mut st = stage(quiet());
+            let mut out = Out::default();
+            st.life_set_need(sleep, 40.0, 0, &mut out);
+            let (start, end, _) = running_since(&mut st, "nap", Some(15));
+            assert_eq!(end - start, 15 * 60_000, "a 15 minute nap");
+            let at_start = st.life_values(start)[sleep];
+            let mut out = Out::default();
+            let (row, at) = match cut_after {
+                Some(after) => {
+                    st.life_job_came("j2", start + after, &mut out);
+                    (ended_row(&out, LifeStatus::Cut), start + after)
+                }
+                None => {
+                    let mut t = start;
+                    while t <= end {
+                        t += 500;
+                        st.life_tick(&tick(t, None), &mut out);
+                    }
+                    (ended_row(&out, LifeStatus::Done), end)
+                }
+            };
+            assert_eq!(row.gained, None, "{cut_after:?}: a nap credits no need");
+            let value = st.life_values(at)[sleep];
+            let expected = at_start - (at - start) as f64 * decay;
+            assert!(
+                (value - expected).abs() < 1e-6,
+                "{cut_after:?}: the sleep need only decays: {value} vs {expected}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_toilet_visit_cut_midway_still_meets_its_need_in_full_as_the_owner_decided() {
+        let toilet = needs::index("toilet").unwrap();
+        let mut st = stage(quiet());
+        let mut out = Out::default();
+        st.life_set_need(toilet, 30.0, 0, &mut out);
+        let (start, end, _) = running_since(&mut st, "toilet", None);
+        let mid = start + (end - start) / 2;
+        let before = st.life_values(mid)[toilet];
+        let mut out = Out::default();
+        st.life_cut(mid, Some("j2"), Reason::Cut, &mut out);
+        let cut = ended_row(&out, LifeStatus::Cut);
+        assert!((st.life_values(mid)[toilet] - 100.0).abs() < 1e-9, "a started toilet visit counts in full");
+        assert!((cut.gained.unwrap() - (100.0 - before)).abs() < 1e-9, "{:?}", cut.gained);
+    }
+
+    #[test]
+    fn a_world_closing_mid_sleep_credits_the_time_slept_before_it_closed_at_least_the_floor() {
+        let sleep = needs::index("sleep").unwrap();
+        let per_ms = 100.0 / RULES.sleep_full_ms as f64;
+        for (graceful, slept_ms) in [(false, 10 * 60_000), (true, 10 * 60_000), (false, 30_000), (true, 30_000)] {
+            let mut st = stage(quiet());
+            let mut out = Out::default();
+            st.life_set_need(sleep, 40.0, 0, &mut out);
+            let (start, _, begin) = running_since(&mut st, "sleep", Some(30));
+            let closed = start + slept_ms;
+            run(&mut st, start, closed - 1_000, 1_000, None);
+            assert!(st.life.running.as_ref().is_some_and(|a| a.kind.name == "sleep"), "still asleep");
+            let mut out = Out::default();
+            if graceful {
+                st.life_shut(closed, &mut out);
+            } else {
+                let mut t = tick(closed, None);
+                t.open = false;
+                st.life_tick(&t, &mut out);
+            }
+            let cut = ended_row(&out, LifeStatus::Cut);
+            let slept = (closed - start) as f64 * per_ms;
+            let expected = slept.max(30.0 * 60_000.0 * per_ms * crate::rules::SLEEP_CUT_FLOOR);
+            assert!(
+                (cut.gained.unwrap() - expected).abs() < 1e-6,
+                "graceful {graceful}, closed after {} s: {:?} vs {expected}",
+                (closed - start) / 1000,
+                cut.gained
+            );
+            let kept = st.life_values(closed)[sleep];
+            assert!(
+                (kept - (begin + expected)).abs() < 1e-6,
+                "graceful {graceful}: the need keeps what was slept, at least the floor: {kept}"
+            );
+        }
     }
 
     #[test]

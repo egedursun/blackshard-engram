@@ -72,7 +72,7 @@ export function cueSounds(): string[] {
   for (const c of Object.values(CHORE_CUES).flat()) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const e of Object.values(CHORE_EDGES).flat()) for (const s of e.sounds) out.add(s);
   out.add(MOPS.hum.sound);
-  for (const c of [MOPS.chime, MOPS.undock, MOPS.scan, MOPS.stroke]) for (const s of c.sounds) out.add(s);
+  for (const c of [MOPS.chime, MOPS.undock, MOPS.scan]) for (const s of c.sounds) out.add(s);
   return [...out].sort();
 }
 

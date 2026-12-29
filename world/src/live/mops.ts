@@ -1,6 +1,6 @@
 import type { MopsView, ServerEnvelope } from "../protocol";
 
-export type MopsDemo = { kind: "docks" | "mop" | "scan"; room: string | null; at: number };
+export type MopsDemo = { kind: "docks" | "mop" | "scan" | "pass"; room: string | null; at: number };
 
 export const MOPS_DEMO_AT = 30_000;
 
@@ -15,6 +15,6 @@ export function mopsParam(search: string): MopsDemo | null {
   const raw = new URLSearchParams(search).get("mops");
   if (!raw) return null;
   const [kind, room] = raw.split(":");
-  if (kind !== "docks" && kind !== "mop" && kind !== "scan") return null;
+  if (kind !== "docks" && kind !== "mop" && kind !== "scan" && kind !== "pass") return null;
   return { kind, room: room || null, at: MOPS_DEMO_AT };
 }

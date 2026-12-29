@@ -3,6 +3,7 @@ import type { DronesView } from "../../protocol/DronesView";
 import type { DroneWork } from "../../protocol/DroneWork";
 import type { StationView } from "../../protocol/StationView";
 import { BRAND } from "../../scene/theme";
+import { VIEW_HEADING } from "../../scene/camera";
 import { G, mat, put } from "../kit";
 import { DRONES, chargeAt, docked, poseAt, type Pose } from "./flight";
 import { COLOURS, NOZZLE, BODY, buildDock, buildDrone, type DockModel, type DroneModel } from "./model";
@@ -11,10 +12,9 @@ import type { DroneSound } from "./sound";
 export { dronesParam } from "./still";
 
 export const FX = {
-  mist: { n: 48, size: 0.03, rate: 0.9, spread: 0.14, opacity: 0.6, cone: 0.1 },
-  scan: { r: 0.22, opacity: 0.16, pulse: 1.4 },
-  holo: { w: 0.56, bar: 0.09, h: 0.42, gap: 0.06, opacity: 0.6, spin: 0.5, cube: 0.2 },
-  rotor: 70,
+  mist: { n: 72, size: 0.016, rate: 0.8, spread: 0.18, opacity: 0.7, cone: 0.16, fall: 0.12 },
+  scan: { r: 0.05, opacity: 0.22, pulse: 1.4, line: 0.42, sweep: 0.14, hz: 0.6 },
+  holo: { w: 0.56, bar: 0.09, h: 0.42, gap: 0.06, opacity: 0.6, spin: 0.5, cube: 0.2, ray: 0.12 },
   charge: { lo: 0.5, hi: 1.8, hz: 0.6, full: 0.7 },
   blink: 2.2,
   bounds: 0.45,
@@ -35,7 +35,7 @@ export type DroneLayer = {
   stats(): { flying: number; mist: number; scans: number; holograms: number; waves: number };
 };
 
-type Fx = { mist: THREE.InstancedMesh; spray: THREE.Mesh; scan: THREE.Mesh; holo: THREE.Group; bars: THREE.Mesh[]; cube: THREE.LineSegments };
+type Fx = { mist: THREE.InstancedMesh; spray: THREE.Mesh; scan: THREE.Mesh; line: THREE.Mesh; ray: THREE.Mesh; holo: THREE.Group; bars: THREE.Mesh[]; cube: THREE.LineSegments };
 
 function hash(i: number, k: number): number {
   const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -58,6 +58,14 @@ function buildFx(k: number): Fx {
   scan.name = `fx.scan.${k}`;
   scan.visible = false;
   scan.castShadow = false;
+  const line = new THREE.Mesh(G.box(1, 0.006, 0.012), mat(COLOURS.scan, { rough: 0.3, glow: 1.6 }));
+  line.name = `fx.scan.line.${k}`;
+  line.visible = false;
+  line.castShadow = false;
+  const ray = new THREE.Mesh(G.cone(FX.holo.ray, 1, 8), mat(COLOURS.hologram, { rough: 0.4, glow: 1, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+  ray.name = `fx.holo.ray.${k}`;
+  ray.visible = false;
+  ray.castShadow = false;
   const holo = new THREE.Group();
   holo.name = `fx.holo.${k}`;
   holo.visible = false;
@@ -74,7 +82,7 @@ function buildFx(k: number): Fx {
   cube.name = "fx.holo.cube";
   cube.position.set(0, FX.holo.h / 2 + FX.holo.cube, 0);
   holo.add(cube);
-  return { mist, spray, scan, holo, bars, cube };
+  return { mist, spray, scan, line, ray, holo, bars, cube };
 }
 
 function beam(mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3): void {
@@ -115,7 +123,7 @@ export function droneLayer(opts: { still?: DronesView | null; reduced?: boolean 
     group.add(drone.root);
     drones.push(drone);
     const f = buildFx(k);
-    group.add(f.mist, f.spray, f.scan, f.holo);
+    group.add(f.mist, f.spray, f.scan, f.line, f.ray, f.holo);
     fx.push(f);
   });
   let view: DronesView = opts.still ?? docked();
@@ -138,8 +146,10 @@ export function droneLayer(opts: { still?: DronesView | null; reduced?: boolean 
     d.root.position.set(p.x, p.y, p.z);
     d.root.rotation.set(0, p.heading, 0);
     d.tilt.rotation.set(p.pitch, 0, -p.roll, "XYZ");
-    const spin = p.docked ? 0 : FX.rotor;
-    d.rotors.forEach((r, i) => (r.rotation.y = still ? (i * Math.PI) / 5 : (time * spin * (i % 2 ? 1 : -1)) % (Math.PI * 2)));
+    d.rotors.forEach((r, i) => {
+      r.visible = p.docked;
+      r.rotation.y = (i * Math.PI) / 4;
+    });
     for (const b of d.blurs) b.visible = !p.docked;
     const charge = chargeAt(view.drones[k], serverMs);
     const colour = p.work ? STATE_COLOUR[p.work.kind] : p.docked && charge < 1 ? COLOURS.charge : COLOURS.idle;
@@ -162,26 +172,36 @@ export function droneLayer(opts: { still?: DronesView | null; reduced?: boolean 
       const from = nozzle(p);
       const to = new THREE.Vector3(w.aim[0], w.aim[2], w.aim[1]);
       for (let i = 0; i < FX.mist.n; i++) {
-        const phase = (((still ? 0.37 : time) * FX.mist.rate + i / FX.mist.n) % 1 + 1) % 1;
-        const j = new THREE.Vector3((hash(i, 1) - 0.5) * 2, (hash(i, 2) - 0.5), (hash(i, 3) - 0.5) * 2).multiplyScalar(FX.mist.spread * (0.3 + phase));
-        v.copy(from).lerp(to, phase * 0.92).add(j);
-        const k2 = 0.6 + 1.2 * phase * (1 - phase) * 2;
+        const phase = (((still ? 0.37 : time) * FX.mist.rate + i / FX.mist.n + hash(i, 4) * 0.3) % 1 + 1) % 1;
+        const j = new THREE.Vector3((hash(i, 1) - 0.5) * 2, (hash(i, 2) - 0.5) * 0.6, (hash(i, 3) - 0.5) * 2).multiplyScalar(FX.mist.spread * phase);
+        v.copy(from).lerp(to, phase).add(j);
+        v.y -= FX.mist.fall * phase * phase;
+        const k2 = (0.5 + 0.9 * phase) * Math.min(1, (1 - phase) / 0.2) * (0.7 + 0.6 * hash(i, 5));
         f.mist.setMatrixAt(i, mtx.compose(v, q, s.set(k2, k2, k2)));
       }
       f.mist.instanceMatrix.needsUpdate = true;
     }
     f.spray.visible = w?.kind === "mist";
     if (w?.kind === "mist") beam(f.spray, nozzle(p), new THREE.Vector3(w.aim[0], w.aim[2], w.aim[1]));
+    f.line.visible = w?.kind === "scan";
+    f.ray.visible = w?.kind === "hologram";
     if (w?.kind === "scan") {
       counts.scans++;
-      beam(f.scan, nozzle(p), new THREE.Vector3(w.aim[0], w.aim[2], w.aim[1]));
+      const from = nozzle(p);
+      const sweep = still ? 0.5 * FX.scan.sweep : Math.sin(time * Math.PI * 2 * FX.scan.hz) * FX.scan.sweep;
+      const to = new THREE.Vector3(w.aim[0], w.aim[2] + sweep, w.aim[1]);
+      beam(f.scan, from, to);
+      f.line.position.copy(to);
+      f.line.rotation.set(0, Math.atan2(to.x - from.x, to.z - from.z) + Math.PI / 2, 0);
+      f.line.scale.set(FX.scan.line, 1, 1);
       const m = f.scan.material as THREE.MeshStandardMaterial;
       m.opacity = still ? FX.scan.opacity : FX.scan.opacity * (0.7 + 0.3 * Math.sin(time * Math.PI * 2 * FX.scan.pulse));
     }
     if (w?.kind === "hologram") {
       counts.holograms++;
       f.holo.position.set(w.aim[0], w.aim[2], w.aim[1]);
-      f.holo.rotation.set(0, p.heading + Math.PI, 0);
+      f.holo.rotation.set(0, VIEW_HEADING, 0);
+      beam(f.ray, nozzle(p), new THREE.Vector3(w.aim[0], w.aim[2] - FX.holo.h / 2 - 0.04, w.aim[1]));
       readings(station).forEach((r, i) => {
         const bar = f.bars[i];
         const h = Math.max(0.02, FX.holo.h * r.value);

@@ -13,6 +13,7 @@ use crate::app::App;
 use crate::log::Field;
 
 pub const AUDIO_STATE_ROUTE: &str = "/api/audio-state";
+pub const FRAME_STATS_ROUTE: &str = "/api/frame-stats";
 
 pub const CONTEXT_STATES: [&str; 5] = ["none", "running", "suspended", "interrupted", "closed"];
 pub const VISIBILITIES: [&str; 3] = ["visible", "hidden", "prerender"];
@@ -31,6 +32,9 @@ pub const CAUSES: [&str; 9] = ["start", "presence", "gesture", "state", "device"
 pub const REASONS: [&str; 10] = ["none", "device", "unlock", "wake", "shell", "return", "route", "stall", "stuck", "silent"];
 pub const SINKS: [&str; 4] = ["unknown", "default", "custom", "silent"];
 pub const OTHER: &str = "other";
+pub const QUALITIES: [&str; 3] = ["low", "medium", "high"];
+pub const PANELS: [&str; 10] = ["chat", "games", "chess", "dama", "tavla", "go", "darts", "pool", "bowling", "archery"];
+pub const NO_PANEL: &str = "none";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct AudioReport {
@@ -61,6 +65,38 @@ pub struct AudioReport {
     pub sink: String,
     pub direct: bool,
     pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct FrameReport {
+    pub window_ms: f64,
+    pub frames: f64,
+    pub paced: f64,
+    pub p50_ms: f64,
+    pub p95_ms: f64,
+    pub p99_ms: f64,
+    pub max_ms: f64,
+    pub long: f64,
+    pub work_p50_ms: f64,
+    pub work_p95_ms: f64,
+    pub work_p99_ms: f64,
+    pub work_max_ms: f64,
+    pub draws: f64,
+    pub draws_max: f64,
+    pub triangles: f64,
+    pub triangles_max: f64,
+    pub geometries: f64,
+    pub textures: f64,
+    pub programs: f64,
+    pub heap_mb: f64,
+    pub width: f64,
+    pub height: f64,
+    pub pixel_ratio: f64,
+    pub quality: String,
+    pub focused: bool,
+    pub follow: bool,
+    pub warming: bool,
+    pub panels: Vec<String>,
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -118,6 +154,65 @@ pub fn note_audio(app: &App, r: &AudioReport) {
     );
 }
 
+fn micro(value: f64) -> i64 {
+    milli(value)
+}
+
+pub fn panels_of(asked: &[String]) -> String {
+    let open: Vec<&str> = PANELS.iter().copied().filter(|p| asked.iter().any(|a| a == p)).collect();
+    if open.is_empty() {
+        NO_PANEL.to_string()
+    } else {
+        open.join("-")
+    }
+}
+
+pub fn note_frames(app: &App, r: &FrameReport) {
+    let panels = panels_of(&r.panels);
+    app.note(
+        "frame_stats",
+        &[
+            ("window_ms", Field::Num(whole(r.window_ms))),
+            ("frames", Field::Num(whole(r.frames))),
+            ("paced", Field::Num(whole(r.paced))),
+            ("fps", Field::Num(if r.window_ms > 0.0 { whole(r.frames * 1000.0 / r.window_ms) } else { 0 })),
+            ("p50_us", Field::Num(micro(r.p50_ms))),
+            ("p95_us", Field::Num(micro(r.p95_ms))),
+            ("p99_us", Field::Num(micro(r.p99_ms))),
+            ("max_us", Field::Num(micro(r.max_ms))),
+            ("long", Field::Num(whole(r.long))),
+            ("work_p50_us", Field::Num(micro(r.work_p50_ms))),
+            ("work_p95_us", Field::Num(micro(r.work_p95_ms))),
+            ("work_p99_us", Field::Num(micro(r.work_p99_ms))),
+            ("work_max_us", Field::Num(micro(r.work_max_ms))),
+            ("draws", Field::Num(whole(r.draws))),
+            ("draws_max", Field::Num(whole(r.draws_max))),
+            ("triangles", Field::Num(whole(r.triangles))),
+            ("triangles_max", Field::Num(whole(r.triangles_max))),
+            ("geometries", Field::Num(whole(r.geometries))),
+            ("textures", Field::Num(whole(r.textures))),
+            ("programs", Field::Num(whole(r.programs))),
+            ("heap_mb", Field::Num(whole(r.heap_mb))),
+            ("canvas_w", Field::Num(whole(r.width))),
+            ("canvas_h", Field::Num(whole(r.height))),
+            ("dpr_pct", Field::Num(whole(r.pixel_ratio * 100.0))),
+            ("quality", Field::Word(word(&r.quality, &QUALITIES))),
+            ("focused", Field::Num(i64::from(r.focused))),
+            ("follow", Field::Num(i64::from(r.follow))),
+            ("warming", Field::Num(i64::from(r.warming))),
+            ("panels", Field::Id(&panels)),
+        ],
+    );
+}
+
+async fn frame_stats(State(app): State<Arc<App>>, body: Result<Json<FrameReport>, JsonRejection>) -> Response {
+    let Ok(Json(report)) = body else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    note_frames(&app, &report);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn audio_state(State(app): State<Arc<App>>, body: Result<Json<AudioReport>, JsonRejection>) -> Response {
     let Ok(Json(report)) = body else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -127,9 +222,13 @@ async fn audio_state(State(app): State<Arc<App>>, body: Result<Json<AudioReport>
 }
 
 pub fn router(app: Arc<App>) -> Router {
-    Router::new().route(AUDIO_STATE_ROUTE, post(audio_state)).with_state(app)
+    Router::new()
+        .route(AUDIO_STATE_ROUTE, post(audio_state))
+        .route(FRAME_STATS_ROUTE, post(frame_stats))
+        .with_state(app)
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
-    AudioReport::export_all(config).map_err(|e| e.to_string())
+    AudioReport::export_all(config).map_err(|e| e.to_string())?;
+    FrameReport::export_all(config).map_err(|e| e.to_string())
 }

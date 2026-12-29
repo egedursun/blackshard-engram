@@ -155,7 +155,7 @@ async fn another_jobs_step_cuts_a_running_pastime_the_same_whether_or_not_a_scre
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_the_started_sleep_counts_in_full() {
+async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_twenty_minutes_slept_gain_a_third() {
     let pace = 4;
     let mut sc = scene(lively(pace, 10)).await;
     quiet(&sc).await;
@@ -189,9 +189,18 @@ async fn acceptance_7_a_message_during_sleep_cuts_it_at_once_and_the_started_sle
     let until_taken_ms = (taken - started) as f64 * 1000.0 / pace as f64;
     assert!(slept_ms >= 20.0 * 60_000.0 && slept_ms <= until_taken_ms, "{slept_ms}");
     let gained = cut["event"]["gained"].as_f64().unwrap();
-    assert!((gained - 60.0).abs() < 0.15, "the started sleep gains its whole planned span: {gained}");
-    assert!((values(&sc)[2] - 100.0).abs() < 1.0, "the woken sleep counts as complete");
-    assert!(leftovers(&sc).is_empty(), "a met need leaves nothing unfinished");
+    let slept = slept_ms * 100.0 / 3_600_000.0;
+    assert!(
+        (gained - slept).abs() < 0.15,
+        "the woken sleep gains what it slept, not its planned hour: {gained} vs {slept}"
+    );
+    assert!(gained >= 33.0, "twenty minutes of sleep gain a third: {gained}");
+    assert!(
+        values(&sc)[2] < 40.0 + gained + 0.5,
+        "the woken sleep is not counted as complete: {:?}",
+        values(&sc)
+    );
+    assert!(leftovers(&sc).is_empty(), "a woken sleep is told to the job that woke it, never left over");
     let row = sc.w.activity(sc.world).into_iter().find(|a| a.name == "sleep").unwrap();
     assert_eq!((row.status.as_str(), row.source.as_str(), row.item.as_deref()), ("cut", "trigger", Some("bed")));
 }
