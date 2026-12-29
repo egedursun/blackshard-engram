@@ -832,7 +832,9 @@ fn a_found_path_is_smoothed_to_points_in_sight_of_each_other_with_no_corner_left
 #[test]
 fn a_walk_from_beyond_the_snap_reach_is_routed_from_the_nearest_free_cell_not_drawn_straight() {
     let grid = &house().grid;
-    let lost = [Point { x: -6.0, y: -6.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 74.0 }];
+    // Off the walking grid on three sides: beyond the station hull's north-west corner (the station wraps the house on
+    // the north and west since #588), east of the house and south of it.
+    let lost = [Point { x: -42.0, y: -50.0 }, Point { x: 80.0, y: 20.0 }, Point { x: 26.0, y: 74.0 }];
     for from in lost {
         let to = stand("arcade_cabinet_2");
         assert!(
