@@ -4,7 +4,7 @@ import type { ModelSpec, Size } from "../../items/spec";
 import { STATION } from "../rules";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
-import { PLATE, STOCK, TIN, container, cup, cutleryTin, fork, plate, rawPlate, rod as rodPiece, tongs, type Container } from "./stock";
+import { PLATE, STOCK, TIN, container, cup, cutleryTin, fork, plate, rawPlate, rod as rodPiece, float as floatPiece, line as linePiece, FLOAT, ROD, tongs, type Container } from "./stock";
 
 // The camp's pieces. Everything is built from boxes and chamfered blocks, nothing round: a log is a bark block and the
 // same block turned an eighth, so it reads octagonal, with end-grain caps standing 4 mm proud of the bark; a pine is
@@ -565,8 +565,15 @@ function waterCan(s: Size): THREE.Group {
 
 // ---- the fishing deck ------------------------------------------------------------------------------------------
 
-// Where the rod rests in its rack (model frame: its butt) and its lean back.
-export const ROD_IN_RACK = { at: [0, D.rack.hooks[0] - 0.42, 0.08] as V3, tilt: D.rack.tilt };
+// Where the rod rests in its rack (model frame: its butt) and its lean back: hung in the upper hook in front of the
+// post, its grip at the hand's height, its tip just behind the post so the float hangs clear of it.
+export const ROD_IN_RACK = { at: [0, D.rack.hooks[1] - 0.7, 0.18] as V3, tilt: D.rack.tilt };
+
+// The rod's tip in the rack (model frame), and the float's eye hanging under it.
+export function rackTip(): V3 {
+  const [x, y, z] = ROD_IN_RACK.at;
+  return [x, y + ROD.len * Math.cos(ROD_IN_RACK.tilt), z - ROD.len * Math.sin(ROD_IN_RACK.tilt)];
+}
 
 export function rodRack(s: Size): THREE.Group {
   const g = new THREE.Group();
@@ -580,6 +587,23 @@ export function rodRack(s: Size): THREE.Group {
   r.position.set(...ROD_IN_RACK.at);
   r.rotation.x = -R.tilt;
   g.add(r);
+  // The float on its line, hanging from the rod's tip, the hook line under it (the pieces the hands take with the rod).
+  const tip = rackTip();
+  const eye: V3 = [tip[0], tip[1] - FLOAT.dangle, tip[2]];
+  const fl = floatPiece();
+  fl.name = "kamp_fishing.float";
+  fl.position.set(...eye);
+  g.add(fl);
+  const ln = linePiece();
+  ln.name = "kamp_fishing.line";
+  ln.position.set(...eye);
+  ln.scale.y = FLOAT.dangle;
+  g.add(ln);
+  const hook = linePiece();
+  hook.name = "kamp_fishing.hook";
+  hook.position.set(eye[0], eye[1] - FLOAT.h - FLOAT.drop, eye[2]);
+  hook.scale.y = FLOAT.drop;
+  g.add(hook);
   put(g, G.bev(Math.min(0.32, s.w + 0.1), 0.12, 0.2, 0.01), mat(T.jerry), [0, 0.06, -0.1], { name: "rack.tackle" });
   return g;
 }

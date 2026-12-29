@@ -63,11 +63,12 @@ function grillFx(live: Live) {
   };
 }
 
-// The rod rack on the fishing deck: the rod hidden while it is in the hands.
+// The rod rack on the fishing deck: the rod (its float and line with it) hidden while it is in the hands.
 function rackFx(live: Live) {
-  const rod = live.part("kamp_fishing.rod");
+  const tackle = ["rod", "float", "line", "hook"].map((n) => live.part(`kamp_fishing.${n}`));
   return (st: FxState) => {
-    if (rod) rod.visible = !inHand(st, (k) => k === ROD_KIND);
+    const out = inHand(st, (k) => k === ROD_KIND);
+    for (const p of tackle) if (p) p.visible = !out;
   };
 }
 

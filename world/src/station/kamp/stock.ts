@@ -200,6 +200,13 @@ export function rawPlate(meal: GrillMeal, cooked = 0): THREE.Group {
 // the pieces one by one, so each is its own prop.
 export const BITES = 3;
 
+// A trout is a single piece, so it is eaten in more, smaller bites (each a sixth of it).
+export const TROUT_BITES = 6;
+
+export function bitesOf(meal: GrillMeal | "trout"): number {
+  return meal === "trout" ? TROUT_BITES : BITES;
+}
+
 export function piece(meal: GrillMeal, i: number, cooked: number, bitten = 0): THREE.Group {
   const g = new THREE.Group();
   const step = Math.round(Math.max(0, Math.min(1, cooked)) * 4) / 4;
@@ -229,7 +236,7 @@ export function trout(cooked: number, bitten = 0): THREE.Group {
   const g = new THREE.Group();
   const step = Math.round(Math.max(0, Math.min(1, cooked)) * 4) / 4;
   const T0 = TROUT;
-  const left = 1 - Math.max(0, Math.min(BITES - 1, bitten)) / BITES;
+  const left = 1 - Math.max(0, Math.min(TROUT_BITES - 1, bitten)) / TROUT_BITES;
   const skin = mixTone(T.trout, T.troutCooked, step);
   const belly = mixTone(T.troutBelly, "#e3b980", step);
   const body = T0.len * 0.72 * left;
@@ -291,7 +298,9 @@ export function rod(): THREE.Group {
 }
 
 // The float, red over white, its eye at the top (where the line from the rod ties on), its hook line hanging below.
-export const FLOAT = { h: 0.07, w: 0.024, drop: 0.28 };
+// Out of the water it hangs `dangle` under the rod's tip (a rod held up brings it to the hand at chest height), the
+// hook `drop` under its base.
+export const FLOAT = { h: 0.07, w: 0.024, drop: 0.16, dangle: 1.25 };
 
 export function float(): THREE.Group {
   const g = new THREE.Group();

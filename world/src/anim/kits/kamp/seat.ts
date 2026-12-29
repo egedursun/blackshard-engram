@@ -61,8 +61,11 @@ export function chairSit(chair: Spot, k: number, t: number): Frame {
   }
   if (q < 0.2) return start;
   if (q < 0.5) {
+    // Turning round while stepping back to the seat: the step plants the feet, the pivot keeps the turn's heading.
     const f = pivot(at(chair.stand, chair.look), chair.look, seat.heading, (q - 0.2) / 0.3);
-    return plantedStep({ ...f, heading: seat.heading }, ready, (q - 0.2) / 0.3);
+    const s = plantedStep({ ...f, heading: seat.heading }, ready, (q - 0.2) / 0.3);
+    s.heading = f.heading;
+    return s;
   }
   return lower((q - 0.5) / 0.5);
 }

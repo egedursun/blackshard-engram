@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BITES, fork, line, float, pieces, piece, rod, tongs, trout, type GrillMeal } from "../../station/kamp/stock";
+import { bitesOf, fork, line, float, pieces, piece, rod, tongs, trout, type GrillMeal } from "../../station/kamp/stock";
 import { coolerLid } from "../../station/kamp/models";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
@@ -56,7 +56,7 @@ for (const meal of CAMP_MEALS) {
   PROPS[biteKind(meal)] = () => named(biteKind(meal), fork(BITE_TONE[meal]));
   for (let i = 0; i < pieceCount(meal); i++)
     for (let n = 0; n <= COOK_STEPS; n++)
-      for (let b = 0; b < BITES; b++) {
+      for (let b = 0; b < bitesOf(meal); b++) {
         const kind = pieceKind(meal, i, n, b);
         PROPS[kind] = () => named(kind, meal === "trout" ? trout(n / COOK_STEPS, b) : piece(meal, i, n / COOK_STEPS, b));
       }

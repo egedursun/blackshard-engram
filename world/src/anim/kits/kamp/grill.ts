@@ -350,8 +350,6 @@ function cookOf(meal: CampMeal, grill: Spot): Cook {
   return { meal, grill, heading: grill.look, stand: grill.stand };
 }
 
-const EMPTY = (meal: CampMeal) => Array(pieceCount(meal)).fill(3);
-
 // The plate after the meal (nothing left on it) as the hands carry it.
 function emptyPlate(meal: CampMeal): (base: Vec3, heading: number, hand: "L" | "R" | null, o: number) => Held[] {
   return (base, heading, hand, o) => {
@@ -617,4 +615,3 @@ export function grillCookMarks(meal: CampMeal): number[] {
 }
 
 export type { TripCtx };
-void EMPTY;

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { FORK_KIND, TONGS_KIND, biteKind, pieceCount, pieceKind, type CampMeal } from "../../../fx/props/kamp-meals";
 import { forkInTin } from "../../../station/kamp/models";
-import { BITES, FORK, PLATE, TONGS, TROUT, pieces } from "../../../station/kamp/stock";
+import { bitesOf, FORK, PLATE, TONGS, TROUT, pieces } from "../../../station/kamp/stock";
 import { inHand, toFace, type Aim, type Grip, type Hold } from "../../face";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
@@ -70,18 +70,18 @@ export function onSurface(meal: CampMeal, i: number, s: Surface, flip = 0, lift 
   return { at: [centre[0] + down[0], centre[1] + down[1], centre[2] + down[2]], yaw: s.yaw + yaw, pitch, roll: 0, centre, h };
 }
 
-// A piece at a cooking step (0..1) and bite (0..BITES), as one or two props crossing over between steps.
+// A piece at a cooking step (0..1) and bite (0..bitesOf(meal)), as one or two props crossing over between steps.
 export function pieceHelds(meal: CampMeal, i: number, cooked: number, bite: number, place: { at: Vec3; yaw: number; pitch: number; roll: number }, heading: number, hand: "L" | "R" | null, opacity = 1): Held[] {
   const out: Held[] = [];
   if (opacity <= 0.001) return out;
   const c = clamp01(cooked) * 4;
   const lo = Math.floor(c);
   const kc = c - lo;
-  const b = Math.max(0, Math.min(BITES - 1, bite));
+  const b = Math.max(0, Math.min(bitesOf(meal) - 1, bite));
   const bl = Math.floor(b);
   const kb = b - bl;
   const add = (n: number, k: number, o: number) => {
-    if (o > 0.001) out.push(heldAt(pieceKind(meal, i, Math.min(4, n), Math.min(BITES - 1, k)), hand, place.at, place.yaw, heading, place.pitch, place.roll, o * opacity));
+    if (o > 0.001) out.push(heldAt(pieceKind(meal, i, Math.min(4, n), Math.min(bitesOf(meal) - 1, k)), hand, place.at, place.yaw, heading, place.pitch, place.roll, o * opacity));
   };
   add(lo, bl, (1 - kc) * (1 - kb));
   if (kc > 0.001) add(lo + 1, bl, kc * (1 - kb));
@@ -320,13 +320,13 @@ export function cookingFrame(c: Cook, lt: number, t: number): Frame {
 
 // ---- carrying and eating -------------------------------------------------------------------------------------------
 
-// The plate with the food on it (`bites[i]`: how far piece i is eaten, BITES gone), at a plate base in the left hand.
+// The plate with the food on it (`bites[i]`: how far piece i is eaten, bitesOf(meal) gone), at a plate base in the left hand.
 export function plateWithFood(meal: CampMeal, base: Vec3, heading: number, bites: number[], cooked = 1, hand: "L" | null = "L", opacity = 1, fork: Vec3 | null = null): Held[] {
   const out: Held[] = [heldAt("kamp.plate", hand, base, heading, heading, 0, 0, opacity)];
   const s = plateSurface(base, heading);
   for (let i = 0; i < bites.length; i++) {
-    const gone = clamp01(bites[i] - (BITES - 1));
-    out.push(...pieceHelds(meal, i, cooked, Math.min(BITES - 1, bites[i]), onSurface(meal, i, s, 1, 0), heading, null, opacity * (1 - gone)));
+    const gone = clamp01(bites[i] - (bitesOf(meal) - 1));
+    out.push(...pieceHelds(meal, i, cooked, Math.min(bitesOf(meal) - 1, bites[i]), onSurface(meal, i, s, 1, 0), heading, null, opacity * (1 - gone)));
   }
   if (fork) out.push(heldAt(FORK_KIND, null, fork, heading - 0.5, heading, 0, 0, opacity));
   return out;
@@ -338,15 +338,15 @@ export function forkOnPlate(base: Vec3, heading: number): Vec3 {
   return [base[0] + p[0], base[1] + p[1], base[2] + p[2]];
 }
 
-// The bites: `bites` in all for the meal (a third of a piece each), the j-th at piece floor(j/BITES).
+// The bites: `bites` in all for the meal (a third of a piece each), the j-th at piece floor(j/bitesOf(meal)).
 export function totalBites(meal: CampMeal): number {
-  return pieceCount(meal) * BITES;
+  return pieceCount(meal) * bitesOf(meal);
 }
 
-// How far each piece is eaten after `done` bites (each piece 0..BITES, BITES gone).
+// How far each piece is eaten after `done` bites (each piece 0..bitesOf(meal), bitesOf(meal) gone).
 export function bitesAfter(meal: CampMeal, done: number): number[] {
   const n = pieceCount(meal);
-  return Array.from({ length: n }, (_, i) => Math.max(0, Math.min(BITES, done - i * BITES)));
+  return Array.from({ length: n }, (_, i) => Math.max(0, Math.min(bitesOf(meal), done - i * bitesOf(meal))));
 }
 
 // The loop's bites keep the last two for the finish.
@@ -369,7 +369,7 @@ function biteFrame(meal: CampMeal, chair: Spot, t: number, done: number, fade = 
   const base = plateAtHand(L, f.heading);
   const s = plateSurface(base, f.heading);
   const j = Math.min(totalBites(meal) - 1, done);
-  const i = Math.min(pieceCount(meal) - 1, Math.floor(j / BITES));
+  const i = Math.min(pieceCount(meal) - 1, Math.floor(j / bitesOf(meal)));
   const p = onSurface(meal, i, s, 1, 0);
   const pick: Vec3 = [p.centre[0], p.centre[1] + p.h / 2 + 0.004, p.centre[2]];
   const rest = carryForkHand(f);
@@ -388,7 +388,7 @@ function biteFrame(meal: CampMeal, chair: Spot, t: number, done: number, fade = 
   const gone = q.i < 3 ? 0 : q.i === 3 ? handover(M.loopMarks[4] - M.loopMarks[3] - 0.1, t - M.loopMarks[3]) : 1;
   const onFork = at * (1 - gone);
   const bites = bitesAfter(meal, done);
-  bites[i] = Math.min(BITES, bites[i] + at);
+  bites[i] = Math.min(bitesOf(meal), bites[i] + at);
   const held = plateWithFood(meal, base, f.heading, bites, 1, "L", 1);
   if (fade > 0) for (const x of held) if (x.kind.startsWith("kamp.piece.")) x.opacity *= 1 - fade;
   const rot = new THREE.Euler().setFromQuaternion(h.quat, "YXZ");
@@ -412,9 +412,31 @@ function atFromGrip(grip: Vec3, quat: THREE.Quaternion): Vec3 {
   return [grip[0] - g.x, grip[1] - g.y, grip[2] - g.z];
 }
 
-// The eating loop: a bite each cycle (the plate emptying, the last two bites kept for the finish).
+// The eating loop: a bite each cycle (the plate emptying, the last two bites kept for the finish). Once only those two
+// are left the engram sits back between bites: the fork at rest, the plate on the lap, looking about (nothing on the
+// plate grows back for another bite).
 export function eatingFrame(meal: CampMeal, chair: Spot, t: number, cycle: number): Frame {
+  if (cycle >= totalBites(meal) - 2) return restingFrame(meal, chair, t);
   return biteFrame(meal, chair, t, loopBites(meal, cycle));
+}
+
+function restingFrame(meal: CampMeal, chair: Spot, t: number): Frame {
+  const f = seated(chair, t);
+  const L = lapPlateHand(f);
+  reach(f, "L", L);
+  const base = plateAtHand(L, f.heading);
+  const rest = carryForkHand(f);
+  const h = inHand(FORK_GRIP, rest, f.heading, [0.15, 0, 0]);
+  reach(f, "R", h.grip);
+  const held = plateWithFood(meal, base, f.heading, bitesAfter(meal, totalBites(meal) - 2), 1, "L", 1);
+  const rot = new THREE.Euler().setFromQuaternion(h.quat, "YXZ");
+  held.push({ kind: FORK_KIND, hand: "R", opacity: 1, at: h.at, rot: [rot.x, rot.y - f.heading, rot.z] });
+  // A slow look out over the camp and back to the plate.
+  const loop = M.loopMarks[M.loopMarks.length - 1];
+  const k = Math.sin((t / loop) * Math.PI);
+  lookTo(f, k > 0.3 ? body(f, [-0.8 * k, 1.2, 3]) : base, 0.5);
+  f.held = held;
+  return f;
 }
 
 // The last bites before getting up: two bites, the rest of the food going with them, then the fork laid on the plate.
@@ -440,7 +462,7 @@ export function finishFrame(meal: CampMeal, chair: Spot, lt: number, t: number, 
   const rest = carryForkHand(f);
   const fork = mix3(rest, on, Math.min(1, k / 0.6), 0.03);
   reach(f, "R", k < 0.6 ? fork : mix3(on, thighR(f, 1), (k - 0.6) / 0.4));
-  const empty = Array(pieceCount(meal)).fill(BITES);
+  const empty = Array(pieceCount(meal)).fill(bitesOf(meal));
   const held = plateWithFood(meal, base, f.heading, empty, 1, "L", 1, k >= 0.6 ? on : null);
   if (k < 0.6) held.push(heldAt(FORK_KIND, "R", fork, f.heading - 0.5 * smooth(k / 0.6), f.heading, 0.15 * (1 - smooth(k / 0.6)), 0));
   f.held = held;
@@ -476,7 +498,7 @@ export function riseFrame(meal: CampMeal, chair: Spot, lt: number, t: number): F
   reach(f, "L", L);
   reach(f, "R", thighR(f, down), smooth(clamp01((1 - k - 0.4) / 0.2)));
   const base = plateAtHand(L, f.heading);
-  f.held = plateWithFood(meal, base, f.heading, Array(pieceCount(meal)).fill(BITES), 1, "L", 1, forkOnPlate(base, f.heading));
+  f.held = plateWithFood(meal, base, f.heading, Array(pieceCount(meal)).fill(bitesOf(meal)), 1, "L", 1, forkOnPlate(base, f.heading));
   return f;
 }
 
@@ -494,7 +516,7 @@ export function carryEmpty(meal: CampMeal, f: Frame, eaten = true): Frame {
   const L = carryPlateHand(f);
   reach(f, "L", L);
   const base = plateAtHand(L, f.heading);
-  f.held = plateWithFood(meal, base, f.heading, Array(pieceCount(meal)).fill(eaten ? BITES : 0), 1, "L", 1, forkOnPlate(base, f.heading));
+  f.held = plateWithFood(meal, base, f.heading, Array(pieceCount(meal)).fill(eaten ? bitesOf(meal) : 0), 1, "L", 1, forkOnPlate(base, f.heading));
   return f;
 }
 
