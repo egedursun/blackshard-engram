@@ -2,6 +2,7 @@ import { stationSoftAt, stationSurface } from "../station/registry";
 import type { AudioEngine, Source } from "../audio/engine";
 import { COOK_CUES, cookCues, eatCueShift, shiftCues } from "./cooking";
 import { KAFE_CUE_SOUNDS, kafeCues } from "./kafe";
+import { KAMP_CUE_SOUNDS, kampCues } from "./kamp";
 import { PARK_CUE_SOUNDS, parkCues } from "./park";
 import { PLAJ_CUE_SOUNDS, plajCues } from "./plaj";
 import { kafeMove } from "../anim/kits/kafe/plan";
@@ -54,7 +55,7 @@ function eatMove(): { legs?: LegTime[] } {
 
 export function cuesFor(move: string | null, program?: string | null, walkMms: number | null = null): Cue[] {
   if (!move) return [];
-  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? kafeCues(move) ?? parkCues(move, walkMms) ?? plajCues(move, walkMms) ?? cookCues(move, walkMms);
+  const own = MOVE_CUES[move] ?? CHORE_CUES[move] ?? AHEAD[move]?.cues ?? foodCues(move) ?? variantCues(move) ?? kafeCues(move) ?? parkCues(move, walkMms) ?? plajCues(move, walkMms) ?? kampCues(move, walkMms) ?? cookCues(move, walkMms);
   const score = program && MOVE_CUES[move] && !move.includes(".") ? CINEMA_SCORE[program] : undefined;
   const shift = eatCueShift(move, walkMms, eatMove().legs);
   if (own && score) return shiftCues([...own, ...score], shift);
@@ -73,6 +74,7 @@ export function cueSounds(): string[] {
   const out = new Set<string>([...STEPS.wood, ...STEPS.tile, ...STEPS.carpet, ...STEPS.robot, ...ROBOT.servos, DOORS.open, DOORS.close, HOUSE_HUM.sound, OUTDOOR.air.sound]);
   for (const c of cues) for (const s of c.kind === "bed" ? [c.sound] : [...c.sounds, ...c.layer]) out.add(s);
   for (const s of KAFE_CUE_SOUNDS) out.add(s);
+  for (const s of KAMP_CUE_SOUNDS) out.add(s);
   for (const s of PARK_CUE_SOUNDS) out.add(s);
   for (const s of PLAJ_CUE_SOUNDS) out.add(s);
   for (const b of [...Object.values(ITEM_BEDS), ...Object.values(ROOM_TONES), ...Object.values(OUTDOOR.parts)]) out.add(b.sound);

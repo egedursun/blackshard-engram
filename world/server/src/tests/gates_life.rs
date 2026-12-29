@@ -23,7 +23,7 @@ use crate::text::here::{here_words, HereWords};
 const SIM: i64 = 9_000_001;
 const DAY: i64 = 24 * 60 * 60 * 1000;
 
-const PASTIMES: [(&str, &str, u64); 113] = [
+const PASTIMES: [(&str, &str, u64); 116] = [
     ("coffee", "coffee_machine", 45),
     ("snack", "fridge", 30),
     ("fruit", "kitchen_island", 30),
@@ -137,9 +137,12 @@ const PASTIMES: [(&str, &str, u64); 113] = [
     ("plaj_sandcastle", "plaj_sandcastle", 660),
     ("plaj_sunset", "plaj_sunset_bench", 660),
     ("plaj_skip", "plaj_skip", 360),
+    ("kamp_marshmallow", "kamp_chair", 120),
+    ("kamp_guitar", "kamp_chair", 150),
+    ("kamp_hammock", "kamp_hammock", 180),
 ];
 
-const MANY: [&str; 26] = [
+const MANY: [&str; 28] = [
     "galeri_painting",
     "galeri_drawing",
     "galeri_sculpture",
@@ -168,6 +171,9 @@ const MANY: [&str; 26] = [
     "plaj_sunbathe",
     "plaj_towel",
     "plaj_sunset",
+    // The camp's chairs by the fire (two of its four chairs).
+    "kamp_marshmallow",
+    "kamp_guitar",
 ];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;

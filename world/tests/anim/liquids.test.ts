@@ -43,6 +43,10 @@ const SOLID: Record<string, string> = {
 
 const PLACED: Record<string, RegExp> = {
   "cook.liquid": /^cook\.(pot|pan|grill_pan|deep_bowl|bowl)$/,
+  // The camp's drinks are their own liquid in the camp cup (anim/kits/kamp/drink.ts liquidIn).
+  "kamp.liquid": /^kamp\.cup$/,
+  // The camp coffee's brew (water, coffee, its foam) in the cezve (anim/kits/kamp/coffee.ts brewIn).
+  "kamp.brew": /^kamp\.cezve$/,
 };
 
 const STREAM = { thin: 0.3, join: 0.03 };
