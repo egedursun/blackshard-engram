@@ -329,7 +329,7 @@ export function buildGaleri(data: GaleriData, options: { reducedMotion?: boolean
         }
       });
       settle();
-      drawings.update(time);
+      drawings.update(dt);
       sound?.update(time, open);
     },
     moving: (seen) => swinging.some((s) => s) || drawings.moving(seen),

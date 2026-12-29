@@ -68,7 +68,7 @@ describe("the engram's drawings on the gallery wall", () => {
     w.d.update(0);
     w.d.update(GALLERY_ATLAS.first - 0.1);
     expect(w.asked()).toBe(0);
-    w.d.update(GALLERY_ATLAS.first);
+    w.d.update(0.1);
     await w.d.wake();
     expect(w.asked()).toBe(1);
     const v = wall(async () => []);
@@ -150,14 +150,14 @@ describe("the engram's drawings on the gallery wall", () => {
     await w.d.wake();
     expect(w.d.state()).toBe("none");
     now = DRAWINGS.slice(0, 2);
-    w.d.update(GALLERY_ATLAS.first + GALLERY_ATLAS.poll - 1);
+    w.d.update(GALLERY_ATLAS.poll - 1);
     expect(w.asked()).toBe(1);
-    w.d.update(GALLERY_ATLAS.first + GALLERY_ATLAS.poll);
+    w.d.update(1);
     await w.d.wake();
     expect(w.asked()).toBe(2);
     expect(w.d.frames().map((f) => f.id)).toEqual(["d1", "d2"]);
     now = [];
-    w.d.update(GALLERY_ATLAS.first + GALLERY_ATLAS.poll * 2);
+    w.d.update(GALLERY_ATLAS.poll);
     await w.d.wake();
     expect(w.d.state()).toBe("none");
     expect(quads(w.d.group)).toBe(1);

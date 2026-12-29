@@ -38,7 +38,8 @@ export type Drawings = {
   hung(): Hung[];
   // Asks for the list now (the first look at the gallery does this itself).
   wake(): Promise<void>;
-  update(time: number): void;
+  // Every drawn frame, with the frame's step in seconds.
+  update(dt: number): void;
   moving(seen?: (s: THREE.Sphere) => boolean): boolean;
   // The frames as they stand, for the gates: each hung drawing's outer frame on the wall, [x0, y0, x1, y1] in metres.
   frames(): { id: string; slot: number; x0: number; x1: number; y0: number; y1: number }[];
@@ -278,10 +279,11 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
     state: () => state,
     hung: () => [...shown],
     wake,
-    update(time) {
-      clock = time;
+    update(dt) {
+      // Its own clock, from the frames' steps: the screen's time can stand still (a frozen still, reduced motion).
+      clock += Math.max(0, dt);
       // The first look: a few seconds after the station is up (it loads after the house), then every `poll` seconds.
-      if (!pending && slots.length && (state === "idle" ? time >= A.first : time - asked >= A.poll)) void wake();
+      if (!pending && slots.length && (state === "idle" ? clock >= A.first : clock - asked >= A.poll)) void wake();
     },
     moving(seen) {
       if (state === "idle" && !pending && slots.length && (!seen || seen(sphere))) void wake();

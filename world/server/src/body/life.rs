@@ -4230,16 +4230,32 @@ mod tests {
 
     #[test]
     fn the_time_of_day_weighs_the_pastime_choice() {
+        // Each pastime's exact share of the hour's draw, from the picker's own weighted choices. (This was a sampled
+        // count over 3000 seeded draws against the same 3x bound; the expected coffee ratio is 3.12-3.13, so the
+        // sample sat on its bound and any new pastime that moved the seeded sequence tipped it.)
         let rules = RULES;
-        let count = |hour: u32, name: &str| {
+        let share = |hour: u32, name: &str| {
             let mut rng = life::Seeded::new(rules.life_seed, 1);
-            (0..3000)
-                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true).map(|p| p.0) == Some(name))
-                .count()
+            let choices = life::pastime_choices(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true);
+            let total: u64 = choices.iter().map(|(_, w)| w).sum();
+            let mine: u64 = choices.iter().filter(|((n, _), _)| *n == name).map(|(_, w)| w).sum();
+            mine as f64 / total as f64
         };
-        assert!(count(8, "coffee") > count(2, "coffee") * 3, "coffee belongs to the morning");
-        assert!(count(23, "stargaze") > count(9, "stargaze") * 3, "stargazing belongs to the night");
-        assert_eq!(count(9, "wine"), 0, "no wine in the morning");
+        assert!(share(8, "coffee") > share(2, "coffee") * 3.0, "coffee belongs to the morning");
+        assert!(share(23, "stargaze") > share(9, "stargaze") * 3.0, "stargazing belongs to the night");
+        assert_eq!(share(9, "wine"), 0.0, "no wine in the morning");
+        // The picker draws by those shares: a large seeded sample lands within five standard deviations of each.
+        let n = 20_000;
+        for (hour, name) in [(8, "coffee"), (2, "coffee"), (23, "stargaze")] {
+            let mut rng = life::Seeded::new(rules.life_seed, 7);
+            let hits = (0..n)
+                .filter(|_| life::pick_pastime(&mut rng, &life::Recent::default(), hour, true, &rules, None, true, true).map(|p| p.0) == Some(name))
+                .count();
+            let p = share(hour, name);
+            let sigma = (p * (1.0 - p) / n as f64).sqrt();
+            let got = hits as f64 / n as f64;
+            assert!((got - p).abs() < 5.0 * sigma, "{name} at {hour}: drawn {got:.4}, weighted {p:.4}");
+        }
         let (_, morning) = seen(5, 1, 8 * 3_600_000);
         assert!(pastimes(&morning).iter().all(|(_, kind, _)| kind != "wine"), "the person's local morning");
     }
@@ -4388,8 +4404,8 @@ mod tests {
     // Last moved by: #579 (six mop docks in the corridors), #583 (the planet model's stand on its north side), #588 (the
     // station around the house: the corridor's airlock door, the outdoor grid and items) and bench_7 on the corridor's
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
-    // its walk-around (#596; mop_dock_2 follows them 0.1 m).
-    const SEEDED_DAY: u64 = 0xf058_4d8f_87b4_13d4;
+    // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the gallery's five pastimes in the station (#GALERI_PR).
+    const SEEDED_DAY: u64 = 0x78d5_c0ef_88a8_6517;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

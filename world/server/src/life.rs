@@ -634,6 +634,23 @@ pub fn pick_pastime(
     long_ok: bool,
     sings: bool,
 ) -> Option<(&'static str, &'static Item)> {
+    let choices = pastime_choices(rng, recent, hour, bearded, rules, here, long_ok, sings);
+    rng.weighted(&choices)
+}
+
+/// The engine's weighted pastime choices at an hour: each offered pastime with one of its copies (drawn from `rng`)
+/// and its weight, after the same-room rule. `pick_pastime` draws from exactly these.
+#[allow(clippy::too_many_arguments)]
+pub fn pastime_choices(
+    rng: &mut Seeded,
+    recent: &Recent,
+    hour: u32,
+    bearded: bool,
+    rules: &Rules,
+    here: Option<Point>,
+    long_ok: bool,
+    sings: bool,
+) -> Vec<((&'static str, &'static Item), u64)> {
     let mut choices: Vec<((&'static str, &'static Item), u64)> = Vec::new();
     for (name, item) in LEISURE.iter() {
         if recent.kinds.contains(name) || !offered(name, bearded) || (!long_ok && is_long(name, rules)) || (*name == crate::rules::karaoke::KARAOKE && !sings) {
@@ -665,7 +682,7 @@ pub fn pick_pastime(
     if elsewhere {
         choices.retain(|((_, spot), _)| recent.rooms.back() != Some(&spot.room));
     }
-    rng.weighted(&choices)
+    choices
 }
 
 pub fn pick_leisure(last: Option<&str>, roll: usize, bearded: bool, long_ok: bool, sings: bool) -> &'static str {
