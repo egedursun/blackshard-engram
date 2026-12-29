@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE};
+use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE, SNAP_ROUTE};
 use crate::testkit::start;
 
 fn report(state: &str, resume: &str) -> Value {
@@ -255,4 +255,95 @@ async fn frame_stats_from_another_origin_or_a_broken_body_write_nothing() {
         .unwrap();
     assert_eq!(broken.status().as_u16(), 400);
     assert!(!w.logs.all().contains("frame_stats"));
+}
+
+fn snapped(phase: &str) -> Value {
+    json!({
+        "actor": "agent",
+        "kind": "jump",
+        "from_x": 21.5,
+        "from_y": 16.25,
+        "to_x": 22.75,
+        "to_y": 16.25,
+        "distance_m": 1.25,
+        "dt_ms": 16.7,
+        "move": "kafe_eat.omelette",
+        "phase": phase,
+        "segment_ms": 1_766_400_000_000_i64,
+        "prev_move": "kafe_drink.latte",
+        "prev_phase": "exit",
+        "prev_segment_ms": 1_766_399_990_000_i64,
+        "activity": "eat <b>",
+        "reconnect_ms": -1,
+        "return_ms": 4200,
+    })
+}
+
+#[tokio::test]
+async fn the_screen_reports_a_snap_into_the_log_with_its_actor_positions_segments_and_activity() {
+    let w = start().await;
+    let sent = w
+        .http
+        .post(w.url(SNAP_ROUTE))
+        .header("origin", w.origin())
+        .json(&snapped("enter"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status().as_u16(), 204);
+    let line = w.logs.all().lines().find(|l| l.contains("\"snap\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(v["actor"], "agent");
+    assert_eq!(v["kind"], "jump");
+    assert_eq!(v["from_x_mm"], 21500);
+    assert_eq!(v["to_x_mm"], 22750);
+    assert_eq!(v["distance_mm"], 1250);
+    assert_eq!(v["dt_ms"], 17);
+    assert_eq!(v["move"], "kafe_eat-omelette");
+    assert_eq!(v["phase"], "enter");
+    assert_eq!(v["prev_move"], "kafe_drink-latte");
+    assert_eq!(v["prev_phase"], "exit");
+    assert_eq!(v["prev_segment_ms"], 1_766_399_990_000_i64);
+    assert_eq!(v["activity"], "eat-b");
+    assert_eq!(v["reconnect_ms"], -1);
+    assert_eq!(v["return_ms"], 4200);
+
+    let odd = w
+        .http
+        .post(w.url(SNAP_ROUTE))
+        .header("origin", w.origin())
+        .json(&snapped("<script>"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(odd.status().as_u16(), 204);
+    let last = w.logs.all().lines().rfind(|l| l.contains("\"snap\"")).map(str::to_string).unwrap();
+    assert!(!last.contains("script"));
+    let v: Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(v["phase"], "other");
+}
+
+#[tokio::test]
+async fn a_snap_from_another_origin_or_a_broken_body_writes_nothing() {
+    let w = start().await;
+    let foreign = w
+        .http
+        .post(w.url(SNAP_ROUTE))
+        .header("origin", "https://example.com")
+        .json(&snapped("loop"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status().as_u16(), 403);
+    let broken = w
+        .http
+        .post(w.url(SNAP_ROUTE))
+        .header("origin", w.origin())
+        .header("content-type", "application/json")
+        .body("{\"actor\":")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(broken.status().as_u16(), 400);
+    assert!(!w.logs.all().contains("\"snap\""));
 }

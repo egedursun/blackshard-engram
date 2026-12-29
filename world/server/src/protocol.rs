@@ -645,6 +645,23 @@ pub struct ActorView {
     pub walking: Option<ActorMove>,
     pub animation: Option<AnimationStart>,
     pub title: Option<String>,
+    /// The actor's last stopped play (its start and its stop), so a screen that connects during or after its exit, or
+    /// as the next play takes over from it, draws the body where a watching screen does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ended: Option<EndedPlay>,
+    /// The actor's last walk (unless it is `walking`) and the walks and halts it took over while they were still under
+    /// way, oldest first, so a screen that connects replays the same last segments a watching screen drew.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub replanned: Option<Vec<ActorMove>>,
+}
+
+/// A play and the stop that ended it, as the screen was sent them.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct EndedPlay {
+    pub start: AnimationStart,
+    pub stop: AnimationStop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]

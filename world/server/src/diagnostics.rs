@@ -14,6 +14,10 @@ use crate::log::Field;
 
 pub const AUDIO_STATE_ROUTE: &str = "/api/audio-state";
 pub const FRAME_STATS_ROUTE: &str = "/api/frame-stats";
+pub const SNAP_ROUTE: &str = "/api/snap";
+
+pub const SNAP_KINDS: [&str; 2] = ["jump", "speed"];
+pub const SEGMENT_PHASES: [&str; 9] = ["enter", "loop", "exit", "cut", "done", "walk", "turn", "idle", "none"];
 
 pub const CONTEXT_STATES: [&str; 5] = ["none", "running", "suspended", "interrupted", "closed"];
 pub const VISIBILITIES: [&str; 3] = ["visible", "hidden", "prerender"];
@@ -97,6 +101,29 @@ pub struct FrameReport {
     pub follow: bool,
     pub warming: bool,
     pub panels: Vec<String>,
+}
+
+/// A root that moved more than one frame's legal step, or faster than the fastest legal walk, on the screen while
+/// teleport mode was off. The screen's snap detector (`src/live/snaps.ts`) sends it; the server logs a `snap` line.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct SnapReport {
+    pub actor: String,
+    pub kind: String,
+    pub from_x: f64,
+    pub from_y: f64,
+    pub to_x: f64,
+    pub to_y: f64,
+    pub distance_m: f64,
+    pub dt_ms: f64,
+    pub r#move: String,
+    pub phase: String,
+    pub segment_ms: f64,
+    pub prev_move: String,
+    pub prev_phase: String,
+    pub prev_segment_ms: f64,
+    pub activity: String,
+    pub reconnect_ms: f64,
+    pub return_ms: f64,
 }
 
 pub fn word(value: &str, known: &[&'static str]) -> &'static str {
@@ -205,6 +232,47 @@ pub fn note_frames(app: &App, r: &FrameReport) {
     );
 }
 
+/// Move ids, actor names and activities keep their separators (`kafe_eat.omelette`, `robot:job`) as `-`, since the
+/// log keeps only letters, digits, `-` and `_` of an id.
+fn ident(value: &str) -> String {
+    value.replace(['.', ':', ' '], "-")
+}
+
+pub fn note_snap(app: &App, r: &SnapReport) {
+    let mm = |v: f64| whole(v * 1000.0);
+    let (actor, step, prev, activity) = (ident(&r.actor), ident(&r.r#move), ident(&r.prev_move), ident(&r.activity));
+    app.note(
+        "snap",
+        &[
+            ("actor", Field::Id(&actor)),
+            ("kind", Field::Word(word(&r.kind, &SNAP_KINDS))),
+            ("from_x_mm", Field::Num(mm(r.from_x))),
+            ("from_y_mm", Field::Num(mm(r.from_y))),
+            ("to_x_mm", Field::Num(mm(r.to_x))),
+            ("to_y_mm", Field::Num(mm(r.to_y))),
+            ("distance_mm", Field::Num(mm(r.distance_m))),
+            ("dt_ms", Field::Num(whole(r.dt_ms))),
+            ("move", Field::Id(&step)),
+            ("phase", Field::Word(word(&r.phase, &SEGMENT_PHASES))),
+            ("segment_ms", Field::Num(whole(r.segment_ms))),
+            ("prev_move", Field::Id(&prev)),
+            ("prev_phase", Field::Word(word(&r.prev_phase, &SEGMENT_PHASES))),
+            ("prev_segment_ms", Field::Num(whole(r.prev_segment_ms))),
+            ("activity", Field::Id(&activity)),
+            ("reconnect_ms", Field::Num(whole(r.reconnect_ms))),
+            ("return_ms", Field::Num(whole(r.return_ms))),
+        ],
+    );
+}
+
+async fn snap(State(app): State<Arc<App>>, body: Result<Json<SnapReport>, JsonRejection>) -> Response {
+    let Ok(Json(report)) = body else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    note_snap(&app, &report);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn frame_stats(State(app): State<Arc<App>>, body: Result<Json<FrameReport>, JsonRejection>) -> Response {
     let Ok(Json(report)) = body else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -225,10 +293,12 @@ pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route(AUDIO_STATE_ROUTE, post(audio_state))
         .route(FRAME_STATS_ROUTE, post(frame_stats))
+        .route(SNAP_ROUTE, post(snap))
         .with_state(app)
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     AudioReport::export_all(config).map_err(|e| e.to_string())?;
-    FrameReport::export_all(config).map_err(|e| e.to_string())
+    FrameReport::export_all(config).map_err(|e| e.to_string())?;
+    SnapReport::export_all(config).map_err(|e| e.to_string())
 }
