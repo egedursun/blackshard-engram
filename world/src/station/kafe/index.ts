@@ -55,6 +55,7 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
       restoran.listen(audio, bank);
       bar.listen(audio, bank);
     },
+    roots: () => [...scene.service.roots(), ...restoran.service.roots(), ...bar.service.roots()],
   };
 }
 

@@ -308,7 +308,7 @@ impl Sim {
             Op::Advance(ms) => self.advance(ms),
             Op::Sweep => {
                 let mut out = Out::default();
-                for (aid, _) in self.st.orphans(&HashSet::new(), self.now) {
+                for (aid, _) in self.st.orphans(&HashSet::new()) {
                     if aid != AGENT {
                         self.st.retire(&aid, false, false, self.now, &mut out);
                     }

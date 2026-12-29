@@ -53,6 +53,8 @@ export type BarService = {
   update(time: number, actors?: { x: number; y: number }[]): void;
   moving(): boolean;
   tender(): TenderState;
+  // The waiter's and the bartender's floor positions after the last update, for the screen's snap log.
+  roots(): { id: string; x: number; y: number }[];
   heard(): { id: string; x: number; y: number; heading: number; sounds: { sound: string; gain: number }[] }[];
 };
 
@@ -321,6 +323,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
     },
     moving: () => waiter.moving() || job !== null || clearing !== null || glide !== null || fading.length > 0 || [...leftovers.values()].some((l) => l.since !== Infinity),
     tender: () => state,
+    roots: () => [...waiter.roots(), ...(rig && shown ? [{ id: "bar_tender", x: shown.x, y: shown.y }] : [])],
     heard: () => {
       const out = waiter.heard();
       if (rig && shown) {

@@ -8,6 +8,7 @@ import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
 import { add3, atStand, bump, clamp01, seated, spotOf, standing, stepBetween, type Seat } from "../kit";
 import { mealStyle } from "../salon/meals";
 import { sm } from "../salon/common";
+import { cutSeconds } from "../../play";
 import { deskFrame, rise, type ChairPlan } from "../seat";
 import type { Allow, Ctx, Info, MoveDef, Origin, Phase, Spot, Stopped } from "../types";
 import { KAFE_SERVED, RESTORAN_SERVED, SERVE, type Served } from "./plan";
@@ -30,7 +31,14 @@ export const WAIT = {
   out: 0.3,
 };
 
-export const SETTLE = { down: 0.18, release: 0.15 };
+// Setting the cup back down when the guest is stopped: shares of the exit, but never quicker than `seconds` in
+// real time, since a cut plays the whole exit in under a second (play.ts cutSeconds) and the cup may be at the lips.
+export const SETTLE = { down: 0.18, release: 0.15, seconds: { down: 0.3, release: 0.3 }, hip: [-0.2, 0.85, 0.1] as Vec3, lifted: 0.02 };
+
+// The settle's spans as shares of an exit that really lasts `span` seconds.
+export function settleSpans(span: number): { down: number; release: number } {
+  return { down: Math.max(SETTLE.down, SETTLE.seconds.down / span), release: Math.max(SETTLE.release, SETTLE.seconds.release / span) };
+}
 
 export const SIP_K = {
   marks: [0.35, 1.25, 2.35, 3.05],
@@ -63,6 +71,22 @@ export function cutChair(plan: ChairPlan, k: number): Origin {
   const lerp = (a: Origin, b: Origin, q: number): Origin => ({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, heading: a.heading });
   if (k < CUT.out) return lerp(plan.work, plan.out, sm(k, 0, CUT.out));
   return lerp(plan.out, plan.tucked, sm(k, CUT.tuck, 1));
+}
+
+// A drink stopped mid-sip: the guest stays seated while the cup goes back down onto the table (SETTLE), so the arm
+// never reaches down to it from a body already rising; the rise, the step aside and the step to the stand then share
+// the rest of the exit, the step aside (the longest way) losing the least of its time.
+export const SETTLED_CUT = { rise: 0.3, side: 0.3 };
+
+export function settledCut(k: number, span: number): number {
+  const hold = settleSpans(span).down;
+  const R = SETTLED_CUT;
+  const a = hold + R.rise;
+  const b = a + R.side;
+  if (k < hold) return 0;
+  if (k < a) return CUT.rise * ((k - hold) / R.rise);
+  if (k < b) return CUT.rise + (CUT.side - CUT.rise) * ((k - a) / R.side);
+  return CUT.side + (1 - CUT.side) * ((k - b) / (1 - b));
 }
 
 function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
@@ -110,7 +134,9 @@ type Serving = {
   work: Work;
   laid: (f: Frame, s: Spot, q: number) => Held[];
   left: (s: Spot) => Held[];
-  settle?: (f: Frame, s: Spot, from: Frame | null, k: number) => void;
+  settle?: (f: Frame, s: Spot, from: Frame | null, k: number, span: number) => void;
+  // Whether the guest was stopped with the order lifted off the table (a cup on its way to or at the lips).
+  lifted?: (s: Spot, from: Frame | null) => boolean;
   allow: Allow[];
 };
 
@@ -136,7 +162,9 @@ function guestFrame(o: Serving) {
       return f;
     }
     const stopped = info.stopped;
-    const f = seatedCut(info.cut, stopped) ? cutFrame(s, plan, clamp01(t / SERVE.exit), t) : deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
+    const span = info.cut ? cutSeconds({ exit: SERVE.exit }) : SERVE.exit;
+    const lifted = served(T, stopped) && !!o.lifted?.(s, info.from);
+    const f = seatedCut(info.cut, stopped) ? cutFrame(s, plan, lifted ? settledCut(clamp01(t / SERVE.exit), span) : clamp01(t / SERVE.exit), t) : deskFrame(s, plan, "exit", t, SERVE.sit, SERVE.exit, { ...info, stopped: deskStop(stopped) }, work);
     if (!served(T, stopped)) {
       f.held = [];
       return f;
@@ -148,7 +176,7 @@ function guestFrame(o: Serving) {
     const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
-    o.settle?.(f, s, info.from, k);
+    o.settle?.(f, s, info.from, k, span);
     return f;
   };
 }
@@ -205,20 +233,41 @@ function drinkOrder(b: Poured, reach: number): Serving {
     work: (f, t, plan) => work(f, t, plan),
     laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
     left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
-    settle: (f, s, from, k) => {
+    lifted: (s, from) => {
+      const cup = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
+      const rest = standingVessel(b, cupBase(s), guestHeading(s));
+      return !!cup?.at && !!rest.at && cup.at[1] - rest.at[1] > SETTLE.lifted;
+    },
+    settle: (f, s, from, k, span) => {
+      const S = settleSpans(span);
       const lifted = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
       const rest = standingVessel(b, cupBase(s), guestHeading(s));
       if (!lifted?.at || !rest.at) return;
-      const q = sm(k, 0, SETTLE.down);
+      const q = sm(k, 0, S.down);
       const at: Vec3 = [lifted.at[0] + (rest.at[0] - lifted.at[0]) * q, lifted.at[1] + (rest.at[1] - lifted.at[1]) * q, lifted.at[2] + (rest.at[2] - lifted.at[2]) * q];
       const r = lifted.rot ?? [0, 0, 0];
       const rot: Vec3 = [r[0] * (1 - q), r[1] * (1 - q), r[2] * (1 - q)];
       f.held = f.held.map((h) => (h.kind === rest.kind ? { ...h, at, rot } : h));
       const under = f.hands.R;
-      const let_go = sm(k, SETTLE.down, SETTLE.down + SETTLE.release);
+      const let_go = sm(k, S.down, S.down + S.release);
       const w = 1 + ((under?.w ?? 0) - 1) * let_go;
-      const p: Vec3 = under && let_go > 0 ? [at[0] + (under.p[0] - at[0]) * let_go, at[1] + (under.p[1] - at[1]) * let_go, at[2] + (under.p[2] - at[2]) * let_go] : at;
-      f.hands.R = { p, w, elbow: under?.elbow ?? SIP_K.elbow, wrist: under?.wrist ?? [-0.3, 0, 0.3] };
+      // Letting go, the hand comes back towards the body (its own target, or beside the hip when it has none) while
+      // the IK lets go of it, so the arm never stays stretched out to the cup as the guest rises.
+      const home: Vec3 = under ? under.p : add3([f.x, (f.rootY ?? 0) + SETTLE.hip[1], f.y], dirToWorld(f.heading, [SETTLE.hip[0], 0, SETTLE.hip[2]]));
+      const p: Vec3 = let_go > 0 ? [at[0] + (home[0] - at[0]) * let_go, at[1] + (home[1] - at[1]) * let_go, at[2] + (home[2] - at[2]) * let_go] : at;
+      // One elbow hint for the whole settle, the sip's own: the cut frame's hint changes as the guest rises, and
+      // following it swung the elbow between IK solutions while the arm reached down to the table (a forearm pop).
+      f.hands.R = { p, w, elbow: SIP_K.elbow, wrist: under?.wrist ?? [-0.3, 0, 0.3] };
+      // The other hand rests on the table while the cup goes down, then comes back with the body as it rises (it would
+      // otherwise drop from the table top through the table's edge while the guest is still seated).
+      const rested = from?.hands.L;
+      if (rested && rested.w > 0.5) {
+        const free = f.hands.L;
+        const off = sm(k, S.down, S.down + S.release);
+        const hipL = add3([f.x, (f.rootY ?? 0) + SETTLE.hip[1], f.y], dirToWorld(f.heading, [-SETTLE.hip[0], 0, SETTLE.hip[2]]));
+        const to: Vec3 = free ? free.p : hipL;
+        f.hands.L = { p: [rested.p[0] + (to[0] - rested.p[0]) * off, rested.p[1] + (to[1] - rested.p[1]) * off, rested.p[2] + (to[2] - rested.p[2]) * off], w: 1 + ((free?.w ?? 0) - 1) * off, elbow: rested.elbow, wrist: rested.wrist };
+      }
     },
     allow: [
       { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(cushion|seat)$/ },
