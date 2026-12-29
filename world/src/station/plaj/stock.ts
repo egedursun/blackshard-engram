@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { bookKind, lookOf } from "../../items/books";
 import { G, mat } from "../../items/kit";
 import { buildProp } from "../../fx/props";
-import { cloneMaterials, fade } from "../../fx/glow";
+import { fade } from "../../fx/glow";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import "../../fx/props/books";
 import "../../fx/props/plaj";
 import { copiesOf } from "../../anim/spots";
@@ -26,17 +27,57 @@ import type { PlajPart } from "./part";
 // build from the server's castle (PLAJ_CASTLE: how long it was built for); once its time is up it goes the next time
 // its place is out of view, never on camera. Everything here is a pure function of the plays' states and the clock.
 
-type Copy = { o: THREE.Object3D; place(o: THREE.Object3D): void };
+type Copy = { o: THREE.Object3D };
 
-function placed(kind: string, at: number[], yaw: number, turn = 0): Copy {
+// A prop baked into one mesh: every visible part's geometry in the prop's own frame, coloured per vertex by its
+// part's colour, under one matte material of its own (so it can fade on its own). One draw a copy.
+function bake(root: THREE.Object3D, name: string): THREE.Mesh {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const geos: THREE.BufferGeometry[] = [];
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (let q: THREE.Object3D | null = m; q && q !== root; q = q.parent) if (!q.visible) return;
+    const raw = m.geometry.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld));
+    const g = raw.index ? raw.toNonIndexed() : raw;
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+    const c = ((Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color(1, 1, 1);
+    const n = g.getAttribute("position").count;
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    geos.push(g);
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// A prop placed at a world point and turn, baked to one mesh.
+function placed(kind: string, at: number[], yaw: number, turn = 0, name = kind): Copy {
   const o = buildProp(kind);
-  cloneMaterials(o);
-  const place = (q: THREE.Object3D) => {
-    q.position.set(at[0], at[1], at[2]);
-    q.quaternion.setFromEuler(new THREE.Euler(turn, yaw, 0, "YXZ"));
-  };
-  place(o);
-  return { o, place };
+  if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === 0));
+  const mesh = bake(o, name);
+  mesh.position.set(at[0], at[1], at[2]);
+  mesh.quaternion.setFromEuler(new THREE.Euler(turn, yaw, 0, "YXZ"));
+  return { o: mesh };
+}
+
+// Several placed props baked together into one mesh (a static stack, or what one hand takes together), placed at
+// the first one's place.
+function together(parts: Copy[], name: string): Copy {
+  const g = new THREE.Group();
+  const at = parts[0].o.position.clone();
+  for (const p of parts) {
+    p.o.position.sub(at);
+    g.add(p.o);
+  }
+  const mesh = bake(g, name);
+  mesh.position.copy(at);
+  return { o: mesh };
 }
 
 // How much of the take copy a destination's play leaves in its place: 1 there, 0 in hand.
@@ -98,62 +139,57 @@ export function buildPlajStock(v: Venue): PlajPart {
     if (hit) group.remove(hit.copy.o);
     const look = lookOf(genre);
     const at = bookSlot(shelf, { h: look.size.h, w: look.size.w });
-    const copy = placed(kind, at.at, at.yaw);
-    copy.o.name = `stock.${shelf.id}.book`;
+    const copy = placed(kind, at.at, at.yaw, 0, `stock.${shelf.id}.book`);
     group.add(copy.o);
     books.set(shelf.id, { copy, kind });
     return copy;
   };
   for (const sh of shelves) bookOf(sh, null);
   // ---- the towel shelf's take stack: its towels from the bottom; the top one is the one taken
-  const towels: { shelf: Spot; layer: Copy[] }[] = [];
+  const towels: { shelf: Spot; top: Copy }[] = [];
   for (const sh of copiesOf("plaj_towel_shelf")) {
     const top = shelfTowel(sh);
-    const layer: Copy[] = [];
-    for (let n = 0; n < C.towelShelf.per; n++) {
-      const below = (C.towelShelf.per - 1 - n) * C.towelShelf.folded.t;
+    const per = C.towelShelf.per;
+    const layers: Copy[][] = [];
+    for (let n = 0; n < per; n++) {
+      const below = (per - 1 - n) * C.towelShelf.folded.t;
+      const layer: Copy[] = [];
       for (const p of panelsAt(FOLDED)) {
         const c = Math.cos(top.yaw);
         const sn = Math.sin(top.yaw);
         const at = [top.origin[0] + p.at[0] * c + p.at[2] * sn, top.origin[1] - below + p.at[1], top.origin[2] - p.at[0] * sn + p.at[2] * c];
-        const copy = placed(TOWEL_PANEL, at, top.yaw, p.turn);
-        copy.o.name = `stock.${sh.id}.towel.${n}`;
-        group.add(copy.o);
-        layer.push(copy);
+        layer.push(placed(TOWEL_PANEL, at, top.yaw, p.turn));
       }
+      layers.push(layer);
     }
-    towels.push({ shelf: sh, layer });
+    // The towels under the top one never leave: one mesh. The top towel, the one a hand takes: one mesh of its own.
+    const under = together(layers.slice(0, per - 1).flat(), `stock.${sh.id}.towels`);
+    const take = together(layers[per - 1], `stock.${sh.id}.towel.${per - 1}`);
+    group.add(under.o, take.o);
+    towels.push({ shelf: sh, top: take });
   }
   // ---- the toy rack's take set
-  const racks: { rack: Spot; pail: Copy; spade: THREE.Object3D }[] = [];
+  const racks: { rack: Spot; pail: Copy; spade: Copy }[] = [];
   for (const r of copiesOf("plaj_toy_rack")) {
-    const pail = placed("plaj.pail", rackPail(r), r.place.yaw);
-    pail.o.children.forEach((c, i) => (c.visible = i === 0));
-    pail.o.name = `stock.${r.id}.pail`;
+    const pail = placed("plaj.pail", rackPail(r), r.place.yaw, 0, `stock.${r.id}.pail`);
     const sp = rackSpade(r);
     const h = spadeIn(sp.hand, sp.tip, false, 0, r.place.yaw);
-    const spade = buildProp("plaj.spade");
-    cloneMaterials(spade);
-    spade.children.forEach((c, i) => (c.visible = i === 0));
-    spade.position.set(h.at![0], h.at![1], h.at![2]);
-    spade.quaternion.setFromEuler(new THREE.Euler(h.rot![0], h.rot![1], h.rot![2], "YXZ"));
-    spade.name = `stock.${r.id}.spade`;
-    group.add(pail.o, spade);
+    const spade = placed("plaj.spade", h.at!, h.rot![1], h.rot![0], `stock.${r.id}.spade`);
+    group.add(pail.o, spade.o);
     racks.push({ rack: r, pail, spade });
   }
   // ---- the sandcastle: one instanced mesh of sand blocks, and the pit
   const places = copiesOf("plaj_sandcastle");
   const towelPlaces = copiesOf("plaj_towel");
-  const sand = new THREE.InstancedMesh(G.box(1, 1, 1), mat(PLAJ_PROP_TONES.sandWet, { rough: 1 }), 64);
+  const sand = new THREE.InstancedMesh(G.box(1, 1, 1), mat("#ffffff", { rough: 1 }), 64);
   sand.name = "plaj.castle";
   sand.count = 0;
   sand.castShadow = true;
   sand.receiveShadow = true;
   group.add(sand);
-  const pitMesh = new THREE.Mesh(G.box(1, 1, 1), mat("#b99b66", { rough: 1 }));
-  pitMesh.name = "plaj.castle.pit";
-  pitMesh.visible = false;
-  group.add(pitMesh);
+  // The pit is one more instance of the same mesh, in its darker damp colour.
+  const SAND = new THREE.Color(PLAJ_PROP_TONES.sandWet);
+  const PIT = new THREE.Color("#b99b66");
   const m4 = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
   const scale = new THREE.Vector3();
@@ -178,22 +214,26 @@ export function buildPlajStock(v: Venue): PlajPart {
       pos.set(w[0], K.patch + (b.at[1] - K.patch) * (1 - flatten), w[2]);
       quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.place.yaw);
       m4.compose(pos, quat, scale.set(b.size[0], h, b.size[2]));
+      sand.setColorAt(n, SAND);
       sand.setMatrixAt(n++, m4);
     };
     for (let i = 0; i < towersN; i++) for (const b of towerBoxes(i)) add(b);
     for (const b of wallBoxes(wallsN, wallRise)) add(b);
-    sand.count = n;
-    sand.instanceMatrix.needsUpdate = true;
-    sand.computeBoundingSphere();
     // The pit the sand came from: a damp square that grows with every spadeful, a hair over the patch.
     if (pitScoops > 0) {
       const k = Math.min(1, pitScoops / 12);
       const p = pit(s, 0);
-      pitMesh.position.set(p[0], K.patch + 0.0015, p[2]);
-      pitMesh.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.place.yaw);
-      pitMesh.scale.set(K.pit.w * (0.4 + 0.6 * k), 0.002, K.pit.d * (0.4 + 0.6 * k));
-      pitMesh.visible = true;
-    } else pitMesh.visible = false;
+      pos.set(p[0], K.patch + 0.0015, p[2]);
+      quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.place.yaw);
+      m4.compose(pos, quat, scale.set(K.pit.w * (0.4 + 0.6 * k), 0.002, K.pit.d * (0.4 + 0.6 * k)));
+      sand.setColorAt(n, PIT);
+      sand.setMatrixAt(n++, m4);
+    }
+    sand.count = n;
+    sand.visible = n > 0;
+    sand.instanceMatrix.needsUpdate = true;
+    if (sand.instanceColor) sand.instanceColor.needsUpdate = true;
+    sand.computeBoundingSphere();
   };
 
   return {
@@ -209,27 +249,20 @@ export function buildPlajStock(v: Venue): PlajPart {
           const st = PLAJ_STATES.get(l.id);
           if (st?.move === "read.plaj_lounger" && sourceOf(READ_TRIP, l).id === sh.id) k = Math.min(k, left(READ_TRIP, "read.plaj_lounger", st, l));
         }
-        const copy = bookOf(sh, SHELF_BOOK.genre);
-        copy.o.visible = k > 0.001;
-        fade(copy.o, k);
+        fade(bookOf(sh, SHELF_BOOK.genre).o, k);
       }
       // The towel: the top towel of the take stack leaves with the hand.
       for (const t of towels) {
         let k = 1;
         for (const p of towelPlaces) k = Math.min(k, left(TOWEL_TRIP, "plaj_towel", PLAJ_STATES.get(p.id), p));
-        const top = t.layer.slice(t.layer.length - panelsAt(FOLDED).length);
-        for (const c of top) {
-          c.o.visible = k > 0.001;
-          fade(c.o, k);
-        }
+        fade(t.top.o, k);
       }
       // The pail and spade.
       for (const r of racks) {
         let k = 1;
         for (const p of places) k = Math.min(k, left(CASTLE_TRIP, "plaj_sandcastle", PLAJ_STATES.get(p.id), p));
-        r.pail.o.visible = r.spade.visible = k > 0.001;
         fade(r.pail.o, k);
-        fade(r.spade, k);
+        fade(r.spade.o, k);
       }
       // The castle.
       const s = places[0];

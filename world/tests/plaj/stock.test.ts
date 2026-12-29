@@ -117,3 +117,22 @@ describe("the sandcastle after its build", () => {
     setPlajCastle(null, 0);
   });
 });
+
+describe("the stock layer's cost", () => {
+  it("draws its idle stock in at most six meshes: one a takeable copy, the towels under the top one together, the castle one instanced mesh", () => {
+    const stock = buildPlajStock(venue);
+    setPlajCastle(null, 0);
+    stock.moving(() => true);
+    stock.update(0, 1 / 30, []);
+    stock.group.updateMatrixWorld(true);
+    const shown: string[] = [];
+    stock.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return;
+      shown.push(m.name);
+    });
+    expect(shown.length).toBeLessThanOrEqual(6);
+    expect(shown.sort()).toEqual(["stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_towel_shelf_1.towels", "stock.plaj_toy_rack_1.pail", "stock.plaj_toy_rack_1.spade"].sort());
+  });
+});
