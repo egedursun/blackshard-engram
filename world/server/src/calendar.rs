@@ -208,7 +208,11 @@ impl App {
 
     pub fn calendar_of(&self, world: i64) -> CalendarView {
         let chores = crate::chores::load(&self.db(), world).unwrap_or_else(|_| crate::chores::fresh(0));
-        calendar_with(self.calendar_now(), self.zone_of(world), &chores)
+        self.calendar_from(world, &chores)
+    }
+
+    pub fn calendar_from(&self, world: i64, chores: &crate::chores::States) -> CalendarView {
+        calendar_with(self.calendar_now(), self.zone_of(world), chores)
     }
 
     pub fn emit_calendar(&self, world: i64) {

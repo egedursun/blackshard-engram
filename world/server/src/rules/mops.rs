@@ -40,6 +40,7 @@ pub const FIRST_GAP_MS: i64 = 40 * 1000;
 pub const FIRST_STAGGER_MS: i64 = 20 * 1000;
 pub const TASKS_MAX: usize = 24;
 
+pub const QUIET_CHECK_MS: i64 = 60 * 1000;
 pub const YIELD_MM: u64 = 900;
 pub const YIELD_AHEAD_MS: i64 = 2_500;
 pub const YIELD_STEP_MS: i64 = 250;

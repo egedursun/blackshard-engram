@@ -820,9 +820,12 @@ impl App {
         let bearded = crate::wardrobe::has_facial_hair(&look);
         let held = self.held_life_clock();
         crate::mops::warm();
-        let quiet = open && self.is_quiet_now(world);
+        let due = self.body.guard().get(&world).is_none_or(|st| st.mops.quiet_due(open, now));
+        let quiet = due.then(|| open && self.is_quiet_now(world));
         self.with_stage(world, |st, out| {
-            st.mops.set_quiet(quiet, now);
+            if let Some(q) = quiet {
+                st.mops.set_quiet(q, open, now);
+            }
             st.life.bearded = bearded;
             st.life.look = Some(look);
             st.life.held = held;
@@ -919,10 +922,9 @@ impl App {
             seen.garden_at = self.chores_now();
             seen.garden = crate::greenhouse::load(&self.db(), world, seen.garden_at).unwrap_or_default();
         }
-        seen.chores = crate::chores::load(&self.db(), world)
-            .map(|s| crate::chores::due(&s, self.chores_now()))
-            .unwrap_or_default();
-        crate::here::lines(&seen, &self.look_of(world), &self.calendar_of(world), &self.rules)
+        let chores = crate::chores::load(&self.db(), world).unwrap_or_else(|_| crate::chores::fresh(0));
+        seen.chores = crate::chores::due(&chores, self.chores_now());
+        crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules)
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {
