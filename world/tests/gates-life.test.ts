@@ -49,6 +49,7 @@ const PASTIMES: [string, string, string][] = [
   ["jacuzzi", "jacuzzi", "Jakuzi"],
   ["massage", "massage_table", "Masaj masası"],
   ["massage.chair", "massage_chair", "Masaj koltuğu"],
+  ["wardrobe.cabin", "changing_cabin", "Soyunma kabini"],
   ["planter", "planter", "Saksılık"],
   ["nap.sofa", "sofa", "Köşe koltuk"],
   ["nap.armchair", "armchair", "Tekli koltuk"],
