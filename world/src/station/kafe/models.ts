@@ -350,7 +350,8 @@ function magazineRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 1.3, s.d, walnut(), [0, 0, 0], { name: "kafe.rack.body" });
   for (let k = 0; k < 4; k++)
-    for (let i = 0; i < 3; i++) block(g, 0.02, 0.26, 0.3, mat([T.bloomA, T.green, T.cream, T.bloomC][(i + k) % 4]), [-s.w / 2 + 0.03, 0.12 + k * 0.3, -s.d / 2 + 0.2 + i * 0.38], { name: "kafe.rack.mag" });
+    // Magazines face out of the rack's front (+z), in three columns along its width, standing 5 mm proud of it.
+    for (let i = 0; i < 3; i++) block(g, 0.3, 0.26, 0.02, mat([T.bloomA, T.green, T.cream, T.bloomC][(i + k) % 4]), [-s.w / 2 + 0.2 + i * ((s.w - 0.4) / 2), 0.12 + k * 0.3, s.d / 2 - 0.005], { name: "kafe.rack.mag" });
   return g;
 }
 
