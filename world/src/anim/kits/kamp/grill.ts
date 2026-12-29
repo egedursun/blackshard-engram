@@ -13,6 +13,7 @@ import {
   FORK_BACK,
   MEAL,
   carryEmpty,
+  carryForkHand,
   carryFull,
   carryPlateHand,
   cookDur,
@@ -522,9 +523,11 @@ function takeBack(meal: CampMeal, cooler: Spot, stopped: number, lt: number, t: 
 function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: number, t: number): Frame {
   const stopped = from.info.from;
   const heading = grill.look;
-  const lean = MEAL.lean * (1 - smooth(clamp01((q - 0.7) / 0.3)));
+  // Bowed over the grill until the tongs (or the fork) are let go, then straightening up.
+  const lean = MEAL.lean * (1 - smooth(clamp01((q - 0.9) / 0.1)));
   const f = bowed(grill.stand, heading, lean, t);
-  const rest = restHand(f, "R");
+  // The free right hand eases off in front of the body (a hand at its side would swing back past the hip).
+  const rest = carryForkHand(f);
   const plate0 = stopped?.held.find((h) => h.kind === "kamp.plate")?.at ?? cookPlate(cookOf(meal, grill)).base;
   const hand0 = handFor(plate0, MEAL.plateL, heading);
   const L = mix3(hand0, carryPlateHand(f), smooth(clamp01((q - 0.6) / 0.4)));
@@ -571,11 +574,11 @@ function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: num
       at = home.at;
       yaw = home.yaw;
       pt = 0;
-      o *= 1 - handover(0.8, q);
+      o *= 1 - handover(0.87, q);
     }
-    R = q < 0.8 ? handFor(at, TONGS.grip, yaw, pt) : mix3(home.hand, rest, (q - 0.8) / 0.2);
-    wR = q < 0.8 ? 1 : 1 - smooth((q - 0.8) / 0.2);
-    if (o > 0.001) held.push(heldAt(TONGS_KIND, q < 0.8 ? "R" : null, at, yaw, heading, pt, 0, o));
+    R = q < 0.87 ? handFor(at, TONGS.grip, yaw, pt) : mix3(home.hand, rest, (q - 0.87) / 0.13);
+    wR = q < 0.87 ? 1 : 1 - smooth((q - 0.87) / 0.13);
+    if (o > 0.001) held.push(heldAt(TONGS_KIND, q < 0.87 ? "R" : null, at, yaw, heading, pt, 0, o));
   } else if (z.fork.kinds.length) {
     // The fork back from the hand into the tin.
     const fh = forkHome(grill);
@@ -588,14 +591,14 @@ function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: num
     else if (q < 0.6) at = mix3(over, fh.at, smooth((q - 0.4) / 0.2));
     else {
       at = fh.at;
-      o = 1 - handover(0.65, q);
+      o = 1 - handover(0.72, q);
     }
     const kk = smooth(clamp01(q / 0.5));
     const yaw0 = heading + (fk?.rot?.[1] ?? 0);
     const pitch0 = fk?.rot?.[0] ?? 0.15;
-    R = q < 0.65 ? at : mix3(fh.hand, rest, (q - 0.65) / 0.35);
-    wR = q < 0.65 ? 1 : 1 - smooth((q - 0.65) / 0.35);
-    for (const x of z.fork.kinds) if (x.opacity * o > 0.001) held.push(heldAt(x.kind, q < 0.65 ? "R" : null, at, yaw0 + (fh.yaw - yaw0) * kk, heading, pitch0 + (fh.pitch - pitch0) * kk, 0, x.opacity * o));
+    R = q < 0.72 ? at : mix3(fh.hand, rest, (q - 0.72) / 0.28);
+    wR = q < 0.72 ? 1 : 1 - smooth((q - 0.72) / 0.28);
+    for (const x of z.fork.kinds) if (x.opacity * o > 0.001) held.push(heldAt(x.kind, q < 0.72 ? "R" : null, at, yaw0 + (fh.yaw - yaw0) * kk, heading, pitch0 + (fh.pitch - pitch0) * kk, 0, x.opacity * o));
   } else {
     R = rest;
     wR = 0;

@@ -27,7 +27,7 @@ export const MEAL = {
   plateR: [-(PLATE.w / 2 - 0.014), 0.006, 0] as Vec3,
   carryL: { right: -0.21, fwd: 0.3, y: 0.98 },
   // The plate while the engram cooks: in the left hand over the grill's front edge, left of the grate (model frame).
-  cookPlate: [-0.06, 0.93, 0.31] as Vec3,
+  cookPlate: [0.1, 0.93, 0.34] as Vec3,
   // The cooking: first side, each piece turned (s), second side, each piece onto the plate (s).
   cook: 5.0,
   turn: 0.9,
@@ -209,7 +209,6 @@ export function cookingFrame(c: Cook, lt: number, t: number): Frame {
   const cooked = cookedAt(n, lt);
   const held: Held[] = [];
   const home = tongsHome(c.grill);
-  const rest = restHand(f, "R");
   // The tongs' tips: over a piece (`up` above its top), on it, along the paths between.
   const top = (i: number, sf: Surface, flip: number, lift = 0, up = 0.006): Vec3 => {
     const p = onSurface(c.meal, i, sf, flip, lift);
@@ -276,8 +275,9 @@ export function cookingFrame(c: Cook, lt: number, t: number): Frame {
       R = handFor(at, TONGS.grip, yaw, pt);
       held.push(heldAt(TONGS_KIND, "R", at, yaw, c.heading, pt, 0));
     } else {
-      R = mix3(home.hand, rest, (k - 0.6) / 0.4);
-      tongsOpacity = 1 - handover(0.6, k);
+      // From the tongs straight on to the cutlery tin beside them.
+      R = mix3(home.hand, forkHome(c.grill).hand, 0.5 * ((k - 0.6) / 0.4), 0.03);
+      tongsOpacity = 1 - handover(0.6 + M.handover / 2 / M.tongsBack, k);
       if (tongsOpacity > 0.001) held.push(heldAt(TONGS_KIND, "R", home.at, home.yaw, c.heading, 0, 0, tongsOpacity));
     }
     tongsOn = false;
@@ -288,7 +288,7 @@ export function cookingFrame(c: Cook, lt: number, t: number): Frame {
     const carry = carryForkHand(f);
     if (q.i === back + 1) {
       const k = q.k;
-      if (k < 0.45) R = mix3(rest, fh.hand, k / 0.45, 0.04);
+      if (k < 0.45) R = mix3(home.hand, fh.hand, 0.5 + 0.5 * (k / 0.45), 0.03);
       else R = mix3(fh.hand, carry, (k - 0.45) / 0.55, 0.06);
       const o = handover(0.45, k);
       if (o > 0.001) {
