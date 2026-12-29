@@ -1607,6 +1607,8 @@ fn board_of(game: &str) -> crate::protocol::BoardView {
 async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
     let sim = Sim::new(RULES).await;
     sim.on(|st| st.life.settings.leisure = false);
+    // One of the engram's drawings hangs, so looking at it can run (galeri.rs).
+    sim.on(|st| st.set_hung(Some(vec!["d1".into()]), 0));
     let games: Vec<&str> = ["chess", "dama", "tavla"]
         .into_iter()
         .chain(life::STAGED_GAMES.iter().map(|(g, _)| *g))

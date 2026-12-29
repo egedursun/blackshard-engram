@@ -1190,6 +1190,13 @@ impl App {
             let book = self.song_book(world, &titles).await;
             sing_requests(&mut asked, &titles, &book)?;
         }
+        // One of the engram's own drawings is looked at only where one hangs (galeri.rs): with none on the wall, say so.
+        if asked.iter().any(|r| r.kind.name == crate::galeri::DRAWING) {
+            self.life_ensure(world);
+            if !self.with_stage(world, |st, _| st.life.hung.any()) {
+                return Err(Code::GaleriNoDrawings);
+            }
+        }
         self.dress_requests(world, &mut asked, &parse_wear(args)?)?;
         self.life_ensure(world);
         if asked.iter().any(|r| r.kind.name == crate::rules::games::GO) {

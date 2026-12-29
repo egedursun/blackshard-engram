@@ -53,6 +53,11 @@ pub struct Hung {
 }
 
 impl Hung {
+    /// Whether any of the engram's drawings hangs on the wall.
+    pub fn any(&self) -> bool {
+        !self.ids.is_empty()
+    }
+
     pub fn stale(&self, now: i64) -> bool {
         !self.asking && self.at.is_none_or(|at| now - at >= REFRESH_MS)
     }

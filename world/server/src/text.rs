@@ -87,6 +87,7 @@ pub enum Code {
     KaraokeNoSong,
     KaraokeUnknownSong,
     CookNotOnMenu,
+    GaleriNoDrawings,
     LiveStation,
     LiveBadInput,
     LiveWear,
@@ -355,6 +356,10 @@ fn words(code: Code) -> (&'static str, &'static str) {
         Code::KaraokeNoSong => (
             "Karaokede söyleyecek bir şarkım yok: şarkı defterinde kendi sesimle söylenmiş sözlü bir bestem yok. BlackShard'da own_voice ile bestelediğim sözlü şarkılar bu deftere girer.",
             "I have no song to sing at karaoke: the song book has no song with words of mine sung in my own voice. The songs with words I compose with own_voice in BlackShard go into this book.",
+        ),
+        Code::GaleriNoDrawings => (
+            "Galeride asılı bir çizimim yok: BlackShard'da yaptığım çizimler galerinin çizim duvarına asılır, şu an orada hiçbiri asılı değil ya da BlackShard'a ulaşılamıyor.",
+            "No drawing of mine hangs in the gallery: the drawings I make in BlackShard hang on the gallery's drawings wall, and right now none hangs there or BlackShard is out of reach.",
         ),
         Code::CookNotOnMenu => (
             "Bu yemek mutfak atölyesinin menüsünde yok; atölyede yalnızca menüdeki yemekler pişer. Menüdeki olmayan bir yemek yemek sentezleyiciden gelir.",
@@ -1418,7 +1423,7 @@ pub fn text(code: Code) -> Text {
 mod tests {
     use super::*;
 
-    const ALL: [Code; 116] = [
+    const ALL: [Code; 117] = [
         Code::BadRequest,
         Code::InvalidKey,
         Code::KeyInvalidated,
@@ -1473,6 +1478,7 @@ mod tests {
         Code::KaraokeNoSong,
         Code::KaraokeUnknownSong,
         Code::CookNotOnMenu,
+        Code::GaleriNoDrawings,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
@@ -1703,7 +1709,7 @@ mod tests {
         assert_eq!(Lang::parse("de"), None);
     }
 
-    const CLONE_CODES: [Code; 39] = [
+    const CLONE_CODES: [Code; 40] = [
         Code::BadRequest,
         Code::Storage,
         Code::Internal,
@@ -1725,6 +1731,7 @@ mod tests {
         Code::KaraokeNoSong,
         Code::KaraokeUnknownSong,
         Code::CookNotOnMenu,
+        Code::GaleriNoDrawings,
         Code::LiveStation,
         Code::LiveBadInput,
         Code::LiveWear,
