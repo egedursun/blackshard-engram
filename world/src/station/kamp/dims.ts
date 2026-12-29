@@ -22,10 +22,10 @@ export const KAMP_DIMS = {
     matchbox: { at: [-0.42, 0.302, 0.07] as V3, rot: [0, 0, 0] as V3 },
     kindling: { at: [0.15, 0.302, 0.1] as V3, rot: [0, 0, 0] as V3 },
     forks: [
-      { at: [0.04, 0.315, -0.06] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
-      { at: [0.04, 0.315, -0.12] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
+      { at: [0.04, 0.315, 0.0] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
+      { at: [0.04, 0.315, -0.05] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
     ],
-    bag: { at: [0.42, 0.302, 0.06] as V3, rot: [0, 0, 0] as V3 },
+    bag: { at: [-0.2, 0.302, 0.08] as V3, rot: [0, 0, 0] as V3 },
   },
   // The guitar chest: a long chest, the guitar lying face up in a raised felt bed along it, its neck to the left (the
   // left hand takes the neck, the right the body).

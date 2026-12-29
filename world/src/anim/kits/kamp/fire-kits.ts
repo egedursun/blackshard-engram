@@ -1,5 +1,6 @@
 import type { FxState, Kit, Live, MoveDef } from "../types";
 import { GUITAR_MOVES, guitarChestShown, guitarDef, guitarOf, supplyChestShown } from "./guitar";
+import { MARSH_MOVES, marshChestShown } from "./marshmallow";
 import "../../../fx/props/kamp-fire";
 
 // The fire pastimes' and the coffee's pieces: the supply chest (its lid, the kindling, the matchbox, the forks and the
@@ -13,6 +14,7 @@ const shownBy: ((st: FxState) => ChestShown | null)[] = [
     const light = guitarOf(st.move);
     return light === null ? null : supplyChestShown(st, guitarDef(light), light);
   },
+  marshChestShown,
 ];
 
 export function addChestSource(f: (st: FxState) => ChestShown | null): void {
@@ -46,7 +48,7 @@ function guitarChestFx(live: Live) {
   };
 }
 
-export const FIRE_MOVES: MoveDef[] = [...GUITAR_MOVES];
+export const FIRE_MOVES: MoveDef[] = [...MARSH_MOVES, ...GUITAR_MOVES];
 
 export const FIRE_KITS: Kit[] = [
   { kind: "kamp_chair", moves: FIRE_MOVES },

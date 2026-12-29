@@ -17,7 +17,7 @@ export const FIRE_STOCK = {
   match: { len: 0.05, w: 0.0035, head: 0.007, flame: 0.024 },
   kindling: { len: 0.28, sticks: 7, w: 0.022, tie: 0.05 },
   // The toasting fork: a wooden grip, a steel rod that telescopes out of it, two prongs at its tip.
-  fork: { grip: 0.18, gripW: 0.026, rod: 0.007, short: 0.36, long: 1.05, prongs: 0.07, gap: 0.018 },
+  fork: { grip: 0.18, gripW: 0.026, rod: 0.007, short: 0.16, long: 1.05, prongs: 0.07, gap: 0.018 },
   marsh: { s: 0.036 },
   bag: { w: 0.16, h: 0.11, d: 0.1 },
   // The camp cezve: a squared copper pot, a long handle along its -z (the holder's side), the brew inside.

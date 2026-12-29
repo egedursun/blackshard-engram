@@ -48,7 +48,7 @@ export const LIGHT = {
   bow: 0.34,
   over: 0.95,
   // Opening the lid alone (the fire already burns): kneel, lift.
-  open: 2.2,
+  open: 2.6,
   handover: 0.15,
   burnOut: [12.6, 15.4] as Band,
   // The lid is lifted by hand all the way to its hinges' stop (D.chest.open), where it stands.
@@ -377,11 +377,13 @@ export function chestLight(t: number): { lid: number; kindling: number; box: num
 
 // Opening the lid alone (no lighting): kneel at the chest and lift it.
 export function openFrame(g: Lighting, t: number): Frame {
-  const f = kneeling(g.ch.stand, g.ch.look, smooth(inBand(t, L.kneel0)), KNEEL.lean, t);
+  // A little further over the chest as the lid comes up to its stop, back by the end.
+  const over = 0.2 * bump(t, [1.0, 1.6], [1.8, L.open]);
+  const f = kneeling(g.ch.stand, g.ch.look, smooth(inBand(t, L.kneel0)), KNEEL.lean + over, t);
   const rest = restHand(f, "R");
   const R: Key[] = [
     { at: L.toLid, ease: L.lidUp[0] - L.toLid, to: (tt) => lidHand(g.ch, CHEST_LID, Math.min(lidAt(tt), L.raise)) },
-    { at: L.lidUp[1], ease: 0.4, to: () => null },
+    { at: L.lidUp[1], ease: L.open - L.lidUp[1], to: () => null },
   ];
   const r = track(R, rest, t);
   reach(f, "R", r.p, r.w);
