@@ -450,25 +450,23 @@ function shrubs(g: THREE.Group, a: Area, size: number, tones: string[], seed: nu
 
 // ---- the horizon's frame ----------------------------------------------------------------------------------------
 
-// The artificial horizon's static frame, in front of the hull's glazing: a stone plinth, slim steel posts on the
-// hull's 3.2 m rhythm and a top rail. The sky itself is the venue scene's (it follows the clock). Local frame: x along
-// the panel, +z east (towards the beach).
-export const HORIZON = { plinth: 0.1, top: 6.6, post: 0.1, step: 3.2, sky: 0.2 };
+// The artificial horizon is the dome's inner sky, not a picture behind a window: its sky (the venue scene's, following
+// the clock) is one unbroken surface standing just inside the lagoon's west edge, in front of the hull's glazing, from
+// the lagoon's water line to the cornice, so no post, rail or plinth crosses it anywhere. This frame only closes it: a
+// slim pier at each end and a deep cornice over its top with a warm light strip under the lip. Local frame: x along
+// the panel, +z east (towards the beach); the sky stands `sky` east of the footprint's west face.
+export const HORIZON = { top: 6.6, sky: 0.61, pier: 0.12, cornice: { h: 0.16, over: 0.08 } };
 function horizonFrame(s: Size): THREE.Group {
   const g = new THREE.Group();
   g.name = "plaj ufuk siniri";
   const H = HORIZON;
   const hw = s.w / 2;
   const hd = s.d / 2;
-  slab(g, -hw, 0, -hd, hw, H.plinth, hd, steelDark(), "horizon.plinth", true);
-  const n = Math.max(1, Math.round(s.w / H.step));
+  const face = -hd + H.sky;
   const frame = steelDark();
-  for (let k = 0; k <= n; k++) {
-    const x = Math.min(hw - H.post / 2, Math.max(-hw + H.post / 2, -hw + (k * s.w) / n));
-    slab(g, x - H.post / 2, H.plinth, -hd, x + H.post / 2, H.top, -hd + H.sky + 0.06, frame, "horizon.post");
-  }
-  slab(g, -hw, H.top, -hd, hw, H.top + 0.12, -hd + H.sky + 0.08, frame, "horizon.rail");
-  slab(g, -hw + 0.1, H.plinth - 0.05, hd - 0.004, hw - 0.1, H.plinth - 0.02, hd + 0.006, lit(), "glow.horizon.band");
+  for (const x of [-hw, hw - H.pier]) slab(g, x, 0, -hd, x + H.pier, H.top, face + 0.05, frame, "horizon.pier");
+  slab(g, -hw, H.top, -hd, hw, H.top + H.cornice.h, face + H.cornice.over, frame, "horizon.cornice");
+  slab(g, -hw + H.pier, H.top - 0.025, face + H.cornice.over - 0.03, hw - H.pier, H.top, face + H.cornice.over - 0.01, lit(), "glow.horizon.cornice");
   return g;
 }
 

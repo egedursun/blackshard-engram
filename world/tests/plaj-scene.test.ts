@@ -5,6 +5,9 @@ import { soundById } from "../src/sfx/catalogue";
 import { station } from "../src/station/layout";
 import { PLAJ_CONTACT as C } from "../src/station/plaj/contact";
 import { buildPlaj, PLAJ_AMBIENCE } from "../src/station/plaj/scene";
+import { HORIZON } from "../src/station/plaj/models";
+import { stationPlacements } from "../src/station";
+import { placed } from "../src/items/catalog";
 import { buildStationScene, HOLES } from "../src/station/scene";
 import { useStation } from "./station-setup";
 
@@ -96,6 +99,65 @@ describe("the beach scene", () => {
     expect(m.uniforms.evening.value).toBe(1);
     p.sky!({ mix, daylight: 0, dusk: 0, turn: 3.0 });
     expect([m.uniforms.daylight.value, m.uniforms.glow.value]).toEqual([0, 0]);
+  });
+
+  it("stands the horizon's sky in front of the hull: no hull post, rail or frame piece crosses it from anywhere in the beach", () => {
+    // The sky is a plane at skyX facing the beach, over the horizon's whole length, from the lagoon's water line to the
+    // cornice. Every eye in the beach stands east of it, inside that window, so anything west of the plane is hidden
+    // behind the sky; the gate is that nothing of the hull and nothing of the frame but its end piers and its cornice
+    // lies between the plane and the beach's east edge inside the window.
+    const hz = feature("plaj ufku");
+    const skyX = hz[0] + HORIZON.sky;
+    const sky = buildPlaj(venue).group.getObjectByName("plaj.sky") as THREE.Mesh;
+    sky.geometry.computeBoundingBox();
+    const sb = sky.geometry.boundingBox!;
+    expect(sb.min.x).toBeCloseTo(skyX, 4);
+    expect(sb.max.x).toBeCloseTo(skyX, 4);
+    expect(sb.min.y).toBeCloseTo(C.lagoon.water, 4);
+    expect(sb.max.y).toBeCloseTo(HORIZON.top, 4);
+    expect([sb.min.z, sb.max.z].map((v) => +v.toFixed(3))).toEqual([hz[1], hz[3]]);
+    expect(skyX).toBeGreaterThan(station.walls.filter((w) => w.kind === "far").reduce((m, w) => (w.box[3] > hz[1] && w.box[1] < hz[3] ? Math.max(m, w.box[2]) : m), -Infinity));
+    const frame = placed(stationPlacements().find((p) => p.kind === "plaj ufuk siniri")!);
+    const scene = buildStationScene().group;
+    const e = 1e-4;
+    const z0 = hz[1] + HORIZON.pier + e;
+    const z1 = hz[3] - HORIZON.pier - e;
+    // The floor the eyes stand on (the deck, the ground, the coping) may hide the sky's sunk foot; above it nothing may.
+    const y0 = 0.04;
+    // The beach's interior, inside its east kerb: where the eyes are, and where an occluder could stand.
+    const kerb = station.walls.find((w) => w.venue === "plaj" && w.kind === "venue" && w.side === "east")!.box;
+    const x1 = kerb[0] - e;
+    const y1 = HORIZON.top - 0.03;
+    const bad: string[] = [];
+    const p = new THREE.Vector3();
+    for (const root of [scene, frame]) {
+      root.updateMatrixWorld(true);
+      for (const m of meshes(root)) {
+        const pos = m.geometry.attributes.position;
+        const index = m.geometry.index;
+        const count = index ? index.count : pos.count;
+        for (let i = 0; i + 2 < count && bad.length < 5; i += 3) {
+          let maxX = -Infinity;
+          let minX = Infinity;
+          let minZ = Infinity;
+          let maxZ = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (let k = 0; k < 3; k++) {
+            p.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
+            maxX = Math.max(maxX, p.x);
+            minX = Math.min(minX, p.x);
+            minZ = Math.min(minZ, p.z);
+            maxZ = Math.max(maxZ, p.z);
+            minY = Math.min(minY, p.y);
+            maxY = Math.max(maxY, p.y);
+          }
+          const inWindow = maxZ > z0 && minZ < z1 && maxY > y0 && minY < y1 && minX < x1;
+          if (inWindow && maxX > skyX + e) bad.push(`${m.name} reaches x ${maxX.toFixed(3)} in front of the sky at ${skyX.toFixed(3)} (z ${minZ.toFixed(2)}..${maxZ.toFixed(2)}, y ${minY.toFixed(2)}..${maxY.toFixed(2)})`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it("costs six draws: its static parts merged per material class, one water, one caustic, one sky", () => {
