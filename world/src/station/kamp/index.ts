@@ -3,7 +3,7 @@ import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { buildKamp, type KampData, type KampFeature } from "./scene";
 import { CAMP, STILL, fireParam } from "./fire";
-import { buildFlaps, type Flaps } from "./flaps";
+import type { Flaps } from "./flaps";
 import { stationPlacements } from "../registry";
 
 // The camp's scene in its footprint, built from what scripts/venues/kamp.mjs wrote into the station layout: its
@@ -18,11 +18,10 @@ export function kampData(v: Venue): KampData {
 }
 
 export function kampScene(v: Venue, options: { reducedMotion?: boolean } = {}): VenueLayer & { setNight(amount: number): void; flaps: Flaps } {
-  const scene = buildKamp(kampData(v), options);
   // The tents' door flaps open for the doorway actors the station is updated with (main.ts: doorwayActors).
   const tents = stationPlacements().filter((p) => p.kind === "kamp_tent" && station.items.some((i) => i.id === p.id && i.room === v.id));
-  const flaps = buildFlaps(tents);
-  scene.group.add(flaps.group);
+  const scene = buildKamp({ ...kampData(v), tents }, options);
+  const flaps = scene.flaps;
   return {
     group: scene.group,
     flaps,

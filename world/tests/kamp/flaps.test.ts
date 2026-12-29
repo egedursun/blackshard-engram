@@ -17,10 +17,26 @@ describe("the tent door flaps", () => {
     for (let t = 0; t < seconds; t += 1 / 30) layer.update!(t, 1 / 30, doorwayActors(actors));
   };
 
-  it("has a flap on every tent", () => {
+  it("has a flap on every tent, hanging to the floor while shut, laid in the camp's one matte mesh", () => {
     const layer = kampScene(venue);
-    expect(layer.flaps.doors.length).toBeGreaterThan(0);
-    expect(layer.flaps.group.children.length).toBe(layer.flaps.doors.length);
+    const tents = station.items.filter((i) => i.room === "kamp" && i.item === "kamp_tent");
+    expect(layer.flaps.doors.length).toBe(tents.length);
+    for (let i = 0; i < tents.length; i++) expect(layer.flaps.hem(i)).toBeLessThan(0.15);
+    const meshes: string[] = [];
+    layer.group.traverse((o) => {
+      if ((o as { isMesh?: boolean }).isMesh && /flap/.test(o.name)) meshes.push(o.name);
+    });
+    expect(meshes, "no flap draws on its own").toEqual([]);
+  });
+
+  it("rolls the flap's cloth up in the mesh as it opens", () => {
+    const layer = kampScene(venue);
+    const d = layer.flaps.doors[0];
+    const shut = layer.flaps.hem(0);
+    settle(layer, [{ x: d.at.x, y: d.at.y + 0.4 }]);
+    expect(layer.flaps.hem(0)).toBeGreaterThan(shut + 1);
+    settle(layer, []);
+    expect(layer.flaps.hem(0)).toBeCloseTo(shut, 5);
   });
 
   it("stays shut with nobody near, and with someone just out of reach", () => {
