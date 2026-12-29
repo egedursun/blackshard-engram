@@ -454,3 +454,33 @@ fn a_park_music_listen_names_a_track_from_the_house_music_library() {
     let track = start.track.expect("a track");
     assert!(crate::music::track(&track).is_some(), "{track} is in the music catalogue");
 }
+
+#[test]
+fn an_outing_the_engine_chose_stays_in_the_park_for_a_few_pastimes_then_the_usual_pick_takes_it_home() {
+    let at = stand_of("park_bench_1");
+    let mut recent = life::Recent::default();
+    recent.rooms.push_back(crate::park::ROOM.to_string());
+    recent.outing = Some((crate::park::ROOM.to_string(), 3));
+    for seed in 0..40u64 {
+        let mut rng = life::Seeded::new(seed, 1);
+        let (name, spot) = life::pick_pastime(&mut rng, &recent, 15, true, &RULES, Some(at), true, true).unwrap();
+        assert_eq!(spot.room, crate::park::ROOM, "seed {seed}: {name} at {} while the outing lasts", spot.id);
+    }
+    recent.outing = Some((crate::park::ROOM.to_string(), 0));
+    for seed in 0..40u64 {
+        let mut rng = life::Seeded::new(seed, 1);
+        let (_, spot) = life::pick_pastime(&mut rng, &recent, 15, true, &RULES, Some(at), true, true).unwrap();
+        assert_ne!(spot.room, crate::park::ROOM, "seed {seed}: the outing is over, the next pastime is elsewhere");
+    }
+    let mut st = stage();
+    let bench = house().item("park_bench_1").unwrap();
+    st.outing_after(Some(bench));
+    let (room, left) = st.life.recent.outing.clone().unwrap();
+    assert_eq!(room, crate::park::ROOM);
+    let (lo, hi) = RULES.outing_picks;
+    assert!(left + 1 >= lo && left < hi, "{left} more after the first of {lo}..{hi}");
+    st.outing_after(Some(bench));
+    assert_eq!(st.life.recent.outing.as_ref().map(|o| o.1), Some(left - 1));
+    st.outing_after(house().raw.items.first());
+    assert_eq!(st.life.recent.outing, None, "a pick at home ends it");
+}

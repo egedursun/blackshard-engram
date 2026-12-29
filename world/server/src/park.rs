@@ -135,3 +135,22 @@ pub fn enter_ms(anim: &str, speed_mms: u64) -> i64 {
         None => crate::anims::get(anim).and_then(|a| a.enter).map_or(0, |e| (e * 1000.0).round() as i64),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_park_tables_agree_with_the_life_tables() {
+        for (v, item) in EXERCISES {
+            assert!(crate::life::EXERCISES.contains(&(v, item)), "{v} at {item} is a life exercise");
+        }
+        for s in SEATS {
+            assert!(crate::rules::books::SPOTS.contains(&s), "{s} is a reading spot");
+        }
+        assert!(crate::life::LEISURE.contains(&(MUSIC, BENCH)));
+        for (k, _) in EVENTS {
+            assert!(serves(k));
+        }
+    }
+}
