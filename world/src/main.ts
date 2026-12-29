@@ -13,7 +13,7 @@ import { LAMP, buildTypewriter, lampPool } from "./items/typewriter";
 import { forwardOf, rightOf, room, typewriter, typewriters } from "./layout";
 import { buildBuilding, corridorBoxes } from "./scene/building";
 import { SITE_FLOOR, siteBox } from "./scene/exterior";
-import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, blendToZone, fitBox, groundTarget, type Controls } from "./scene/camera";
+import { FOLLOW_HEIGHT, FOLLOW_WIDTH, attachControls, clampTarget, fitBox, framedTarget, groundTarget, type Controls } from "./scene/camera";
 import { DETAIL, buildBatches, setGlow, type Piece } from "./scene/instancer";
 import type { Mirror } from "./scene/mirror";
 import type { Views } from "./scene/views";
@@ -602,11 +602,7 @@ attachControls(
   {
     max: () => mapView().width,
     aspect: () => stage.aspect(),
-    clamp: (v) => {
-      const b = mapBox();
-      v.x = Math.min(Math.max(v.x, b[0]), b[2]);
-      v.z = Math.min(Math.max(v.z, b[1]), b[3]);
-    },
+    clamp: (v) => clampTarget(v, mapBox()),
   },
   () => {},
 );
@@ -677,7 +673,7 @@ const pace = makePace();
 const followFrame = (dt: number) => {
   const right = stepInset(inset, dt, opts.reducedMotion);
   const width = controls.view.width;
-  stage.frameWidth(insetTarget(blendToZone({ target: controls.view.target.clone().add(lift.at), width }, zoneView(), mapView()), width, canvas.clientWidth || window.innerWidth, right), width);
+  stage.frameWidth(insetTarget(framedTarget({ target: controls.view.target.clone().add(lift.at), width }, controls.follow, zoneView(), mapView()), width, canvas.clientWidth || window.innerWidth, right), width);
 };
 const deltas: number[] = [];
 const audio = worldAudio();
