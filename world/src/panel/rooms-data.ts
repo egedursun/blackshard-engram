@@ -22,6 +22,7 @@ export const EXERCISE_RULES: readonly (readonly [exercise: string, item: string]
   ["park_pull_up", "park_pull_up_bar"],
   ["park_dips", "park_parallel_bars"],
   ["park_stretch", "park_stretch"],
+  ["plaj_swim", "plaj_lane"],
 ];
 
 export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair", "hanging_chair", "window_seat"];
@@ -148,6 +149,11 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["park_meditation", "park_mat"],
   ["park_music", "park_bench"],
   ["park_pond", "park_jetty"],
+  ["plaj_sunbathe", "plaj_lounger"],
+  ["plaj_towel", "plaj_towel"],
+  ["plaj_sandcastle", "plaj_sandcastle"],
+  ["plaj_sunset", "plaj_sunset_bench"],
+  ["plaj_skip", "plaj_skip"],
 ];
 
 export const CORRIDOR = "koridor";
