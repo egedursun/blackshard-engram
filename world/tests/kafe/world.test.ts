@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Actor } from "../../src/anim/actor";
 import { move } from "../../src/anim/kits";
-import { KAFE_ENTER, TABLE_STATES } from "../../src/anim/kits/kafe/plan";
+import { TABLE_STATES } from "../../src/anim/kits/kafe/plan";
+import { timesOfMove } from "../../src/anim/kits/kafe/times";
 import { kafePlan } from "../../src/anim/kits/kafe/table";
 import { spot } from "../../src/anim/spots";
 import { buildWorld } from "../../src/world";
@@ -19,7 +20,7 @@ describe("a café order in the screen's world", () => {
     agent.push({ type: "animation_start", start: 1, animation: "kafe_eat.ramen", item: id });
     const world = buildWorld(null);
     world.sync([{ name: "agent", actor: agent }]);
-    const at = 1 + KAFE_ENTER + 1;
+    const at = 1 + timesOfMove("kafe_eat.ramen").enter + 1;
     world.update(at);
     const live = world.lives.get(id);
     expect(live, "the café table is live").toBeTruthy();

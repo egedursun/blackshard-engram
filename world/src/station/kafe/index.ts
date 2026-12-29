@@ -2,12 +2,12 @@ import type { Box } from "../../house";
 import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { buildKafe, type KafeData, type KafeFeature, type KafeWall } from "./scene";
-import type { ServiceRobot } from "./service";
+import type { ServiceEntry } from "./service";
 
 // The café's own scene in the Kafe sokak footprint, built from what scripts/venues/kafe.mjs wrote into the station
 // layout for this venue: its building walls, its features (floors, doors, awnings, signs, pendants, passes) and its
 // service robots' rails. The café section's box is where the guest counts as being at the café.
-type Generated = { features?: (KafeFeature & { venue?: string })[]; service?: (ServiceRobot & { venue?: string })[] };
+type Generated = { features?: (KafeFeature & { venue?: string })[]; service?: (ServiceEntry & { venue?: string })[] };
 
 export function kafeData(v: Venue): KafeData {
   const g = station as unknown as Generated;

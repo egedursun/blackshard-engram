@@ -2,9 +2,11 @@ import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { Player } from "../../sfx/director";
 import { ROBOT, STEPS } from "../../sfx/rules";
+import { KITCHEN_SOUNDS } from "../../anim/kits/kafe/kitchen";
 
 // The café robots' sounds, from the house sound set: a robot step for every stride they walk, a servo whine when
-// they turn, and the soft set-down when an order is taken from or put back on the pass or cleared from a table.
+// they turn, the soft set-down when an order is taken from or put back on the pass or cleared from a table, and
+// the kitchen's work (anim/kits/kafe/kitchen.ts kitchenMoments: machine, tap, kettle, blender, sizzle, pours).
 // The guest-side sounds (chair, the order set on the table, cutlery, chewing, sips) are sfx/kafe.ts.
 export const KAFE_ROBOT_SOUND = {
   stride: 0.55,
@@ -19,7 +21,7 @@ export type RobotHeard = { id: string; x: number; y: number; heading: number; so
 
 export function kafeRobotSounds(): string[] {
   const K = KAFE_ROBOT_SOUND;
-  return [...STEPS.robot, ...ROBOT.servos, K.set.sound, K.clear.meal, K.clear.drink];
+  return [...new Set([...STEPS.robot, ...ROBOT.servos, K.set.sound, K.clear.meal, K.clear.drink, ...KITCHEN_SOUNDS])];
 }
 
 type Track = { x: number; y: number; heading: number; walked: number; turned: number; step: number; servoAt: number };

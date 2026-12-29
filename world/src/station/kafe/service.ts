@@ -1,9 +1,14 @@
 import * as THREE from "three";
 import { blend, solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
-import { drinkOfKafe, mealOfKafe } from "../../anim/kits/kafe/guest";
-import { KAFE_SET, SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
-import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
+import { SERVE, TABLE_CLOCK, TABLE_STATES, departOf, kafeMove, railLength, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
+import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
+import { orderOf, timesOf } from "../../anim/kits/kafe/times";
+import { baristaFrame, cookFrame, homeFrame, kitchenIdle, kitchenMoments, restTools, type Kitchen, type KitchenFrame, type Spot } from "../../anim/kits/kafe/kitchen";
+import { itemHeld } from "../../anim/kits/kafe/order";
+import { loadAt } from "../../anim/kits/kafe/robot";
+import { prepKind, prepSeconds } from "../../anim/kits/kafe/times";
+import type { Held } from "../../anim/frame";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
 import { applyPose } from "../../character/pose";
@@ -21,6 +26,12 @@ import { KAFE_TONES as T } from "./theme";
 
 export type ServiceSeat = { item: string; route: P2[]; table: P2 };
 export type ServiceRobot = { id: string; post: P2; pass: [number, number, number]; seats: ServiceSeat[] };
+export type KitchenEntry = { id: string; kitchen: Kitchen };
+export type ServiceEntry = ServiceRobot | KitchenEntry;
+
+export function isKitchen(e: ServiceEntry): e is KitchenEntry {
+  return "kitchen" in e;
+}
 
 type Job =
   | { kind: "serve"; table: string; order: Order; started: number; cut: number | null; handed: boolean; left: number | null }
@@ -48,16 +59,20 @@ export const FADE = 0.6;
 
 export const LIVERY: Record<string, string> = { plate: T.green, shade: T.cream, joint: T.iron, visor: "#141a17", eyes: T.lamp, core: T.lamp };
 
-export function orderOf(move: string | null | undefined): Order | null {
-  const meal = mealOfKafe(move);
-  if (meal) return { kind: "meal", meal };
-  const drink = drinkOfKafe(move);
-  return drink ? { kind: "drink", drink } : null;
+// The barista and the cook wear the café's colours the other way round, so the kitchen reads apart from the floor.
+export const KITCHEN_LIVERY: Record<string, string> = { ...LIVERY, plate: T.cream, shade: T.green };
+
+// Held props turn with the body that draws them. Props that stand still in the world (an order left on a table or
+// waiting on the pass, a fading prop) are kept with their world yaw and turned to the drawing body when drawn.
+export function toWorld(held: Held[], heading: number): Held[] {
+  return held.map((h) => ({ ...h, rot: [h.rot?.[0] ?? 0, (h.rot?.[1] ?? 0) + heading, h.rot?.[2] ?? 0] }));
 }
 
-function dress(rig: RobotRig): void {
+export { orderOf } from "../../anim/kits/kafe/times";
+
+function dress(rig: RobotRig, livery = LIVERY): void {
   for (const m of rig.materials as THREE.MeshStandardMaterial[]) {
-    const c = LIVERY[m.name];
+    const c = livery[m.name];
     if (c) m.color.set(c);
   }
   rig.setEyes(1, T.lamp);
@@ -69,7 +84,19 @@ function dress(rig: RobotRig): void {
 function moments(job: Job, rail: Rail): { at: number; sound: string; gain: number }[] {
   const S = KAFE_ROBOT_SOUND;
   const length = railLength(rail.route.map((p) => [p.x, p.y]));
-  if (job.kind === "serve") return [{ at: departOf(rail.route.map((p) => [p.x, p.y])) - SERVE.load * (1 - LOAD.reach), sound: S.set.sound, gain: S.set.gain }];
+  if (job.kind === "serve")
+    return [
+      {
+        at:
+          departOf(
+            rail.route.map((p) => [p.x, p.y]),
+            timesOf(job.order).arrive,
+          ) -
+          SERVE.load * (1 - LOAD.reach),
+        sound: S.set.sound,
+        gain: S.set.gain,
+      },
+    ];
   if (job.kind === "clear") {
     const walk = walkSeconds(length);
     const home = walk + SERVE.clear.pick + ROBOT.back.time + SERVE.turn + walkSeconds(length - ROBOT.back.step) + SERVE.turn + ROBOT.unload * 0.5;
@@ -91,12 +118,15 @@ export type Service = {
   moving(): boolean;
   probe(): { id: string; job: string | null; table: string | null; x: number; y: number; heading: number; carrying: boolean }[];
   heard(): RobotHeard[];
+  kitchen(): { id: string; who: "barista" | "chef"; job: string | null; table: string | null; frame: Frame | null; pass: Held[] }[];
 };
 
 // Leftovers are cleared once nobody is in the café (`zone`): the guest's old table is bussed after it has left,
 // so a robot is never asked to serve while it is still clearing.
-export function buildService(robots: ServiceRobot[], options: { reducedMotion?: boolean; zone?: Box } = {}): Service {
+export function buildService(entries: ServiceEntry[], options: { reducedMotion?: boolean; zone?: Box } = {}): Service {
   const still = options.reducedMotion ?? false;
+  const robots = entries.filter((e): e is ServiceRobot => !isKitchen(e));
+  const kitchenData = entries.find(isKitchen)?.kitchen ?? null;
   const group = new THREE.Group();
   group.name = "kafe.service";
   const bots: Bot[] = robots.map((r) => {
@@ -115,7 +145,8 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
   const last = new Map<Bot, { frame: RobotFrame; job: string | null; table: string | null }>();
   const tables = bots.flatMap((b) => [...b.rails.keys()]);
 
-  const draw = (b: Bot, f: Frame, extra: Frame["held"], time: number) => {
+  // `extra` and the fading props are in world yaw (toWorld).
+  const draw = (b: Pick<Bot, "glide" | "shown" | "fading" | "rig" | "held">, f: Frame, extra: Frame["held"], time: number) => {
     let shown = f;
     if (b.glide) {
       const k = (time - b.glide.at) / GLIDE;
@@ -125,7 +156,7 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
     b.shown = shown;
     const fades = b.fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / FADE)) })));
     b.fading = b.fading.filter((x) => time - x.from < FADE);
-    const s = solve({ ...shown, held: [...shown.held, ...extra, ...fades] }, null);
+    const s = solve({ ...shown, held: [...shown.held, ...toWorld([...extra, ...fades], -shown.heading)] }, null);
     b.rig.root.position.set(s.x, s.rootY, s.y);
     b.rig.root.rotation.y = s.heading;
     applyPose(b.rig, s.pose);
@@ -134,7 +165,7 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
 
   const left = (b: Bot, skip: string | null): Frame["held"] => {
     const out: Frame["held"] = [];
-    for (const [table, l] of b.leftovers) if (table !== skip) out.push(...leftHeld(b.rails.get(table)!, l.order));
+    for (const [table, l] of b.leftovers) if (table !== skip) out.push(...leftHeld(b.rails.get(table)!, l.order, 0));
     return out;
   };
 
@@ -143,14 +174,14 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
   const begin = (b: Bot, table: string, order: Order, started: number, time: number) => {
     const old = b.leftovers.get(table);
     if (old) {
-      b.fading.push({ held: leftHeld(b.rails.get(table)!, old.order), from: time });
+      b.fading.push({ held: leftHeld(b.rails.get(table)!, old.order, 0), from: time });
       b.leftovers.delete(table);
     }
     const prev = b.job;
     if (prev && prev.kind === "clear") {
       const s = time - prev.from;
       const f = clearFrame(b.rails.get(prev.table)!, prev.order, s, time).frame;
-      b.fading.push({ held: f.held, from: time });
+      b.fading.push({ held: toWorld(f.held, f.heading), from: time });
     }
     if (prev && b.shown) b.glide = { from: { ...b.shown, held: [] }, at: time };
     b.job = { kind: "serve", table, order, started, cut: null, handed: false, left: null };
@@ -168,10 +199,10 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
         const j = b.job;
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && st!.cut && j.cut === null) {
           const at = time - st!.t;
-          if (at - j.started < KAFE_SET) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
+          if (at - j.started < timesOf(j.order).set) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };
           else j.cut = at;
         }
-      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= KAFE_SET) mine.left = time;
+      } else if (mine && mine.kind === "serve" && mine.left === null && time - mine.started >= timesOf(mine.order).set) mine.left = time;
     }
   };
 
@@ -194,7 +225,7 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
     const rail = b.rails.get(job.table)!;
     if (job.kind === "serve") {
       const since = time - job.started;
-      const f = serveFrame(rail, job.order, still ? Math.max(since, SERVE.arrive + SERVE.place + 60) : since, time);
+      const f = serveFrame(rail, job.order, still ? Math.max(since, timesOf(job.order).arrive + SERVE.place + 60) : since, time);
       if (job.left !== null && !f.busy) {
         b.leftovers.set(job.table, { order: job.order, since: job.left });
         b.job = null;
@@ -214,7 +245,102 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
     return { frame: clearFrame(rail, job.order, s, time), extra: left(b, job.table) };
   };
 
+  // The kitchen: the barista makes every drink and the cook every meal, each a pure function of the order's clock
+  // (anim/kits/kafe/kitchen.ts), and sets it on the pass at the spot the table's service robot takes it from.
+  // The order stands there, drawn by the kitchen robot's layer, until the service robot starts to take it.
+  type Cook = Pick<Bot, "rig" | "held" | "fading" | "glide" | "shown" | "sounds"> & {
+    id: string;
+    who: "barista" | "chef";
+    job: KJob | null;
+    seen: Set<string>;
+    clock: { key: string; at: number } | null;
+    idle: boolean;
+    last: KitchenAt | null;
+  };
+  type KJob = { table: string; order: Order; started: number; rail: Rail; spot: Spot };
+  type KitchenAt = { frame: Frame; pass: Held[]; busy: boolean; job: string | null };
+  const K = kitchenData;
+  const railFor = new Map<string, Rail>();
+  for (const b of bots) for (const [t, r] of b.rails) railFor.set(t, r);
+  const cooks: Cook[] = K
+    ? (["barista", "chef"] as const).map((who) => {
+        const rig = buildRobotRig({ merged: true });
+        dress(rig, KITCHEN_LIVERY);
+        const held = heldLayer();
+        group.add(rig.root, held.group);
+        return { id: `kafe_${who}`, who, rig, held, fading: [], glide: null, shown: null, sounds: [], job: null, seen: new Set(), clock: null, idle: false, last: null };
+      })
+    : [];
+
+  const kitchenAt = (c: Cook, time: number): KitchenAt => {
+    const idle = (): KitchenAt => {
+      const f = kitchenIdle(K!, c.who, time);
+      f.held = restTools(K!, f.heading, c.who);
+      return { frame: f, pass: [], busy: false, job: null };
+    };
+    const j = c.job;
+    if (!j || still) return idle();
+    const since = time - j.started;
+    const s = since - SERVE.sit;
+    if (s < 0) return idle();
+    const prep = prepSeconds(prepKind(j.order));
+    if (s < prep) {
+      const k: KitchenFrame = j.order.kind === "drink" ? baristaFrame(K!, j.order, j.spot, s, time) : cookFrame(K!, j.order, j.spot, s, time);
+      return { frame: k.frame, pass: [], busy: true, job: "prep" };
+    }
+    const home = homeFrame(K!, c.who, j.spot.at[0], s - prep, time);
+    home.frame.held = restTools(K!, home.frame.heading, c.who);
+    const waiting = since < loadAt(j.rail, j.order);
+    return { frame: home.frame, pass: waiting ? itemHeld(j.order, j.spot.at, j.spot.yaw, 0) : [], busy: !home.done || waiting, job: home.done ? null : "home" };
+  };
+
+  // A cut before the service robot has taken the order: whatever the kitchen holds or has set on the pass fades
+  // away and the robot goes back to its post.
+  const drop = (c: Cook, time: number) => {
+    const at = c.last;
+    if (at) {
+      const tools = new Set(restTools(K!, 0, c.who).map((h) => h.kind));
+      c.fading.push({
+        held: [
+          ...toWorld(
+            at.frame.held.filter((h) => !tools.has(h.kind)),
+            at.frame.heading,
+          ),
+          ...at.pass,
+        ],
+        from: time,
+      });
+    }
+    if (c.shown) c.glide = { from: { ...c.shown, held: restTools(K!, c.shown.heading, c.who) }, at: time };
+    c.job = null;
+  };
+
+  const observeKitchen = (time: number) => {
+    for (const c of cooks) {
+      for (const [table, rail] of railFor) {
+        const st = TABLE_STATES.get(table);
+        if (!active(st)) continue;
+        const order = orderOf(st!.move);
+        if (!order || (order.kind === "drink") !== (c.who === "barista")) continue;
+        const key = `${table}:${st!.started}`;
+        const j = c.job;
+        if (j && j.table === table && j.started === st!.started) {
+          if (st!.phase === "exit" && st!.cut && time - st!.t - j.started < loadAt(j.rail, j.order)) drop(c, time);
+          continue;
+        }
+        if (c.seen.has(key)) continue;
+        c.seen.add(key);
+        if (j) drop(c, time);
+        c.job = { table, order, started: st!.started!, rail, spot: { at: rail.pass, yaw: passYaw(rail) } };
+      }
+    }
+  };
+
   for (const b of bots) draw(b, idleFrame(b.home, 0), [], 0);
+  for (const c of cooks) {
+    const at = kitchenAt(c, 0);
+    draw(c, at.frame, [], 0);
+  }
 
   return {
     group,
@@ -238,15 +364,45 @@ export function buildService(robots: ServiceRobot[], options: { reducedMotion?: 
         b.idle = rest;
         last.set(b, { frame, job: b.job?.kind ?? null, table: b.job?.table ?? null });
       }
+      if (cooks.length) observeKitchen(time);
+      for (const c of cooks) {
+        const at = kitchenAt(c, time);
+        const j = c.job;
+        if (j) {
+          const key = `${j.table}:${j.started}`;
+          const now = time - j.started;
+          if (c.clock?.key === key) for (const m of kitchenMoments(j.order)) if (c.clock.at < m.at && now >= m.at) c.sounds.push({ sound: m.sound, gain: m.gain });
+          c.clock = { key, at: now };
+          if (!at.busy && now > SERVE.sit) c.job = null;
+        } else c.clock = null;
+        c.last = at;
+        const rest = !c.job && !c.glide && c.fading.length === 0;
+        if (rest && c.idle) continue;
+        draw(c, at.frame, at.pass, time);
+        c.idle = rest;
+      }
     },
-    heard: () =>
-      bots.map((b) => {
+    heard: () => [
+      ...bots.map((b) => {
         const sounds = b.sounds;
         b.sounds = [];
         const f = b.shown;
         return { id: b.id, x: f?.x ?? b.home.post.x, y: f?.y ?? b.home.post.y, heading: f?.heading ?? b.home.rest, sounds };
       }),
-    moving: () => bots.some((b) => b.job !== null || b.leftovers.size > 0 || b.glide !== null || b.fading.length > 0),
+      ...cooks.map((c) => {
+        const sounds = c.sounds;
+        c.sounds = [];
+        const f = c.shown;
+        return { id: c.id, x: f?.x ?? 0, y: f?.y ?? 0, heading: f?.heading ?? 0, sounds };
+      }),
+    ],
+    moving: () => bots.some((b) => b.job !== null || b.leftovers.size > 0 || b.glide !== null || b.fading.length > 0) || cooks.some((c) => c.job !== null || c.glide !== null || c.fading.length > 0),
+    kitchen: () =>
+      cooks.map((c) => {
+        const at = c.last;
+        // The frame as drawn (after any glide), so a probe sees exactly what the screen shows.
+        return { id: c.id, who: c.who, job: at?.job ?? null, table: c.job?.table ?? null, frame: c.shown ?? at?.frame ?? null, pass: at?.pass ?? [] };
+      }),
     probe: () =>
       bots.map((b) => {
         const l = last.get(b);

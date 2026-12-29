@@ -5,7 +5,8 @@ import type { FxState } from "../types";
 //
 // A served move runs on one clock that starts when the guest begins to sit:
 //   0 .. SIT                 the guest pulls the chair and sits (house desk sitting)
-//   depart - LOAD .. depart  the table's robot takes the order from its pass
+//   SIT .. READY             the barista or the cook makes the order and sets it on the kitchen pass (times.ts)
+//   depart - LOAD .. depart  the table's service robot takes it off the pass
 //   depart .. ARRIVE         it walks its fixed rail to the table's serve spot
 //   ARRIVE .. ARRIVE + PLACE it lowers the dish or drink onto the table (resting there from SET), lets go at
 //                            HAND and straightens
@@ -15,9 +16,11 @@ import type { FxState } from "../types";
 
 export const SERVE = {
   sit: 3.0,
-  speed: 1.3,
+  speed: 1.5,
   load: 2.0,
-  arrive: 10.4,
+  // The longest walk of any rail, in seconds at `speed`: every order leaves the pass this long, at most, before
+  // it reaches its table (tests/kafe/service.test.ts holds every rail to it).
+  reach: 14.5,
   place: 2.2,
   set: 0.9,
   show: 0.15,
@@ -28,14 +31,6 @@ export const SERVE = {
   exit: 3.0,
   loop: { eat: 3.2, sip: 3.6 },
 };
-
-export const KAFE_ENTER = SERVE.arrive + SERVE.place + SERVE.settle;
-
-export const KAFE_HANDED = SERVE.arrive + SERVE.hand;
-
-// The order rests on the table from KAFE_SET while the robot still holds it; the guest's own copy fades in there,
-// under the robot's, and is fully shown before the robot lets go at KAFE_HANDED.
-export const KAFE_SET = SERVE.arrive + SERVE.set;
 
 export const KAFE_TABLE = "cafe_table";
 
@@ -51,7 +46,7 @@ export function walkSeconds(length: number): number {
 }
 
 export function longestRail(): number {
-  return (SERVE.arrive - SERVE.load) * SERVE.speed;
+  return SERVE.reach * SERVE.speed;
 }
 
 export type P2 = [number, number];
@@ -62,8 +57,8 @@ export function railLength(route: P2[]): number {
   return n;
 }
 
-export function departOf(route: P2[]): number {
-  return SERVE.arrive - walkSeconds(railLength(route));
+export function departOf(route: P2[], arrive: number): number {
+  return arrive - walkSeconds(railLength(route));
 }
 
 // The latest live state of every café guest table, written by the table's kit effect each frame and read by the

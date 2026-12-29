@@ -108,32 +108,6 @@ function tableExtras(p: Placement): Extra[] {
 
 // ---- kitchen and WC ---------------------------------------------------------------------------------------
 
-function kitchenLine(s: Size): THREE.Group {
-  const g = new THREE.Group();
-  const { len, dep, turn } = long(s);
-  const h = holder(g, turn);
-  block(h, len, 0.86, dep, steel(), [0, 0, 0], { name: "kafe.kitchen.base" });
-  block(h, len + 0.01, 0.04, dep + 0.01, stone(), [0, 0.86, 0], { name: "kafe.kitchen.top" });
-  const n = Math.max(3, Math.round(len / 0.8));
-  for (let k = 0; k < n; k++) {
-    const x = -len / 2 + (len / n) * (k + 0.5);
-    block(h, len / n - 0.04, 0.6, 0.01, mat(T.steelDeep), [x, 0.14, dep / 2], { name: "kafe.kitchen.door" });
-    if (k % 3 === 1) {
-      block(h, 0.5, 0.02, 0.42, iron(), [x, 0.9, -0.02], { name: "kafe.kitchen.hob" });
-      put(h, G.facet(0.11, 0.11, 0.09, 8), steel(), [x - 0.1, 0.96, -0.02], { name: "kafe.kitchen.pot" });
-    } else if (k % 3 === 2) {
-      block(h, 0.4, 0.05, 0.3, mat(T.board), [x, 0.9, 0], { name: "kafe.kitchen.board" });
-      put(h, G.bev(0.12, 0.06, 0.12, 0.01), mat(T.produce), [x + 0.1, 0.95, 0], { name: "kafe.kitchen.food" });
-    } else {
-      block(h, 0.46, 0.18, 0.32, steel(), [x, 0.9, -0.02], { name: "kafe.kitchen.sink" });
-    }
-  }
-  block(h, len, 0.5, 0.012, mat(T.tile), [0, 0.9, -dep / 2 + 0.006], { name: "kafe.kitchen.splash" });
-  block(h, len, 0.03, 0.3, walnut(), [0, 1.62, -dep / 2 + 0.15], { name: "kafe.kitchen.shelf" });
-  for (let k = 0; k < Math.round(len / 0.32); k++) put(h, G.bev(0.1, 0.12, 0.1, 0.01), k % 2 ? mat(T.ceramic) : terracotta(), [-len / 2 + 0.2 + k * 0.32, 1.71, -dep / 2 + 0.15], { name: "kafe.kitchen.jar" });
-  return g;
-}
-
 function kitchenIsland(s: Size): THREE.Group {
   const g = new THREE.Group();
   const { len, dep, turn } = long(s);
@@ -201,6 +175,114 @@ function pottedPlant(s: Size): THREE.Group {
   return g;
 }
 
+// The kitchen stations the barista and the cook work at (anim/kits/kafe/kitchen.ts KIT holds the same positions,
+// in metres from the station's centre: x along it, z toward its front). A shelf at 1.44 m above both holds the
+// cups and glasses, plates and bowls the robots take; the equipment stands on the 0.9 m top.
+const STATION = { top: 0.9, shelf: 1.4, shelfDep: 0.5, slot: 0.12, cook: 0.06 };
+
+function stationBody(h: THREE.Group, len: number, dep: number): void {
+  block(h, len, 0.86, dep, steel(), [0, 0, 0], { name: "kafe.station.base" });
+  block(h, len + 0.01, 0.04, dep + 0.01, stone(), [0, 0.86, 0], { name: "kafe.station.top" });
+  const n = Math.max(3, Math.round(len / 0.8));
+  for (let k = 0; k < n; k++) block(h, len / n - 0.04, 0.6, 0.01, mat(T.steelDeep), [-len / 2 + (len / n) * (k + 0.5), 0.14, dep / 2], { name: "kafe.station.door" });
+  block(h, len, 0.5, 0.012, mat(T.tile), [0, STATION.top, -dep / 2 + 0.006], { name: "kafe.station.splash" });
+}
+
+function stationShelf(h: THREE.Group, from: number, to: number, dep: number): void {
+  const z = -dep / 2 + STATION.shelfDep / 2 + 0.012;
+  block(h, to - from, 0.03, STATION.shelfDep, walnut(), [(from + to) / 2, STATION.shelf, z], { name: "kafe.station.shelf" });
+  for (const x of [from + 0.03, to - 0.03]) block(h, 0.025, 0.2, 0.025, iron(), [x, STATION.shelf - 0.2, -dep / 2 + 0.025], { name: "kafe.station.bracket" });
+}
+
+// A row of the cups or glasses the barista takes from, two deep around the slot it reaches for.
+function vesselRow(h: THREE.Group, x: number, w: number, tall: number, material: () => THREE.Material, name: string): void {
+  const y = STATION.shelf + 0.03;
+  for (const dz of [STATION.slot, STATION.slot - 0.13]) for (const dx of [-0.12, 0, 0.12]) block(h, w, tall, w, material(), [x + dx, y, dz], { name });
+}
+
+function drinksStation(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const { len, dep, turn } = long(s);
+  const h = holder(g, turn);
+  stationBody(h, len, dep);
+  const y = STATION.top;
+  // Blender: the motor base with its button; the jar stands on it (drawn by the barista's layer).
+  block(h, 0.16, 0.12, 0.16, iron(), [-0.95, y, 0.04], { name: "kafe.blender.base" });
+  block(h, 0.05, 0.03, 0.012, brass(), [-0.95, y + 0.05, 0.126], { name: "kafe.blender.button" });
+  // Drinks fountain: tower, arm and nozzle over a drip grate, and the lever the barista presses.
+  block(h, 0.34, 0.48, 0.3, steel(), [-0.15, y, -0.13], { name: "kafe.fountain.body" });
+  block(h, 0.1, 0.04, 0.13, iron(), [-0.15, 1.2, 0.08], { name: "kafe.fountain.arm" });
+  block(h, 0.03, 0.02, 0.03, brass(), [-0.15, 1.18, 0.13], { name: "kafe.fountain.nozzle" });
+  block(h, 0.03, 0.1, 0.02, brass(), [-0.15, 1.25, 0.16], { name: "kafe.fountain.lever" });
+  block(h, 0.2, 0.012, 0.16, iron(), [-0.15, y, 0.1], { name: "kafe.fountain.grate" });
+  block(h, 0.26, 0.03, 0.01, warm(), [-0.15, 1.3, 0.026], { name: "glow.kafe.fountain" });
+  // Espresso machine: body, brass cap, group head over its grate, steam wand and the brew button.
+  block(h, 0.5, 0.46, 0.36, steel(), [0.55, y, -0.08], { name: "kafe.espresso.body" });
+  block(h, 0.5, 0.03, 0.36, brass(), [0.55, y + 0.46, -0.08], { name: "kafe.espresso.cap" });
+  block(h, 0.1, 0.05, 0.1, iron(), [0.55, 1.165, 0.135], { name: "kafe.espresso.head" });
+  block(h, 0.24, 0.012, 0.16, iron(), [0.55, y, 0.1], { name: "kafe.espresso.grate" });
+  block(h, 0.015, 0.14, 0.015, steel(), [0.36, 1.08, 0.12], { name: "kafe.espresso.wand" });
+  block(h, 0.05, 0.04, 0.02, brass(), [0.72, 1.25, 0.1], { name: "kafe.espresso.button" });
+  block(h, 0.3, 0.025, 0.01, warm(), [0.5, 1.32, 0.106], { name: "glow.kafe.espresso" });
+  // Kettle base; the kettle itself is drawn by the barista's layer.
+  block(h, 0.16, 0.03, 0.16, iron(), [1.25, y, 0.06], { name: "kafe.kettle.base" });
+  stationShelf(h, -len / 2 + 0.05, len / 2 - 0.05, dep);
+  vesselRow(h, -0.6, 0.06, 0.11, glass, "kafe.shelf.glass");
+  vesselRow(h, 0.95, 0.08, 0.07, () => mat(T.ceramic), "kafe.shelf.cup");
+  for (const x of [-1.4, -1.25, -0.1, 0.1, 0.3, 1.4]) block(h, 0.09, 0.12, 0.09, x > 0 ? mat(T.ceramic) : terracotta(), [x, STATION.shelf + 0.03, -0.1], { name: "kafe.shelf.tin" });
+  return g;
+}
+
+function cookStation(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const { len, dep, turn } = long(s);
+  const h = holder(g, turn);
+  stationBody(h, len, dep);
+  const y = STATION.top;
+  // Two hobs either side of the prep board (the pan's west of it, the pot's east; both drawn by the cook's layer),
+  // the oven under them and the hood above.
+  for (const x of [-0.35, 0.35]) {
+    block(h, 0.3, 0.02, 0.36, iron(), [x, y, 0.04], { name: "kafe.hob" });
+    block(h, 0.2, 0.004, 0.2, mat(T.steelDeep), [x, y + 0.02, 0.08], { name: "kafe.hob.burner" });
+  }
+  block(h, 0.8, 0.5, 0.012, mat(T.steelDeep), [0, 0.2, dep / 2 + 0.008], { name: "kafe.oven.door" });
+  block(h, 0.5, 0.18, 0.01, glass(), [0, 0.42, dep / 2 + 0.017], { name: "kafe.oven.window" });
+  block(h, 0.6, 0.025, 0.03, brass(), [0, 0.64, dep / 2 + 0.03], { name: "kafe.oven.handle" });
+  block(h, 1.1, 0.3, 0.45, steel(), [0, 1.72, -0.11], { name: "kafe.hood" });
+  block(h, 0.9, 0.02, 0.3, warm(), [0, 1.69, -0.1], { name: "glow.kafe.hood" });
+  // Prep board where every dish is plated.
+  block(h, 0.36, 0.012, 0.3, mat(T.board), [0, y, 0.1], { name: "kafe.board" });
+  // Sink with its tap.
+  const sx = 1.45;
+  for (const [w, d, x, z] of [
+    [0.5, 0.05, sx, -0.175],
+    [0.5, 0.05, sx, 0.175],
+    [0.05, 0.3, sx - 0.225, 0],
+    [0.05, 0.3, sx + 0.225, 0],
+  ] as [number, number, number, number][])
+    block(h, w, 0.02, d, steel(), [x, y, z], { name: "kafe.sink.rim" });
+  block(h, 0.4, 0.004, 0.3, mat(T.steelDeep), [sx, y, 0], { name: "kafe.sink.basin" });
+  block(h, 0.03, 0.25, 0.03, brass(), [sx, y, -0.27], { name: "kafe.sink.tap" });
+  block(h, 0.03, 0.03, 0.15, brass(), [sx, y + 0.22, -0.19], { name: "kafe.sink.spout" });
+  // Shelf with the plates and bowls the cook takes from (stacks of three).
+  stationShelf(h, 0.6, len / 2 - 0.05, dep);
+  for (let k = 0; k < 3; k++) block(h, 0.22, 0.012, 0.22, mat(T.ceramic), [0.75, STATION.shelf + 0.03 + k * 0.013, STATION.cook], { name: "kafe.shelf.plate" });
+  for (let k = 0; k < 2; k++) block(h, 0.16, 0.06, 0.16, mat(T.ceramic), [1.1, STATION.shelf + 0.03 + k * 0.061, STATION.cook], { name: "kafe.shelf.bowl" });
+  for (const x of [1.4, 1.55, 1.7]) block(h, 0.1, 0.14, 0.1, terracotta(), [x, STATION.shelf + 0.03, -0.1], { name: "kafe.shelf.jar" });
+  return g;
+}
+
+// The dish line at the kitchen's east end: a drop-in sink and a rack of clean plates.
+function dishLine(s: Size): THREE.Group {
+  const g = new THREE.Group();
+  const { len, dep, turn } = long(s);
+  const h = holder(g, turn);
+  stationBody(h, len, dep);
+  block(h, len - 0.2, 0.02, dep - 0.25, steel(), [0, STATION.top, 0], { name: "kafe.dish.tray" });
+  for (let k = 0; k < 5; k++) block(h, 0.012, 0.22, 0.22, mat(T.ceramic), [-0.2 + k * 0.08, STATION.top + 0.02, 0], { name: "kafe.dish.plate" });
+  return g;
+}
+
 // ---- hall -------------------------------------------------------------------------------------------------
 
 function counterBody(h: THREE.Group, len: number, dep: number): void {
@@ -219,13 +301,9 @@ function counter(s: Size): THREE.Group {
   counterBody(h, len, dep);
   const y = 1.03;
   const x0 = -len / 2;
-  block(h, 0.62, 0.42, 0.46, steel(), [x0 + 0.5, y, -0.08], { name: "kafe.espresso.body" });
-  block(h, 0.62, 0.05, 0.46, brass(), [x0 + 0.5, y + 0.42, -0.08], { name: "kafe.espresso.cap" });
-  for (const dx of [-0.16, 0.16]) block(h, 0.08, 0.06, 0.12, iron(), [x0 + 0.5 + dx, y + 0.16, 0.18], { name: "kafe.espresso.head" });
-  block(h, 0.5, 0.02, 0.1, warm(), [x0 + 0.5, y + 0.36, 0.16], { name: "glow.kafe.espresso" });
-  for (let k = 0; k < 4; k++) put(h, G.bev(0.07, 0.06, 0.07, 0.01), mat(T.ceramic), [x0 + 0.33 + k * 0.11, y + 0.47 + 0.03, -0.12], { name: "kafe.counter.cup" });
-  block(h, 0.18, 0.36, 0.2, iron(), [x0 + 1.02, y, -0.1], { name: "kafe.grinder" });
-  block(h, 0.14, 0.16, 0.14, glass(), [x0 + 1.02, y + 0.36, -0.1], { name: "kafe.grinder.hopper" });
+  // A bread and pastry display where the old espresso machine stood: every drink is made in the kitchen.
+  block(h, 0.9, 0.04, 0.4, walnutDeep(), [x0 + 0.65, y, -0.08], { name: "kafe.counter.board" });
+  for (let k = 0; k < 4; k++) put(h, G.bev(0.16, 0.08, 0.14, 0.01), mat([T.bread, T.cake, T.bread, T.cream][k]), [x0 + 0.32 + k * 0.22, y + 0.04, -0.08], { name: "kafe.counter.bread" });
   const vx = 0.4;
   block(h, 1.6, 0.45, dep - 0.12, glass(), [vx, y, 0], { name: "kafe.vitrine.glass" });
   block(h, 1.6, 0.02, dep - 0.12, brass(), [vx, y + 0.45, 0], { name: "kafe.vitrine.cap" });
@@ -447,7 +525,9 @@ export const ITEMS: Record<string, ModelSpec> = {
 };
 
 export const DECOR: Record<string, ModelSpec> = {
-  "kafe mutfak hatti": { build: kitchenLine, front: "south" },
+  "kafe icecek istasyonu": { build: drinksStation, front: "south" },
+  "kafe ocak istasyonu": { build: cookStation, front: "south" },
+  "kafe bulasik hatti": { build: dishLine, front: "south" },
   "kafe mutfak adasi": { build: kitchenIsland, front: "south" },
   "kafe mutfak rafi": { build: kitchenRack, front: "east" },
   "kafe sogutucu": { build: coldCabinet, front: "west" },
