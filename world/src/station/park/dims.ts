@@ -10,8 +10,9 @@ export const PARK_DIMS = {
   pullUp: { bar: BAR_HEIGHT, z: BAR_Z, span: 1.5, post: 0.1 },
   // Parallel bars for dips: two rails along the depth, the user enters between them at the front.
   parallel: { height: 1.2, gap: 0.5, rail: 0.05, from: -0.95, to: 0.95, post: 0.09 },
-  // The stretching rail: a high and a low rail between two posts, along the width.
-  stretch: { high: 1.05, low: 0.6, rail: 0.05, z: 0, span: 1.9, post: 0.09 },
+  // The stretching rail: a high and a low rail between two posts, along the width, at the back of a footprint that
+  // holds the standing room in front of them (tops at `high` and `low`).
+  stretch: { high: 1.05, low: 0.6, rail: 0.05, z: -0.45, span: 1.9, post: 0.09 },
   // Yoga and meditation mats: laid out on the grass, rolled square on the rack.
   mat: { len: 1.83, w: 0.61, thick: 0.008, roll: 0.13 },
   matRack: { w: 1.3, d: 0.5, shelves: [0.3, 0.75], rolls: 3, top: 1.1 },

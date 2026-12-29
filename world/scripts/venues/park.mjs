@@ -72,11 +72,14 @@ const mat = (cx, cy) => spotOf(cx, cy, "south", MAT.w, MAT.d, { out: true });
 // Every item, with its kind and name. Positions are the gardens' compositions below.
 export const ITEMS = [
   // The running loop's start post at the buffet garden's south edge, the walking lane's trail board in the south band.
-  { id: "park_track_1", item: "park_track", name: "koşu parkuru", ...spotOf(MID + 4.2, P1 - 0.35, "south", 0.5, 0.5, { off: 0.6 }) },
+  // The runner starts on the lane in front of the post (the pose is the stand: the post is read, not stood in).
+  { id: "park_track_1", item: "park_track", name: "koşu parkuru", ...spotOf(MID + 4.2, P1 - 0.35, "south", 0.5, 0.5, { off: 0.6, inside: -0.6 }) },
   // The fitness corner.
-  { id: "park_pull_up_bar_1", item: "park_pull_up_bar", name: "barfiks", ...spotOf(21.4, 6.9, "south", 1.76, 0.7, { off: 0.5, inside: 0.05 }) },
+  // The bar and the stretching rail run north-south and are used from the west, facing east toward the camera; the
+  // stretching place's box holds the standing room in front of its rails (PARK_DIMS.stretch.z), so it counts as in use.
+  { id: "park_pull_up_bar_1", item: "park_pull_up_bar", name: "barfiks", ...spotOf(21.5, 7.05, "west", 1.76, 0.7, { off: 0.5, inside: 0.05 }) },
   { id: "park_parallel_bars_1", item: "park_parallel_bars", name: "paralel bar", ...spotOf(25.2, 6.95, "west", 1.0, 2.2, { off: 0.5, inside: 0.5 }) },
-  { id: "park_stretch_1", item: "park_stretch", name: "esneme barı", ...spotOf(28.2, 6.6, "south", 2.0, 0.5, { off: 0.5, inside: -0.35 }) },
+  { id: "park_stretch_1", item: "park_stretch", name: "esneme barı", ...spotOf(28.15, 7.05, "west", 2.0, 1.4, { off: 0.4, inside: 0.5 }) },
   { id: "park_mat_rack_1", item: "park_mat_rack", name: "minder rafı", ...spotOf(27.9, 11.9, "south", 1.3, 0.5) },
   { id: "park_mat_1", item: "park_mat", name: "minder yeri", ...mat(21.2, 11.9) },
   { id: "park_mat_2", item: "park_mat", name: "minder yeri", ...mat(24.6, 11.9) },
