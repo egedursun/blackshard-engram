@@ -37,7 +37,7 @@ export const BAR_SHELL = {
   board: 0.14,
   paver: 0.6,
   border: 0.3,
-  letter: { h: 0.3 },
+  letter: { h: 0.22 },
   pergola: { top: 2.9, beam: 0.12, slat: 0.05, pitch: 0.55, sag: 0.16, bulb: 0.045 },
   inset: 0.001,
   trim: 0.002,
@@ -177,10 +177,12 @@ function canopy(parts: Parts, f: BarFeature): void {
 }
 
 function signs(parts: Parts, features: BarFeature[]): void {
-  // The lit BAR letters stand on the door canopy's front edge, where nothing hides them from the road.
-  for (const f of features.filter((x) => x.kind === "canopy")) {
-    const cx = (f.box[0] + f.box[2]) / 2;
-    word(parts, "BAR", cx, S.head + 0.155, f.box[3] - 0.08, S.letter.h, tone.sign());
+  // The lit BAR letters stand on the fascia above the door canopy (lower, the canopy hides them; on the canopy, the
+  // terrace pergola's front beam does), centred on the door.
+  const door = features.find((x) => x.kind === "door");
+  for (const f of features.filter((x) => x.kind === "fascia")) {
+    const cx = door ? (door.box[0] + door.box[2]) / 2 : (f.box[0] + f.box[2]) / 2;
+    word(parts, "BAR", cx, S.head + 0.17, f.box[3] + 0.045, S.letter.h, tone.sign());
   }
   for (const f of features.filter((x) => x.kind === "blade")) {
     const [x0, z0, x1, z1] = f.box;
