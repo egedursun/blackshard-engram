@@ -19,6 +19,7 @@ pub mod karaoke;
 pub mod meals;
 pub mod minigames;
 pub mod mops;
+pub mod park;
 pub mod pool;
 pub mod snacks;
 pub mod spa;
@@ -368,8 +369,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "The order could not be given at the robot station; the chore went to no robot.",
         ),
         Code::LiveBadInput => (
-            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag ya da treadmill olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir. robot yalnızca ev işlerinde geçerlidir. Yalnızca stop da verilebilir.",
-            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag or treadmill, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. shave and beard_trim only apply when your look has a beard, moustache or stubble. robot only applies to chores. stop may also be given alone.",
+            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips ya da park_stretch olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir. robot yalnızca ev işlerinde geçerlidir. Yalnızca stop da verilebilir.",
+            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips or park_stretch, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. shave and beard_trim only apply when your look has a beard, moustache or stubble. robot only applies to chores. stop may also be given alone.",
         ),
         Code::LiveWear => (
             "Bunu giyemezsin. Her parça kendi yerine giyilir, elbise, tulum, bornoz ve mayo üst ve altla birlikte giyilmez, üstünde bir üst ya da ceket ve bir alt ya da tek parça olur, renk ve desen yalnızca alan parçalara verilir.",
@@ -516,7 +517,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 106] = [
+pub const PHRASES: [Phrase; 114] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -872,6 +873,46 @@ pub const PHRASES: [Phrase; 106] = [
         "kamp_hammock",
         ("kamp alanında hamakta uzandım", "lay in the hammock at the camp"),
         ("hamaktaki molam", "my rest in the hammock"),
+    ),
+    phrase(
+        "park_walk",
+        ("parkta yürüyüş yolunda bir tur attım", "walked a lap of the park's walking lane"),
+        ("parkta yürüyüş", "my walk in the park"),
+    ),
+    phrase(
+        "park_bench",
+        ("parkta bir bankta oturdum", "sat on a bench in the park"),
+        ("parkta bankta oturma", "my sit on a park bench"),
+    ),
+    phrase(
+        "park_lawn",
+        ("parkta çimenlere uzandım", "lay on the grass in the park"),
+        ("çimenlere uzanma", "my rest on the grass"),
+    ),
+    phrase(
+        "park_sketch",
+        ("parkta manzarayı çizdim", "sketched the view in the park"),
+        ("parkta çizim", "my sketch in the park"),
+    ),
+    phrase(
+        "park_yoga",
+        ("parkta minderde yoga yaptım", "did yoga on a mat in the park"),
+        ("parkta yoga", "my yoga in the park"),
+    ),
+    phrase(
+        "park_meditation",
+        ("parkta minderde meditasyon yaptım", "meditated on a mat in the park"),
+        ("parkta meditasyon", "my meditation in the park"),
+    ),
+    phrase(
+        "park_music",
+        ("parkta kulaklıkla müzik dinledim", "listened to music on headphones in the park"),
+        ("parkta müzik dinleme", "my music in the park"),
+    ),
+    phrase(
+        "park_pond",
+        ("gölet iskelesinde oturup suyu izledim", "sat on the pond's jetty and watched the water"),
+        ("gölet iskelesinde oturma", "my time on the pond's jetty"),
     ),
 ];
 
