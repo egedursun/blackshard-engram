@@ -78,7 +78,7 @@ export const ITEMS = [
   // The bar and the stretching rail run north-south and are used from the west, facing east toward the camera; the
   // stretching place's box holds the standing room in front of its rails (PARK_DIMS.stretch.z), so it counts as in use.
   { id: "park_pull_up_bar_1", item: "park_pull_up_bar", name: "barfiks", ...spotOf(21.5, 7.05, "west", 1.76, 0.7, { off: 0.5, inside: 0.05 }) },
-  { id: "park_parallel_bars_1", item: "park_parallel_bars", name: "paralel bar", ...spotOf(25.2, 6.95, "west", 1.0, 2.2, { off: 0.5, inside: 0.5 }) },
+  { id: "park_parallel_bars_1", item: "park_parallel_bars", name: "paralel bar", ...spotOf(25.2, 6.95, "west", 1.0, 2.2, { off: 0.5, inside: 0.9 }) },
   { id: "park_stretch_1", item: "park_stretch", name: "esneme barı", ...spotOf(28.15, 7.05, "west", 2.0, 1.4, { off: 0.4, inside: 0.5 }) },
   { id: "park_mat_rack_1", item: "park_mat_rack", name: "minder rafı", ...spotOf(27.9, 11.9, "south", 1.3, 0.5) },
   { id: "park_mat_1", item: "park_mat", name: "minder yeri", ...mat(21.2, 11.9) },

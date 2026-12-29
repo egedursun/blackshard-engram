@@ -1,6 +1,8 @@
 import { headingOf } from "../../path";
 import { station } from "../../../station/layout";
 import type { FxUpdate, Live, MoveDef } from "../types";
+import { PULL, pullFrame } from "../private/gym";
+import { DIPS_MOVE, STRETCH_MOVE } from "./exercise-bars";
 import { RUN_LAP, WALK_LAP, lapMove, type Place } from "./exercise-lap";
 
 // The park's exercise moves (scripts/venues/park.mjs places their items):
@@ -24,6 +26,10 @@ export const LAP_EXIT = { walk: 30.3, run: 28.4 };
 export const MOVES: MoveDef[] = [
   lapMove(WALK_LAP, "park_trail", "idle_time", placeOf("park_trail"), LAP_EXIT.walk),
   lapMove(RUN_LAP, "park_track", "activity", placeOf("park_track"), LAP_EXIT.run),
+  // The park bar is built to the house bar's height and depth (PARK_DIMS.pullUp), so the house pull-up works on it.
+  { id: "exercise.park_pull_up", group: "activity", item: "park_pull_up_bar", held: null, enter: PULL.enter, loop: PULL.loop, exit: PULL.exit, facing: "pose", exitBlend: 0.02, allow: [{ body: /^hand\./, part: /^pullup\.(bar|grip)$/ }], frame: pullFrame },
+  DIPS_MOVE,
+  STRETCH_MOVE,
 ];
 
 export const FX: Record<string, (live: Live) => FxUpdate> = {};
