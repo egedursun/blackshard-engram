@@ -1,44 +1,58 @@
 import type { Vec3 } from "../../../character/pose";
-import { pieceCount, TONGS_KIND, type CampMeal } from "../../../fx/props/kamp-meals";
-import { PLATE } from "../../../station/kamp/stock";
+import { LID_KIND, TONGS_KIND, pieceCount, type CampMeal } from "../../../fx/props/kamp-meals";
+import { coolerHinge } from "../../../station/kamp/models";
+import { PLATE, TONGS } from "../../../station/kamp/stock";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { clamp01 } from "../kit";
 import { lookTo, seg } from "../private/util";
 import { restHand } from "../bar/common";
-import type { FxState, Spot } from "../types";
+import type { Spot } from "../types";
 import { D, bowed, handFor, heldAt, lidFront, mix3, reach, stockYaw } from "./geo";
 import {
+  FORK_BACK,
   MEAL,
   carryEmpty,
   carryFull,
   carryPlateHand,
   cookDur,
+  cookMarks,
   cookPlate,
   cookingFrame,
   eatingFrame,
   finishFrame,
+  forkBackFrame,
+  forkHome,
+  frozenCarry,
+  frozenOf,
+  frozenPlate,
+  frozenRise,
   grateSurface,
   handover,
   onSurface,
   pieceHelds,
   plateAtHand,
   plateSurface,
-  plateWithFood,
   riseFrame,
   sitFrame,
   tongsAt,
   tongsHeld,
   tongsHome,
   type Cook,
+  type Frozen,
 } from "./meal";
-import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripDef } from "./trip";
+import { tripMove, type CutFrom, type Leg, type TripCtx, type TripDef } from "./trip";
 
-// A meal from the camp grill (the hunger need at the camp; the owner's decision of 29 Dec): one of the house's grill
-// dishes, raw on a tin plate in the cooler. Open the cooler, take the plate out, shut it; at the grill take the tongs
-// and lay the pieces on the grate one by one; cook them, turn each once, serve them back onto the plate; the tongs back
-// on the shelf, a fork from the cutlery tin; sit in a camp chair with the plate on the lap and eat, a bite at a time.
-// Then up, back to the cooler, and the plate (the fork on it) goes back into the cooler's food slot under the lid.
+// A meal from the camp grill (the hunger need at the camp): one of the house's grill dishes, raw on a tin plate in the
+// cooler. Open the cooler, take the plate out, shut it; at the grill take the tongs off the side shelf and lay the
+// pieces on the grate one by one; cook them, turn each once, serve them back onto the plate; the tongs back on the
+// shelf and a fork out of the shelf's cutlery tin; sit in a camp chair with the plate on the lap and eat, a bite at a
+// time. Then up, by the grill to stand the fork back in its tin, and to the cooler, where the plate goes back into the
+// food slot under the lid (stops: cooler, grill, chair, grill, cooler).
+//
+// The cooler's lid is drawn by the play while the engram works at the cooler (a held piece on the lid's hinge, the
+// cooler's own lid hidden while it is drawn: anim/kits/kamp.ts), so it opens and shuts in the hand's time whatever way
+// the play came there, a cut included. The plate stands in the slot as a held piece too while the lid is up.
 
 export const GRILL_MOVE = "kamp_grill";
 export const GRILL_MEALS: CampMeal[] = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"];
@@ -52,7 +66,15 @@ export const GRILL = {
   loadStart: 1.3,
   lean: 0.5,
   deep: 0.45,
+  // The cooler's lid and the plate in its slot drawn by the play: in over the first moments, out over the last (the lid
+  // shut both times).
+  draw: 0.2,
+  tidy: SEAT_RISE(),
 };
+
+function SEAT_RISE(): number {
+  return MEAL.rise;
+}
 
 const P = GRILL;
 const OPEN = D.cooler.body.open;
@@ -63,19 +85,27 @@ export function grillMealOf(move: string | null | undefined): CampMeal | null {
   return GRILL_MEALS.includes(m) ? m : null;
 }
 
-// The top raw plate in the cooler's food slot (its base) and the right hand on its rim there.
+// The top plate in the cooler's food slot (its base; models.ts cooler, plate 1).
 export function coolerPlate(cooler: Spot): Vec3 {
   const C = D.cooler;
-  return cooler.model(C.food[0], C.ice - 0.0025 + (C.plates - 1) * (PLATE.h - 0.002), C.food[1]);
+  return cooler.model(C.food[0], C.ice - 0.0025 + (C.plates - 1) * (PLATE.h - 0.002), C.food[1] + 0.002);
 }
 
 const R_RIM: Vec3 = [-(PLATE.w / 2 - 0.014), 0.006, 0];
 
+// The lid drawn at `angle`, `o` its opacity.
+export function lidHeld(cooler: Spot, angle: number, heading: number, o: number): Held {
+  return heldAt(LID_KIND, null, cooler.model(...coolerHinge()), cooler.place.yaw, heading, -angle, 0, o);
+}
+
+// How much of the drawing is in at `lt` of a leg lasting `dur`.
+function drawn(lt: number, dur: number): number {
+  return Math.min(clamp01(lt / P.draw), clamp01((dur - lt) / P.draw));
+}
+
 // ---- at the cooler -------------------------------------------------------------------------------------------------
 
-export type CoolerFood = { lid: number; plate: number; empty: number };
-
-function lidAt(lt: number): number {
+export function lidAtTake(lt: number): number {
   const q = seg(lt, P.takeMarks);
   if (q.i < 1) return 0;
   if (q.i === 1) return OPEN * smooth(q.k);
@@ -84,22 +114,14 @@ function lidAt(lt: number): number {
   return 0;
 }
 
-// The cooler while the plate is taken: the raw plate in its slot until the hand closes on it.
-export function coolerTake(lt: number): CoolerFood {
-  const m = P.takeMarks;
-  return { lid: lidAt(lt), plate: 1 - handover((m[3] + m[4]) / 2, lt), empty: 0 };
-}
-
-// The cooler while the empty plate is put back: the lid up, the plate (the fork on it) into the slot, the lid down.
-export function coolerPut(lt: number): CoolerFood {
-  const m = P.putMarks;
-  const q = seg(lt, m);
-  const lid = q.i < 1 ? 0 : q.i === 1 ? OPEN * smooth(q.k) : q.i < 6 ? OPEN : q.i === 6 ? OPEN * (1 - smooth(q.k)) : 0;
-  return { lid, plate: 0, empty: handover((m[4] + m[5]) / 2, lt) };
+export function lidAtPut(lt: number): number {
+  const q = seg(lt, P.putMarks);
+  return q.i < 1 ? 0 : q.i === 1 ? OPEN * smooth(q.k) : q.i < 6 ? OPEN : q.i === 6 ? OPEN * (1 - smooth(q.k)) : 0;
 }
 
 function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
   const m = P.takeMarks;
+  const dur = m[m.length - 1];
   const q = seg(lt, m);
   const heading = cooler.look;
   const deep = q.i === 2 ? smooth(q.k) : q.i === 3 ? 1 : q.i === 4 ? 1 - smooth(q.k) : 0;
@@ -107,7 +129,8 @@ function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
   const f = bowed(cooler.stand, heading, lean, t);
   const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
   const slot = coolerPlate(cooler);
-  const slotHand = handFor(slot, R_RIM, stockYaw(cooler));
+  const slotYaw = stockYaw(cooler);
+  const slotHand = handFor(slot, R_RIM, slotYaw);
   const lid0 = lidFront(cooler, 0);
   const lidOpen = lidFront(cooler, OPEN);
   // The plate held up in front once it is out: by its right rim, then the left hand takes its left rim.
@@ -119,9 +142,10 @@ function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
   let wR = 1;
   let L: Vec3 = rest.L;
   let wL = 0;
-  let base: Vec3 | null = null;
-  let hand: "L" | "R" = "R";
-  let o = 1;
+  let base: Vec3 = slot;
+  let yaw = slotYaw;
+  let hand: "L" | "R" | null = null;
+  const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * smooth(k);
   if (q.i === 0) {
     R = mix3(rest.R, lid0, q.k, 0.05);
     wR = smooth(q.k / 0.3);
@@ -129,29 +153,27 @@ function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
   else if (q.i === 2) R = mix3(lidOpen, slotHand, q.k, 0.06);
   else if (q.i === 3) {
     R = slotHand;
-    o = handover((m[3] + m[4]) / 2 - m[3], lt - m[3]);
-    base = o > 0 ? slot : null;
+    hand = q.k >= 0.5 ? "R" : null;
   } else if (q.i === 4) {
+    hand = "R";
     base = mix3(slot, front, q.k, 0.08);
-    R = handFor(base, R_RIM, heading);
+    yaw = turn(slotYaw, heading, q.k);
+    R = handFor(base, R_RIM, yaw);
   } else if (q.i === 5) {
+    hand = "R";
     base = front;
+    yaw = heading;
     R = frontR;
     L = mix3(rest.L, frontL, q.k, 0.04);
     wL = smooth(q.k);
-  } else if (q.i === 6) {
-    base = front;
-    hand = "L";
-    L = frontL;
-    wL = 1;
-    R = mix3(frontR, lidOpen, (lt - m[6]) / (m[8] - m[6]), 0.05);
   } else {
     hand = "L";
+    yaw = heading;
     wL = 1;
     const k = q.i < 9 ? 0 : q.i === 9 ? q.k : 1;
-    L = mix3(frontL, carryL, k);
+    L = q.i === 6 ? frontL : mix3(frontL, carryL, k);
     base = plateAtHand(L, heading);
-    if (q.i === 7) R = mix3(frontR, lidOpen, (lt - m[6]) / (m[8] - m[6]), 0.05);
+    if (q.i === 6 || q.i === 7) R = mix3(frontR, lidOpen, (lt - m[6]) / (m[8] - m[6]), 0.05);
     else if (q.i === 8) R = lidFront(cooler, OPEN * (1 - smooth(q.k)));
     else {
       R = mix3(lid0, rest.R, q.k, 0.03);
@@ -160,13 +182,12 @@ function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
   }
   reach(f, "R", R, wR);
   reach(f, "L", L, wL);
-  const held: Held[] = [];
-  if (base) {
-    const yaw = q.i === 3 ? stockYaw(cooler) : heading;
-    held.push(heldAt("kamp.plate", hand, base, yaw, heading, 0, 0, o));
-    const s = plateSurface(base, yaw);
-    for (let i = 0; i < pieceCount(meal); i++) held.push(...pieceHelds(meal, i, 0, 0, onSurface(meal, i, s, 0, 0), heading, null, o));
-  }
+  // The raw plate: in the slot from the first moment (drawn in under the shut lid), then in the hands.
+  const o = hand ? 1 : clamp01(lt / P.draw);
+  const held: Held[] = [heldAt("kamp.plate", hand, base, yaw, heading, 0, 0, o)];
+  const s = plateSurface(base, yaw);
+  for (let i = 0; i < pieceCount(meal); i++) held.push(...pieceHelds(meal, i, 0, 0, onSurface(meal, i, s, 0, 0), heading, null, o));
+  held.push(lidHeld(cooler, lidAtTake(lt), heading, drawn(lt, dur)));
   lookTo(f, q.i <= 3 ? slot : front, 0.6);
   f.held = held;
   return f;
@@ -176,6 +197,10 @@ function takeFrame(meal: CampMeal, cooler: Spot, lt: number, t: number): Frame {
 
 export function loadDur(meal: CampMeal): number {
   return P.loadStart + pieceCount(meal) * P.load + 0.3;
+}
+
+function layoutHeight(meal: CampMeal, i: number): number {
+  return onSurface(meal, i, { at: [0, 0, 0], yaw: 0 }, 0, 0).h;
 }
 
 function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
@@ -212,7 +237,7 @@ function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
       const at = mix3(home.at, over.at, kk, 0.06);
       const yaw = home.yaw + (over.yaw - home.yaw) * smooth(kk);
       const pt = pitch * smooth(kk);
-      R = handFor(at, [0, 0.008, 0.12], yaw, pt);
+      R = handFor(at, TONGS.grip, yaw, pt);
       held.push(heldAt(TONGS_KIND, "R", at, yaw, heading, pt, 0));
     }
   }
@@ -229,7 +254,7 @@ function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
     if (i === active) {
       const top: Vec3 = [place.at[0], place.at[1] + layoutHeight(meal, i) + 0.006, place.at[2]];
       // From where the last piece was let go (or from over the plate) to this piece, and up off the grate after.
-      const prev = i === 0 ? [base[0], base[1] + 0.12, base[2]] as Vec3 : (() => {
+      const prev: Vec3 = i === 0 ? [base[0], base[1] + 0.12, base[2]] : (() => {
         const p = onSurface(meal, i - 1, grate, 0, 0);
         return [p.at[0], p.at[1] + 0.1, p.at[2]] as Vec3;
       })();
@@ -240,10 +265,8 @@ function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
     }
   }
   if (active >= n) {
-    const k = clamp01((lt - P.loadStart - n * P.load) / 0.3);
     const last = onSurface(meal, n - 1, grate, 0, 0);
     const tg = tongsAt([last.at[0], last.at[1] + 0.1, last.at[2]], heading, pitch);
-    void k;
     R = tg.hand;
     held.push(tongsHeld(tg, heading, pitch));
   }
@@ -253,14 +276,13 @@ function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
   return f;
 }
 
-function layoutHeight(meal: CampMeal, i: number): number {
-  return onSurface(meal, i, { at: [0, 0, 0], yaw: 0 }, 0, 0).h;
-}
+// ---- back at the cooler: the plate into its slot -------------------------------------------------------------------
 
-// ---- back at the cooler: the empty plate into its slot ---------------------------------------------------------------
-
-function putFrame(meal: CampMeal, cooler: Spot, lt: number, t: number, left: number[] | null = null): Frame {
+// The plate (with what is on it: `load`) from the left hand into the slot under the lid. It stays drawn in the slot
+// until the lid is shut, then goes with the lid's drawing.
+function putFrame(cooler: Spot, lt: number, t: number, load: (base: Vec3, heading: number, hand: "L" | "R" | null, o: number) => Held[]): Frame {
   const m = P.putMarks;
+  const dur = m[m.length - 1];
   const q = seg(lt, m);
   const heading = cooler.look;
   const deep = q.i === 3 ? smooth(q.k) : q.i === 4 ? 1 : q.i === 5 ? 1 - smooth(q.k) : 0;
@@ -268,7 +290,7 @@ function putFrame(meal: CampMeal, cooler: Spot, lt: number, t: number, left: num
   const f = bowed(cooler.stand, heading, lean, t);
   const rest = { R: restHand(f, "R"), L: restHand(f, "L") };
   const slot = coolerPlate(cooler);
-  const slotHand = handFor(slot, R_RIM, stockYaw(cooler));
+  const slotHand = handFor(slot, R_RIM, heading);
   const lid0 = lidFront(cooler, 0);
   const lidOpen = lidFront(cooler, OPEN);
   const carryL = carryPlateHand(f);
@@ -279,8 +301,7 @@ function putFrame(meal: CampMeal, cooler: Spot, lt: number, t: number, left: num
   let L: Vec3 | null = carryL;
   let wL = 1;
   let base: Vec3 = carryBase;
-  let hand: "L" | "R" = "L";
-  let o = 1;
+  let hand: "L" | "R" | null = "L";
   if (q.i === 0) {
     R = mix3(rest.R, lid0, q.k, 0.05);
     wR = smooth(q.k / 0.3);
@@ -299,14 +320,14 @@ function putFrame(meal: CampMeal, cooler: Spot, lt: number, t: number, left: num
     base = mix3(carryBase, slot, q.k, 0.06);
     R = handFor(base, R_RIM, heading);
   } else if (q.i === 4) {
-    hand = "R";
+    hand = q.k < 0.5 ? "R" : null;
     L = null;
     base = slot;
     R = slotHand;
-    o = 1 - handover((m[4] + m[5]) / 2 - m[4], lt - m[4]);
   } else {
     L = null;
-    o = 0;
+    hand = null;
+    base = slot;
     if (q.i === 5) R = mix3(slotHand, lidOpen, q.k, 0.05);
     else if (q.i === 6) R = lidFront(cooler, OPEN * (1 - smooth(q.k)));
     else {
@@ -316,22 +337,10 @@ function putFrame(meal: CampMeal, cooler: Spot, lt: number, t: number, left: num
   }
   reach(f, "R", R, wR);
   if (L) reach(f, "L", L, wL);
-  if (o > 0.001) {
-    const yaw = heading;
-    const bites = left ?? Array(pieceCount(meal)).fill(3);
-    f.held = plateWithFood(meal, base, yaw, bites, 1, hand === "L" ? "L" : null, o, forkSpot(base, yaw));
-    if (hand === "R") f.held[0] = { ...f.held[0], hand: "R" };
-  } else f.held = [];
+  const o = hand ? 1 : clamp01((dur - lt) / P.draw);
+  f.held = [...load(base, heading, hand, o), lidHeld(cooler, lidAtPut(lt), heading, drawn(lt, dur))];
   lookTo(f, slot, 0.6);
   return f;
-}
-
-function forkSpot(base: Vec3, yaw: number): Vec3 {
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  const x = -0.04;
-  const z = -0.02;
-  return [base[0] + x * c + z * s, base[1] + 0.006, base[2] - x * s + z * c];
 }
 
 // ---- the trip ----------------------------------------------------------------------------------------------------
@@ -340,12 +349,21 @@ function cookOf(meal: CampMeal, grill: Spot): Cook {
   return { meal, grill, heading: grill.look, stand: grill.stand };
 }
 
+const EMPTY = (meal: CampMeal) => Array(pieceCount(meal)).fill(3);
+
+// The plate after the meal (nothing left on it) as the hands carry it.
+function emptyPlate(meal: CampMeal): (base: Vec3, heading: number, hand: "L" | "R" | null, o: number) => Held[] {
+  return (base, heading, hand, o) => {
+    void meal;
+    return o > 0.001 ? [heldAt("kamp.plate", hand, base, heading, heading, 0, 0, o)] : [];
+  };
+}
+
 export function grillDef(meal: CampMeal): TripDef {
   const takeDur = P.takeMarks[P.takeMarks.length - 1];
   const putDur = P.putMarks[P.putMarks.length - 1];
+  const forkDur = FORK_BACK.marks[FORK_BACK.marks.length - 1];
   const n = pieceCount(meal);
-  const raw: Held[] = [];
-  void raw;
   const enter: Leg[] = [
     { kind: "take", at: 0, dur: takeDur, frame: (c, lt, t) => takeFrame(meal, c.spots[0], lt, t) },
     {
@@ -368,90 +386,203 @@ export function grillDef(meal: CampMeal): TripDef {
     { kind: "walk", from: 1, to: 2, budget: P.toChair, carry: (_c, f) => carryFull(meal, f) },
     { kind: "sit", at: 2, dur: MEAL.sit, frame: (c, lt, t) => sitFrame(meal, c.spots[2], lt, t) },
   ];
+  const plateOnly = (f: Frame, base: Vec3) => [heldAt("kamp.plate", "L", base, f.heading, f.heading)];
   const exit: Leg[] = [
     { kind: "finish", at: 2, dur: MEAL.finish, frame: (c, lt, t, info) => finishFrame(meal, c.spots[2], lt, t, info) },
     { kind: "rise", at: 2, dur: MEAL.rise, frame: (c, lt, t) => riseFrame(meal, c.spots[2], lt, t) },
     { kind: "walk", from: 2, to: 3, budget: P.toChair, carry: (_c, f) => carryEmpty(meal, f) },
-    { kind: "put", at: 3, dur: putDur, frame: (c, lt, t) => putFrame(meal, c.spots[3], lt, t) },
+    {
+      kind: "fork",
+      at: 3,
+      dur: forkDur,
+      frame: (c, lt, t) => forkBackFrame(c.spots[3], lt, t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly),
+    },
+    { kind: "walk", from: 3, to: 4, budget: P.toGrill, carry: (_c, f) => carryPlain(f) },
+    { kind: "put", at: 4, dur: putDur, frame: (c, lt, t) => putFrame(c.spots[4], lt, t, emptyPlate(meal)) },
   ];
+  const frozen = (from: CutFrom): Frozen =>
+    frozenOf(meal, from.info.from, () => ({ pieces: [], fork: { kinds: [], inHand: false }, plate: 1 }));
   return {
     id: `${GRILL_MOVE}.${meal}`,
     item: "kamp_chair",
     held: "kamp.plate",
-    stops: ["kamp_cooler", "kamp_grill", "kamp_chair", "kamp_cooler"],
+    stops: ["kamp_cooler", "kamp_grill", "kamp_chair", "kamp_grill", "kamp_cooler"],
     enter,
     loop: MEAL.loopMarks[MEAL.loopMarks.length - 1],
     work: (c, t, cycle) => eatingFrame(meal, c.spots[2], t, cycle),
     exit,
     cut: {
       riseDur: MEAL.rise,
+      // Up out of the stopped frame: at the grill the food scooped back onto the plate and the tongs (or the fork)
+      // put back; in the chair up from however far down the body was; at the tin the fork stood back in it.
       rise: (c, from, q, t) => {
-        if (from.phase === "enter" && from.leg < 5) return null;
-        if (from.phase === "exit" && from.leg > 1) return null;
-        return riseFrame(meal, c.spots[2], q * MEAL.rise, t);
+        const stage = stageOf(from);
+        if (stage === "grill") return tidyFrame(meal, c.spots[1], from, frozen(from), q, t);
+        if (stage === "chair") return frozenRise(meal, c.spots[2], frozen(from), depthOf(from), q, t, from.info.from);
+        if (stage === "tin") return forkBackFrame(c.spots[3], Math.min(forkDur, from.lt + q * MEAL.rise), t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly);
+        return null;
       },
-      carry: (_c, from, f) => cutCarry(meal, from, f),
+      carry: (_c, from, f) => frozenCarry(meal, afterRise(from, frozen(from)), f, true),
       putDur,
-      put: (c, from, lt, t) => putFrame(meal, c.spots[3], lt, t, cutLeft(meal, from)),
+      put: (c, from, lt, t) => {
+        if (stageOf(from) === "take") return takeBack(meal, c.spots[0], from.lt, lt, t);
+        const z = afterRise(from, frozen(from));
+        const at = stageOf(from) === "put" ? Math.min(putDur, from.lt + lt) : lt;
+        return putFrame(c.spots[4], at, t, (base, heading, hand, o) => frozenPlate(meal, { ...z, fork: { kinds: [], inHand: false } }, base, heading, hand, o));
+      },
+      here: (_c, from) => stageOf(from) === "take" || stageOf(from) === "put",
+      // A fork out of its tin goes back into it at the grill on the way to the cooler.
+      via: {
+        stop: (_c, from) => (afterRise(from, frozen(from)).fork.kinds.length ? 3 : null),
+        dur: forkDur,
+        frame: (c, from, lt, t) => {
+          const z = afterRise(from, frozen(from));
+          return forkBackFrame(c.spots[3], lt, t, z.fork, (f, base) => frozenPlate(meal, z, base, f.heading, "L"));
+        },
+        carry: (_c, from, f) => frozenCarry(meal, { ...afterRise(from, frozen(from)), fork: { kinds: [], inHand: false } }, f, false),
+      },
     },
   };
 }
 
-// What a cut leaves on the plate: the whole raw meal before it is cooked (it goes back into the cooler as it came);
-// once cooked, whatever is left of it.
-function cutLeft(meal: CampMeal, from: CutFrom): number[] {
-  if (from.phase === "enter") return Array(pieceCount(meal)).fill(0);
-  return Array(pieceCount(meal)).fill(3);
+function carryPlain(f: Frame): Frame {
+  const L = carryPlateHand(f);
+  reach(f, "L", L);
+  f.held = [heldAt("kamp.plate", "L", plateAtHand(L, f.heading), f.heading, f.heading)];
+  return f;
 }
 
-function cutCarry(meal: CampMeal, from: CutFrom, f: Frame): Frame {
-  if (from.phase === "enter") {
-    const L = carryPlateHand(f);
-    reach(f, "L", L);
-    const base = plateAtHand(L, f.heading);
-    f.held = plateWithFood(meal, base, f.heading, cutLeft(meal, from), 0, "L", 1, null);
-    return f;
+// Where along the meal a cut found it.
+type Stage = "take" | "walk" | "grill" | "chair" | "tin" | "put";
+
+function stageOf(from: CutFrom): Stage {
+  if (from.phase === "loop") return "chair";
+  if (from.phase === "enter") return (["take", "walk", "grill", "grill", "walk", "chair"] as Stage[])[from.leg] ?? "walk";
+  return (["chair", "chair", "walk", "tin", "walk", "put"] as Stage[])[from.leg] ?? "walk";
+}
+
+// How far down in the chair the body was (1 seated).
+function depthOf(from: CutFrom): number {
+  if (from.phase === "enter") return clamp01(from.lt / MEAL.sit);
+  if (from.phase === "exit" && from.leg === 1) return 1 - clamp01(from.lt / MEAL.rise);
+  return 1;
+}
+
+// What is still out once the body is up: at the grill the tongs and the fork go back in the tidy; at the tin the fork
+// is back in it once its leg is past.
+function afterRise(from: CutFrom, z: Frozen): Frozen {
+  const st = stageOf(from);
+  if (st === "grill" || st === "tin") return { ...z, fork: { kinds: [], inHand: false } };
+  if (from.phase === "exit" && from.leg >= 3) return { ...z, fork: { kinds: [], inHand: false } };
+  return z;
+}
+
+// A cut while taking the plate out of the cooler: the take played back from where it stopped (the plate back into its
+// slot, the lid shut).
+function takeBack(meal: CampMeal, cooler: Spot, stopped: number, lt: number, t: number): Frame {
+  const span = Math.max(0.6, Math.min(GRILL.putMarks[GRILL.putMarks.length - 1], stopped));
+  const at = stopped * (1 - clamp01(lt / span));
+  const f = takeFrame(meal, cooler, at, t);
+  // Once back at the start, the lid and the plate's drawings go as they came.
+  if (at <= 0) f.held = [];
+  return f;
+}
+
+// A cut at the grill: the food (as cooked as it was) scooped back onto the plate with the tongs, the tongs back on the
+// shelf, a fork already out back into its tin; the plate to the carry.
+function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: number, t: number): Frame {
+  const stopped = from.info.from;
+  const heading = grill.look;
+  const lean = MEAL.lean * (1 - smooth(clamp01((q - 0.7) / 0.3)));
+  const f = bowed(grill.stand, heading, lean, t);
+  const rest = restHand(f, "R");
+  const plate0 = stopped?.held.find((h) => h.kind === "kamp.plate")?.at ?? cookPlate(cookOf(meal, grill)).base;
+  const hand0 = handFor(plate0, MEAL.plateL, heading);
+  const L = mix3(hand0, carryPlateHand(f), smooth(clamp01((q - 0.6) / 0.4)));
+  reach(f, "L", L);
+  const base = plateAtHand(L, heading);
+  const s = plateSurface(base, heading);
+  const held: Held[] = [];
+  if (z.plate > 0.001) held.push(heldAt("kamp.plate", "L", base, heading, heading, 0, 0, z.plate));
+  // Each piece from where it was onto its place on the plate.
+  const k = smooth(clamp01((q - 0.05) / 0.4));
+  const was = new Map((stopped?.held ?? []).map((h) => [h.kind, h]));
+  for (const p of z.pieces) {
+    const to = onSurface(meal, p.i, s, p.flip, 0);
+    const h0 = was.get(p.kind);
+    const at = h0?.at ? mix3(h0.at, to.at, k, MEAL.lift) : to.at;
+    const pitch = h0?.rot ? h0.rot[0] + (to.pitch - h0.rot[0]) * k : to.pitch;
+    held.push(heldAt(p.kind, null, at, to.yaw, heading, pitch, 0, p.opacity));
   }
-  return carryEmpty(meal, f);
-}
-
-// The grill's and the cooler's state through a grill meal: the tongs off the shelf, the fork out of the tin, the
-// cooler's raw plate out and the empty one back.
-export type GrillShown = { tongs: number; fork: number; plate: number };
-
-export function grillShown(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "stopped" | "walk">): { grill: GrillShown; cooler: CoolerFood; meal: CampMeal } | null {
-  const meal = grillMealOf(st.move);
-  if (!meal || st.phase === "idle") return null;
-  const def = grillDef(meal);
-  const idle: GrillShown = { tongs: 1, fork: 1, plate: 1 };
-  if (st.phase === "loop") return { grill: { ...idle, fork: 0 }, cooler: { lid: 0, plate: 0, empty: 0 }, meal };
-  if (st.phase === "enter") {
-    const { k, lt } = legAt(def.enter, st.t, st.walk);
-    if (k === 0) return { grill: idle, cooler: coolerTake(lt), meal };
-    if (k === 1) return { grill: idle, cooler: { lid: 0, plate: 0, empty: 0 }, meal };
-    if (k === 2) {
-      const tg = 1 - handover(P.loadStart * 0.32, lt);
-      return { grill: { ...idle, tongs: tg }, cooler: { lid: 0, plate: 0, empty: 0 }, meal };
+  // The tongs (if in hand) along with the food, then back onto the shelf and let go.
+  const tg = stopped?.held.find((h) => h.kind === TONGS_KIND && h.hand === "R");
+  const home = tongsHome(grill);
+  let R: Vec3 = rest;
+  let wR = 1;
+  if (tg?.at) {
+    const pitch = -0.9;
+    const over = tongsAt([base[0], base[1] + 0.06, base[2]], heading, pitch);
+    const yaw0 = heading + (tg.rot?.[1] ?? Math.PI);
+    const pitch0 = tg.rot?.[0] ?? pitch;
+    let at: Vec3;
+    let yaw: number;
+    let pt: number;
+    let o = tg.opacity;
+    if (q < 0.45) {
+      const kk = smooth(q / 0.45);
+      at = mix3(tg.at, over.at, kk, 0.04);
+      yaw = yaw0 + (over.yaw - yaw0) * kk;
+      pt = pitch0 + (pitch - pitch0) * kk;
+    } else if (q < 0.75) {
+      const kk = smooth((q - 0.45) / 0.3);
+      at = mix3(over.at, home.at, kk, 0.06);
+      yaw = over.yaw + (home.yaw - over.yaw) * kk;
+      pt = pitch * (1 - kk);
+    } else {
+      at = home.at;
+      yaw = home.yaw;
+      pt = 0;
+      o *= 1 - handover(0.8, q);
     }
-    if (k === 3) {
-      const m = cookMarksOf(meal);
-      const back = 2 * pieceCount(meal) + 2;
-      const tongs = lt >= m[back] ? handover(m[back] + 0.6 * MEAL.tongsBack, lt) : 0;
-      const fork = lt >= m[back + 1] ? 1 - handover(m[back + 1] + 0.45 * MEAL.forkTake, lt) : 1;
-      return { grill: { ...idle, tongs, fork }, cooler: { lid: 0, plate: 0, empty: 0 }, meal };
+    R = q < 0.8 ? handFor(at, TONGS.grip, yaw, pt) : mix3(home.hand, rest, (q - 0.8) / 0.2);
+    wR = q < 0.8 ? 1 : 1 - smooth((q - 0.8) / 0.2);
+    if (o > 0.001) held.push(heldAt(TONGS_KIND, q < 0.8 ? "R" : null, at, yaw, heading, pt, 0, o));
+  } else if (z.fork.kinds.length) {
+    // The fork back from the hand into the tin.
+    const fh = forkHome(grill);
+    const fk = stopped?.held.find((h) => z.fork.kinds.some((x) => x.kind === h.kind));
+    const at0 = fk?.at ?? fh.at;
+    const over: Vec3 = [fh.at[0], fh.at[1] + 0.12, fh.at[2]];
+    let at: Vec3;
+    let o = 1;
+    if (q < 0.4) at = mix3(at0, over, smooth(q / 0.4), 0.04);
+    else if (q < 0.6) at = mix3(over, fh.at, smooth((q - 0.4) / 0.2));
+    else {
+      at = fh.at;
+      o = 1 - handover(0.65, q);
     }
-    return { grill: { ...idle, fork: 0 }, cooler: { lid: 0, plate: 0, empty: 0 }, meal };
+    const kk = smooth(clamp01(q / 0.5));
+    const yaw0 = heading + (fk?.rot?.[1] ?? 0);
+    const pitch0 = fk?.rot?.[0] ?? 0.15;
+    R = q < 0.65 ? at : mix3(fh.hand, rest, (q - 0.65) / 0.35);
+    wR = q < 0.65 ? 1 : 1 - smooth((q - 0.65) / 0.35);
+    for (const x of z.fork.kinds) if (x.opacity * o > 0.001) held.push(heldAt(x.kind, q < 0.65 ? "R" : null, at, yaw0 + (fh.yaw - yaw0) * kk, heading, pitch0 + (fh.pitch - pitch0) * kk, 0, x.opacity * o));
+  } else {
+    R = rest;
+    wR = 0;
   }
-  const exit = spanOf(def.exit, st.walk);
-  const putDur = P.putMarks[P.putMarks.length - 1];
-  const putAt = exit - putDur;
-  const t = st.cut ? st.t - (exit - putDur - 0.3) : st.t - putAt;
-  return { grill: { ...idle, fork: 0 }, cooler: t >= 0 ? coolerPut(t) : { lid: 0, plate: 0, empty: 0 }, meal };
-}
-
-import { cookMarks } from "./meal";
-function cookMarksOf(meal: CampMeal): number[] {
-  return cookMarks(pieceCount(meal));
+  reach(f, "R", R, wR);
+  lookTo(f, grateSurface(grill).at, 0.6 * (1 - smooth(clamp01((q - 0.7) / 0.3))));
+  f.held = held;
+  return f;
 }
 
 export const GRILL_MOVES = GRILL_MEALS.map((m) => tripMove(grillDef(m)));
+
+// The marks of a meal's cooking at the grill, for tests and the sounds.
+export function grillCookMarks(meal: CampMeal): number[] {
+  return cookMarks(pieceCount(meal));
+}
+
+export type { TripCtx };
+void EMPTY;

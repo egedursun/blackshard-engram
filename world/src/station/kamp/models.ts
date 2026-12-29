@@ -340,6 +340,24 @@ export function forkInTin(k: number): V3 {
   return [x - 0.018 + k * 0.018, D.grill.shelf.y - SINK + TIN.h + 0.035, z + (k % 2 ? 0.008 : -0.008)];
 }
 
+// The cooler's lid, its origin on the hinge line at its back edge (a meal's play draws it in the hand's time while
+// the engram works at the cooler: anim/kits/kamp/grill.ts).
+export function coolerLid(): THREE.Group {
+  const B = D.cooler.body;
+  const bw = B.x1 - B.x0;
+  const hinge = new THREE.Group();
+  hinge.name = "kamp_cooler.lid";
+  put(hinge, G.bev(bw + 0.02, B.lid, B.d + 0.02, 0.012), mat(T.coolerLid), [0, B.lid / 2, B.d / 2], { name: "kamp_cooler.lid.board" });
+  put(hinge, G.box(0.14, 0.03, 0.03), mat(T.cooler), [0, B.lid * 0.4, B.d + 0.02], { name: "kamp_cooler.lid.latch" });
+  return hinge;
+}
+
+// The lid's hinge in the cooler's frame.
+export function coolerHinge(): V3 {
+  const B = D.cooler.body;
+  return [(B.x0 + B.x1) / 2, D.cooler.stand.top - SINK + B.h + 0.001, -B.d / 2];
+}
+
 export function cooler(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = D.cooler;
@@ -364,12 +382,9 @@ export function cooler(s: Size): THREE.Group {
   for (const x of [-1, 1]) put(g, G.box(0.04, 0.05, 0.16), lidTone, [cx + x * (bw / 2 + 0.016), y0 + B.h * 0.66, 0], { name: "cooler.handle" });
   put(g, G.box(bw - B.wall * 2 - 0.004, 0.02, B.d - B.wall * 2 - 0.004), mat(T.ice), [cx, C.ice - 0.01, 0], { name: "kamp_cooler.ice" });
   for (let i = 0; i < 9; i++) put(g, G.bev(0.045, 0.03, 0.045, 0.006), mat(T.ice), [cx - bw / 2 + 0.07 + (i % 5) * 0.12, C.ice + 0.004, -0.14 + Math.floor(i / 5) * 0.27], { name: "kamp_cooler.cube", rot: [0, i, 0] });
-  const hinge = new THREE.Group();
-  hinge.name = "kamp_cooler.lid";
-  hinge.position.set(cx, y0 + B.h + 0.001, -B.d / 2);
+  const hinge = coolerLid();
+  hinge.position.set(...coolerHinge());
   g.add(hinge);
-  put(hinge, G.bev(bw + 0.02, B.lid, B.d + 0.02, 0.012), lidTone, [0, B.lid / 2, B.d / 2], { name: "kamp_cooler.lid.board" });
-  put(hinge, G.box(0.14, 0.03, 0.03), shell, [0, B.lid * 0.4, B.d + 0.02], { name: "kamp_cooler.lid.latch" });
   // The stock in the ice: one plain container of each kind in its slot, the raw food on its plates.
   for (const [slot, [x, z]] of Object.entries(C.slots)) {
     const c = slot === "can2" ? "can" : (slot as Container);
