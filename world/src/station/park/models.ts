@@ -222,7 +222,7 @@ function kiosk(_s: Size): THREE.Group {
   for (let i = 0, x = -wall; x < wall - 1e-6; i++, x += 0.2) bx(g, [x + 0.003, 0, bz0], [Math.min(wall, x + 0.2) - 0.003, K.prep, K.back], i % 2 ? wood : woodLight, "kiosk.wall");
   bx(g, [-wall, K.prep, bz0], [wall, 1.06, K.back - 0.004], matte(T.tile), "kiosk.splash");
   bx(g, [-wall, 2.36, bz0], [wall, H, K.back], deep, "kiosk.wall");
-  bx(g, [-wall, 1.06, bz0 + 0.02], [wall, 2.36, bz0 + 0.032], M.glass(), "kiosk.window");
+  bx(g, [-wall + 0.004, 1.104, bz0 + 0.02], [wall - 0.004, 2.356, bz0 + 0.032], M.glass(), "kiosk.window");
   for (const x of [-0.7, 0.7]) bx(g, [x - 0.025, 1.06, bz0], [x + 0.025, 2.36, K.back], deep, "kiosk.mullion");
   bx(g, [-wall, 1.06, bz0], [wall, 1.1, K.back], deep, "kiosk.sill");
   // The north side (-x) is boarded full height, the camera side (+x) only to the counter, so the robot shows.
@@ -255,7 +255,7 @@ function kiosk(_s: Size): THREE.Group {
   for (const side of [-1, 1])
     for (let k = 0; k < 4; k++) {
       const x0 = side < 0 ? -0.78 : 0.06;
-      const w = 0.5 + 0.18 * rnd(9, k + side * 5);
+      const w = 0.4 + 0.16 * rnd(9, k + side * 5);
       bx(g, [x0, 2.3 - k * 0.055, 1.374], [x0 + w, 2.316 - k * 0.055, 1.377], matte(T.chalkLine), "kiosk.menu.line");
       bx(g, [x0 + 0.62, 2.3 - k * 0.055, 1.374], [x0 + 0.7, 2.316 - k * 0.055, 1.377], warm, "glow.kiosk.menu.price");
     }
@@ -685,7 +685,7 @@ function pond(s: Size): THREE.Group {
   // The cascade: a stone wall with a projecting lip, the water falls from under it.
   const cw = P.cascade.w;
   const wx = -hw + c + cw;
-  bx(g, [-hw + c - 0.01, 0, -hd + c - 0.01], [wx, P.cascade.h - 0.05, hd - c + 0.01], matte(T.stoneDeep), "pond.cascade", 0.01);
+  bx(g, [-hw + c - 0.016, 0, -hd + c - 0.016], [wx, P.cascade.h - 0.05, hd - c + 0.016], matte(T.stoneDeep), "pond.cascade", 0.01);
   bx(g, [-hw + c - 0.02, P.cascade.h - 0.05, -hd + c - 0.02], [wx + 0.05, P.cascade.h, hd - c + 0.02], matte(T.stoneLight), "pond.cascade.lip", 0.008);
   bx(g, [wx + 0.004, P.cascade.h - 0.07, -hd + c + 0.3], [wx + 0.016, P.cascade.h - 0.056, hd - c - 0.3], lit(T.lamp), "glow.pond.cascade");
   // A planted top on the cascade wall: low cover between the lip and the coping.
@@ -697,7 +697,7 @@ function pond(s: Size): THREE.Group {
       const x = cx + (rnd(seed, i) - 0.5) * 1.1;
       const z = cz + (rnd(seed, i + 20) - 0.5) * 0.8;
       const w = 0.18 + 0.08 * rnd(seed, i + 40);
-      const y = P.water + 0.003 + 0.0012 * (i % 3);
+      const y = P.water + 0.003 + 0.0006 * i;
       leaf(put(g, G.box(w, 0.006, w), pads[i % 2], [x, y + 0.003, z], { name: "pond.pad", rot: [0, rnd(seed, i + 60) * 1.4, 0] }));
       if (i % 3 === 0) bloom(put(g, G.bev(0.06, 0.04, 0.06, 0.008), blooms[(i / 3) % 2], [x + 0.03, y + 0.026, z - 0.02], { name: "pond.lily", rot: [0, i, 0] }));
     }
