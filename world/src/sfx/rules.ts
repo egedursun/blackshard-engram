@@ -234,6 +234,15 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   "exercise.park_pull_up": [once("cloth", "enter", 0.6, 0.25), every("cloth", [3, 5], 0.18, 1.5)],
   "exercise.park_dips": [once("cloth", "enter", 1.75, 0.25), every("cloth", [2.4, 4], 0.18, 1.2), once("cloth", "exit", 1.3, 0.22)],
   "exercise.park_stretch": [every("cloth", [5, 8], 0.16, 2.5)],
+  // The park's calm pastimes off a trip (the trips are sfx/park.ts): the bench as the house bench, a rustle getting
+  // down onto the grass or the jetty's planks and up again, and the headphones' cloth as they come out of the pocket,
+  // go over the head and back. The headphones play nothing into the world, and the lying, the looking at the water and
+  // the listening are quiet under the park's birds.
+  park_bench: [sitHard, rise],
+  park_lawn: [once("cloth", "enter", 3.6, 0.24), once("cloth", "enter", 5.6, 0.2), once("cloth", "loop", 3.2, 0.12), once("cloth", "exit", 0.3, 0.22), once("cloth", "exit", 3.2, 0.24)],
+  "park_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
+  "park_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
+  park_pond: [once("cloth", "enter", 5.0, 0.24), once("cloth", "enter", 6.8, 0.18), once("cloth", "exit", 0.4, 0.18), once("cloth", "exit", 2.4, 0.24)],
   "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
   "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],
   "exercise.punch_bag": [every("punch-bag", [0.7, 1.3], 0.34, 0.3)],

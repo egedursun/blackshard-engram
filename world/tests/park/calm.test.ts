@@ -18,6 +18,7 @@ import { EAR_X, PHONES } from "../../src/fx/props/park-calm";
 import { EAR } from "../../src/character/rig";
 import { CUT as WEAR_CUT } from "../../src/character/wear-rules";
 import { lowest, partLowest, pelvisBottom, posed } from "./body";
+import { cuesFor } from "../../src/sfx/director";
 
 // The park's calm pastimes, measured: every trip fits its budget at every copy, the shelf's and rack's copies hand over
 // to the hand and back without a pop, hands hold what they carry, bodies sit on the bench's slats, the deck and the mat,
@@ -304,6 +305,23 @@ describe("drawing and listening", () => {
       }
     }
     expect(problems.slice(0, 6)).toEqual([]);
+  });
+});
+
+describe("the calm moves' sounds", () => {
+  it("gives every calm move house cues, and a trip's cues after its walk move with the walk's pace", () => {
+    for (const m of CALM) expect(cuesFor(m.id).length, m.id).toBeGreaterThan(0);
+    for (const id of Object.keys(TRIPS)) {
+      const slow = cuesFor(id, null, 1000).filter((c) => c.kind === "once");
+      const base = cuesFor(id).filter((c) => c.kind === "once");
+      const m = move(id);
+      for (const [i, c] of base.entries()) {
+        const d = slow[i] as typeof c;
+        expect(c.kind === "once" && c.at <= (c.when === "enter" ? m.enter : m.exit), `${id} cue ${i} inside its phase`).toBe(true);
+        // The take is before the walk, so it does not move; everything after the walk does, by the walk's change.
+        if (c.kind === "once" && d.kind === "once" && c.at > (c.when === "enter" ? TRIPS[id].core + TRIPS[id].pivot : TRIPS[id].leave)) expect(d.at - c.at, `${id} cue ${i}`).toBeCloseTo(budgetAt(TRIPS[id], 1000) - budgetAt(TRIPS[id], null), 6);
+      }
+    }
   });
 });
 
