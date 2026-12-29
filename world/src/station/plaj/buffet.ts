@@ -307,7 +307,9 @@ class KioskMeshes {
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
       const mesh = new THREE.Mesh(geo, KioskMeshes.material(cls));
       mesh.name = `plaj.buffet.${cls}`;
-      mesh.castShadow = cls === "matte" || cls === "metal";
+      // The fittings stand between the counter and the back fitting (station models, which cast the kiosk's shadow),
+      // so their own shadows fall on the kiosk's floor out of sight: none, which keeps the station in its draw budget.
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       this.by.set(cls, { mesh, pos, boxes: boxes.length * UNIT_N, rest: restN });
       this.meshes.push(mesh);
@@ -496,9 +498,10 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   let toolsSince = -Infinity;
 
   const rig: RobotRig = buildRobotRig({ merged: true });
-  // The visor, the eyes and the core are small and inside the head's own shadow: they cast none of their own.
+  // The robot works behind the counter, between it and the back fitting, where its shadow falls on the kiosk's own
+  // floor out of sight: it casts none, as the park's kiosk robot, which keeps the station inside its draw budget.
   rig.root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && /visor|eyes|core/.test(o.name)) o.castShadow = false;
+    if ((o as THREE.Mesh).isMesh) o.castShadow = false;
   });
   for (const m of rig.materials as THREE.MeshStandardMaterial[]) {
     const c = ({ plate: T.sea, shade: T.white, joint: T.ink, visor: "#141a17", eyes: T.lamp, core: T.lamp } as Record<string, string>)[m.name];

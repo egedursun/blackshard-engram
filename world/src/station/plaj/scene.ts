@@ -569,7 +569,11 @@ export function buildPlaj(v: Venue, options: { reducedMotion?: boolean } = {}): 
   const ring = P.wall + D.pool.copingBand;
   deck(parts, featureOf(v, "plaj havuz guvertesi"), "pavers", [pb[0] - ring, pb[1] - ring, pb[2] + ring, pb[3] + ring]);
   deck(parts, featureOf(v, "plaj kiyi yolu"), "boards", null);
-  for (const m of merged(parts, "plaj")) group.add(m);
+  // The lit parts (the underwater lights, the cornice's light strip) glow and cast no shadow worth a pass.
+  for (const m of merged(parts, "plaj")) {
+    if (m.name === "plaj.lit") m.castShadow = false;
+    group.add(m);
+  }
   const w = water(v);
   for (const m of w.meshes) group.add(m);
   const s = sky(v);

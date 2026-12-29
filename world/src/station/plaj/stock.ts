@@ -53,7 +53,7 @@ function bake(root: THREE.Object3D, name: string): THREE.Mesh {
   });
   const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
   mesh.name = name;
-  mesh.castShadow = true;
+  mesh.castShadow = false;
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -182,6 +182,49 @@ export function buildPlajStock(v: Venue): PlajPart {
     group.add(set.o);
     racks.push({ rack: r, set });
   }
+  // ---- every copy at rest, drawn together: one merged, vertex-coloured matte mesh, rebuilt only when a copy leaves or
+  // comes back to rest (as the park's stock does). A copy on its way into or out of a hand is drawn on its own, faded to
+  // its share. So the shelves' and the rack's copies cost one draw at rest, not one each (tests/station-budget.test.ts).
+  const restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+  const rest = new THREE.Mesh(new THREE.BufferGeometry(), restMat);
+  rest.name = "plaj.stock.rest";
+  rest.castShadow = false;
+  rest.receiveShadow = true;
+  rest.visible = false;
+  group.add(rest);
+  const fixed: THREE.Object3D[] = [];
+  for (const t of towels) {
+    const under = group.getObjectByName(`stock.${t.shelf.id}.towels`);
+    if (under) fixed.push(under);
+  }
+  let restKey = "";
+  // Draws `atRest` and the copies that never leave in the merged mesh, and every other copy on its own at its share.
+  const settle = (shares: [THREE.Object3D, number][]) => {
+    const resting = [...fixed, ...shares.filter(([, k]) => k >= 1).map(([o]) => o)];
+    const key = resting.map((o) => o.uuid).join("|");
+    if (key !== restKey) {
+      restKey = key;
+      const geos = resting.map((o) => {
+        const m = o as THREE.Mesh;
+        m.updateMatrix();
+        return m.geometry.clone().applyMatrix4(m.matrix);
+      });
+      rest.geometry.dispose();
+      rest.geometry = geos.length ? mergeGeometries(geos, false)! : new THREE.BufferGeometry();
+      rest.visible = geos.length > 0;
+    }
+    for (const o of fixed) o.visible = false;
+    // `atRest`: the copy is drawn as part of the merged mesh (its own mesh hidden), for the tests and the probe.
+    for (const [o, k] of shares) {
+      o.userData.atRest = k >= 1;
+      if (k >= 1) o.visible = false;
+      else {
+        o.visible = true;
+        fade(o, k);
+      }
+    }
+  };
+  settle([...[...books.values()].map((b) => [b.copy.o, 1] as [THREE.Object3D, number]), ...towels.map((t) => [t.top.o, 1] as [THREE.Object3D, number]), ...racks.map((r) => [r.set.o, 1] as [THREE.Object3D, number])]);
   // ---- the jetty's crate of flat stones: the layer under, and the top layer one a throw (STONE_SLOTS); the stone
   // the hand is taking or putting back is its own mesh, the rest one instanced mesh
   const crates = copiesOf("plaj_skip");
@@ -193,7 +236,7 @@ export function buildPlajStock(v: Venue): PlajPart {
   const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
   const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, Math.max(1, crates.length) * STONE_SLOTS.length * 2);
   stones.name = "plaj.stones";
-  stones.castShadow = true;
+  stones.castShadow = false;
   stones.receiveShadow = true;
   group.add(stones);
   const current = new THREE.Mesh(stoneGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
@@ -211,6 +254,7 @@ export function buildPlajStock(v: Venue): PlajPart {
   const sand = new THREE.InstancedMesh(G.box(1, 1, 1), mat("#ffffff", { rough: 1 }), 64);
   sand.name = "plaj.castle";
   sand.count = 0;
+  sand.visible = false;
   sand.castShadow = true;
   sand.receiveShadow = true;
   group.add(sand);
@@ -269,6 +313,7 @@ export function buildPlajStock(v: Venue): PlajPart {
       tick++;
       const now = PLAJ_CLOCK.frame === PLAJ_CLOCK.now ? PLAJ_CLOCK.time : time;
       void now;
+      const shares: [THREE.Object3D, number][] = [];
       // The book: hidden while a lounger's reading play has it in hand, in the look of the book that play reads.
       for (const sh of shelves) {
         let k = 1;
@@ -276,20 +321,21 @@ export function buildPlajStock(v: Venue): PlajPart {
           const st = PLAJ_STATES.get(l.id);
           if (st?.move === "read.plaj_lounger" && sourceOf(READ_TRIP, l).id === sh.id) k = Math.min(k, left(READ_TRIP, "read.plaj_lounger", st, l));
         }
-        fade(bookOf(sh, SHELF_BOOK.genre).o, k);
+        shares.push([bookOf(sh, SHELF_BOOK.genre).o, k]);
       }
       // The towel: the top towel of the take stack leaves with the hand.
       for (const t of towels) {
         let k = 1;
         for (const p of towelPlaces) k = Math.min(k, left(TOWEL_TRIP, "plaj_towel", PLAJ_STATES.get(p.id), p));
-        fade(t.top.o, k);
+        shares.push([t.top.o, k]);
       }
       // The pail and spade.
       for (const r of racks) {
         let k = 1;
         for (const p of places) k = Math.min(k, left(CASTLE_TRIP, "plaj_sandcastle", PLAJ_STATES.get(p.id), p));
-        fade(r.set.o, k);
+        shares.push([r.set.o, k]);
       }
+      settle(shares);
       // The stones.
       let n = 0;
       current.visible = false;

@@ -28,7 +28,14 @@ const CASES: Case[] = [
   { move: "plaj_skip", item: "plaj_skip_1", trip: { grip: SKIP.grip } as TripTimes, kind: /^plaj\.stone$/, stock: /^plaj\.stones\.current$/, loop: true, returns: false },
 ];
 
+// A copy at rest is drawn in the stock's merged rest mesh (its own mesh hidden): it shows in full when that mesh does.
 function opacityOf(o: THREE.Object3D): number {
+  if (o.userData.atRest) {
+    let root: THREE.Object3D = o;
+    while (root.parent) root = root.parent;
+    const rest = root.getObjectByName("plaj.stock.rest");
+    return rest?.visible ? 1 : 0;
+  }
   let op = 0;
   o.traverse((m) => {
     const mat = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -123,7 +130,7 @@ describe("the sandcastle after its build", () => {
 });
 
 describe("the stock layer's cost", () => {
-  it("draws its idle stock in at most six meshes: one a takeable copy, the towels under the top one together, the castle one instanced mesh", () => {
+  it("draws its idle stock in two meshes: every copy at rest merged into one, and the stones one instanced mesh", () => {
     const stock = buildPlajStock(venue);
     setPlajCastle(null, 0);
     stock.moving(() => true);
@@ -136,7 +143,10 @@ describe("the stock layer's cost", () => {
       for (let q: THREE.Object3D | null = m; q; q = q.parent) if (!q.visible) return;
       shown.push(m.name);
     });
-    expect(shown.length).toBeLessThanOrEqual(6);
-    expect(shown.sort()).toEqual(["plaj.stones", "stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_towel_shelf_1.towels", "stock.plaj_toy_rack_1.pail"].sort());
+    expect(shown.sort()).toEqual(["plaj.stock.rest", "plaj.stones"]);
+    // The merged mesh holds every copy at rest: the book, the towels under the top one, the top towel, the pail and spade.
+    const count = (name: string) => ((stock.group.getObjectByName(name) as THREE.Mesh).geometry.getAttribute("position").count);
+    const copies = ["stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towels", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_toy_rack_1.pail"];
+    expect(count("plaj.stock.rest")).toBe(copies.reduce((a, n) => a + count(n), 0));
   });
 });
