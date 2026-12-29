@@ -1,7 +1,7 @@
 import type { Point } from "../../../layout";
 import { station } from "../../../station/layout";
-import { GAIT_IK, type PhaseMap, type Track, type TrackPoint } from "../../gait";
-import { angleLerp, makePath, sample, type Path } from "../../path";
+import { GAIT_IK, type PhaseMap, type TrackPoint } from "../../gait";
+import { makePath, sample, type Path } from "../../path";
 import { smooth } from "../../sequence";
 
 // The park's running loop as a course a body moves along: the lap the recipe wrote into the station layout
@@ -254,7 +254,6 @@ export function buildCourse(spec: CourseSpec): Course {
     if (d < lapStart) return sample(enterPath, Math.max(0, d), COURSE.smoothing);
     return wrapAt(lap.path, d - lapStart);
   };
-  const tOf = (d: number) => lerpTable(table.s, indexTimes(table), d);
   const phiAtD = (d: number): number => {
     if (d <= 0) return GAIT_IK.startPhase + d / (gait.stride(0, profile.run) * factor);
     const last = table.s[table.s.length - 1];
@@ -283,7 +282,6 @@ export function buildCourse(spec: CourseSpec): Course {
     end: null,
     length: Infinity,
   };
-  void tOf;
   return {
     lap,
     enterPath,
@@ -306,12 +304,6 @@ export function buildCourse(spec: CourseSpec): Course {
   };
 }
 
-function indexTimes(table: { dt: number; s: Float64Array }): Float64Array {
-  const out = new Float64Array(table.s.length);
-  for (let i = 0; i < out.length; i++) out[i] = i * table.dt;
-  return out;
-}
-
 // A table value at a time; past the table's two laps it repeats a lap later (distance adds a lap length).
 function sampleTable(table: { dt: number }, ys: Float64Array, t: number, add: number, lapStart: number, enterSeconds: number, lapSeconds: number): number {
   void lapStart;
@@ -322,24 +314,6 @@ function sampleTable(table: { dt: number }, ys: Float64Array, t: number, add: nu
   const i = Math.floor(x);
   const k = x - i;
   return ys[i] + (ys[i + 1] - ys[i]) * k;
-}
-
-// A finite track along given points that ends facing `endHeading` (pathTrack's last-0.6 m turn), starting `from` metres
-// into the course so a body moving on from the course keeps every plant it already made.
-export function tailTrack(course: Course, from: number, points: Point[], endHeading: number | null): Track & { length: number } {
-  const path = makePath(points);
-  const length = from + path.length;
-  return {
-    length,
-    at(d: number): TrackPoint {
-      if (d < from) return course.at(d);
-      const c = Math.min(d - from, path.length);
-      const s = sample(path, c, COURSE.smoothing);
-      const left = path.length - c;
-      const heading = endHeading !== null && left < 0.6 ? angleLerp(s.heading, endHeading, smooth(1 - left / 0.6)) : s.heading;
-      return { x: s.x, y: s.y, heading };
-    },
-  };
 }
 
 // The lap's points from lap distance `a` to `b` (forward, `b` may pass the lap's end), or backward when b < a.
