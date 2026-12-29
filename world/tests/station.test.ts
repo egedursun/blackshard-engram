@@ -11,7 +11,8 @@ import { materialClass } from "../src/scene/instancer";
 import { SITE_FRACTION, siteBox } from "../src/scene/exterior";
 import { registerModels, stationPlacements } from "../src/station";
 import { station } from "../src/station/layout";
-import { DECOR } from "../src/station/models";
+import { DECOR as LANDSCAPE } from "../src/station/landscape";
+import { DECOR as FURNITURE } from "../src/station/models";
 import { STATION_LIMITS } from "../src/station/rules";
 import { buildStationScene } from "../src/station/scene";
 import { buildBatches } from "../src/scene/instancer";
@@ -21,6 +22,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const plan = JSON.parse(readFileSync(join(root, "layout/station-plan.json"), "utf8"));
 const near = (a: number, b: number, tol = 2e-3) => Math.abs(a - b) < tol;
 const inBox = (x: number, y: number, b: Box) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+// Every station road model: the street furniture and the streetscape planting.
+const DECOR = { ...FURNITURE, ...LANDSCAPE };
 const ROUND = new Set([...BLOB_TYPES, ...FLAT_ROUND_TYPES]);
 
 // Largest open square (side, metres) of floor inside `area` not covered by any box, on a `step` scan.
@@ -129,7 +132,7 @@ describe("the station map", () => {
   it("moves station planting only a third of the way the house's plants move with the season", () => {
     const shift = (soft: boolean) => {
       const build = () => {
-        const g = DECOR["istasyon agac saksisi"].build({ w: 1.2, d: 1.2, glass: false, variant: 0 });
+        const g = DECOR["istasyon ornek agaci:cinar"].build({ w: 1.6, d: 1.0, glass: false, variant: 0 });
         if (!soft) g.traverse((o) => delete o.userData.soft);
         return g;
       };

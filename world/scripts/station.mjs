@@ -461,29 +461,33 @@ export function buildStation(layout, plan, recipes = RECIPES) {
       const face = { south: "south", north: "north", east: "east", west: "west" }[P.gates[v.id]];
       put(`${I.name}:${v.id}`, box(cx - isl / 2, cy - isl / 2, cx + isl / 2, cy + isl / 2), face, { venue: v.id, soon: true });
       lights.push({ at: [r3(cx), r3(cy)], height: 2.6, kind: "soon", venue: v.id });
-      const TR = P.soon.tree;
-      for (const [fx, fy] of [
-        [TR.at, TR.at],
-        [1 - TR.at, TR.at],
-        [TR.at, 1 - TR.at],
-        [1 - TR.at, 1 - TR.at],
-      ]) {
-        const tx = sb[0] + (sb[2] - sb[0]) * fx;
-        const ty = sb[1] + (sb[3] - sb[1]) * fy;
-        put(TR.name, box(tx - TR.size / 2, ty - TR.size / 2, tx + TR.size / 2, ty + TR.size / 2), face, { venue: v.id, soon: true });
-      }
-      const L = P.soon.lamp;
-      for (const [sx, sy] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1],
-      ]) {
-        const lx = sx ? sb[2] - L.inset : sb[0] + L.inset;
-        const ly = sy ? sb[3] - L.inset : sb[1] + L.inset;
-        put(L.name, box(lx - L.size / 2, ly - L.size / 2, lx + L.size / 2, ly + L.size / 2), face, { venue: v.id, soon: true });
-        lights.push({ at: [r3(lx), r3(ly)], height: 3.4, kind: "lamp", venue: v.id });
-      }
+      // A garden room around the island: four two-sided beds with open corners, each with a lamp at its middle and
+      // stone end curbs, in the venue's colours.
+      const F = P.soon.frame;
+      const gap = Math.max(F.min_gap, Math.min(F.gap, ((Math.min(sb[2] - sb[0], sb[3] - sb[1]) * F.reach - isl) / 2 - F.depth)));
+      const near = isl / 2 + gap;
+      const far = near + F.depth;
+      const schemes = P.landscape.venue_schemes[v.id] ?? P.landscape.schemes;
+      const lamp = P.landscape.lamp;
+      [
+        ["x", cy - far, cy - near, "south"],
+        ["x", cy + near, cy + far, "north"],
+        ["y", cx - far, cx - near, "east"],
+        ["y", cx + near, cx + far, "west"],
+      ].forEach(([axis, c0, c1, side], k) => {
+        const [a0, a1] = axis === "x" ? [cx - near, cx + near] : [cy - near, cy + near];
+        const at = (p0, p1) => (axis === "x" ? box(p0, c0, p1, c1) : box(c0, p0, c1, p1));
+        const m = (a0 + a1) / 2;
+        const cap = P.landscape.cap;
+        walls.push({ box: at(a0, a0 + cap), kind: "verge", side, venue: v.id });
+        walls.push({ box: at(a1 - cap, a1), kind: "verge", side, venue: v.id });
+        const scheme = schemes[k % schemes.length];
+        put(F.bed.replace("{scheme}", scheme), at(a0 + cap, m - lamp.len / 2), side, { venue: v.id, soon: true });
+        put(lamp.name, at(m - lamp.len / 2, m + lamp.len / 2), side, { venue: v.id, soon: true });
+        put(F.bed.replace("{scheme}", schemes[(k + 1) % schemes.length]), at(m + lamp.len / 2, a1 - cap), side, { venue: v.id, soon: true });
+        const lc = (c0 + c1) / 2;
+        lights.push({ at: axis === "x" ? [r3(m), r3(lc)] : [r3(lc), r3(m)], height: 3.4, kind: "lamp", venue: v.id });
+      });
     }
     out.push({ id: v.id, kind: v.kind, box: b, gates: gateList, sections, pending: !got, soon });
   }

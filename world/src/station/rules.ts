@@ -20,6 +20,8 @@ export const STATION = {
     pergola: { post: 0.08, height: 2.25, beam: 0.12 },
     rill: { width: 0.22, wall: 0.06, height: 0.3 },
     seatWall: { height: 0.46, depth: 0.3 },
+    // A venue still to come: its raised planted island.
+    island: { wall: 0.32, rim: { w: 0.1, h: 0.07, sink: 0.02 } },
   },
 };
 
