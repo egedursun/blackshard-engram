@@ -9,6 +9,8 @@ export const GAME_CUE_GAIN: Record<GameCue, number> = {
   checker: 0.5,
   hit: 0.55,
   off: 0.5,
+  stone: 0.5,
+  stones: 0.45,
   draw: 0.4,
   win: 0.45,
   loss: 0.4,

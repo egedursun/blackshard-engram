@@ -91,6 +91,8 @@ const PASTIMES: [string, string, string][] = [
   ["table_tennis.duel", "ping_pong_table", "Masa tenisi"],
   ["foosball", "foosball_table", "Langırt"],
   ["foosball.duel", "foosball_table", "Langırt"],
+  ["go", "go_table", "Go masası"],
+  ["go.duel", "go_table", "Go masası"],
   ["knitting", "craft_table", "El işi masası"],
   ["sewing", "craft_table", "El işi masası"],
   ["jewellery", "craft_table", "El işi masası"],

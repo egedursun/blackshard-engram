@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import {
   DoorOpen,
+  Grid3x3,
   Activity,
   Archive,
   Armchair,
@@ -217,6 +218,7 @@ export const ITEM_ICON: Record<string, Glyph> = {
   foosball_table: Goal,
   arcade_cabinet: Joystick,
   pinball_machine: Zap,
+  go_table: Grid3x3,
   dartboard: Target,
   game_console: Gamepad2,
   cinema_seat: Armchair,

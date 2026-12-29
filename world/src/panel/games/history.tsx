@@ -12,15 +12,16 @@ import { fillIn } from "./words";
 
 type Entry = { ply: number; text: string; by: "owner" | "engram" };
 
-export function entries(game: GameView): Entry[] {
+export function entries(game: GameView, pass = "pass"): Entry[] {
   if (game.chess) return game.chess.history.map((f, i) => ({ ply: i + 1, text: f.san, by: f.by }));
   if (game.dama) return game.dama.history.map((f, i) => ({ ply: i + 1, text: f.text, by: f.by }));
+  if (game.go) return game.go.history.map((f, i) => ({ ply: i + 1, text: f.at === null ? pass : f.text, by: f.by }));
   if (game.tavla) return game.tavla.history.map((f, i) => ({ ply: i + 1, text: `${f.dice[0]}-${f.dice[1]}: ${f.hops.length ? hopsText(f.hops) : "–"}`, by: f.by }));
   return [];
 }
 
 export function hasHistory(game: GameView): boolean {
-  return !!(game.chess || game.dama || game.tavla);
+  return !!(game.chess || game.dama || game.tavla || game.go);
 }
 
 function Ply({ e, on, label }: { e: Entry; on: boolean; label: string }) {
@@ -45,7 +46,7 @@ export function MoveList({ game }: { game: GameView }) {
   const w = useWords();
   const name = useName();
   const review = useGame((s) => s.review);
-  const list = entries(game);
+  const list = entries(game, w.passWord);
   const at = review ?? list.length;
   const label = (e: Entry) => fillIn(w.goTo, { n: e.ply, move: e.text });
   if (!hasHistory(game)) return null;

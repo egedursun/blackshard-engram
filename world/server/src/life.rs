@@ -37,7 +37,7 @@ pub const EXERCISES: [(&str, &str); 5] = [
     ("treadmill", "treadmill"),
 ];
 
-pub const LEISURE: [(&str, &str); 94] = [
+pub const LEISURE: [(&str, &str); 95] = [
     ("coffee", "coffee_machine"),
     ("snack", "fridge"),
     ("fruit", "kitchen_island"),
@@ -96,6 +96,7 @@ pub const LEISURE: [(&str, &str); 94] = [
     ("table_tennis", "ping_pong_table"),
     ("arcade", "arcade_cabinet"),
     ("pinball", "pinball_machine"),
+    ("go", "go_table"),
     ("knitting", "craft_table"),
     ("sewing", "craft_table"),
     ("jewellery", "craft_table"),
@@ -141,9 +142,11 @@ pub const DARTS_GAME: &str = "darts_game";
 pub const POOL_GAME: &str = "pool_game";
 pub const BOWLING_GAME: &str = "bowling_game";
 pub const ARCHERY_GAME: &str = "archery_game";
+pub const GO_GAME: &str = "go_game";
 
-pub const STAGED: [(&str, &str); 5] = [
+pub const STAGED: [(&str, &str); 6] = [
     (BOARD_GAME, "chess_table"),
+    (GO_GAME, "go_table"),
     (DARTS_GAME, "dartboard"),
     (POOL_GAME, "pool_table"),
     (BOWLING_GAME, "bowling_lane"),
@@ -152,8 +155,15 @@ pub const STAGED: [(&str, &str); 5] = [
 
 pub const STAGED_GAMES: [(&str, &str); 4] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME), ("archery", ARCHERY_GAME)];
 
+pub const STAGED_BOARDS: [(&str, &str); 1] = [("go", GO_GAME)];
+
 pub fn staged_for(game: &str) -> &'static str {
-    STAGED_GAMES.iter().find(|(g, _)| *g == game).map(|(_, a)| *a).unwrap_or(BOARD_GAME)
+    STAGED_GAMES
+        .iter()
+        .chain(STAGED_BOARDS.iter())
+        .find(|(g, _)| *g == game)
+        .map(|(_, a)| *a)
+        .unwrap_or(BOARD_GAME)
 }
 
 pub fn skill_staged(game: &str) -> bool {

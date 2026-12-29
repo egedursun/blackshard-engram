@@ -480,7 +480,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 94] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 95] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -539,6 +539,7 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 94] = [
     ("table_tennis", [0, 1, 4, 4]),
     ("arcade", [0, 1, 3, 5]),
     ("pinball", [0, 1, 3, 5]),
+    ("go", [0, 1, 3, 5]),
     ("knitting", [0, 2, 3, 4]),
     ("sewing", [0, 2, 3, 3]),
     ("jewellery", [0, 2, 3, 3]),
@@ -654,7 +655,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 94] = [
+pub const LEISURE_MS: [(&str, u64); 95] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -713,6 +714,7 @@ pub const LEISURE_MS: [(&str, u64); 94] = [
     ("table_tennis", GAME_MS),
     ("arcade", GAME_MS),
     ("pinball", GAME_MS),
+    ("go", GAME_MS),
     ("knitting", HOBBY_MS),
     ("sewing", HOBBY_MS),
     ("jewellery", HOBBY_MS),
@@ -762,7 +764,7 @@ const GARDEN_SPAN: (u64, u64) = (greenhouse::MINUTES_MIN * 60 * 1000, greenhouse
 const DANCE_MS: u64 = 10 * 60 * 1000;
 const DANCE_SPAN: (u64, u64) = (dance::MINUTES_MIN * 60 * 1000, dance::MINUTES_MAX * 60 * 1000);
 
-pub const LEISURE_SPAN_MS: [(&str, u64, u64); 38] = [
+pub const LEISURE_SPAN_MS: [(&str, u64, u64); 39] = [
     ("cigarette", 3 * 60 * 1000, 5 * 60 * 1000),
     ("cigar", 10 * 60 * 1000, 20 * 60 * 1000),
     ("video_game", GAME_SPAN.0, GAME_SPAN.1),
@@ -772,6 +774,7 @@ pub const LEISURE_SPAN_MS: [(&str, u64, u64); 38] = [
     ("table_tennis", GAME_SPAN.0, GAME_SPAN.1),
     ("arcade", GAME_SPAN.0, GAME_SPAN.1),
     ("pinball", GAME_SPAN.0, GAME_SPAN.1),
+    ("go", GAME_SPAN.0, GAME_SPAN.1),
     ("knitting", HOBBY_SPAN.0, HOBBY_SPAN.1),
     ("sewing", HOBBY_SPAN.0, HOBBY_SPAN.1),
     ("jewellery", HOBBY_SPAN.0, HOBBY_SPAN.1),

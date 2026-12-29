@@ -2,7 +2,7 @@ use crate::games::Form;
 
 pub type Words = (&'static str, &'static str);
 
-pub const PASTIMES: [(&str, Form, Words); 17] = [
+pub const PASTIMES: [(&str, Form, Words); 22] = [
     (
         "table_tennis",
         Form::Beat,
@@ -87,6 +87,46 @@ pub const PASTIMES: [(&str, Form, Words); 17] = [
     ),
     ("pinball", Form::Points, ("Pinballda {n} puan yaptım.", "I scored {n} points at pinball.")),
     ("pinball", Form::Record, ("Pinballda rekor kırdım.", "I set a new record at pinball.")),
+    (
+        "go",
+        Form::Beat,
+        (
+            "{size}×{size} tahtada bir robotla Go oynadım ve {half} puan farkla kazandım. Robotun seviyesi: {foe}.",
+            "I played Go with a robot on a {size}×{size} board and won by {half} points. The robot's level: {foe}.",
+        ),
+    ),
+    (
+        "go",
+        Form::Lost,
+        (
+            "{size}×{size} tahtada bir robotla Go oynadım ve {half} puan farkla kaybettim. Robotun seviyesi: {foe}.",
+            "I played Go with a robot on a {size}×{size} board and lost by {half} points. The robot's level: {foe}.",
+        ),
+    ),
+    (
+        "go",
+        Form::Resign,
+        (
+            "{size}×{size} tahtada bir robotla Go oynadım; robot oyunu terk etti ve ben kazandım. Robotun seviyesi: {foe}.",
+            "I played Go with a robot on a {size}×{size} board; the robot resigned and I won. The robot's level: {foe}.",
+        ),
+    ),
+    (
+        "go",
+        Form::Resigned,
+        (
+            "{size}×{size} tahtada bir robotla Go oynadım ve oyunu terk ettim. Robotun seviyesi: {foe}.",
+            "I played Go with a robot on a {size}×{size} board and resigned. The robot's level: {foe}.",
+        ),
+    ),
+    (
+        "go",
+        Form::Practice,
+        (
+            "{size}×{size} Go tahtasında tek başıma {a} yaşam-ölüm problemi çözdüm.",
+            "I solved {a} life-and-death problems on a {size}×{size} Go board on my own.",
+        ),
+    ),
 ];
 
 pub const PLAYED: Words = ("Konsolda {game} oynadım ve {result}.", "I played {game} on the console and {result}.");
@@ -163,6 +203,7 @@ pub const RESULTS: [(&str, Form, Words); 24] = [
 
 pub const ORDINALS: [&str; 4] = ["th", "st", "nd", "rd"];
 pub const GROUPING: (char, char) = ('.', ',');
+pub const DECIMAL: (char, char) = (',', '.');
 
 pub fn pastime(kind: &str, form: Form) -> Option<Words> {
     PASTIMES.iter().find(|(k, f, _)| *k == kind && *f == form).map(|(_, _, w)| *w)

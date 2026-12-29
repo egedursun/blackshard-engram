@@ -270,7 +270,7 @@ impl Stage {
             .is_some_and(|aid| self.actors.get(aid).is_some_and(|a| a.back.is_none()))
     }
 
-    pub(crate) fn opponent_play(&mut self, anim: &str, copy: &'static Item, at: i64, end: i64, out: &mut Out) {
+    pub(crate) fn opponent_play(&mut self, anim: &str, copy: &'static Item, at: i64, end: i64, board: Option<crate::protocol::BoardView>, out: &mut Out) {
         let Some(aid) = self.life.opponent.clone() else { return };
         let Some(alt) = copy.alt.as_ref() else { return };
         let exit_ms = self.scaled(anims::timing(anim).exit_ms);
@@ -295,7 +295,7 @@ impl Stage {
             told: false,
             tv: None,
             book: None,
-            board: None,
+            board: board.clone(),
             dress: None,
             track: None,
             dish: None,
@@ -318,7 +318,7 @@ impl Stage {
             lit: None,
             tv: None,
             book: None,
-            board: None,
+            board: board.clone(),
             dress: None,
             track: None,
             dish: None,

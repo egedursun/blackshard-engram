@@ -12,6 +12,7 @@ mod engram;
 mod facts;
 mod gates_chat;
 mod gates_life;
+mod go;
 mod greenhouse;
 mod hobby;
 mod jobs;

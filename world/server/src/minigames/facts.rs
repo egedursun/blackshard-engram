@@ -1,6 +1,7 @@
 use super::chess::{self, Color};
 use super::{
-    dama, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, GameStatus, GameView, HopView, PauseBy, Player, Score, TavlaChain, TavlaLast, TavlaView,
+    dama, go, tavla, Board, ChessMove, ChessView, DamaMove, DamaView, Game, GameStatus, GameView, GoCount, GoScoring, GoView, HopView, PauseBy, Player, Score,
+    TavlaChain, TavlaLast, TavlaView,
 };
 use crate::rules::minigames::{LISTED_MOVES, RECENT_MOVES};
 use crate::text::minigames::{game_words, GameWords};
@@ -47,6 +48,18 @@ pub fn tavla_reason(r: tavla::Refusal) -> GameWords {
     }
 }
 
+pub fn go_reason(i: go::Illegal) -> GameWords {
+    match i {
+        go::Illegal::Unreadable => GameWords::GoUnreadable,
+        go::Illegal::Occupied => GameWords::Occupied,
+        go::Illegal::Suicide => GameWords::Suicide,
+        go::Illegal::Ko => GameWords::Ko,
+        go::Illegal::Scoring => GameWords::ScoringNow,
+        go::Illegal::NotScoring => GameWords::NotScoring,
+        go::Illegal::NoStone => GameWords::NoStone,
+    }
+}
+
 pub fn reason_code(w: GameWords) -> String {
     format!("{w:?}")
 }
@@ -77,6 +90,13 @@ pub fn reason_of(code: &str) -> Option<GameWords> {
         TooFew,
         Larger,
         NoRoll,
+        GoUnreadable,
+        Occupied,
+        Suicide,
+        Ko,
+        ScoringNow,
+        NotScoring,
+        NoStone,
     ]
     .into_iter()
     .find(|w| reason_code(*w) == code)
@@ -123,6 +143,7 @@ pub fn end_words(end: &str) -> GameWords {
         "eight" => GameWords::EndEight,
         "frames" => GameWords::EndFrames,
         "ends" => GameWords::EndEnds,
+        "score" => GameWords::EndScore,
         _ => GameWords::EndResign,
     }
 }
@@ -133,13 +154,93 @@ fn end_text(game: &Game, lang: Lang) -> String {
     if game.kind == super::GameKind::Tavla && o.winner.is_some() {
         end = format!("{end}, {}", fill(w(lang, GameWords::Points), &[("points", &o.points.to_string())]));
     }
+    if let (Board::Go(g), "score") = (&game.board, o.end.as_str()) {
+        let margin = g.count().margin_halves().unsigned_abs();
+        end = format!("{end}, {}", fill(w(lang, GameWords::GoBy), &[("points", &halves(margin, lang))]));
+    }
     end
+}
+
+pub fn halves(h: u64, lang: Lang) -> String {
+    if h.is_multiple_of(2) {
+        (h / 2).to_string()
+    } else {
+        format!("{}{}5", h / 2, if lang == Lang::Tr { ',' } else { '.' })
+    }
+}
+
+fn go_points(points: &[go::Point], size: u8) -> String {
+    points.iter().map(|p| go::name(*p, size)).collect::<Vec<_>>().join(", ")
+}
+
+type Says<'a> = dyn Fn(GameWords, &[(&str, &str)]) -> String + 'a;
+
+fn go_lines(game: &Game, g: &go::Go, n: &Named, p: &Says) -> Vec<String> {
+    let lang = n.lang;
+    let mine = game.color_of(Player::Engram);
+    let size = g.size.to_string();
+    let komi = halves(u64::from(crate::rules::minigames::GO_KOMI_HALVES), lang);
+    let mut lines = vec![
+        p(GameWords::GoRules, &[("size", &size), ("komi", &komi)]),
+        p(GameWords::GoBoard, &[("diagram", &g.diagram())]),
+        p(
+            GameWords::GoCaptures,
+            &[("mine", &g.captured_by(mine).to_string()), ("theirs", &g.captured_by(mine.other()).to_string())],
+        ),
+    ];
+    if let Some(k) = g.ko().filter(|_| g.turn == mine) {
+        lines.push(p(GameWords::GoKo, &[("point", &go::name(k, g.size))]));
+    }
+    if g.passes == 1 && g.scoring.is_none() {
+        lines.push(p(GameWords::GoOnePass, &[]));
+    }
+    if let Some(s) = &g.scoring {
+        lines.push(p(GameWords::GoScoring, &[]));
+        if s.dead.is_empty() {
+            lines.push(p(GameWords::GoNoDead, &[]));
+        } else {
+            let cells = g.cells();
+            let of = |c: Color| -> Vec<go::Point> { s.dead.iter().copied().filter(|d| cells[*d as usize] == go::stone(c)).collect() };
+            let side = |c: Color| {
+                let all = of(c);
+                if all.is_empty() {
+                    w(lang, GameWords::GoNone).to_string()
+                } else {
+                    go_points(&all, g.size)
+                }
+            };
+            lines.push(p(GameWords::GoDead, &[("mine", &side(mine)), ("theirs", &side(mine.other()))]));
+        }
+        let c = g.count();
+        let ahead = if game.player_of(c.winner()) == Player::Engram {
+            GameWords::GoCountYou
+        } else {
+            GameWords::GoCountThem
+        };
+        lines.push(p(
+            ahead,
+            &[
+                ("mine", &halves(u64::from(c.halves_of(mine)), lang)),
+                ("theirs", &halves(u64::from(c.halves_of(mine.other())), lang)),
+                ("komi", &komi),
+                ("points", &halves(c.margin_halves().unsigned_abs(), lang)),
+            ],
+        ));
+        if s.accepted.contains(&mine.other()) {
+            lines.push(p(GameWords::GoAcceptedThem, &[]));
+        }
+        if s.accepted.contains(&mine) {
+            lines.push(p(GameWords::GoAcceptedYou, &[]));
+        }
+    }
+    lines
 }
 
 pub fn last_move(game: &Game) -> Option<(Player, String)> {
     match &game.board {
         Board::Chess(c) => c.moves.last().map(|m| (game.player_of(m.by), m.san.clone())),
         Board::Dama(d) => d.moves.last().map(|m| (game.player_of(m.by), m.text.clone())),
+        Board::Go(g) => g.moves.last().map(|m| (game.player_of(m.by), m.text.clone())),
         Board::Tavla(t) => t.moves.last().map(|m| {
             let text = if m.hops.is_empty() {
                 format!("{}-{} -", m.dice[0], m.dice[1])
@@ -161,6 +262,7 @@ pub fn recent(game: &Game) -> Vec<String> {
             .map(|(i, m)| if i % 2 == 0 { format!("{}. {}", i / 2 + 1, m.san) } else { m.san.clone() })
             .collect(),
         Board::Dama(d) => d.moves.iter().map(|m| m.text.clone()).collect(),
+        Board::Go(g) => g.moves.iter().map(|m| m.text.clone()).collect(),
         Board::Tavla(t) => t
             .moves
             .iter()
@@ -187,6 +289,31 @@ pub fn legal_texts(game: &Game) -> Vec<String> {
         }
         Board::Dama(d) => d.legal().iter().map(dama::Step::text).collect(),
         Board::Tavla(t) => t.plays().map(|p| p.all.iter().map(|h| tavla::hops_text(h)).collect()).unwrap_or_default(),
+        Board::Go(g) => match &g.scoring {
+            Some(s) => {
+                let cells = g.cells();
+                let n = g.size as usize;
+                let mut seen = vec![false; cells.len()];
+                let mut out = vec!["accept".to_string(), "resume".to_string()];
+                for at in 0..cells.len() {
+                    if cells[at] == b'.' || seen[at] {
+                        continue;
+                    }
+                    let (stones, _) = go::chain(&cells, n, at);
+                    for x in &stones {
+                        seen[*x] = true;
+                    }
+                    let verb = if s.dead.contains(&(at as go::Point)) { "alive" } else { "dead" };
+                    out.push(format!("{verb} {}", go::name(at as go::Point, g.size)));
+                }
+                out
+            }
+            None => {
+                let mut out = vec!["pass".to_string()];
+                out.extend(g.legal().into_iter().map(|p| go::name(p, g.size)));
+                out
+            }
+        },
         _ => Vec::new(),
     }
 }
@@ -211,6 +338,9 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     }
     if let Some(start) = game.options.start {
         lines.push(p(GameWords::OptionsStart, &[("start", &start.to_string())]));
+    }
+    if let Some(size) = game.options.size {
+        lines.push(p(GameWords::OptionsSize, &[("size", &size.to_string())]));
     }
     if !game.kind.skill() && game.kind != super::GameKind::Tavla {
         lines.push(p(
@@ -287,6 +417,7 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
                 &[("mine", &t.board.pips(mine).to_string()), ("theirs", &t.board.pips(mine.other()).to_string())],
             ));
         }
+        Board::Go(g) => lines.extend(go_lines(game, g, n, &p)),
         _ => lines.extend(super::skillfacts::lines(game, n)),
     }
     lines.push(p(
@@ -393,6 +524,14 @@ pub fn dama_cell(cell: Option<dama::Man>) -> String {
     }
 }
 
+pub fn go_cell(b: u8) -> String {
+    match b {
+        b'b' => "b".into(),
+        b'w' => "w".into(),
+        _ => String::new(),
+    }
+}
+
 pub fn hop_view(h: &tavla::Hop) -> HopView {
     HopView {
         from: h.from,
@@ -415,7 +554,13 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         skill: super::skillfacts::stage(game),
     };
     let at = game.moved_at.unwrap_or(0);
-    let mv = |from: u8, to: u8| Some(crate::protocol::BoardMove { at, from, to });
+    let mv = |from: u8, to: u8| {
+        Some(crate::protocol::BoardMove {
+            at,
+            from: u16::from(from),
+            to: u16::from(to),
+        })
+    };
     match &game.board {
         Board::Chess(c) => {
             out.cells = c.position().board.iter().map(|x| chess_cell(*x)).collect();
@@ -433,6 +578,16 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
                 .rev()
                 .find(|m| m.by == engram)
                 .and_then(|m| mv(*m.path.first()?, *m.path.last()?));
+        }
+        Board::Go(g) => {
+            out.cells = g.cells().into_iter().map(go_cell).collect();
+            out.moved = g
+                .moves
+                .iter()
+                .rev()
+                .find(|m| m.by == engram)
+                .and_then(|m| m.at)
+                .map(|p| crate::protocol::BoardMove { at, from: p, to: p });
         }
         Board::Tavla(t) => {
             out.mine = t.board.side(engram).to_vec();
@@ -510,6 +665,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         chess: None,
         dama: None,
         tavla: None,
+        go: None,
         darts: None,
         archery: None,
         bowling: None,
@@ -598,9 +754,53 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
                 history: super::history::tavla_frames(game, t),
             });
         }
+        Board::Go(g) => out.go = Some(go_view(game, g, owner_turn)),
         _ => super::skillfacts::fill_view(game, &mut out),
     }
     out
+}
+
+fn go_view(game: &Game, g: &go::Go, owner_turn: bool) -> GoView {
+    let me = game.color_of(Player::Owner);
+    let them = me.other();
+    let counted = g.scoring.is_some() || game.outcome.as_ref().is_some_and(|o| o.end == "score");
+    let count = counted.then(|| {
+        let c = g.count();
+        let half = |h: u32| f64::from(h) / 2.0;
+        GoCount {
+            owner: half(c.halves_of(me)),
+            engram: half(c.halves_of(them)),
+            owner_area: if me == Color::Black { c.black } else { c.white },
+            engram_area: if them == Color::Black { c.black } else { c.white },
+            komi: f64::from(c.komi_halves) / 2.0,
+            winner: game.player_of(c.winner()),
+            margin: c.margin_halves().unsigned_abs() as f64 / 2.0,
+            territory: c.territory.iter().map(|b| go_cell(*b)).collect(),
+            dead: c.dead.clone(),
+        }
+    });
+    GoView {
+        size: g.size,
+        cells: g.cells().into_iter().map(go_cell).collect(),
+        last: g.moves.last().and_then(|m| m.at),
+        ko: g.ko(),
+        legal: if owner_turn && game.status != GameStatus::Over {
+            g.legal()
+        } else {
+            Vec::new()
+        },
+        captures: vec![g.captured_by(me), g.captured_by(them)],
+        passes: g.passes,
+        komi: f64::from(crate::rules::minigames::GO_KOMI_HALVES) / 2.0,
+        moves: g.moves.iter().map(|m| m.text.clone()).collect(),
+        scoring: g.scoring.as_ref().map(|s| GoScoring {
+            dead: s.dead.clone(),
+            owner_accepted: s.accepted.contains(&me),
+            engram_accepted: s.accepted.contains(&them),
+        }),
+        count,
+        history: super::history::go_frames(game, g),
+    }
 }
 
 #[cfg(test)]
@@ -689,6 +889,77 @@ mod tests {
         for advice in ["play like", "should", "gibi oyna", "olmalı"] {
             assert!(!tr.contains(advice) && !en.contains(advice), "{advice}");
         }
+    }
+
+    #[test]
+    fn go_facts_give_the_rules_the_board_the_captures_the_ko_and_in_scoring_the_marking_and_the_count() {
+        let mut g = Game::fresh(GameKind::Go, Color::Black, Player::Owner, 0);
+        g.configure(crate::minigames::GameOptions { start: None, size: Some(9) });
+        if let Board::Go(b) = &mut g.board {
+            *b = go::Go::from_rows(
+                &[
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".........",
+                    ".XO......",
+                    "X.XO.....",
+                    ".XO......",
+                    ".........",
+                    ".........",
+                ],
+                Color::White,
+            );
+            b.play("B4", Color::White).unwrap();
+        }
+        let tr = turn_text(&g, &Score::default(), &named(Lang::Tr));
+        for part in [
+            "Seçenek: 9×9 tahta.",
+            "Sen beyaz taşlarla oynuyorsun, Ege siyah taşlarla.",
+            "Kurallar: 9×9 tahta; alan sayımı (taşlar ve çevrelenmiş boş noktalar), beyaza 7,5 komi; pozisyonel süper-ko; intihar yasak. Siyah önce oynar.",
+            "Tahta (X siyah, O beyaz, . boş nokta; sütunlarda I harfi yoktur ve 1. sıra alttadır):",
+            "4 X O . O . . . . .",
+            "Alınan taşlar: senin aldığın 1, Ege adlı oyuncunun aldığı 0.",
+            "Son hamlende B4 oynadın.",
+        ] {
+            assert!(tr.contains(part), "{part}\n{tr}");
+        }
+        assert!(!tr.contains("Ko:"), "the ko line is for the side that cannot retake");
+        let en = turn_text(&g, &Score::default(), &named(Lang::En));
+        assert!(en.contains("7.5 komi to white") && en.contains("Stones captured: 1 by you, 0 by Ege."), "{en}");
+        let mut mine = g.clone();
+        mine.owner_color = Color::White;
+        let ko = turn_text(&mine, &Score::default(), &named(Lang::Tr));
+        assert!(ko.contains("Ko: bu hamlede C4 noktasına taş konamaz."), "{ko}");
+        if let Board::Go(b) = &mut g.board {
+            b.play("pass", Color::Black).unwrap();
+            b.play("pass", Color::White).unwrap();
+            b.scoring = Some(go::Scoring {
+                dead: vec![go::parse_point("A4", 9).unwrap()],
+                accepted: vec![Color::Black],
+            });
+        }
+        let scoring = turn_text(&g, &Score::default(), &named(Lang::Tr));
+        for part in [
+            "Oyun iki pasla puanlama aşamasında.",
+            "Ölü işaretli taşlar: senin yok; Ege adlı oyuncunun A4.",
+            "Bu işaretle sayım: sen ",
+            "Ege bu işareti kabul etti.",
+        ] {
+            assert!(scoring.contains(part), "{part}\n{scoring}");
+        }
+        let listed = legal_texts(&g);
+        assert_eq!(&listed[..2], ["accept", "resume"]);
+        assert!(
+            listed.contains(&"alive A4".to_string()) && listed.contains(&"dead B4".to_string()),
+            "{listed:?}"
+        );
+        for advice in ["should", "olmalı", "öneri", "best"] {
+            assert!(!scoring.contains(advice), "{advice}");
+        }
+        assert_eq!(halves(147, Lang::Tr), "73,5");
+        assert_eq!(halves(147, Lang::En), "73.5");
+        assert_eq!(halves(12, Lang::En), "6");
     }
 
     #[test]

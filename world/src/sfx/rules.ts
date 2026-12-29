@@ -110,6 +110,7 @@ export const GAME_SOUNDS = {
   strike: play(["pool-strike-1", "pool-strike-2"], 0.4),
   clack: play("pool-clack", 0.34),
   button: play(["arcade-button-1", "arcade-button-2"], 0.26),
+  stone: play("go-stone", 0.32),
   tennis: { step: 0.005, clear: 0.04, tail: 1.2 },
   pool: { step: 1 / 120, span: 6, moved: 0.001 },
   dedupe: 4000,
