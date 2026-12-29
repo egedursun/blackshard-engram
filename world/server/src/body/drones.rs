@@ -189,6 +189,62 @@ pub fn clearance(p: Point) -> f64 {
     blockers().iter().map(|r| to_rect(p, *r)).fold(f64::INFINITY, f64::min)
 }
 
+fn greenhouse_extras() -> Vec<Rect> {
+    let raw = &house().raw;
+    let Some(r) = raw.rooms.get(R::GREENHOUSE_ROOM) else { return Vec::new() };
+    let mut out: Vec<Rect> = R::BASKETS
+        .iter()
+        .map(|(u, v)| {
+            let (x, y) = (r.x + r.w * u, r.y + r.h * v);
+            [x - R::BASKET_M, y - R::BASKET_M, x + R::BASKET_M, y + R::BASKET_M]
+        })
+        .collect();
+    let doors: Vec<&crate::layout::Door> = raw.doors.iter().filter(|d| d.room == R::GREENHOUSE_ROOM).collect();
+    let (x0, y0, x1, y1, v) = (r.x, r.y, r.x + r.w, r.y + r.h, R::VINE_M);
+    for (side, lo, hi, band) in [
+        ("üst", x0, x1, [0.0, y0, 0.0, y0 + v]),
+        ("alt", x0, x1, [0.0, y1 - v, 0.0, y1]),
+        ("sol", y0, y1, [x0, 0.0, x0 + v, 0.0]),
+        ("sağ", y0, y1, [x1 - v, 0.0, x1, 0.0]),
+    ] {
+        let mut cuts: Vec<(f64, f64)> = doors.iter().filter(|d| d.side == side).map(|d| (d.a, d.b)).collect();
+        cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut at = lo;
+        let mut spans = Vec::new();
+        for (a, b) in cuts {
+            if a > at {
+                spans.push((at, a));
+            }
+            at = at.max(b);
+        }
+        if hi > at {
+            spans.push((at, hi));
+        }
+        for (a, b) in spans {
+            out.push(if band[0] == 0.0 && band[2] == 0.0 { [a, band[1], b, band[3]] } else { [band[0], a, band[2], b] });
+        }
+    }
+    out
+}
+
+pub fn drone_blockers() -> &'static [Rect] {
+    static ALL: OnceLock<Vec<Rect>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut all = blockers().to_vec();
+        all.extend(greenhouse_extras());
+        all
+    })
+}
+
+pub fn drone_clearance(p: Point) -> f64 {
+    drone_blockers().iter().map(|r| to_rect(p, *r)).fold(f64::INFINITY, f64::min)
+}
+
+pub fn drone_grid() -> &'static crate::path::Grid {
+    static GRID: OnceLock<crate::path::Grid> = OnceLock::new();
+    GRID.get_or_init(|| crate::path::Grid::new(drone_blockers(), R::GRID_M, crate::rules::RULES.grid_mm as f64 / 1000.0))
+}
+
 pub fn outer() -> Rect {
     house()
         .raw
@@ -274,7 +330,7 @@ pub fn floor_samples(step: f64) -> Vec<Point> {
 }
 
 pub fn dock_candidates(step: f64) -> Vec<Point> {
-    lattice(step, |p| in_corridor(p) && clearance(p) >= R::DOCK_CLEAR_M && house().grid.is_free(p))
+    lattice(step, |p| in_corridor(p) && clearance(p) >= R::DOCK_CLEAR_M && drone_grid().is_free(p))
 }
 
 pub fn coverage(docks: &[Point], samples: &[Point]) -> (f64, f64) {
@@ -376,20 +432,77 @@ fn box_centre(r: Rect) -> Point {
     }
 }
 
-fn spot_near(r: Rect) -> Option<Point> {
+fn hover_by(r: Rect) -> Option<Point> {
     let c = box_centre(r);
-    house().grid.spot(c, |p| to_rect(p, r) <= R::POT_REACH_M && clearance(p) >= R::SPOT_CLEAR_M)
+    let mut best: Option<(f64, Point)> = None;
+    let mut d = R::GRID_M + 0.02;
+    while d <= R::HOVER_REACH_M {
+        let (x0, y0, x1, y1) = (r[0] - d, r[1] - d, r[2] + d, r[3] + d);
+        let n = (((x1 - x0) + (y1 - y0)) * 2.0 / 0.05).ceil() as usize;
+        for k in 0..n {
+            let mut u = k as f64 * 0.05;
+            let p = if u < x1 - x0 {
+                Point { x: x0 + u, y: y0 }
+            } else if {
+                u -= x1 - x0;
+                u < y1 - y0
+            } {
+                Point { x: x1, y: y0 + u }
+            } else if {
+                u -= y1 - y0;
+                u < x1 - x0
+            } {
+                Point { x: x1 - u, y: y1 }
+            } else {
+                Point { x: x0, y: y1 - (u - (x1 - x0)) }
+            };
+            if drone_grid().is_free(p) && drone_clearance(p) >= R::GRID_M {
+                let score = distance(p, c);
+                if best.is_none_or(|(b, _)| score < b - 1e-9) {
+                    best = Some((score, p));
+                }
+            }
+        }
+        if best.is_some() {
+            break;
+        }
+        d += 0.04;
+    }
+    best.map(|(_, p)| Point { x: round_mm(p.x), y: round_mm(p.y) })
 }
 
-fn item_stop(id: &str, work: DroneWorkKind, aim_z: f64, ms: i64, z: f64) -> Option<Stop> {
-    let item = house().item(id)?;
-    let at = point(item.stand);
-    let c = box_centre(item.rect);
-    let aim = match work {
-        DroneWorkKind::Hologram => [(at.x + c.x) / 2.0, (at.y + c.y) / 2.0, aim_z],
-        _ => [c.x, c.y, aim_z],
+fn aim_at(r: Rect, from: Point, inward: f64, z: f64) -> P3 {
+    let near = Point {
+        x: from.x.clamp(r[0], r[2]),
+        y: from.y.clamp(r[1], r[3]),
     };
-    Some(Stop { at, z, aim, work, ms })
+    let c = box_centre(r);
+    let d = distance(near, c).max(1e-9);
+    let k = (inward / d).min(1.0);
+    [near.x + (c.x - near.x) * k, near.y + (c.y - near.y) * k, z]
+}
+
+fn rect_stop(r: Rect, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> {
+    let at = hover_by(r)?;
+    let aim = match work {
+        DroneWorkKind::Hologram => {
+            let face = aim_at(r, at, 0.0, aim_z);
+            [(at.x + face[0]) / 2.0, (at.y + face[1]) / 2.0, aim_z]
+        }
+        DroneWorkKind::Mist => aim_at(r, at, R::AIM_IN_M, aim_z),
+        _ => aim_at(r, at, R::AIM_IN_M.min((r[2] - r[0]).min(r[3] - r[1]) / 2.0), aim_z),
+    };
+    Some(Stop {
+        at,
+        z: R::HOVER_Z,
+        aim,
+        work,
+        ms,
+    })
+}
+
+fn item_stop(id: &str, work: DroneWorkKind, aim_z: f64, ms: i64) -> Option<Stop> {
+    rect_stop(house().item(id)?.rect, work, aim_z, ms)
 }
 
 fn serpentine(mut ids: Vec<(&'static str, Point)>) -> Vec<&'static str> {
@@ -425,7 +538,7 @@ pub fn missions() -> &'static [Mission] {
         for group in serpentine(beds).chunks(R::MIST_STOPS) {
             let stops: Vec<Stop> = group
                 .iter()
-                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.9, R::MIST_MS, R::HOVER_Z))
+                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.97, R::MIST_MS))
                 .collect();
             if !stops.is_empty() {
                 out.push(Mission {
@@ -439,7 +552,7 @@ pub fn missions() -> &'static [Mission] {
         let mut salon: Vec<Stop> = house()
             .copies_of(R::SALON_PLANTS)
             .filter(|i| i.room == R::SALON_ROOM)
-            .filter_map(|i| item_stop(&i.id, DroneWorkKind::Mist, 1.2, R::MIST_MS, R::HOVER_Z))
+            .filter_map(|i| item_stop(&i.id, DroneWorkKind::Mist, 1.3, R::MIST_MS))
             .collect();
         let pots: Vec<Rect> = house()
             .raw
@@ -452,16 +565,7 @@ pub fn missions() -> &'static [Mission] {
             if salon.len() >= R::MIST_STOPS {
                 break;
             }
-            if let Some(at) = spot_near(r) {
-                let c = box_centre(r);
-                salon.push(Stop {
-                    at,
-                    z: R::HOVER_Z,
-                    aim: [c.x, c.y, 0.7],
-                    work: DroneWorkKind::Mist,
-                    ms: R::MIST_MS,
-                });
-            }
+            salon.extend(rect_stop(r, DroneWorkKind::Mist, 0.75, R::MIST_MS));
         }
         if !salon.is_empty() {
             out.push(Mission {
@@ -475,7 +579,7 @@ pub fn missions() -> &'static [Mission] {
         for group in serpentine(planters).chunks(R::PLANTER_STOPS) {
             let stops: Vec<Stop> = group
                 .iter()
-                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.8, R::MIST_MS, R::HOVER_Z))
+                .filter_map(|id| item_stop(id, DroneWorkKind::Mist, 0.8, R::MIST_MS))
                 .collect();
             if let Some(first) = stops.first() {
                 out.push(Mission {
@@ -488,10 +592,10 @@ pub fn missions() -> &'static [Mission] {
         }
         for (kind, z) in [(R::AQUARIUM, 1.0), (R::TELESCOPE, 1.3)] {
             for i in house().copies_of(kind) {
-                if let Some(s) = item_stop(&i.id, DroneWorkKind::Scan, z, R::CHECK_MS, R::HOVER_Z) {
+                if let Some(s) = item_stop(&i.id, DroneWorkKind::Scan, z, R::CHECK_MS) {
                     out.push(Mission {
                         kind: DroneMission::Check,
-                        room: room_of(point(i.stand)),
+                        room: i.room.as_str(),
                         target: i.id.clone(),
                         stops: vec![s],
                     });
@@ -499,7 +603,7 @@ pub fn missions() -> &'static [Mission] {
             }
         }
         for i in house().copies_of(R::CONSOLE) {
-            if let Some(s) = item_stop(&i.id, DroneWorkKind::Hologram, 1.45, R::HOLOGRAM_MS, R::HOVER_Z) {
+            if let Some(s) = item_stop(&i.id, DroneWorkKind::Hologram, 1.45, R::HOLOGRAM_MS) {
                 out.push(Mission {
                     kind: DroneMission::Inspect,
                     room: room_of(point(i.stand)),
@@ -582,7 +686,8 @@ fn fillet(route: &[Point]) -> Vec<Point> {
                     }
                 })
                 .collect();
-            if pts.iter().all(|q| clearance(*q) >= R::CLEAR_M) {
+            let first = [a, s].into_iter().chain(pts.iter().copied()).chain([e, b]).collect::<Vec<Point>>();
+            if first.windows(2).all(|w| drone_blockers().iter().all(|r| crate::path::segment_to_rect(w[0], w[1], *r) >= R::CLEAR_M + R::KEEP_M + 0.002)) {
                 arc = Some(pts);
                 break;
             }
@@ -763,7 +868,7 @@ impl Builder {
             }
             return true;
         }
-        let Some(route) = house().grid.route(from, to) else { return false };
+        let Some(route) = drone_grid().route(from, to) else { return false };
         let route = fillet(&route);
         let way: Vec<P3> = route.iter().skip(1).map(|p| [p.x, p.y, z]).collect();
         let mut full = vec![self.here()];
@@ -874,7 +979,7 @@ fn greet_spot(engram: Point) -> Option<(Point, P3)> {
             x: engram.x + h.cos() * R::GREET_NEAR_M,
             y: engram.y + h.sin() * R::GREET_NEAR_M,
         };
-        (house().grid.is_free(at) && clearance(at) >= R::SPOT_CLEAR_M && house().grid.segment_clear(engram, at)).then_some((at, [engram.x, engram.y, 1.6]))
+        (drone_grid().is_free(at) && house().grid.segment_clear(engram, at)).then_some((at, [engram.x, engram.y, 1.6]))
     })
 }
 
@@ -895,6 +1000,7 @@ pub fn greeting(engram: Point) -> Option<Mission> {
 }
 
 pub fn warm() {
+    let _ = drone_grid();
     let _ = docks();
     let _ = missions();
     let _ = door_heads();
@@ -1105,19 +1211,36 @@ impl Stage {
 
     fn drone_cut(&mut self, k: usize, now: i64) -> bool {
         let Some(f) = self.life.drones.drones[k].flight.clone() else { return false };
-        let Some(&rest) = f.rests.iter().find(|&&r| f.times[r] >= now) else {
-            return false;
+        let held = (0..f.times.len().saturating_sub(1)).find(|&i| f.times[i] <= now && now < f.times[i + 1] && f.points[i] == f.points[i + 1]);
+        let mut b = match held {
+            Some(i) => {
+                let mut points = f.points[..=i].to_vec();
+                let mut times: Vec<f64> = f.times[..=i].iter().map(|t| *t as f64).collect();
+                points.push(f.points[i]);
+                times.push((now.max(f.times[i] + 1)) as f64);
+                Builder {
+                    rests: f.rests.iter().copied().filter(|r| *r <= i).chain([points.len() - 1]).collect(),
+                    works: f.works.iter().filter(|w| w.end <= now).cloned().collect(),
+                    points,
+                    times,
+                }
+            }
+            None => {
+                let Some(&rest) = f.rests.iter().find(|&&r| f.times[r] >= now) else {
+                    return false;
+                };
+                Builder {
+                    points: f.points[..=rest].to_vec(),
+                    times: f.times[..=rest].iter().map(|t| *t as f64).collect(),
+                    works: f.works.iter().filter(|w| w.end <= f.times[rest]).cloned().collect(),
+                    rests: f.rests.iter().copied().filter(|r| *r <= rest).collect(),
+                }
+            }
         };
-        let mut b = Builder {
-            points: f.points[..=rest].to_vec(),
-            times: f.times[..=rest].iter().map(|t| *t as f64).collect(),
-            works: f.works.iter().filter(|w| w.end <= f.times[rest]).cloned().collect(),
-            rests: f.rests.iter().copied().filter(|r| *r <= rest).collect(),
-        };
+        let until = *b.times.last().unwrap_or(&0.0) as i64;
         if home(&mut b, k).is_none() {
             return false;
         }
-        let until = f.times[rest];
         let mut cut = b.finish(f.parts.iter().filter(|p| p.until <= until).cloned().collect(), f.anchor);
         cut.cut = true;
         if !self.drone_clear(k, &cut) {
@@ -1172,6 +1295,15 @@ impl Stage {
                 if (!idle || left) && self.drone_cut(k, now) {
                     changed = true;
                 }
+            }
+            let crowded = engram.is_some_and(|e| {
+                self.life.drones.drones[k].flight.as_ref().is_some_and(|f| {
+                    let p = f.at(now);
+                    !f.cut && matches!(doing_at(f, now), DroneDoing::Working(w) if w != DroneWorkKind::Wave) && distance(e, xy(p)) < R::CLEAR_OF_ENGRAM_M
+                })
+            });
+            if crowded && self.drone_cut(k, now) {
+                changed = true;
             }
         }
         let mut order: Vec<usize> = (0..docks().len()).collect();

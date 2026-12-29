@@ -116,8 +116,8 @@ fn check_flight(k: usize, f: &Flight) {
     while t <= f.end() {
         let p = f.at(t);
         let here = xy(p);
-        let c = clearance(here);
-        assert!(c >= R::RADIUS_M, "drone {k} at {p:?} is {c:.3} m from a wall or a piece of furniture");
+        let c = drone_clearance(here);
+        assert!(c >= R::CLEAR_M - 1e-6, "drone {k} at {p:?} is {c:.3} m from a wall, a piece of furniture or a greenhouse basket or vine");
         assert!(p[2] >= R::MIN_Z - 1e-6, "drone {k} at {p:?} flies below head height");
         assert!(p[2] <= R::DOCK_Z + 1e-6, "drone {k} at {p:?} is above its dock");
         if distance(here, xy(docks()[k])) > 0.05 {
@@ -570,3 +570,54 @@ fn the_snapshot_and_events_carry_the_drones() {
     assert_eq!(drones, Some(view));
     assert_eq!(docked_view().drones.iter().filter(|d| d.flight.is_none()).count(), R::COUNT);
 }
+
+fn drawn_flights() -> serde_json::Value {
+    let mut out = Vec::new();
+    let mut push = |kind: &str, k: usize, f: &Flight| {
+        out.push(serde_json::json!({
+            "kind": kind,
+            "drone": k,
+            "points": f.points,
+            "times": f.times.iter().map(|t| t - f.start()).collect::<Vec<_>>(),
+            "works": f.works.iter().map(|w| serde_json::json!({ "kind": w.kind, "start": w.start - f.start(), "end": w.end - f.start(), "aim": w.aim })).collect::<Vec<_>>(),
+        }));
+    };
+    for (i, m) in missions().iter().enumerate() {
+        for k in 0..R::COUNT {
+            if let Some(f) = plan(k, m, Some(i), 0, None) {
+                push(&m.target, k, &f);
+            }
+        }
+    }
+    let spots: Vec<Point> = house()
+        .raw
+        .items
+        .iter()
+        .map(|i| point(i.stand))
+        .filter(|p| house().grid.is_free(*p) && room_of(*p) != crate::text::here::CORRIDOR)
+        .collect();
+    for (n, e) in spots.iter().enumerate().step_by(9) {
+        if let Some(m) = greeting(*e) {
+            let k = n % R::COUNT;
+            if let Some(f) = plan(k, &m, None, 0, Some(*e)) {
+                push("greet", k, &f);
+            }
+        }
+    }
+    serde_json::json!({ "flights": out })
+}
+
+#[test]
+fn the_screen_checks_these_flights_against_the_drawn_house() {
+    let file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("tests").join("fixtures").join("drone-flights.json");
+    let text = format!("{}\n", serde_json::to_string(&drawn_flights()).unwrap());
+    if std::env::var_os("ENGRAM_WORLD_WRITE_PROTOCOL").is_some() {
+        std::fs::write(&file, &text).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap_or_default(),
+        text,
+        "run `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test drones` in world/server"
+    );
+}
+
