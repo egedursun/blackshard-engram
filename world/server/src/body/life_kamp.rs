@@ -140,8 +140,22 @@ fn at_the_camp_a_drink_comes_from_the_cooler_to_a_chair_and_every_walk_stays_ins
 }
 
 #[test]
-fn at_the_camp_a_named_house_drink_the_cooler_has_not_got_is_made_at_home() {
-    for (kind, variant) in [("drink", "smoothie"), ("drink", "bubble_tea"), ("eat", "ramen"), ("coffee", "latte")] {
+fn at_the_camp_every_cold_drink_comes_from_the_cooler_the_machine_made_ones_ready_made() {
+    for variant in ["smoothie", "milkshake", "bubble_tea", "green_juice", "lassi", "protein_shake"] {
+        let mut st = stage();
+        place_at(&mut st, stand_of(SEATS_AT_CAMP));
+        let mut out = Out::default();
+        ask(&mut st, "drink", Some(variant), None, &mut out);
+        arrive_from(&mut st, 0, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.copy.map(|c| c.item.as_str()), Some(crate::kamp::CHAIR), "{variant}");
+        assert_eq!(started(&out).animation, format!("kamp_drink.{variant}"));
+    }
+}
+
+#[test]
+fn at_the_camp_a_named_house_dish_or_hot_drink_the_camp_has_not_got_is_made_at_home() {
+    for (kind, variant) in [("eat", "ramen"), ("coffee", "latte")] {
         let mut st = stage();
         place_at(&mut st, stand_of(SEATS_AT_CAMP));
         let mut out = Out::default();

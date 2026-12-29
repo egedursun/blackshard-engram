@@ -2,7 +2,7 @@ import { BEVERAGES, CORNER_WINES, moveOf } from "../items/beverages";
 import { drink as barDrink } from "../items/drinks";
 import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
-import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, KAMP_GRILL, KAMP_HOME_DRINKS, TOOLS, baseId, worldTool } from "../names";
+import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, KAMP_GRILL, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
 import { THERMOS_DRINKS } from "../items/park-menu";
 
@@ -102,7 +102,7 @@ const AT_CAFE: Record<string, Phrase> = Object.fromEntries([
 // At the camp the engram serves itself: from the cooler, the grill and the stove, in a camp chair.
 const AT_CAMP: Record<string, Phrase> = Object.fromEntries([
   ...SERVED.filter((m) => KAMP_GRILL.includes(m.id)).map((m) => [`kamp_grill.${m.id}`, { tr: `Kamp alanında mangalda ${m.tr} pişirip yiyor`, en: `Grilling ${m.en_a} at the camp and eating it` }]),
-  ...BEVERAGES.filter((b) => b.served === "cold" && !KAMP_HOME_DRINKS.includes(b.prep)).map((b) => [`kamp_drink.${b.id}`, { tr: `Kamp alanında soğutucudan ${b.tr} içiyor`, en: `Drinking ${b.a} from the cooler at the camp` }]),
+  ...BEVERAGES.filter((b) => b.served === "cold").map((b) => [`kamp_drink.${b.id}`, { tr: `Kamp alanında soğutucudan ${b.tr} içiyor`, en: `Drinking ${b.a} from the cooler at the camp` }]),
   ["kamp_fish", { tr: "Kamp alanında balık tutup mangalda pişiriyor", en: "Catching a trout at the camp and grilling it" }],
   ["kamp_coffee", { tr: "Kamp ocağında cezvede kahve yapıp içiyor", en: "Making coffee in the cezve on the camp stove and drinking it" }],
   ["kamp_sleep", { tr: "Kamp alanında çadırda uyuyor", en: "Sleeping in a tent at the camp" }],

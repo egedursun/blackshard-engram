@@ -84,22 +84,23 @@ pub fn here(p: Point) -> bool {
     crate::here::region(p) == ROOM
 }
 
-/// A cold drink the cooler holds: every house cold drink but those made with a blender, a shaker or pearls.
+/// A cold drink the cooler holds: every house cold drink (the owner's decision). The ones a machine makes at home
+/// stand in it ready-made: green juice and lassi in a bottle, the protein shake in a carton, the smoothie, the
+/// milkshake and the bubble tea in a lidded cup with a straw (the screen's anim/kits/kamp/geo.ts READY_MADE).
 pub fn cooler_drink(id: &str) -> bool {
-    beverages::cold(id).is_some_and(|b| !matches!(b.prep, Prep::Blender | Prep::Shaker | Prep::Pearls))
+    beverages::cold(id).is_some()
 }
 
-/// Whether a cooler drink is drunk from its own can, bottle or coconut (no cup).
+/// The machine-made drinks the cooler holds ready-made in a lidded cup with a straw, drunk from it.
+pub const LIDDED: [&str; 3] = ["smoothie", "milkshake", "bubble_tea"];
+
+/// Whether a cooler drink is drunk from its own can, bottle, coconut or lidded cup (no camp cup).
 pub fn from_container(id: &str) -> bool {
-    beverages::cold(id).is_some_and(|b| matches!(b.prep, Prep::Can | Prep::Tin | Prep::Sport | Prep::Straw))
+    LIDDED.contains(&id) || beverages::cold(id).is_some_and(|b| matches!(b.prep, Prep::Can | Prep::Tin | Prep::Sport | Prep::Straw))
 }
 
 pub fn cooler_drinks() -> Vec<&'static str> {
     beverages::cold_ids().into_iter().filter(|b| cooler_drink(b)).collect()
-}
-
-pub fn home_drinks() -> Vec<&'static str> {
-    beverages::cold_ids().into_iter().filter(|b| !cooler_drink(b)).collect()
 }
 
 pub fn grill_meal(meal: &str) -> bool {
@@ -302,15 +303,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_cooler_holds_every_house_cold_drink_but_the_blended_shaken_and_pearl_ones() {
-        let home = home_drinks();
-        assert_eq!(home, vec!["green_juice", "smoothie", "milkshake", "protein_shake", "lassi", "bubble_tea"]);
-        assert_eq!(cooler_drinks().len() + home.len(), beverages::cold_ids().len());
-        for d in ["water", "cola", "lemonade", "orange_juice", "ayran", "coconut_water", "energy_drink"] {
+    fn the_cooler_holds_every_house_cold_drink_the_machine_made_ones_ready_made() {
+        assert_eq!(cooler_drinks(), beverages::cold_ids());
+        for d in [
+            "water",
+            "cola",
+            "lemonade",
+            "orange_juice",
+            "ayran",
+            "coconut_water",
+            "energy_drink",
+            "green_juice",
+            "smoothie",
+            "milkshake",
+            "protein_shake",
+            "lassi",
+            "bubble_tea",
+        ] {
             assert!(cooler_drink(d), "{d}");
         }
         assert!(from_container("cola") && from_container("coconut_water") && from_container("sports_drink"));
+        assert!(from_container("smoothie") && from_container("milkshake") && from_container("bubble_tea"));
         assert!(!from_container("water") && !from_container("lemonade") && !from_container("milk"));
+        assert!(!from_container("green_juice") && !from_container("lassi") && !from_container("protein_shake"));
     }
 
     #[test]

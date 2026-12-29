@@ -5,9 +5,9 @@ import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
 import { THERMOS_DRINKS } from "./items/park-menu";
 
-// The camp's grill dishes and the drinks its cooler does not hold (server kamp.rs GRILL_MEALS, cooler_drink).
+// The camp's grill dishes (server kamp.rs GRILL_MEALS).
 export const KAMP_GRILL = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"];
-export const KAMP_HOME_DRINKS = ["blender", "shaker", "pearls"];
+
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
@@ -460,7 +460,7 @@ export const ACTIVITIES: Record<string, Name> = {
   kamp_fish: { tr: "Balık tutup mangalda pişirme", en: "Catching a trout and grilling it" },
   kamp_sleep: { tr: "Çadırda uyku", en: "Sleeping in a tent" },
   ...variantNames("kamp_grill", { tr: "Mangalda", en: "On the grill" }, SERVED.filter((m) => KAMP_GRILL.includes(m.id))),
-  ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD.filter((b) => !KAMP_HOME_DRINKS.includes(b.prep))),
+  ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD),
 };
 
 export const TOOLS: Record<string, Name> = {

@@ -607,15 +607,19 @@
         "drink.green_juice",
         "kafe_drink.green_juice",
         "restoran_drink.green_juice",
+        "kamp_drink.green_juice",
         "drink.smoothie",
         "kafe_drink.smoothie",
         "restoran_drink.smoothie",
+        "kamp_drink.smoothie",
         "drink.milkshake",
         "kafe_drink.milkshake",
         "restoran_drink.milkshake",
+        "kamp_drink.milkshake",
         "drink.protein_shake",
         "kafe_drink.protein_shake",
         "restoran_drink.protein_shake",
+        "kamp_drink.protein_shake",
         "drink.milk",
         "kafe_drink.milk",
         "restoran_drink.milk",
@@ -643,6 +647,7 @@
         "drink.lassi",
         "kafe_drink.lassi",
         "restoran_drink.lassi",
+        "kamp_drink.lassi",
         "drink.kombucha",
         "kafe_drink.kombucha",
         "restoran_drink.kombucha",
@@ -653,7 +658,8 @@
         "kamp_drink.horchata",
         "drink.bubble_tea",
         "kafe_drink.bubble_tea",
-        "restoran_drink.bubble_tea"
+        "restoran_drink.bubble_tea",
+        "kamp_drink.bubble_tea"
       ]
     },
     {

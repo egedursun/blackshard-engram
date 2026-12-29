@@ -39,7 +39,7 @@ export const KAMP_DIMS = {
     ice: 0.68,
     sink: 0.03,
     // The left hand's (poured) containers at the left, the right hand's at the right front, the food at the right back.
-    slots: { bottle: [-0.15, -0.1], carton: [-0.15, 0.1], jug: [-0.02, -0.1], coconut: [-0.02, 0.11], can: [0.2, 0.12], can2: [0.27, 0.12], sport: [0.37, 0.12] } as Record<string, [number, number]>,
+    slots: { bottle: [-0.15, -0.1], carton: [-0.15, 0.1], jug: [-0.02, -0.1], coconut: [-0.02, 0.11], can: [0.2, 0.12], can2: [0.27, 0.12], sport: [0.37, 0.12], lidcup: [0.115, -0.1] } as Record<string, [number, number]>,
     food: [0.3, -0.09] as [number, number],
     plates: 2,
     bin: { x: -0.5, w: 0.34, d: 0.32, h: 0.3 },

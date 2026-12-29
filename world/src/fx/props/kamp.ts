@@ -9,7 +9,7 @@ import { addProps } from "./index";
 // the tin plate and the grill food raw to done. Built with the camp's stock builders (station/kamp/stock.ts), so the
 // prop the hand takes is the very piece that stood in the cooler, on the hook or on the shelf.
 
-export const CONTAINERS: Container[] = ["bottle", "can", "carton", "jug", "sport", "coconut"];
+export const CONTAINERS: Container[] = ["bottle", "can", "carton", "jug", "sport", "coconut", "lidcup"];
 export const GRILL_MEALS: GrillMeal[] = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"];
 export const COOK_STEPS = 4;
 

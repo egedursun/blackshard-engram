@@ -28,7 +28,7 @@ export const KAMP_SOUND = {
   tab: { sound: "beer-cap", gain: 0.26 },
   chair: { sound: "chair-sit", gain: 0.22, sit: 0.88, rise: 0.08 },
   sip: { sound: "sip", gain: 0.28 },
-  drop: { can: "dish-clink", sport: "cup-set", coconut: "cup-set", gain: 0.22 } as Record<string, string | number>,
+  drop: { can: "dish-clink", sport: "cup-set", coconut: "cup-set", lidcup: "cup-set", gain: 0.22 } as Record<string, string | number>,
 };
 
 const S = KAMP_SOUND;

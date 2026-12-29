@@ -120,7 +120,20 @@ export function hookFor(_chairIndex: number): number {
 }
 
 // The plain container a cooler drink comes in, and whether it is poured into a camp cup.
-export function containerOf(prep: string): Container {
+// How a cold drink stands in the cooler: as the house serves it (a can, a sports bottle, a coconut, a bottle, a
+// carton, a jug), and the ones a machine makes at home ready-made (the owner's decision): green juice and lassi in a
+// bottle, the protein shake in a carton, smoothie, milkshake and bubble tea in a lidded cup with a straw.
+export const READY_MADE: Record<string, Container> = {
+  green_juice: "bottle",
+  lassi: "bottle",
+  protein_shake: "carton",
+  smoothie: "lidcup",
+  milkshake: "lidcup",
+  bubble_tea: "lidcup",
+};
+
+export function containerOf(prep: string, id?: string): Container {
+  if (id && READY_MADE[id]) return READY_MADE[id];
   if (prep === "can" || prep === "tin") return "can";
   if (prep === "sport") return "sport";
   if (prep === "straw") return "coconut";

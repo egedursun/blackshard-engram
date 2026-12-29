@@ -14,7 +14,8 @@ function mat(color: string, o: { glow?: boolean; metal?: boolean } = {}) {
   return o.glow ? kitMat(color, { rough: 0.4, glow: 1.0 }) : o.metal ? kitMat(color, { rough: 0.3, metal: 0.55 }) : kitMat(color, { rough: 0.6 });
 }
 
-export type Container = "bottle" | "can" | "carton" | "jug" | "sport" | "coconut";
+// `lidcup`: a ready-made drink in a clear cup with a domed lid and a straw (a smoothie, a milkshake, a bubble tea).
+export type Container = "bottle" | "can" | "carton" | "jug" | "sport" | "coconut" | "lidcup";
 
 export const STOCK = {
   bottle: { w: 0.06, h: 0.2, neck: 0.025, neckH: 0.05, cap: 0.018, grip: 0.08 },
@@ -23,6 +24,7 @@ export const STOCK = {
   jug: { w: 0.1, d: 0.09, h: 0.18, grip: 0.1, spout: 0.03 },
   sport: { w: 0.066, h: 0.2, cap: 0.03, grip: 0.08 },
   coconut: { w: 0.11, h: 0.11, straw: 0.15, grip: 0.055 },
+  lidcup: { w: 0.08, h: 0.14, lid: 0.018, straw: 0.07, grip: 0.07 },
   // The camp cup: a square enamel mug with a dark rim band and a square handle on its -x side.
   cup: { w: 0.08, h: 0.088, wall: 0.006, floor: 0.008, handle: 0.035, fill: 0.82, grip: 0.044 },
 };
@@ -35,6 +37,7 @@ export function mouthOf(c: Container): [number, number, number] {
   if (c === "jug") return [-(S.jug.w / 2 + S.jug.spout * 0.6), S.jug.h, 0];
   if (c === "can") return [S.can.w * 0.25, S.can.h, 0];
   if (c === "sport") return [0, S.sport.h + S.sport.cap, 0];
+  if (c === "lidcup") return [0.008, S.lidcup.h + S.lidcup.lid + S.lidcup.straw, 0];
   return [0.01, S.coconut.h + S.coconut.straw, 0];
 }
 
@@ -74,6 +77,14 @@ export function container(c: Container, o: { cap?: boolean; open?: boolean } = {
     const K = S.sport;
     put(g, G.bev(K.w, K.h, K.w, 0.012), mat(T.sportBottle), [0, K.h / 2, 0], { name: "prop.body" });
     put(g, G.bev(K.w * 0.7, K.cap, K.w * 0.7, 0.006), mat(T.frame), [0, K.h + K.cap / 2 - 0.002, 0], { name: "kamp.cap" });
+  } else if (c === "lidcup") {
+    // A square clear cup, its drink a frosted cream behind a printed band, a domed lid and a straw standing in it.
+    const K = S.lidcup;
+    put(g, G.bev(K.w, K.h, K.w, 0.006), mat(T.cupFrost), [0, K.h / 2, 0], { name: "prop.body" });
+    put(g, G.box(K.w + 0.002, K.h * 0.34, K.w + 0.002), mat(T.cupBand), [0, K.h * 0.46, 0], { name: "kamp.label" });
+    put(g, G.bev(K.w + 0.006, K.lid * 0.4, K.w + 0.006, 0.003), mat(T.cupLid), [0, K.h + K.lid * 0.2, 0], { name: "kamp.lid" });
+    put(g, G.bev(K.w * 0.7, K.lid * 0.7, K.w * 0.7, 0.008), mat(T.cupLid), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" });
+    put(g, G.box(0.009, K.straw + 0.03, 0.009), mat(T.straw), [0.008, K.h + K.lid + K.straw / 2 - 0.015, 0], { name: "prop.straw" });
   } else {
     const K = S.coconut;
     put(g, G.bev(K.w, K.h, K.w, 0.025), mat(T.husk), [0, K.h / 2, 0], { name: "prop.body" });
@@ -110,8 +121,8 @@ export function cup(colour: string | null, level: number): THREE.Group {
 export function gripOf(c: Container | "cup"): [number, number, number] {
   const S = STOCK;
   if (c === "cup") return [-(S.cup.w / 2 + S.cup.handle * 0.7), S.cup.h * 0.53, 0];
-  const w = c === "carton" ? S.carton.w : c === "jug" ? S.jug.w : c === "coconut" ? S.coconut.w : c === "can" ? S.can.w : c === "sport" ? S.sport.w : S.bottle.w;
-  const y = c === "jug" ? S.jug.grip : c === "carton" ? S.carton.grip : c === "coconut" ? S.coconut.grip : c === "can" ? S.can.grip : c === "sport" ? S.sport.grip : S.bottle.grip;
+  const w = c === "carton" ? S.carton.w : c === "jug" ? S.jug.w : c === "coconut" ? S.coconut.w : c === "can" ? S.can.w : c === "sport" ? S.sport.w : c === "lidcup" ? S.lidcup.w : S.bottle.w;
+  const y = c === "jug" ? S.jug.grip : c === "carton" ? S.carton.grip : c === "coconut" ? S.coconut.grip : c === "can" ? S.can.grip : c === "sport" ? S.sport.grip : c === "lidcup" ? S.lidcup.grip : S.bottle.grip;
   return [0, y, -(w / 2 + 0.012)];
 }
 

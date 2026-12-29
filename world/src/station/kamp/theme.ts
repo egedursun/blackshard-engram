@@ -59,6 +59,10 @@ export const KAMP_TONES = {
   husk: "#7a5232",
   pith: "#efe6d2",
   straw: "#e8d27a",
+  // The ready-made cup drinks: a frosted clear cup, a printed band, a white domed lid.
+  cupFrost: "#e9e2d6",
+  cupBand: "#c97a8a",
+  cupLid: "#f4f1ea",
   coffee: "#4a2c1c",
   board: "#c49a68",
   // Food in the cooler, raw.

@@ -63,7 +63,7 @@ export const CUP_NEAR: Aim = { point: "mouth", axis: [0, 1, -0.15], up: [-1, 0, 
 
 function containerGrip(c: Container): Grip {
   const top = mouthOf(c);
-  const tip: Vec3 = c === "coconut" ? top : [top[0], top[1], -0.02];
+  const tip: Vec3 = c === "coconut" || c === "lidcup" ? top : [top[0], top[1], -0.02];
   return { tip, axis: [0, 1, 0], up: [0, 0, -1], grip: gripLocal(c) };
 }
 
@@ -71,6 +71,7 @@ const LIPS_OF: Record<Container, Aim> = {
   can: { point: "mouth", axis: [0.3, 0.66, -0.69], up: [0.5, 0, -1] },
   sport: { point: "mouth", axis: [0.3, 0.6, -0.74], up: [0.5, 0, -1] },
   coconut: { point: "mouth", axis: [0.12, 0.82, -0.57], up: [0.5, 0, -1] },
+  lidcup: { point: "mouth", axis: [0.12, 0.82, -0.57], up: [0.5, 0, -1] },
   bottle: CUP_LIPS,
   carton: CUP_LIPS,
   jug: CUP_LIPS,
@@ -82,13 +83,13 @@ export function drinkOf(move: string | null | undefined): Drink | null {
   if (!move?.startsWith(`${DRINK_MOVE}.`)) return null;
   const b = COLD.find((x) => x.id === move.slice(DRINK_MOVE.length + 1));
   if (!b) return null;
-  const c = containerOf(b.prep);
+  const c = containerOf(b.prep, b.id);
   return { b, c, poured: poured(c) };
 }
 
-// The cooler drinks (scripts and server: kamp.rs cooler_drink): every house cold drink but the blended, shaken and
-// pearl ones.
-export const COOLER_DRINKS: Poured[] = COLD.filter((b) => !["blender", "shaker", "pearls"].includes(b.prep));
+// The cooler drinks (server: kamp.rs cooler_drink): every house cold drink, the machine-made ones ready-made
+// (geo.ts READY_MADE).
+export const COOLER_DRINKS: Poured[] = [...COLD];
 
 // ---- in hand ---------------------------------------------------------------------------------------------------
 

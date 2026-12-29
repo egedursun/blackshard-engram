@@ -313,7 +313,7 @@ export function guitarChest(s: Size): THREE.Group {
 export const COOLER_FOODS = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"] as const;
 
 // The stock a drink kind is taken in: its slot in the cooler.
-export const SLOT_OF: Record<Container, string> = { can: "can", bottle: "bottle", carton: "carton", jug: "jug", sport: "sport", coconut: "coconut" };
+export const SLOT_OF: Record<Container, string> = { can: "can", bottle: "bottle", carton: "carton", jug: "jug", sport: "sport", coconut: "coconut", lidcup: "lidcup" };
 
 // Where a stock slot's container stands in the cooler (model frame: its base centre).
 export function coolerSlot(slot: string): V3 {
@@ -749,10 +749,10 @@ export function tent(s: Size): THREE.Group {
   const rope = mat(T.rope);
   const peg = (x: number, z: number) => put(g, G.box(0.03, 0.1, 0.03), mat(T.steel, { metal: true }), [x, 0.04, z], { name: "tent.peg" });
   {
+    // The back pole; the fly's corner pegs hold it (a back guy line would run out past the tent's pitch, and the plan
+    // draws the tent to its pitch).
     const z = -0.1 - (len / 2 + 0.06);
     put(g, G.box(0.03, P.ridge + 0.04, 0.03), steel, [0, (P.ridge + 0.04) / 2, z], { name: "tent.pole" });
-    pole([0, P.ridge, z], [0, 0.02, z - 0.3], "tent.guy", 0.008, rope);
-    peg(0, z - 0.3);
   }
   {
     const z = -0.1 + len / 2 + 0.02;
@@ -810,7 +810,8 @@ export function hammock(s: Size): THREE.Group {
       leaf(put(holder, G.bev(sz, sz * 0.8, sz * 0.9, 0.03), mat(c % 2 ? T.birchLeaf : T.birchLeafLight), [tx + Math.cos(ca) * r, 3.2 + (c === 4 ? 0.4 : 0) + c * 0.017 + sz * 0.4, Math.sin(ca) * r], { name: "plant.crown", rot: [0, ca, 0] }));
     }
     for (let i = 0; i < 4; i++) {
-      const rx = tx + (rnd(i, x) - 0.5) * 0.5;
+      // Grass at the tree's foot, on the hammock's side of it (the plan draws the hammock to its trees).
+      const rx = tx - Math.sign(tx) * (0.14 + rnd(i, x) * 0.24);
       tuft(holder, rx, (rnd(i, x + 3) - 0.5) * 0.5, 0.22, i + x * 7);
     }
   }
