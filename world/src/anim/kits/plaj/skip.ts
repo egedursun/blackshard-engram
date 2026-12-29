@@ -3,11 +3,12 @@ import { forwardOf } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { nudge } from "../../stance";
+import { nudge, STANCE } from "../../stance";
+import { ANKLE } from "../../ik";
 import { body, clamp01, held, spotOf } from "../kit";
-import { grip, pivot, sm } from "../salon/common";
+import { KNEEL, grip, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
-import { kneelReach } from "./pose";
+import { kneelReach, stepTurn } from "./pose";
 import { HANDOVER, upAt } from "./trip";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 
@@ -29,11 +30,11 @@ export const SKIP = {
   exit: 2.4,
   // Loop beats: bend and reach into the basket, the grip, back up; turn to the water; the wind-up, the release;
   // the follow-through and the watch; turning back.
-  reach: [0.0, 1.0] as [number, number],
-  grip: 0.9,
-  rise: [1.0, 2.0] as [number, number],
-  turn: [2.0, 2.7] as [number, number],
-  wind: [2.7, 3.4] as [number, number],
+  reach: [0.0, 1.4] as [number, number],
+  grip: 1.3,
+  rise: [1.4, 2.4] as [number, number],
+  turn: [2.4, 3.0] as [number, number],
+  wind: [3.0, 3.45] as [number, number],
   release: 3.75,
   follow: [3.75, 4.3] as [number, number],
   back: [6.2, 7.2] as [number, number],
@@ -63,7 +64,7 @@ function stoneInBasket(s: Spot): Vec3 {
 }
 
 // Where the stone leaves the hand: low and out to the right side, ahead of the body, at the release.
-const RELEASE: Vec3 = [-0.3, 0.86, 0.3];
+const RELEASE: Vec3 = [-0.27, 0.9, 0.27];
 
 function releasePoint(s: Spot): Vec3 {
   const f = upAt(s.stand, west(s), 0);
@@ -119,17 +120,41 @@ function handStone(f: Frame, side: "R", at: Vec3, opacity = 1): Held {
 }
 
 // Standing at the stand facing the basket, bent to it with the right hand on the top stone (r 0..1 the reach).
-const STEP = 0.25;
+// The toe tip of a foot's sole in the foot's frame (the snaps gate's front sole point).
+const SOLE = { y: -0.061, z: 0.15 };
 
+// Kneeling to the basket is a step in: the root goes forward by the kneel's own back-foot reach (salon KNEEL.behind),
+// so the back foot stays where it stood and kneels on it, while the front foot steps through, lifted clear.
 function atBasket(s: Spot, t: number, r: number, holding: boolean): Frame {
   // The body goes down first; the hand follows it to the stone.
   const k = smooth(clamp01(r / 0.7));
   const kh = smooth(clamp01((r - 0.3) / 0.7));
-  // A step in towards the basket as it bends to it.
   const fw = forwardOf(s.look);
-  const f = upAt({ x: s.stand.x + fw.x * STEP * k, y: s.stand.y + fw.y * STEP * k }, s.look, t);
+  const step = -KNEEL.behind * k;
+  const f = upAt({ x: s.stand.x + fw.x * step, y: s.stand.y + fw.y * step }, s.look, t);
   // Down on one knee to the low basket, leaning out over it.
   kneelReach(f, k, 1.3);
+  // The back foot stays where it stood (the standing stance's place, less the step the root took); the front foot
+  // steps through to the kneel's front, lifted clear.
+  const back = f.feet.R;
+  if (back) {
+    // Kneeling, the back foot rises onto its toes (the kneel's toe pitch): the ankle moves so the toe tip stays put on
+    // the boards rather than the foot pivoting about the ankle and sliding its toes.
+    const a = back.toe ?? 0;
+    const lift = -SOLE.y + SOLE.y * Math.cos(a) + SOLE.z * Math.sin(a);
+    const fore = SOLE.z - SOLE.z * Math.cos(a) - SOLE.y * Math.sin(a);
+    f.feet.R = { ...back, p: [-STANCE.footX, ANKLE + lift, STANCE.footZ + KNEEL.behind * k + fore] };
+  }
+  const front = f.feet.L;
+  if (front) {
+    // It lifts before it travels and is down before it stops, so it never slides on the boards. Its kneel place in
+    // the world is the kneel's front foot, the root having stepped in.
+    const go = smooth(clamp01((k - 0.1) / 0.65));
+    const from = { x: STANCE.footX, z: STANCE.footZ + KNEEL.behind * k };
+    // Where it lands, fixed in the world: the full kneel's front foot ahead of the full step in.
+    const to = { x: front.p[0], z: STANCE.footZ + KNEEL.front - KNEEL.behind * (1 - k) };
+    f.feet.L = { ...front, p: [from.x + (to.x - from.x) * go, front.p[1] + 0.08 * Math.sin(Math.PI * k), from.z + (to.z - from.z) * go] };
+  }
   const stone = stoneInBasket(s);
   const rest = body(f, [-0.2, 0.95 + f.body.hips[1], 0.15]);
   const p: Vec3 = [rest[0] + (stone[0] - rest[0]) * kh, rest[1] + (stone[1] + 0.012 - rest[1]) * kh, rest[2] + (stone[2] - rest[2]) * kh];
@@ -141,15 +166,15 @@ function atBasket(s: Spot, t: number, r: number, holding: boolean): Frame {
 
 // Turned to the water, the stone in the right hand: `w` the wind-up (0 the ready stance, 1 the arm back low),
 // `x` the throw (0 wound up, 1 the release, past 1 the follow-through).
-function throwing(s: Spot, t: number, w: number, x: number, holding: boolean): Frame {
-  const f = upAt(s.stand, west(s), t);
+function throwing(s: Spot, t: number, w: number, x: number, holding: boolean, heading = west(s)): Frame {
+  const f = upAt(s.stand, heading, t);
+  // The wind-up turns the shoulders back and leans over a little; the legs stay straight.
   const crouch = smooth(clamp01(w)) * (1 - 0.5 * smooth(clamp01(x)));
-  f.body.hips = [f.body.hips[0], f.body.hips[1] - 0.1 * crouch, f.body.hips[2]];
   nudge(f.body, "spine", 0.18 * crouch, -0.2 * crouch + 0.25 * smooth(clamp01(x)));
   const ready: Vec3 = [-0.25, 0.92, 0.25];
   const back: Vec3 = [-0.32, 0.9, 0.02];
   const out = RELEASE;
-  const follow: Vec3 = [-0.06, 0.96, 0.44];
+  const follow: Vec3 = [-0.14, 0.98, 0.36];
   const lerp = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   const local = x <= 0 ? lerp(ready, back, smooth(clamp01(w))) : x <= 1 ? lerp(back, out, smooth(x)) : lerp(out, follow, smooth(clamp01(x - 1)));
   const p = body(f, local);
@@ -179,9 +204,15 @@ function loopFrame(s: Spot, t: number): Frame {
     return withStone(f);
   }
   if (t < K.turn[1]) {
+    // Stepping round from the basket to the water, the stone held ready.
     const k = sm(t, K.turn[0], K.turn[1]);
-    const f = pivot(throwing(s, t, 0, 0, true), s.look, west(s), k);
-    return withStone(blend(atBasket(s, t, 0, true), f, k));
+    const h = s.look + Math.atan2(Math.sin(west(s) - s.look), Math.cos(west(s) - s.look)) * smooth(k);
+    const f = stepTurn(throwing(s, t, 0, 0, true, h), s.look, west(s), k);
+    // The hand comes from where it rose to the ready over the turn's first part; the feet are the turn's own.
+    const g = blend(atBasket(s, t, 0, true), f, sm(k, 0, 0.3));
+    g.feet = f.feet;
+    g.heading = f.heading;
+    return withStone(g);
   }
   if (t < K.wind[1]) return withStone(throwing(s, t, sm(t, K.wind[0], K.wind[1]), 0, true));
   if (t < K.release) return withStone(throwing(s, t, 1, sm(t, K.wind[1], K.release), true));
@@ -194,7 +225,7 @@ function loopFrame(s: Spot, t: number): Frame {
     return withStone(f);
   }
   const k = sm(t, K.back[0], K.back[1]);
-  return withStone(pivot(upAt(s.stand, west(s), t), west(s), s.look, k));
+  return withStone(stepTurn(upAt(s.stand, west(s), t), west(s), s.look, k));
 }
 
 function skipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
