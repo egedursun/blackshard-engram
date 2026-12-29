@@ -183,3 +183,17 @@ export function out(trip: TripTimes, phase: Phase | "idle", t: number, stopped: 
   void t;
   return took && exitT < releaseAt(trip, walk, cut);
 }
+
+// The book a reading play holds, by destination and start, written by the move as it plays: the stock layer draws the
+// shelf's copy in that book's own look, so the copy the hand takes is the copy that stood there.
+export const SHELF_BOOKS = new Map<string, string | null>();
+
+// Which stock copy a play on `dest` takes: a shelf book slot, the top sketchbook, or a rack roll.
+export type StockPick = { source: Spot; what: "book" | "sketch" | "roll"; slot: number };
+
+export function pickOf(move: string, dest: Spot): StockPick | null {
+  const trip = tripOf(move);
+  if (!trip) return null;
+  if (trip.source === "park_mat_rack") return { source: rackOf(dest), what: "roll", slot: rackSlotFor(dest) };
+  return { source: shelfOf(dest), what: move === "park_sketch" ? "sketch" : "book", slot: move === "park_sketch" ? 0 : bookSlotFor(dest) };
+}

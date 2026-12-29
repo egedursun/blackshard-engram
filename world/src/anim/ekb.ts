@@ -249,6 +249,19 @@ export function shipped(l: EkbLine): boolean {
   return SHIPPED.includes(l.group);
 }
 
+export const PARK_CALM: [string, string][] = [
+  ["park_bench", "park_bench"],
+  ["park_lawn", "park_lawn"],
+  ["read.park_bench", "park_bench"],
+  ["read.park_lawn", "park_lawn"],
+  ["park_sketch", "park_bench"],
+  ["park_yoga", "park_mat"],
+  ["park_meditation", "park_mat"],
+  ["park_music.park_bench", "park_bench"],
+  ["park_music.park_lawn", "park_lawn"],
+  ["park_pond", "park_jetty"],
+];
+
 export const COOK_MOVE_IDS = ["cook.pan", "cook.pot", "cook.oven", "cook.grill", "cook.dough", "cook.wrap", "cook.fry", "cook.prep"];
 
 export const EXTRA_IDS: EkbLine[] = [
@@ -265,6 +278,8 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
+  // The park's calm pastimes (anim/kits/park/calm.ts), on the park's own items.
+  ...PARK_CALM.map(([id, item]): EkbLine => ({ id, group: "idle_time", item, section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];
@@ -295,4 +310,9 @@ export const MULTI_STOP: Record<string, string[]> = {
   plant_walk: ["water_recycler", "oxygen_scrubber", "battery_bank", "power_panel", "water_recycler"],
   make_bed: ["bed", "bed.alt"],
   dance_practice: ["ballet_barre", "dance_mark"],
+  "read.park_bench": ["park_book_shelf", "park_bench", "park_book_shelf"],
+  "read.park_lawn": ["park_book_shelf", "park_lawn", "park_book_shelf"],
+  park_sketch: ["park_book_shelf", "park_bench", "park_book_shelf"],
+  park_yoga: ["park_mat_rack", "park_mat", "park_mat_rack"],
+  park_meditation: ["park_mat_rack", "park_mat", "park_mat_rack"],
 };

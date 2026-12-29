@@ -8,7 +8,7 @@ import { bookAt, dropOf, holdAt, kindsIn, lookIn, openHands, turnPage } from "..
 import { bow, grip, sm } from "../salon/common";
 import { openFrom, READ, upright } from "../salon/multistop";
 import type { Ctx, MoveDef, Spot } from "../types";
-import { bookSlot, bookSlotFor, D, GROUND, TRIPS } from "./calm-geo";
+import { bookSlot, bookSlotFor, D, GROUND, SHELF_BOOKS, TRIPS } from "./calm-geo";
 import { BENCH_REST, gaze } from "./calm-rest";
 import { benchSeat, grassSit, groundDown, onFloor, towards, upAt } from "./calm-pose";
 import { lawnRoot } from "./calm-rest";
@@ -17,10 +17,6 @@ import { lingerTime, tripMove, type Stages } from "./calm-trip";
 // Reading in the park: a book from the book-exchange shelf, read on a bench or sitting on the grass, put back. The book
 // is the house's (BookView: its genre's look, the house's open-book hold and page turn); the shelf's copy is drawn by
 // the stock layer until the hand closes on it, and the shelf draws it again from the frame the hand lets go.
-
-// The book the play reads, by destination and start, for the stock layer: it draws the shelf's copy in the book's own
-// look, so the copy the hand takes is the copy that stood there.
-export const SHELF_BOOKS = new Map<string, string | null>();
 
 export function noteBook(ctx: Ctx): void {
   if (ctx.spot && ctx.started !== undefined) SHELF_BOOKS.set(`${ctx.spot.id}|${ctx.started}`, ctx.book?.genre ?? null);
