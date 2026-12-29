@@ -236,10 +236,13 @@ function stateAt(w: Way, st: Info["stopped"]): Out {
   if (t < T.scan) return { seated: false, laneY: null, feet: null, sitK: 0 };
   const up = stepsOf(w);
   if (t < T.scan + T.climb) {
-    const j = Math.floor(((t - T.scan) / T.climb) * up.length);
+    const x = ((t - T.scan) / T.climb) * up.length;
+    const j = Math.floor(x);
     const states: Feet[] = [{ ...w.start }];
     for (const s of up) states.push({ ...states[states.length - 1], [s.side]: s.to });
-    const done = Math.min(up.length, j + 1);
+    // A step cut in its first half is taken back, in its second half finished, so the way down starts from the
+    // nearer footing and the body never lurches a whole step at the cut.
+    const done = Math.min(up.length, x - j < 0.5 ? j : j + 1);
     return { seated: false, laneY: null, feet: descent(states[done], stepsOf(w, w.back), done, footing(w, w.back)), sitK: 0 };
   }
   if (t < T.scan + T.climb + T.walk) {

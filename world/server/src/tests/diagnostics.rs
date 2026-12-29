@@ -276,6 +276,8 @@ fn snapped(phase: &str) -> Value {
         "activity": "eat <b>",
         "reconnect_ms": -1,
         "return_ms": 4200,
+        "frames": 12,
+        "span_ms": 410,
     })
 }
 
@@ -307,6 +309,8 @@ async fn the_screen_reports_a_snap_into_the_log_with_its_actor_positions_segment
     assert_eq!(v["activity"], "eat-b");
     assert_eq!(v["reconnect_ms"], -1);
     assert_eq!(v["return_ms"], 4200);
+    assert_eq!(v["frames"], 12);
+    assert_eq!(v["span_ms"], 410);
 
     let odd = w
         .http

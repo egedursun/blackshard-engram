@@ -367,7 +367,7 @@ if (live || mopsFixed) {
     })
     .catch(() => {});
 }
-const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.now());
+const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.smooth());
 const view = new WorldViewModel(() => bus.clock.now());
 bus.on((batch) => view.apply(batch));
 if (live) {
@@ -581,6 +581,7 @@ bus.onState((s) => {
 });
 watchVisibility(document, (v) => {
   if (v) returnedAt = performance.now();
+  live?.visibility(v);
 });
 const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
 const snaps = live
@@ -816,11 +817,12 @@ function render(): void {
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
+    live.drew();
     board?.update(live.lights());
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
-    drones?.update(bus.clock.now(), animTime);
+    drones?.update(bus.clock.smooth(), animTime);
     mops?.update(mopsNow());
     if (snaps) {
       const at = nowMs / 1000;
@@ -828,10 +830,11 @@ function render(): void {
       for (const [name, f] of frames) snaps.see(name, at, { x: f.x, y: f.y, opacity: f.opacity, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
       for (const h of mops?.heard ?? []) snaps.see(`mop:${h.robot}`, at, h);
       drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
-      for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, at, r);
     }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    // The venues' robots as drawn this frame (after their update, so a root is never one frame stale).
+    if (snaps) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, nowMs / 1000, r);
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);

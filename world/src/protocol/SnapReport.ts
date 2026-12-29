@@ -4,4 +4,9 @@
  * A root that moved more than one frame's legal step, or faster than the fastest legal walk, on the screen while
  * teleport mode was off. The screen's snap detector (`src/live/snaps.ts`) sends it; the server logs a `snap` line.
  */
-export type SnapReport = { actor: string, kind: string, from_x: number, from_y: number, to_x: number, to_y: number, distance_m: number, dt_ms: number, move: string, phase: string, segment_ms: number, prev_move: string, prev_phase: string, prev_segment_ms: number, activity: string, reconnect_ms: number, return_ms: number, };
+export type SnapReport = { actor: string, kind: string, from_x: number, from_y: number, to_x: number, to_y: number, distance_m: number, dt_ms: number, move: string, phase: string, segment_ms: number, prev_move: string, prev_phase: string, prev_segment_ms: number, activity: string, reconnect_ms: number, return_ms: number, 
+/**
+ * How many frames the episode had and how long it lasted: breaches of one actor less than half a second apart are
+ * one episode, logged once.
+ */
+frames: number, span_ms: number, };
