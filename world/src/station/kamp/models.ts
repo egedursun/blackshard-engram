@@ -486,6 +486,18 @@ export function stoveTable(s: Size): THREE.Group {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     put(g, G.box(0.075, 0.012, 0.012), frame, [bx + Math.cos(a) * 0.07, S.burnerTop - 0.006, bz + Math.sin(a) * 0.07], { name: "stove.arm", rot: [0, -a, 0] });
   }
+  // The burner's flame: a ring of small blue tongues round the burner head with orange tips between the pan support's
+  // arms, shown by the stove's fx while the knob is open (anim/kits/kamp/fire-kits.ts).
+  const flame = new THREE.Group();
+  flame.name = "kamp_stove.flame";
+  flame.position.set(bx, S.burnerTop - 0.004, bz);
+  flame.visible = false;
+  g.add(flame);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    put(flame, G.box(0.011, 0.026, 0.011), mat(T.flameBlue, { glow: true }), [Math.cos(a) * 0.042, 0.013 + (i % 2) * 0.0017, Math.sin(a) * 0.042], { name: "glow.kamp_stove.flame", rot: [0, -a, 0] });
+    put(flame, G.box(0.006, 0.014, 0.006), mat(T.flameCore, { glow: true }), [Math.cos(a) * 0.036, 0.032 + (i % 2) * 0.0017, Math.sin(a) * 0.036], { name: "glow.kamp_stove.flame.tip", rot: [0, -a, 0] });
+  }
   // The coffee tin, open, the grounds in it and the spoon standing in them.
   const [tx, , tz] = S.tin;
   const copper = mat(T.copper, { metal: true });

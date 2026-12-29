@@ -22,8 +22,8 @@ export const KAMP_DIMS = {
     matchbox: { at: [-0.42, 0.302, 0.07] as V3, rot: [0, 0, 0] as V3 },
     kindling: { at: [0.15, 0.302, 0.1] as V3, rot: [0, 0, 0] as V3 },
     forks: [
-      { at: [0.04, 0.315, 0.0] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
-      { at: [0.04, 0.315, -0.05] as V3, rot: [0, 0, -Math.PI / 2] as V3 },
+      { at: [0.04, 0.315, 0.0] as V3, rot: [Math.PI / 2, 0, -Math.PI / 2] as V3 },
+      { at: [0.04, 0.315, -0.05] as V3, rot: [Math.PI / 2, 0, -Math.PI / 2] as V3 },
     ],
     bag: { at: [-0.2, 0.302, 0.08] as V3, rot: [0, 0, 0] as V3 },
   },
@@ -51,17 +51,17 @@ export const KAMP_DIMS = {
   // the coffee tin with its spoon standing in it, the water can with its tap, two enamel camp cups. Model-local.
   stove: {
     top: 0.72,
-    burner: [-0.42, 0.0] as [number, number],
+    burner: [-0.42, 0.06] as [number, number],
     burnerTop: 0.82,
-    knob: [-0.42, 0.76, 0.13] as V3,
-    cezve: { at: [-0.12, 0.72, 0.07] as V3, rot: [0, Math.PI, 0] as V3 },
-    tin: [0.14, 0.0, -0.1] as V3,
-    spoon: { at: [0.16, 0.73, -0.1] as V3, rot: [0.18, 0, -0.12] as V3 },
-    water: [0.5, 0.0, -0.1] as V3,
-    tap: [0.5, 0.86, 0.0] as V3,
+    knob: [-0.42, 0.76, 0.19] as V3,
+    cezve: { at: [-0.12, 0.72, 0.16] as V3, rot: [0, Math.PI, 0] as V3 },
+    tin: [0.14, 0.0, 0.1] as V3,
+    spoon: { at: [0.16, 0.73, 0.1] as V3, rot: [0.18, 0, -0.12] as V3 },
+    water: [0.5, 0.0, 0.05] as V3,
+    tap: [0.5, 0.86, 0.15] as V3,
     cups: [
-      { at: [0.2, 0.72, 0.13] as V3, rot: [0, Math.PI, 0] as V3 },
-      { at: [0.31, 0.72, 0.13] as V3, rot: [0, Math.PI, 0] as V3 },
+      { at: [0.2, 0.72, 0.2] as V3, rot: [0, Math.PI, 0] as V3 },
+      { at: [0.31, 0.72, 0.2] as V3, rot: [0, Math.PI, 0] as V3 },
     ],
   },
   // The ridge tent: two sloped flysheet planes on two poles; the door flap rolls up; a sleeping bag along the left.

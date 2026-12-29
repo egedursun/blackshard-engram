@@ -1,5 +1,6 @@
 import type { FxState, Kit, Live, MoveDef } from "../types";
 import { GUITAR_MOVES, guitarChestShown, guitarDef, guitarOf, supplyChestShown } from "./guitar";
+import { BREW, COFFEE_MOVES, stoveShown } from "./coffee";
 import { MARSH_MOVES, marshChestShown } from "./marshmallow";
 import "../../../fx/props/kamp-fire";
 
@@ -48,10 +49,35 @@ function guitarChestFx(live: Live) {
   };
 }
 
-export const FIRE_MOVES: MoveDef[] = [...MARSH_MOVES, ...GUITAR_MOVES];
+// The stove table: the knob turns and the burner's flame shows while the coffee is on, the tap's lever opens, and the
+// cezve, the spoon and the first cup leave their places while they are in the hand.
+function stoveFx(live: Live) {
+  const knob = live.part("kamp_stove.knob");
+  const flame = live.part("kamp_stove.flame");
+  const tap = live.part("kamp_stove.tap");
+  const cezve = live.part("kamp_stove.cezve");
+  const spoon = live.part("kamp_stove.spoon");
+  const cup = live.part("kamp_stove.cup.0");
+  return (st: FxState) => {
+    const s = stoveShown(st);
+    if (knob) knob.rotation.z = -(s?.knob ?? 0) * BREW.knobTurn;
+    if (flame) {
+      const k = s?.flame ?? 0;
+      flame.visible = k > 0.01;
+      flame.scale.set(1, Math.max(0.001, k), 1);
+    }
+    if (tap) tap.rotation.x = -(s?.tap ?? 0) * BREW.tapTurn;
+    if (cezve) cezve.visible = !s || s.cezve >= 0.5;
+    if (spoon) spoon.visible = !s || s.spoon >= 0.5;
+    if (cup) cup.visible = !s || s.cup >= 0.5;
+  };
+}
+
+export const FIRE_MOVES: MoveDef[] = [...MARSH_MOVES, ...GUITAR_MOVES, ...COFFEE_MOVES];
 
 export const FIRE_KITS: Kit[] = [
   { kind: "kamp_chair", moves: FIRE_MOVES },
   { kind: "kamp_chest", moves: [], fx: supplyChestFx },
   { kind: "kamp_guitar_chest", moves: [], fx: guitarChestFx },
+  { kind: "kamp_stove", moves: [], fx: stoveFx },
 ];
