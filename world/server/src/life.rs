@@ -839,7 +839,20 @@ fn stop_copy(item: &str, copy: &'static Item) -> Option<&'static Item> {
         return Some(copy);
     }
     let all = copies(item);
-    all.iter().copied().find(|c| c.room == copy.room).or_else(|| all.first().copied())
+    let same = all.iter().copied().find(|c| c.room == copy.room);
+    if crate::here::outdoors(&copy.room) {
+        return same;
+    }
+    same.or_else(|| all.first().copied())
+}
+
+/// The STOPS key of a visit to `copy`: a reading place names its own reading move.
+fn stops_key(name: &str, copy: &Item) -> String {
+    if name == READ {
+        anim_of(READ, Some(&copy.item))
+    } else {
+        act_anim(name, None, Some(copy))
+    }
 }
 
 /// The park buffet's served orders: to the kiosk counter, to the picnic place or the bench, and back to the counter.
@@ -855,7 +868,7 @@ pub fn stop_items(name: &str, copy: &'static Item) -> Vec<&'static Item> {
     if let Some(list) = park_served_stops(name, copy) {
         return list;
     }
-    let key = act_anim(name, None, Some(copy));
+    let key = stops_key(name, copy);
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![copy];
     };
@@ -881,11 +894,7 @@ pub fn stops(name: &str, copy: &'static Item) -> Vec<Point> {
     if crate::kafe::served_seat(Some(copy)) {
         return vec![point(copy.stand)];
     }
-    let key = if name == READ {
-        anim_of(READ, Some(&copy.item))
-    } else {
-        act_anim(name, None, Some(copy))
-    };
+    let key = stops_key(name, copy);
     let Some((_, list)) = STOPS.iter().chain(CHORE_STOPS.iter()).find(|(k, _)| *k == key) else {
         return vec![point(copy.stand)];
     };

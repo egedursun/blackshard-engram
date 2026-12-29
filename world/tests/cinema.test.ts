@@ -101,6 +101,39 @@ describe("the cinema", () => {
       ...Object.fromEntries([...WATCH_IDS, ROBOT_WATCH].map((id) => [id, tiers])),
       bowling_game:
         "The exit either rises from the bucket seat, which takes a second on its own, and walks to the alley's stand point, or walks up to 1.8 m back from the ball return, the address or the foul line; a cut's 0.8 to 1 second cannot hold that without gliding.",
+      // The park's calm pastimes (anim/kits/park/calm-*.ts).
+      ...Object.fromEntries(
+        ["read.park_bench", "read.park_lawn", "park_sketch", "park_yoga", "park_meditation"].map((id) => [
+          id,
+          "A park trip carries its book, sketchbook or mat home: it gets up, walks back to the book exchange or the mat rack (up to the move's walk budget, several metres) and puts the copy back in its place; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      park_lawn: "Getting up from lying on the grass takes several seconds: sitting up from the back, drawing the knees in and standing up off the ground; squeezed into a cut's second the body would fold through the turf.",
+      park_pond: "Getting up from the jetty's end takes several seconds: the legs swing back in over the edge from above the water, the body turns and stands up on the deck and walks off it; a cut's second would pass the feet through the planks.",
+      "park_music.park_bench": "Taking the headphones off, folding them into the pocket and standing up off the bench takes a few seconds; a cut's second would leave the pair hanging in the air.",
+      // The spa's pastimes and the karaoke stage (already walk-out moves on main, listed here so the gate holds).
+      swim: "The exit swims to the steps, climbs out of the pool and walks off the deck; a cut's second cannot climb the steps.",
+      poolside: "The exit swings the legs off the lounger, stands and walks off the pool deck; a cut's second would fold the legs through the lounger.",
+      sauna: "The exit climbs down from the sauna's bench tier and walks out through its door; a cut's second would skip the steps.",
+      steam_room: "The exit stands from the steam room's bench and walks out through its door; a cut's second would pass through the bench.",
+      jacuzzi: "The exit climbs out over the jacuzzi's rim and steps down; a cut's second would pass the legs through the rim.",
+      massage: "The exit turns over, sits up and gets off the massage table; a cut's second would pass the body through the table.",
+      "massage.chair": "The exit sits up out of the massage chair's cradle and stands; a cut's second would pass the body through the chair.",
+      karaoke: "The exit hangs the microphone up and walks down off the karaoke stage; a cut's second would skip the stage step.",
+      "karaoke.robot": "The robot's exit hangs the microphone up and walks down off the stage back to its booth; a cut's second would skip the stage step.",
+      // The park's laps, bars and stretching (anim/kits/park/exercise-*.ts).
+      park_walk: "A walking lap can be stopped anywhere on the loop: the exit brakes on the lane and walks the shorter way back to the trail board (tens of metres), which no cut's second can hold.",
+      "exercise.park_run": "A running lap can be stopped anywhere on the loop: the exit slows from a run on the lane and walks the shorter way back to the start post (tens of metres), which no cut's second can hold.",
+      "exercise.park_dips": "Lowering out of support between the parallel bars and stepping back out past the posts takes seconds; in a cut's second the feet would drop through the footings or the arms through the rails.",
+      "exercise.park_stretch": "Unhooking a heel from the low rail and stepping back from the stretching rail takes seconds; in a cut's second the leg would sweep through the rail.",
+      // The park buffet's picnic and thermos (anim/kits/park/buffet-*.ts).
+      ...Object.fromEntries(
+        MOVES.filter((m) => m.id.startsWith("park_picnic.") || m.id.startsWith("park_thermos.")).map((m) => [
+          m.id,
+          "A picnic or thermos carries its order home: it packs up (the blanket folded and strapped, the cup screwed on), walks back to the buffet counter (up to the move's walk budget) and sets it down there; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      "park_music.park_lawn": "Taking the headphones off, folding them into the pocket and getting up from sitting on the grass takes a few seconds; a cut's second would leave the pair hanging in the air and fold the legs through the turf.",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());

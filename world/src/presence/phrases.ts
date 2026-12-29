@@ -4,6 +4,7 @@ import { SERVED } from "../items/meals";
 import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
+import { THERMOS_DRINKS } from "../items/park-menu";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -96,6 +97,12 @@ export const MEAL_PHRASES: Record<string, Phrase> = Object.fromEntries(SERVED.ma
 const AT_CAFE: Record<string, Phrase> = Object.fromEntries([
   ...SERVED.map((m) => [`kafe_eat.${m.id}`, { tr: `Kafede ${m.tr} yiyor`, en: `Having ${m.en_a} at the café` }]),
   ...BEVERAGES.map((b) => [`kafe_drink.${b.id}`, { tr: `Kafede ${b.tr} içiyor`, en: `Drinking ${b.a} at the café` }]),
+]);
+
+// In the park the buffet packs a picnic or fills a thermos: the same dishes and drinks, said where they happen.
+const AT_PARK: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.map((m) => [`park_picnic.${m.id}`, { tr: `Parkta piknikte ${m.tr} yiyor`, en: `Having ${m.en_a} on a picnic in the park` }]),
+  ...BEVERAGES.filter((b) => (THERMOS_DRINKS as readonly string[]).includes(b.id)).map((b) => [`park_thermos.${b.id}`, { tr: `Parkta termostan ${b.tr} içiyor`, en: `Drinking ${b.a} from a thermos in the park` }]),
 ]);
 
 const EATING: Record<string, Phrase> = Object.fromEntries(
@@ -295,6 +302,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...MEAL_PHRASES,
   ...EATING,
   ...AT_CAFE,
+  ...AT_PARK,
 };
 
 export const STATES = {

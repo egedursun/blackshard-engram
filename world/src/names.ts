@@ -3,6 +3,7 @@ import { drink as barDrink } from "./items/drinks";
 import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
+import { THERMOS_DRINKS } from "./items/park-menu";
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
@@ -424,6 +425,8 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("eat", { tr: "Yemek", en: "Meal" }, SERVED),
   ...variantNames("kafe_eat", { tr: "Kafede yemek", en: "Meal at the café" }, SERVED),
   ...variantNames("kafe_drink", { tr: "Kafede içecek", en: "Drink at the café" }, [...COLD, ...HOT]),
+  ...variantNames("park_picnic", { tr: "Piknik", en: "Picnic" }, SERVED),
+  ...variantNames("park_thermos", { tr: "Termos", en: "Thermos" }, HOT.filter((b) => (THERMOS_DRINKS as readonly string[]).includes(b.id))),
   ...Object.fromEntries(DRINKS.map((d) => [`bar.${d.id}`, { tr: `Bar · ${upper(d.tr, "tr")}`, en: `Bar · ${upper(d.en, "en")}` }])),
 };
 
