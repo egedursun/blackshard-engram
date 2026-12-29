@@ -290,7 +290,8 @@ function warmUp(robots: () => void): Warm {
     t.group.visible = true;
     return t.group;
   };
-  const later = () => [...propKinds().map((k) => () => heldProp(k)), ...items.owners().map((id) => () => items.ghost(id).clone())];
+  // One sample per ghost material and layout compiles every ghost program; a ghost per piece would upload thousands of geometries.
+  const later = () => [...propKinds().map((k) => () => heldProp(k)), () => items.ghostSamples()];
   const add = (o: THREE.Object3D) => under.add(o);
   void assemble([warmMarks, () => warmCapsule(BRAND.cyan), title], add, pause)
     .then(() => lateItems)
