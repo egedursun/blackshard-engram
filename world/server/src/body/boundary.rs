@@ -301,15 +301,32 @@ fn scenarios() -> Vec<Scenario> {
     let all: Vec<Kind> = life::kinds().collect();
     let home = house().home_door();
     let cafe = crate::kafe::tables().first().map(|t| point(t.stand)).unwrap_or(home);
+    // The beach's kinds also start at the beach (on the shore walk by a sunset bench), where their walks, their
+    // stops and their changes of clothes are the beach's own.
+    let beach = house().item("plaj_sunset_bench_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_beach =
+        |name: &str| name == life::EXERCISE || name == life::READ || name == life::WARDROBE || crate::plaj::serves(name) || crate::plaj::is_pastime(name);
+    let beach_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_beach(x.name)).collect();
     let n = all.len();
     let ats = [At::Walk, At::Enter, At::Loop];
     let mut out = Vec::new();
     for (i, k) in all.iter().enumerate() {
         let next = all[(i * 7 + 3) % n];
-        let from = |p: Point| if crate::kafe::serves(k.name) && p == cafe { "cafe" } else { "home" };
+        let from = |p: Point| {
+            if crate::kafe::serves(k.name) && p == cafe {
+                "cafe"
+            } else if p == beach {
+                "beach"
+            } else {
+                "home"
+            }
+        };
         let mut starts = vec![home];
         if crate::kafe::serves(k.name) {
             starts.push(cafe);
+        }
+        if in_beach(k.name) {
+            starts.push(beach);
         }
         for start in starts {
             let first = request(*k, None, None);
@@ -317,7 +334,18 @@ fn scenarios() -> Vec<Scenario> {
             // At the café a served order chains into the next served kind (a latte, then an omelette).
             let served: Vec<Kind> = all.iter().copied().filter(|x| crate::kafe::serves(x.name)).collect();
             let order = served.iter().position(|x| x.name == k.name).map(|p| served[(p + 1) % served.len()]);
-            let chained = if start == cafe { order.unwrap_or(next) } else { next };
+            // At the beach a kind chains into the next beach kind (a sunbathe, then a sandcastle, then a swim).
+            let beach_next = beach_kinds
+                .iter()
+                .position(|x| x.name == k.name)
+                .map(|p| beach_kinds[(p + 1) % beach_kinds.len()]);
+            let chained = if start == cafe {
+                order.unwrap_or(next)
+            } else if start == beach {
+                beach_next.unwrap_or(next)
+            } else {
+                next
+            };
             let modes = [
                 (Mode::Chain, Some(chained)),
                 (Mode::Cut(at), Some(next)),
@@ -347,10 +375,29 @@ fn scenarios() -> Vec<Scenario> {
             // Every variant runs, cut in its enter by the next variant of the same kind (the boundary between one
             // variant's exit and another's enter). A third of the café's are ordered at the café (its routes are
             // the costly ones), the rest at home; each kind's natural-end chain runs in the per-kind pass above.
-            let start = if crate::kafe::serves(k.name) && j % 3 == 0 { cafe } else { home };
+            let beached = (k.name == life::EXERCISE && *v == crate::plaj::SWIM)
+                || (k.name == life::READ && *v == crate::plaj::LOUNGER)
+                || (crate::plaj::serves(k.name) && crate::plaj::serves_variant(k.name, v) && j % 3 == 1);
+            let start = if beached {
+                beach
+            } else if crate::kafe::serves(k.name) && j % 3 == 0 {
+                cafe
+            } else {
+                home
+            };
             let then = vs[(j + 1) % vs.len()];
             out.push(Scenario {
-                name: format!("{}.{v} from {} cut by {then}", k.name, if start == cafe { "cafe" } else { "home" }),
+                name: format!(
+                    "{}.{v} from {} cut by {then}",
+                    k.name,
+                    if start == cafe {
+                        "cafe"
+                    } else if start == beach {
+                        "beach"
+                    } else {
+                        "home"
+                    }
+                ),
                 start,
                 first: request(*k, Some(v), None),
                 second: Some(request(*k, Some(then), None)),
