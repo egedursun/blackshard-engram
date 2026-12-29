@@ -8,6 +8,7 @@ import type { FxState, Kit, Live } from "./types";
 // (station/barsokak/service.ts), the way the café tables do.
 function seatFx(live: Live) {
   return (st: FxState) => {
+    if (live.detached) return;
     TABLE_STATES.set(live.id, st);
     TABLE_CLOCK.time = st.time;
     TABLE_CLOCK.frame = TABLE_CLOCK.now;

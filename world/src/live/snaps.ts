@@ -97,6 +97,7 @@ export class SnapWatch {
       activity: ctx.activity,
       reconnect_ms: ctx.reconnectMs,
       return_ms: ctx.returnMs,
+      segment_speed_mms: trail?.cur.speed !== undefined ? Math.round(trail.cur.speed * 1000) : -1,
       frames: 1,
       span_ms: Math.round(dt * 1000),
     };
