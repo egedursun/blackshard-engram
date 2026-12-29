@@ -32,7 +32,7 @@ export const SHELL = {
   tile: 0.4,
   paver: 0.6,
   border: 0.3,
-  awning: { high: 2.75, low: 2.3, stripe: 0.5, valance: 0.22, fade: 0.18, rate: 6 },
+  awning: { high: 2.75, low: 2.3, stripe: 0.5, valance: 0.22, fade: 0.18, rate: 6, behind: 3.6 },
   letter: { h: 0.26, t: 0.045, gap: 0.08, depth: 0.03 },
 };
 
@@ -386,7 +386,8 @@ export function buildKafe(data: KafeData, options: { reducedMotion?: boolean } =
     update(time, dt, actors) {
       fading = false;
       bays.forEach((b, i) => {
-        const under = actors.some((a) => a.x > b.box[0] - 0.3 && a.x < b.box[2] + 0.3 && a.y > b.box[1] - 0.2 && a.y < b.box[3] + 0.6);
+        // Under the awning, or in the hall's south rows behind it: from the camera's side the awning covers both.
+        const under = actors.some((a) => a.x > b.box[0] - 0.3 && a.x < b.box[2] + 0.3 && a.y > b.box[1] - SHELL.awning.behind && a.y < b.box[3] + 0.6);
         const want = under ? SHELL.awning.fade : 1;
         const k = options.reducedMotion ? 1 : 1 - Math.exp(-SHELL.awning.rate * Math.max(0, dt));
         shade[i] += (want - shade[i]) * k;
