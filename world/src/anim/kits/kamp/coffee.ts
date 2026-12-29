@@ -11,8 +11,9 @@ import { restHand } from "../bar/common";
 import { body, clamp01, plantedStep, standing } from "../kit";
 import { lookTo } from "../private/util";
 import type { FxState, MoveDef, Spot } from "../types";
+import { inHand } from "../../face";
 import { heldPose, mixPose, onPose, poseBy, poseOf, type Pose } from "./chest";
-import { DRINK, carried, finishFrame, holding, levelAt, liquidIn, riseFrame, sipHold, sitFrame, upright, type Drink } from "./drink";
+import { DRINK, carried, drinkGrip, finishFrame, holding, levelAt, liquidIn, riseFrame, sipHold, sitFrame, upright, type Drink } from "./drink";
 import { D, bowed, mix3, reach } from "./geo";
 import { chairSit, lapLeft } from "./seat";
 import { legAt, spanOf, tripMove, type CutFrom, type Leg, type TripDef, type Walk } from "./trip";
@@ -473,50 +474,135 @@ function setFrame(s: Spot, lt: number, t: number, level = 0): Frame {
   return f;
 }
 
-// A cut while brewing: whatever is in hand is set back in its place and the stove and the tap are turned off.
-const TIDY = { back: 1.4, dur: 2.6 };
+// A cut while brewing: whatever is in hand goes back to its place and the stove and the tap are turned off. What is
+// in the cezve or already poured into the cup is tipped out first, held out beside the table over the ground and
+// tilted until it has drained (no stream: nothing new is shown on a cut), so both go back empty, as they stand there.
+const TIP = 2.0;
+
+type TidyPlan = { cezve: boolean; brew: boolean; czTip: [number, number]; czBack: [number, number]; cup: boolean; cupTake: [number, number]; cupTip: [number, number]; cupDown: [number, number]; dur: number };
+
+function tidyPlan(at: number): TidyPlan {
+  const cezve = at >= TAKE_C && at < PUT_C;
+  const brew = cezve && brewAt(at).level > 0.004;
+  const czTip: [number, number] = [0.2, brew ? 0.2 + TIP : 0.2];
+  const czBack: [number, number] = [czTip[1], czTip[1] + (cezve ? 1.2 : 0)];
+  const cup = at >= CUP_SWAP && at < CUP_TAKE;
+  const c0 = cezve ? czBack[1] + 0.1 : 0.2;
+  const cupTake: [number, number] = [c0, c0 + (cup ? 0.7 : 0)];
+  const cupTip: [number, number] = [cupTake[1], cupTake[1] + (cup ? TIP : 0)];
+  const cupDown: [number, number] = [cupTip[1], cupTip[1] + (cup ? 0.8 : 0)];
+  const dur = Math.max(2.6, (cup ? cupDown[1] : czBack[1]) + 0.4 + W.stepIn);
+  return { cezve, brew, czTip, czBack, cup, cupTake, cupTip, cupDown, dur };
+}
+
+export const TIDY_MAX = tidyPlan(W.pour[0] + 0.5).dur;
+
+// Held out beside the body, past the table's corner, over the ground.
+function asideAt(f: Frame): Vec3 {
+  return body(f, [-0.24, 0.96, 0.3]);
+}
+
+// The tilt through a tip: over, held while it drains, and back up; and the level left (1 → 0).
+function tipping(lt: number, b: [number, number]): { tilt: number; left: number } {
+  const q = inBand(lt, b);
+  const tilt = q < 0.25 ? smooth(q / 0.25) : q > 0.8 ? 1 - smooth((q - 0.8) / 0.2) : 1;
+  return { tilt, left: 1 - smooth(clamp01((q - 0.2) / 0.55)) };
+}
 
 function tidyFrame(s: Spot, from: CutFrom, lt: number, t: number): Frame {
   const at = from.lt;
+  const P = tidyPlan(at);
   const was = brewFrame(s, at);
   // To the cezve's place along the table while things go back, then a step back to the stand.
   const line = bowed(standAt(s, W.at.place - 0.05), s.look, LEAN, t);
   const stand = standing(s.stand.x, s.stand.y, s.look, t);
-  const k = smooth(clamp01((lt - 0.2) / (TIDY.back - 0.2)));
-  const outK = smooth(clamp01((lt - (TIDY.dur - W.stepIn)) / W.stepIn));
+  const outK = smooth(clamp01((lt - (P.dur - W.stepIn)) / W.stepIn));
   const f = outK > 0 ? plantedStep(line, stand, outK) : plantedStep(bodyAt(s, at), line, smooth(clamp01(lt / 0.9)));
   const held: Held[] = [];
-  const cz0 = cezvePose(s, bodyAt(s, at), at);
-  const inHand = at >= TAKE_C && at < PUT_C;
-  if (inHand) {
-    const cz = mixPose(cz0, cezveStock(s), k, 0.03);
-    const o = 1 - cross(lt, TIDY.back + 0.05);
+  let R: Vec3 | null = null;
+  let wR = 0;
+  if (P.cezve) {
+    const cz0 = cezvePose(s, bodyAt(s, at), at);
+    const aside = poseBy(asideAt(f), C_GRIP, cezveStock(s).quat);
+    let cz: Pose;
+    let level = 1;
+    if (lt < P.czTip[1] && P.brew) {
+      const tp = tipping(lt, P.czTip);
+      const to = smooth(clamp01((lt - P.czTip[0]) / 0.5));
+      const base = mixPose(cz0, aside, to, 0.03);
+      const q = base.quat.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.25 * tp.tilt));
+      cz = poseBy(onPose(base, C_GRIP), C_GRIP, q);
+      level = tp.left;
+    } else {
+      const from0 = P.brew ? aside : cz0;
+      cz = mixPose(from0, cezveStock(s), Math.min(1, inBand(lt, P.czBack) / 0.85), 0.03);
+      level = P.brew ? 0 : 1;
+    }
+    const put = P.czBack[0] + 0.85 * (P.czBack[1] - P.czBack[0]);
+    const o = 1 - cross(lt, put + 0.05);
     held.push(heldPose("kamp.cezve", "R", cz, f.heading, o));
-    held.push(...brewIn(cz, at, f.heading).map((h) => ({ ...h, opacity: h.opacity * o })));
-    reach(f, "R", onPose(cz, C_GRIP), 1 - smooth(clamp01((lt - TIDY.back) / 0.6)));
+    // Drained, it thins out and fades over its last few millimetres (as liquidIn does), never popping out.
+    held.push(...brewIn(cz, at, f.heading).map((h) => ({ ...h, opacity: h.opacity * o * clamp01(level / 0.2), stretch: Math.max(0.0006, (h.stretch ?? 0) * level) })).filter((h) => h.opacity > 0.001));
+    R = onPose(cz, C_GRIP);
+    wR = 1;
+    if (lt > put) {
+      const off = smooth(clamp01((lt - put) / 0.5));
+      R = mix3(R, restHand(f, "R"), off);
+      wR = P.cup ? 1 : 1 - off;
+    }
   }
-  const sp = was.held.find((h) => h.kind.startsWith("kamp.spoon"));
+  // The coffee poured into the cup (not yet taken): the cup lifted by its handle, tipped out aside, set back.
+  if (P.cup) {
+    const level0 = smooth(inBand(at, [W.pour[0] + 0.4, W.pour[1] - 0.35]));
+    const slot = cupHandle(s);
+    let hand = slot;
+    let tilt = 0;
+    let level = level0;
+    if (lt < P.cupTake[1]) hand = slot;
+    else if (lt < P.cupTip[1]) {
+      const tp = tipping(lt, P.cupTip);
+      hand = mix3(slot, asideAt(f), smooth(clamp01((lt - P.cupTip[0]) / 0.5)) * (1 - smooth(clamp01((lt - P.cupTip[1] + 0.4) / 0.4))), 0.04);
+      tilt = tp.tilt;
+      level = level0 * tp.left;
+    } else level = 0;
+    const h = inHand(drinkGrip(COFFEE), hand, f.heading, [0, 0, -1.3 * tilt]);
+    const fr = holding(COFFEE, { ...f, held: [], hands: { ...f.hands } } as Frame, h, 1 - cross(lt, P.cupDown[0] + 0.5), level);
+    held.push(...fr.held.filter((x) => x.opacity > 0.001));
+    if (lt >= P.cupTake[0]) {
+      const reachIt = smooth(clamp01((lt - P.cupTake[0]) / (P.cupTake[1] - P.cupTake[0])));
+      const after = smooth(clamp01((lt - P.cupDown[0] - 0.55) / 0.4));
+      R = mix3(R ?? restHand(f, "R"), h.grip, reachIt * (1 - after), 0.03);
+      wR = Math.max(R ? wR : 0, reachIt) * (1 - after);
+    }
+  }
+  if (R) reach(f, "R", R, wR);
+  const sp = was.held.find((x) => x.kind.startsWith("kamp.spoon"));
+  const k = smooth(clamp01((lt - 0.2) / 1.2));
   if (sp) {
     const p0 = spoonPose(s, bodyAt(s, at), at);
     const p = mixPose(p0, spoonStock(s), k, 0.03);
-    const o = 1 - cross(lt, TIDY.back + 0.05);
+    const o = 1 - cross(lt, 1.45);
     held.push(heldPose("kamp.spoon", "L", p, f.heading, o));
-    reach(f, "L", onPose(p, SPOON_GRIP), 1 - smooth(clamp01((lt - TIDY.back) / 0.6)));
+    reach(f, "L", onPose(p, SPOON_GRIP), 1 - smooth(clamp01((lt - 1.4) / 0.6)));
   } else if (was.hands.L) {
     const p0 = was.hands.L.p;
     reach(f, "L", mix3([p0[0], p0[1] + (was.rootY ?? 0), p0[2]], restHand(f, "L"), k), (1 - k) * was.hands.L.w);
   }
-  // The cup with the coffee in it (poured, not yet taken) stays in its place and is drunk next time: it is shown
-  // until the stove's own cup stands there again.
-  if (at >= CUP_SWAP && at < CUP_TAKE) {
-    const base = cupBase(s);
-    held.push({ kind: CUP_KIND, hand: null, opacity: 1 - cross(lt, TIDY.dur - 0.2), at: base, rot: [0, S.cups[0].rot[1] + s.place.yaw - f.heading, 0] });
-  }
-  f.held = held.filter((h) => h.opacity > 0.001);
+  f.held = held.filter((x) => x.opacity > 0.001);
   const out = lt < 0.3 && from.info.from ? blend(from.info.from, f, smooth(lt / 0.3)) : f;
   out.hands = f.hands;
   out.held = f.held;
   return out;
+}
+
+// A cut with the cup in hand and coffee left in it: at the stove table it is tipped out aside, then set back empty.
+function tipThenSet(s: Spot, lt: number, t: number, level: number): Frame {
+  if (level <= 0.002 || lt >= TIP) return setFrame(s, Math.max(0, lt - (level > 0.002 ? TIP : 0)), t, 0);
+  const f = standing(s.stand.x, s.stand.y, s.look, t);
+  const tp = tipping(lt, [0, TIP]);
+  const out = smooth(clamp01(lt / 0.5)) * (1 - smooth(clamp01((lt - TIP + 0.5) / 0.5)));
+  const hand = mix3(carryAt(f), asideAt(f), out, 0.03);
+  return holding(COFFEE, f, inHand(drinkGrip(COFFEE), hand, f.heading, [0, 0, -1.3 * tp.tilt]), 1, level * tp.left);
 }
 
 export function coffeeDef(): TripDef {
@@ -551,9 +637,9 @@ export function coffeeDef(): TripDef {
         return riseFrame(c, COFFEE, q * DRINK.rise, t, level(from));
       },
       carry: (_c, from, f) => (making(from) ? f : carried(COFFEE, f, 1, level(from))),
-      putDur: Math.max(W.set, TIDY.dur),
+      putDur: Math.max(W.set + TIP, TIDY_MAX),
       here: (_c, from) => making(from),
-      put: (c, from, lt, t) => (making(from) ? tidyFrame(c.spots[0], from, lt, t) : setFrame(c.spots[2], Math.min(W.set, lt), t, level(from))),
+      put: (c, from, lt, t) => (making(from) ? tidyFrame(c.spots[0], from, lt, t) : tipThenSet(c.spots[2], Math.min(W.set + TIP, lt), t, level(from))),
     },
   };
 }
@@ -574,17 +660,21 @@ export function stoveShown(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "s
     const { k, lt } = legAt(def.enter, st.stopped.t, st.walk);
     if (k === 0 && lt < CUP_TAKE) {
       const was = stoveAt(lt);
-      const back = clamp01(st.t / TIDY.back);
-      const inHand = lt >= TAKE_C && lt < PUT_C;
+      const P = tidyPlan(lt);
+      const back = clamp01(st.t / 1.4);
       const spoonOut = lt >= SPOON_TAKE && lt < SPOON_PUT;
-      return { knob: was.knob * (1 - back), flame: was.flame * (1 - back), tap: was.tap * (1 - back), cezve: inHand ? cross(st.t, TIDY.back + 0.05) : was.cezve, spoon: spoonOut ? cross(st.t, TIDY.back + 0.05) : was.spoon, cup: 1 - cross(lt, CUP_SWAP, 0.2) + cross(lt, CUP_SWAP, 0.2) * cross(st.t, TIDY.dur - 0.2) };
+      const czPut = P.czBack[0] + 0.85 * (P.czBack[1] - P.czBack[0]);
+      const swapped = cross(lt, CUP_SWAP, 0.2);
+      const cup = P.cup ? cross(st.t, P.cupDown[0] + 0.5) : 1 - swapped;
+      return { knob: was.knob * (1 - back), flame: was.flame * (1 - back), tap: was.tap * (1 - back), cezve: P.cezve ? cross(st.t, czPut + 0.05) : was.cezve, spoon: spoonOut ? cross(st.t, 1.45) : was.spoon, cup };
     }
   }
   const exit = spanOf(def.exit, st.walk);
-  const putDur = st.cut ? Math.max(W.set, TIDY.dur) : W.set;
+  const putDur = st.cut ? Math.max(W.set + TIP, TIDY_MAX) : W.set;
   const lt = st.t - (exit - putDur - (st.cut ? 0.3 : 0));
   if (lt < 0) return away;
-  const k = st.cut ? lt / putDur : lt / W.set;
+  // On a cut the cup is first tipped out (TIP), then set down.
+  const k = (st.cut ? lt - TIP : lt) / W.set;
   return { ...away, cup: cross(k, 0.58, 0.06) };
 }
 
