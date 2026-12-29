@@ -18,7 +18,13 @@ import type { Ctx, Group, Info, LegTime, MoveDef, Phase, Spot, Stopped } from ".
 
 // The average pace of a stroll with something in hand (m/s), and a cut's brisk pace back.
 export const PACE = 1.3;
-export const CUT = { pace: 1.9, ease: 0.45, settle: 0.3, step: 0.6, stepTime: 0.7 };
+// pace: the brisk walk back (m/s), scaled by the act's pace up to paceMost of it: carrying things back, the engram
+// never runs, however fast it walks.
+export const CUT = { pace: 1.9, paceMost: 1.5, ease: 0.45, settle: 0.3, step: 0.6, stepTime: 0.7 };
+
+function cutPace(c: TripCtx): number {
+  return CUT.pace * Math.min(c.scale, CUT.paceMost);
+}
 
 export type TripCtx = { ctx: Ctx; spots: Spot[]; walk: number | null | undefined; scale: number };
 
@@ -198,11 +204,23 @@ function cutFrame(def: TripDef, c: TripCtx, t: number, info: Info, exit: number)
   const r = routeOf(start, home.stand);
   const out = headingOut(r.path);
   const turn = turnSeconds(h0, out);
-  const w = Math.min(strideSeconds(r.length, CUT.pace * c.scale), Math.max(0.3, putAt - a - turn));
+  // The walk back always takes its own time at the brisk pace (scaled by the act's pace): at a fast pace the exit
+  // shrinks with its walks while the rise and the walk back do not, so the put waits for the walk and, if the exit
+  // is short, is quickened to end with it (never the walk: a compressed walk is a dart across the floor).
+  const w = strideSeconds(r.length, cutPace(c));
+  const put = Math.max(putAt, a + turn + w);
   if (t < a + turn) return ease(def.cut.carry(c, from, pivot(standing(start.x, start.y, h0, t), h0, out, (t - a) / turn), t));
   if (t < a + turn + w) return def.cut.carry(c, from, stroll(r.path, (t - a - turn) / w, w, t, home.look), t);
-  if (t < putAt) return def.cut.carry(c, from, standing(home.stand.x, home.stand.y, home.look, t), t);
-  return def.cut.put(c, from, Math.min(def.cut.putDur, t - putAt), t);
+  if (t < put) return def.cut.carry(c, from, standing(home.stand.x, home.stand.y, home.look, t), t);
+  return def.cut.put(c, from, putLt(def, t - put, exit - put), t);
+}
+
+// How far into the put a cut is `lt` after the put began, the put fitted into `room` when the exit leaves less than
+// its own length (never quicker than PUT_FAST of its length).
+const PUT_FAST = 0.5;
+function putLt(def: TripDef, lt: number, room: number): number {
+  const span = Math.max(def.cut.putDur * PUT_FAST, Math.min(def.cut.putDur, room - CUT.settle));
+  return Math.min(def.cut.putDur, (lt * def.cut.putDur) / span);
 }
 
 // A cut's way from `start` to a stop's stand from `t0`: a planted step when it is beside it, else a turn and a brisk
@@ -220,7 +238,7 @@ function cutWay(c: TripCtx, start: Point, h0: number, to: Spot, t0: number, t: n
   const r = routeOf(start, to.stand);
   const out = headingOut(r.path);
   const turn = turnSeconds(h0, out);
-  const w = strideSeconds(r.length, CUT.pace * c.scale);
+  const w = strideSeconds(r.length, cutPace(c));
   const end = t0 + turn + w;
   if (t >= end) return { f: null, end };
   if (t < t0 + turn) return { f: carry(pivot(standing(start.x, start.y, h0, t), h0, out, (t - t0) / turn)), end };
@@ -240,7 +258,7 @@ function cutVia(def: TripDef, c: TripCtx, from: CutFrom, t: number, exit: number
   if (two.f) return two.f;
   const putAt = Math.max(two.end, exit - def.cut.putDur - CUT.settle);
   if (t < putAt) return v.carry(c, from, standing(home.stand.x, home.stand.y, home.look, t), t);
-  return def.cut.put(c, from, Math.min(def.cut.putDur, t - putAt), t);
+  return def.cut.put(c, from, putLt(def, t - putAt, exit - putAt), t);
 }
 
 export function tripLegs(def: TripDef, walk: number | null | undefined): LegTime[] {
