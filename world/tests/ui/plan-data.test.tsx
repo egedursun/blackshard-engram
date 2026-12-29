@@ -302,7 +302,7 @@ describe("the About plan follows the house and station data", () => {
 // Every field of the house and station data the world turns into something on screen is either drawn by the plan or
 // listed here with the reason it is not. A new field, wall kind or venue feature kind fails this until it is decided.
 const HOUSE_FIELDS = {
-  drawn: { rooms: "room outlines, tones, labels", spaces: "open spaces", doors: "gaps in room outlines", walls: "the house outline", items: "furniture silhouettes", obstacles: "furniture silhouettes", windows: "window strokes" },
+  drawn: { rooms: "room outlines, tones, labels", spaces: "open spaces", doors: "gaps in room outlines", walls: "the house outline, room outlines, and walls inside a room", items: "furniture silhouettes", obstacles: "furniture silhouettes", windows: "window strokes" },
   ignored: {
     unit: "metadata",
     origin: "metadata",
