@@ -9,7 +9,7 @@ import type { ActorView, DockLight, ItemState, RobotState, ServerEnvelope, Serve
 import type { Cues, World } from "../world";
 import type { BusState } from "./bus";
 import type { ServerClock } from "./clock";
-import { setPlajCastle } from "../anim/kits/plaj/states";
+import { setPlajCastle } from "./plaj-castle";
 
 export const LIVE = { squeeze: 0.6, grace: 5_000, cryo: "cryo_in", pod: "cryo_pod", asleep: 3_600_000, flightKeep: 10, kept: KEPT, flush: 50 };
 
