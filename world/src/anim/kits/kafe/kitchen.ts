@@ -42,6 +42,9 @@ export const KIT = {
   top: 0.9,
   front: 0.13,
   grate: 0.012,
+  boardH: 0.012,
+  // Whatever is set down stands this far over the surface, so no face of it lies on the surface's face.
+  clear: 0.001,
   // The top of the stacks of plates and bowls on the cook's shelf, above the shelf.
   stack: { plates: 0.026, bowls: 0.061 },
   stand: 0.55,
@@ -59,7 +62,8 @@ export const KIT = {
   // The pan's burner west of the board and the pot's east of it; the cook stands between the board and the
   // burner it uses.
   cook: { pan: -0.35, pot: 0.35, board: 0, sink: 1.45, plates: 0.75, bowls: 1.1 },
-  burner: { h: 0.024, z: 0.08 },
+  // The pan and the pot stand 1 mm over the burner plate (no shared face with it).
+  burner: { h: 0.025, z: 0.08 },
   sink: { depth: 0.16 },
   speed: 0.9,
   over: 0.12,
@@ -381,7 +385,7 @@ export function baristaFrame(K: Kitchen, o: Extract<Order, { kind: "drink" }>, s
   const eqX = KIT.drinks[st];
   const shelfStand = standAt(D, shelfX);
   const shelfBase = at(D, shelfX, KIT.shelf.y + KIT.shelf.t / 2, KIT.shelf.z);
-  const fillBase = st === "blender" || st === "kettle" ? at(D, eqX + (st === "blender" ? KIT.pourAside : -KIT.pourAside), KIT.top, KIT.front) : at(D, eqX, KIT.top + KIT.grate, KIT.front);
+  const fillBase = st === "blender" || st === "kettle" ? at(D, eqX + (st === "blender" ? KIT.pourAside : -KIT.pourAside), KIT.top + KIT.clear, KIT.front) : at(D, eqX, KIT.top + KIT.grate + KIT.clear, KIT.front);
   const fillStand = standAt(D, fillBase[0] - cx(D));
   const yaw = spot.yaw;
   let item: Held[] = [];
@@ -538,7 +542,7 @@ export function cookFrame(K: Kitchen, o: Extract<Order, { kind: "meal" }>, spot:
   // Which way the pan or the pot tips to turn the food out onto the board: east for the pan, west for the pot.
   const dir = Math.sign(KIT.cook.board - burnerX);
   const shelfBase = at(C, shelfX, KIT.shelf.y + KIT.shelf.t / 2 + (bowlish ? KIT.stack.bowls : KIT.stack.plates), KIT.shelf.cook);
-  const board = at(C, KIT.cook.board, KIT.top + 0.012, KIT.front);
+  const board = at(C, KIT.cook.board, KIT.top + KIT.boardH + KIT.clear, KIT.front);
   const burner = at(C, burnerX, KIT.top + KIT.burner.h, KIT.burner.z);
   const yaw = spot.yaw;
   const pass = passBase(K, spot, o);
