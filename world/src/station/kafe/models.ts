@@ -74,7 +74,8 @@ function kafeTable(): THREE.Group {
   const top = TABLE_H;
   put(g, G.bev(w, 0.035, w, 0.008), walnut(), [0, top - 0.0175, 0], { name: "table.top" });
   put(g, G.bev(w - 0.06, 0.004, w - 0.06, 0.002), stone(), [0, top + 0.001, 0], { name: "table.top" });
-  put(g, G.bev(w - 0.1, 0.05, w - 0.1, 0.006), walnutDeep(), [0, top - 0.06, 0], { name: "table.apron" });
+  // The apron sits a few millimetres below the legs' tops, so their top faces never share a plane.
+  put(g, G.bev(w - 0.1, 0.05, w - 0.1, 0.006), walnutDeep(), [0, top - 0.065, 0], { name: "table.apron" });
   const leg = w / 2 - 0.05;
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
@@ -159,7 +160,7 @@ function kitchenRack(s: Size): THREE.Group {
   for (const x of [-len / 2 + 0.02, len / 2 - 0.02]) block(h, 0.03, 1.8, dep, iron(), [x, 0, 0], { name: "kafe.rack.post" });
   for (let k = 0; k < 4; k++) {
     const y = 0.25 + k * 0.45;
-    block(h, len, 0.025, dep, steel(), [0, y, 0], { name: "kafe.rack.shelf" });
+    block(h, len - 0.03, 0.025, dep - 0.02, steel(), [0, y, 0], { name: "kafe.rack.shelf" });
     for (let i = 0; i < Math.floor(len / 0.32); i++) put(h, G.bev(0.24, 0.2, dep * 0.8, 0.01), (i + k) % 2 ? mat(T.crate) : mat(T.ceramic), [-len / 2 + 0.2 + i * 0.32, y + 0.125, 0], { name: "kafe.rack.box" });
   }
   return g;
@@ -170,7 +171,7 @@ function coldCabinet(s: Size): THREE.Group {
   block(g, s.w, 1.9, s.d, steel(), [0, 0, 0], { name: "kafe.cold.body" });
   block(g, s.w - 0.08, 1.6, 0.01, glass(), [0, 0.18, s.d / 2], { name: "kafe.cold.glass" });
   for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) put(g, G.bev(0.07, 0.2, 0.07, 0.01), mat([T.bloomA, T.herb, T.bread, T.bloomC][(i + k) % 4]), [-s.w / 2 + 0.14 + i * ((s.w - 0.28) / 3), 0.3 + k * 0.38, s.d / 2 - 0.12], { name: "kafe.cold.bottle" });
-  block(g, s.w - 0.06, 0.04, 0.02, warm(), [0, 1.82, s.d / 2 - 0.01], { name: "glow.kafe.cold" });
+  block(g, s.w - 0.06, 0.04, 0.02, warm(), [0, 1.82, s.d / 2 + 0.008], { name: "glow.kafe.cold" });
   return g;
 }
 
@@ -252,9 +253,16 @@ function pastryTower(s: Size): THREE.Group {
   const g = new THREE.Group();
   block(g, s.w, 0.9, s.d, walnut(), [0, 0, 0], { name: "kafe.pastry.base" });
   block(g, s.w - 0.04, 0.9, s.d - 0.04, glass(), [0, 0.9, 0], { name: "kafe.pastry.glass" });
+  // Cakes along the tower's longer side, as many as fit without touching.
+  const along = Math.max(s.w, s.d);
+  const cakes = Math.max(1, Math.min(3, Math.floor((along - 0.12) / 0.16) + 1));
+  const step = cakes > 1 ? (along - 0.32) / (cakes - 1) : 0;
   for (let k = 0; k < 3; k++) {
     block(g, s.w - 0.08, 0.012, s.d - 0.08, glass(), [0, 1.0 + k * 0.28, 0], { name: "kafe.pastry.shelf" });
-    for (let i = 0; i < 3; i++) put(g, G.bev(0.12, 0.08, 0.12, 0.012), mat([T.cake, T.bread, T.bloomA][(i + k) % 3]), [0, 1.02 + k * 0.28, -s.d / 2 + 0.2 + i * ((s.d - 0.4) / 2)], { name: "kafe.pastry.cake" });
+    for (let i = 0; i < cakes; i++) {
+      const a = cakes > 1 ? -along / 2 + 0.16 + i * step : 0;
+      put(g, G.bev(0.12, 0.08, 0.12, 0.012), mat([T.cake, T.bread, T.bloomA][(i + k) % 3]), s.d >= s.w ? [0, 1.052 + k * 0.28, a] : [a, 1.052 + k * 0.28, 0], { name: "kafe.pastry.cake" });
+    }
   }
   block(g, s.w, 0.04, s.d, brass(), [0, 1.8, 0], { name: "kafe.pastry.cap" });
   return g;
@@ -321,8 +329,11 @@ function hedgeBox(s: Size, o: { h: number; trees?: boolean; lamp?: boolean; bloo
   const hold = holder(g, turn);
   const shell = (o.shell ?? greenDeep)();
   block(hold, len, o.h, dep, shell, [0, 0, 0], { name: "kafe.planter.body" });
-  block(hold, len + 0.03, 0.04, dep + 0.03, stone(), [0, o.h, 0], { name: "kafe.planter.rim" });
-  block(hold, len - 0.06, 0.01, dep - 0.06, mat(T.soil), [0, o.h + 0.03, 0], { name: "kafe.planter.soil" });
+  // The rim is a frame of four bars; the soil fills its opening just below the bars' tops.
+  const R = { w: 0.05, h: 0.04, soil: 0.03 };
+  for (const z of [-1, 1]) block(hold, len + 0.03, R.h, R.w, stone(), [0, o.h, z * ((dep + 0.03) / 2 - R.w / 2)], { name: "kafe.planter.rim" });
+  for (const x of [-1, 1]) block(hold, R.w, R.h, dep + 0.03 - R.w * 2, stone(), [x * ((len + 0.03) / 2 - R.w / 2), o.h, 0], { name: "kafe.planter.rim" });
+  block(hold, len + 0.03 - R.w * 2, R.soil, dep + 0.03 - R.w * 2, mat(T.soil), [0, o.h, 0], { name: "kafe.planter.soil" });
   const n = Math.max(1, Math.round(len / 0.5));
   const hedge = Math.min(0.5, dep * 1.05);
   for (let k = 0; k < n; k++) {
@@ -361,7 +372,8 @@ function wallPlanter(s: Size): THREE.Group {
   const n = Math.max(1, Math.round(len / 0.7));
   for (let k = 0; k < n; k++) {
     const x = -len / 2 + (len / n) * (k + 0.5);
-    tree(h, [x, 0.56, 0], 1.9, 0.62, k + 11, {});
+    // The crown leans off the facade, so no leaf face lies on the wall or its lit sign.
+    tree(h, [x, 0.56, dep * 0.12], 1.9, 0.56, k + 11, {});
     blooms(h, [x + 0.15, 0.56, 0], dep * 0.3, 3, k + 5, flowers(), 0.12);
   }
   return g;
