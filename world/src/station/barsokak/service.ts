@@ -214,6 +214,8 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
         const key = `${seat}:${clock}`;
         const T = counter ? stoolTimes(d) : tableTimes(d);
         if (st!.phase === "loop") levels.set(seat, barLevel(st!.t, st!.cycle));
+        // A guest leaving a stool after its glass was set down leaves the glass on the counter, at the level it left.
+        if (counter && st!.phase === "exit" && !leftovers.has(seat) && time - st!.t - clock >= T.set) leftovers.set(seat, { seat, drink: d, level: barLeft(st!.stopped, st!.cycle), del: deliveryFor(seat, true).del, since: Infinity, until: null });
         if (job && job.seat === seat && job.started === clock) {
           // The guest left before the glass was set down (or before the waiter took it from the pass): it goes.
           if (st!.phase === "exit" && st!.cut && job.dropped === null) {
@@ -224,7 +226,6 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
               drop(time);
             }
           }
-          if (counter && st!.phase === "exit" && !leftovers.has(seat) && time - st!.t - clock >= T.set) leftovers.set(seat, { seat, drink: d, level: barLeft(st!.stopped, st!.cycle), del: job?.del ?? deliveryFor(seat, true).del, since: Infinity, until: null });
           continue;
         }
         if (seen.has(key)) continue;

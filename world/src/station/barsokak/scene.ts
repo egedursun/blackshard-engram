@@ -8,6 +8,7 @@ import { shelfSlots } from "../../items/bar";
 import { toWorld as placeToWorld } from "../../items/place";
 import type { Placement } from "../../items/spec";
 import { stationPlacements } from "../registry";
+import { materialClass } from "../../scene/instancer";
 import { cube, merged, word, type Paint, type Parts, type Surface } from "../kafe/scene";
 import { KafeSound } from "../kafe/sound";
 import { BAR_TAGS } from "../../sfx/rules";
@@ -223,11 +224,15 @@ function pergola(parts: Parts, f: BarFeature): void {
   }
 }
 
-// The house bar model at a placement, with everything that never moves merged per material and the parts the
-// bartender's work moves kept apart (the tools, the tap's handle, the blender's jug, the shelf's bottles).
+// The house bar model at a placement, drawn in as few draws as the house's own batches would take: everything that
+// never moves is merged per house material class (coloured per vertex), the shelf's bottles are one instanced mesh
+// per bottle shape (a bottle the bartender takes is scaled to nothing while it is in hand), and only the counter's
+// tools and the tap's handle stay separate meshes, casting no shadow.
 const MOVING = /^(bar\.(shaker|mixing|spoon|blender\.jug|ice\.scoop|tap\.handle)|barshelf\.bottle)$/;
 
-function houseModel(p: Placement, kind: string, item: boolean): { group: THREE.Group; moving: THREE.Object3D[] } {
+type HouseModel = { group: THREE.Group; moving: THREE.Object3D[]; bottles: { at: THREE.Vector3; hide: (hidden: boolean) => void }[] };
+
+function houseModel(p: Placement, kind: string, item: boolean): HouseModel {
   const spec = item ? ITEM_MODELS[kind] : DECOR_MODELS[kind];
   const model = spec.build({ w: p.w, d: p.d, glass: false, variant: 0 });
   const holder = new THREE.Group();
@@ -235,46 +240,96 @@ function houseModel(p: Placement, kind: string, item: boolean): { group: THREE.G
   holder.rotation.y = p.yaw;
   holder.add(model);
   holder.updateMatrixWorld(true);
-  const moving: THREE.Object3D[] = [];
-  const statics = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  const keep = (o: THREE.Object3D): boolean => {
-    for (let q: THREE.Object3D | null = o; q && q !== holder; q = q.parent) if (MOVING.test(q.name)) return true;
-    return false;
-  };
   const out = new THREE.Group();
   out.name = `barsokak.${kind}`;
+  const keep = (o: THREE.Object3D): THREE.Object3D | null => {
+    for (let q: THREE.Object3D | null = o; q && q !== holder; q = q.parent) if (MOVING.test(q.name)) return q;
+    return null;
+  };
+  const statics = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const bottleParts = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material; matrices: THREE.Matrix4[] }>();
+  const tools = new Set<THREE.Object3D>();
   holder.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || Array.isArray(m.material)) return;
-    if (keep(m)) return;
+    const root = keep(m);
+    if (root && root.name === "barshelf.bottle") {
+      const key = `${m.geometry.uuid}:${(m.material as THREE.Material).uuid}`;
+      const e = bottleParts.get(key) ?? { geometry: m.geometry, material: m.material as THREE.Material, matrices: [] };
+      e.matrices.push(m.matrixWorld.clone());
+      bottleParts.set(key, e);
+      return;
+    }
+    if (root) {
+      tools.add(root);
+      return;
+    }
+    const cls = materialClass(m.material as THREE.Material);
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
-    const list = statics.get(m.material) ?? [];
-    list.push(g.index ? g.toNonIndexed() : g);
-    statics.set(m.material, list);
+    const flat = g.index ? g.toNonIndexed() : g;
+    if (cls) {
+      const c = (m.material as THREE.MeshStandardMaterial).color;
+      const n = flat.getAttribute("position").count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
+      flat.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
+    const target = cls ?? (m.material as THREE.Material);
+    const list = statics.get(target) ?? [];
+    list.push(flat);
+    statics.set(target, list);
   });
   for (const [material, geos] of statics) {
-    const geometry = mergeGeometries(geos, false)!;
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = `${out.name}.${(material as THREE.MeshStandardMaterial).name || "part"}`;
-    mesh.castShadow = !(material as THREE.MeshStandardMaterial).transparent;
+    const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, material);
+    mesh.name = `${out.name}.static`;
+    mesh.castShadow = !material.transparent;
     mesh.receiveShadow = true;
     out.add(mesh);
     for (const g of geos) g.dispose();
   }
-  // The moving parts keep their own transforms: each is moved under the output group with its world matrix.
-  const roots: THREE.Object3D[] = [];
-  holder.traverse((o) => {
-    if (o !== holder && MOVING.test(o.name) && !(o.parent && keep(o.parent))) roots.push(o);
-  });
-  for (const r of roots) {
+  // Bottles: one instanced mesh per shape and material, an instance per bottle, in the shelf's slot order (x).
+  const bottles: HouseModel["bottles"] = [];
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const byBottle: { at: THREE.Vector3; parts: { mesh: THREE.InstancedMesh; index: number; m: THREE.Matrix4 }[] }[] = [];
+  for (const e of bottleParts.values()) {
+    const mesh = new THREE.InstancedMesh(e.geometry, e.material, e.matrices.length);
+    mesh.name = `${out.name}.bottles`;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    e.matrices.forEach((m, i) => {
+      mesh.setMatrixAt(i, m);
+      const at = new THREE.Vector3().setFromMatrixPosition(m);
+      let b = byBottle.find((x) => Math.hypot(x.at.x - at.x, x.at.z - at.z) < 0.02);
+      if (!b) {
+        b = { at, parts: [] };
+        byBottle.push(b);
+      }
+      b.parts.push({ mesh, index: i, m });
+    });
+    out.add(mesh);
+  }
+  for (const b of byBottle)
+    bottles.push({
+      at: b.at,
+      hide: (hidden) => {
+        for (const q of b.parts) {
+          q.mesh.setMatrixAt(q.index, hidden ? zero : q.m);
+          q.mesh.instanceMatrix.needsUpdate = true;
+        }
+      },
+    });
+  // The tools keep their own transforms under the output group.
+  const moving: THREE.Object3D[] = [];
+  for (const r of tools) {
     const world = r.matrixWorld.clone();
     r.removeFromParent();
     world.decompose(r.position, r.quaternion, r.scale);
+    r.traverse((o) => (o.castShadow = false));
     out.add(r);
     moving.push(r);
   }
-  return { group: out, moving };
+  return { group: out, moving, bottles };
 }
 
 export type BarScene = {
@@ -310,20 +365,23 @@ export function buildBarsokak(data: BarData, options: { reducedMotion?: boolean 
   const handleRot = handle ? handle.quaternion.clone() : null;
   const jugs = counter?.moving.filter((o) => o.name === "bar.blender.jug") ?? [];
   const jugY = jugs.map((j) => j.position.y);
-  // Shelf bottles by slot: each slot's bottle is the moving bottle nearest the slot.
-  const bottles: (THREE.Object3D | null)[] = shelfAt && shelf ? shelfSlots(shelfAt.w, shelfAt.d).map((sl) => {
-    const w = placeToWorld(shelfAt, sl.x, sl.z);
-    let best: THREE.Object3D | null = null;
-    let gap = Infinity;
-    for (const b of shelf.moving) {
-      const d = Math.hypot(b.position.x - w[0], b.position.z - w[1]);
-      if (d < gap) {
-        gap = d;
-        best = b;
-      }
-    }
-    return gap < 0.1 ? best : null;
-  }) : [];
+  // Shelf bottles by slot: each slot's bottle is the bottle nearest the slot.
+  const bottles = shelfAt && shelf
+    ? shelfSlots(shelfAt.w, shelfAt.d).map((sl) => {
+        const w = placeToWorld(shelfAt, sl.x, sl.z);
+        let best: HouseModel["bottles"][number] | null = null;
+        let gap = Infinity;
+        for (const b of shelf.bottles) {
+          const d = Math.hypot(b.at.x - w[0], b.at.z - w[1]);
+          if (d < gap) {
+            gap = d;
+            best = b;
+          }
+        }
+        return gap < 0.1 ? best : null;
+      })
+    : [];
+  let hiddenBottle: number | null = null;
 
   const service = buildBarService(data.service, { ...options, zone: data.zone, shelf: shelfAt });
   group.add(service.group);
@@ -343,9 +401,11 @@ export function buildBarsokak(data: BarData, options: { reducedMotion?: boolean 
         handle.rotateX(-0.45 * st.pull);
       }
       jugs.forEach((j, i) => (j.position.y = jugY[i] + (st.blend ? Math.sin(time * 60) * 0.002 : 0)));
-      bottles.forEach((b, i) => {
-        if (b) b.visible = st.bottle !== i;
-      });
+      if (st.bottle !== hiddenBottle) {
+        if (hiddenBottle !== null) bottles[hiddenBottle]?.hide(false);
+        if (st.bottle !== null) bottles[st.bottle]?.hide(true);
+        hiddenBottle = st.bottle;
+      }
       sound?.update(service.heard(), time);
     },
     moving: () => service.moving(),
