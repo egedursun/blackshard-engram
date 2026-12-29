@@ -587,14 +587,14 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 108] = [
     ("park_sketch", [0, 4, 5, 3]),
     ("park_yoga", [0, 7, 3, 2]),
     ("park_meditation", [2, 6, 3, 5]),
-    ("park_music", [2, 3, 5, 6]),
+    ("park_listen_music", [2, 3, 5, 6]),
     ("park_pond", [2, 4, 5, 6]),
     // The gallery: an afternoon and evening outing, a little in the morning, rarely at night.
-    ("galeri_painting", [1, 3, 5, 5]),
-    ("galeri_drawing", [1, 3, 5, 5]),
-    ("galeri_sculpture", [0, 3, 5, 4]),
-    ("galeri_bench", [1, 2, 4, 5]),
-    ("galeri_pool", [1, 2, 4, 6]),
+    ("galeri_view_artwork", [1, 3, 5, 5]),
+    ("galeri_view_own_drawing", [1, 3, 5, 5]),
+    ("galeri_view_sculpture", [0, 3, 5, 4]),
+    ("galeri_sit_bench", [1, 2, 4, 5]),
+    ("galeri_sit_pool", [1, 2, 4, 6]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -780,13 +780,13 @@ pub const LEISURE_MS: [(&str, u64); 108] = [
     ("park_sketch", 2 * 60 * 1000),
     ("park_yoga", 2 * 60 * 1000),
     ("park_meditation", 2 * 60 * 1000),
-    ("park_music", 2 * 60 * 1000),
+    ("park_listen_music", 2 * 60 * 1000),
     ("park_pond", 90 * 1000),
-    ("galeri_painting", 60 * 1000),
-    ("galeri_drawing", 60 * 1000),
-    ("galeri_sculpture", 90 * 1000),
-    ("galeri_bench", 2 * 60 * 1000),
-    ("galeri_pool", 2 * 60 * 1000),
+    ("galeri_view_artwork", 60 * 1000),
+    ("galeri_view_own_drawing", 60 * 1000),
+    ("galeri_view_sculpture", 90 * 1000),
+    ("galeri_sit_bench", 2 * 60 * 1000),
+    ("galeri_sit_pool", 2 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

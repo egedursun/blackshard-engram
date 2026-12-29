@@ -23,6 +23,8 @@ export type HouseItem = {
   pose: Pair;
   pose_look: Pair;
   alt?: { stand: Pair; pose: Pair; look: Pair };
+  // Which of its model's designs the piece shows, where the recipe fixes it (the gallery's works and sculptures).
+  variant?: number;
 };
 
 export type House = {

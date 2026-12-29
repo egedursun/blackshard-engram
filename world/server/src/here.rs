@@ -21,6 +21,10 @@ pub enum Doing {
     Drinking(&'static str, &'static str),
     Kafe(&'static str, &'static str, &'static str),
     Park(&'static str, &'static str),
+    /// Music on, with its track and where it plays (the player, the record player or the jukebox).
+    Music(&'static str, &'static str),
+    /// A gallery pastime and what it looks at (galeri.rs `object_line`): a work's or sculpture's copy, or a drawing.
+    Galeri(&'static str, Option<&'static str>),
     Sitting,
     Using,
     Cryo,
@@ -159,7 +163,18 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
     }
     let mut out = Vec::new();
     if let Some(v) = house().venue_at(seen.at) {
-        let name = lang.pick(room(&v.id).name);
+        // The venue and its parts by their whole location (places.rs), so no house room shares their names.
+        let venue = crate::places::all().iter().find(|p| p.region == v.id.as_str() && p.section.is_none());
+        let name_q = venue.map(|p| p.qualified(lang)).unwrap_or_else(|| lang.pick(room(&v.id).name).to_string());
+        let name = name_q.as_str();
+        let part_name = |id: &str| -> String {
+            crate::places::all()
+                .iter()
+                .find(|p| p.region == v.id.as_str() && p.section == Some(id))
+                .map(|p| lang.pick(p.name).to_string())
+                .or_else(|| section_name(id).map(|n| lang.pick(n).to_string()))
+                .unwrap_or_else(|| id.to_string())
+        };
         if v.pending {
             out.push(fill(w(lang, HereWords::VenueSoon), &[("venue", name)]));
         } else if v.sections.is_empty() {
@@ -169,11 +184,11 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 .sections
                 .iter()
                 .map(|s| {
-                    let part = section_name(&s.id).map(|n| lang.pick(n)).unwrap_or(s.id.as_str());
+                    let part = part_name(&s.id);
                     if s.pending {
-                        fill(w(lang, HereWords::PartSoon), &[("part", part)])
+                        fill(w(lang, HereWords::PartSoon), &[("part", &part)])
                     } else {
-                        part.to_string()
+                        part
                     }
                 })
                 .collect();
@@ -182,8 +197,9 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 .sections
                 .iter()
                 .find(|s| !s.pending && seen.at.x >= s.rect[0] && seen.at.x <= s.rect[2] && seen.at.y >= s.rect[1] && seen.at.y <= s.rect[3]);
-            if let Some(part) = inside.map(|s| section_name(&s.id).map(|n| lang.pick(n)).unwrap_or(s.id.as_str())) {
-                out.push(fill(w(lang, HereWords::InPart), &[("part", part)]));
+            let inside_q = inside.and_then(|s| crate::places::all().iter().find(|p| p.region == v.id.as_str() && p.section == Some(s.id.as_str())));
+            if let Some(part) = inside_q.map(|p| p.qualified(lang)) {
+                out.push(fill(w(lang, HereWords::InPart), &[("part", &part)]));
             }
         }
     }
@@ -497,6 +513,17 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
                 None => w(lang, HereWords::Standing).to_string(),
             }
         }
+        Doing::Music(track, spot) => match crate::music::track(track) {
+            Some(t) => fill(w(lang, HereWords::Doing), &[("doing", &crate::text::music_doing_in(&t.title, spot, lang))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Galeri(kind, object) => match crate::galeri::object_line(kind, *object, true, lang) {
+            Some(line) => fill(w(lang, HereWords::Doing), &[("doing", &line)]),
+            None => match doing(kind) {
+                Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
+                None => w(lang, HereWords::Standing).to_string(),
+            },
+        },
         Doing::Drinking(kind, id) => match crate::text::here::doing_named(kind, id) {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((d.0.as_str(), d.1.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
@@ -1958,31 +1985,15 @@ pub(crate) mod tests {
         for item in &house().raw.items {
             assert!(item_name(&item.item).is_some(), "{}", item.item);
         }
+        // The screen names items from the place registry's export (src/protocol/places.json), never from copies of its own.
         let names = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/names.ts")).unwrap();
+        let exported: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/places.json")).unwrap()).unwrap();
+        assert!(names.contains("places.items"), "names.ts takes its item names from places.json");
         for (kind, tr, en) in crate::text::here::ITEMS {
-            let line = names
-                .lines()
-                .find(|l| l.trim_start().starts_with(&format!("{kind}: {{")))
-                .unwrap_or_else(|| panic!("{kind}"));
-            let lower = |t: &str| {
-                let mut c = t.chars();
-                match c.next() {
-                    Some('İ') => format!("i{}", c.as_str()),
-                    Some('I') => format!("ı{}", c.as_str()),
-                    Some(f) if !t.starts_with("DNA") && !t.starts_with("Go ") => format!("{}{}", f.to_lowercase(), c.as_str()),
-                    _ => t.to_string(),
-                }
-            };
-            let shown_tr = line.split("tr: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
-            let shown_en = line.split("en: \"").nth(1).and_then(|r| r.split('"').next()).unwrap();
-            let lower_en = |t: &str| {
-                let mut c = t.chars();
-                match c.next() {
-                    Some(f) if !t.starts_with("DNA") && !t.starts_with("Go ") => format!("{}{}", f.to_lowercase(), c.as_str()),
-                    _ => t.to_string(),
-                }
-            };
-            assert_eq!((lower(shown_tr), lower_en(shown_en)), (tr.to_string(), en.to_string()), "{kind}");
+            assert_eq!(exported["items"][kind]["tr"], *tr, "{kind}: places.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
+            assert_eq!(exported["items"][kind]["en"], *en, "{kind}");
+            assert!(!names.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");

@@ -1730,6 +1730,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::hobby::export(dir)?;
     crate::rules::snacks::export(dir)?;
     crate::life::export(dir)?;
+    crate::places::export(dir)?;
     crate::body::drones::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?

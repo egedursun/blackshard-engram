@@ -81,7 +81,7 @@ pub fn tools(rules: &Rules, lang: Lang) -> Vec<Tool> {
                         crate::rules::greenhouse::PLANT_KEY: { "type": "string", "enum": crate::greenhouse::plant_ids(), "description": crate::greenhouse::plants_hint(lang) },
                         TRACK_KEY: { "type": "string", "description": music_catalogue(lang) },
                         crate::rules::karaoke::SONG_KEY: { "type": "string", "maxLength": crate::rules::karaoke::TITLE_CHARS, "description": lang.pick(KARAOKE_SONG_HINT) },
-                        PLACE_KEY: { "type": "string", "enum": life::all_places(), "description": place_hint(lang) }
+                        PLACE_KEY: { "type": "string", "description": place_hint(lang) }
                     },
                     "required": ["type"]
                 }
@@ -152,6 +152,10 @@ fn refused(code: Code, lang: Lang) -> CallToolResult {
     CallToolResult::error(vec![Content::text(say(code, lang))])
 }
 
+fn refused_with(text: String) -> CallToolResult {
+    CallToolResult::error(vec![Content::text(text)])
+}
+
 pub fn clock(app: Arc<App>) {
     crate::app::spawn_off(async move {
         let _looping = app.looping();
@@ -163,14 +167,16 @@ pub fn clock(app: Arc<App>) {
     });
 }
 
-fn place_of(name: &str, item: &Value) -> Result<Option<&'static str>, Code> {
+// A place is given by its value or by a word naming it (places.rs `resolve`): a word that fits more than one place
+// goes to the one the engram is in, and otherwise the call is refused with the places it fits.
+fn place_of(name: &str, item: &Value, at: Option<&'static crate::places::Place>) -> Result<Option<&'static str>, Code> {
     match item.get(PLACE_KEY) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => v
-            .as_str()
-            .and_then(|p| life::places(name).into_iter().find(|k| *k == p))
-            .map(Some)
-            .ok_or(Code::LiveBadInput),
+        Some(v) => match crate::places::resolve(name, v.as_str().ok_or(Code::LiveBadInput)?, at) {
+            crate::places::Resolved::One(p) => Ok(Some(p)),
+            crate::places::Resolved::Many(_) => Err(Code::PlaceAmbiguous),
+            crate::places::Resolved::None => Err(Code::LiveBadInput),
+        },
     }
 }
 
@@ -185,6 +191,11 @@ fn music_variant(item: &Value) -> Result<Option<&'static str>, Code> {
 }
 
 pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool), Code> {
+    parse_requests_at(args, rules, None)
+}
+
+/// The requests of a live call, with the place the engram is in for a place word that fits more than one place.
+pub fn parse_requests_at(args: &Value, rules: &Rules, at: Option<&'static crate::places::Place>) -> Result<(Vec<Request>, bool), Code> {
     let stop = match args.get("stop") {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -201,6 +212,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
     let mut asked = Vec::new();
     for item in &list {
         let name = item.get("type").and_then(Value::as_str).ok_or(Code::LiveBadInput)?;
+        let name = life::renamed(name).unwrap_or(name);
         let mut kind = life::kind(name).filter(|k| !life::is_staged(k.name)).ok_or(Code::LiveBadInput)?;
         if robot_of(item)? {
             if !life::is_chore(name) {
@@ -260,7 +272,7 @@ pub fn parse_requests(args: &Value, rules: &Rules) -> Result<(Vec<Request>, bool
         if name == crate::rules::karaoke::KARAOKE {
             song_asked(item)?;
         }
-        let place = place_of(kind.name, item)?;
+        let place = place_of(kind.name, item, at)?;
         if crate::cooking::is_meal(kind.name) && place.is_some_and(crate::cooking::studio_place) && variant.is_some_and(|v| !crate::rules::cooking::on_menu(v))
         {
             return Err(Code::CookNotOnMenu);
@@ -1179,10 +1191,14 @@ impl App {
         if !self.is_open(job.world_id) {
             return Err(Code::WorldNotOpen);
         }
-        let (mut asked, stop) = parse_requests(args, &self.rules)?;
+        let world = job.world_id;
+        let at = self.actor_position(world, crate::rules::AGENT).and_then(crate::places::of_point);
+        let (mut asked, stop) = match parse_requests_at(args, &self.rules, at) {
+            Err(Code::PlaceAmbiguous) => return Ok(refused_with(crate::places::ambiguity(args, at, self.lang(connection_id)))),
+            other => other?,
+        };
         let robots = robot_chores(args);
         let first = parse_now(args)?;
-        let world = job.world_id;
         allowed(&asked, self.bearded(world))?;
         if asked.iter().any(|r| r.kind.name == crate::rules::karaoke::KARAOKE) {
             let titles = songs_asked(args)?;
@@ -1589,7 +1605,8 @@ mod tests {
             let genres: Vec<&str> = props["genre"]["enum"].as_array().unwrap().iter().map(|g| g.as_str().unwrap()).collect();
             assert_eq!(genres, crate::music::genres().collect::<Vec<_>>());
             assert_eq!(props["genre"]["description"], lang.pick(MUSIC_GENRE_HINT));
-            assert_eq!(props["place"]["enum"], json!(life::all_places()));
+            // The place is a word the registry resolves (places.rs), with every value named in its description.
+            assert!(props["place"].get("enum").is_none());
             assert_eq!(props["place"]["description"], place_hint(lang));
             let catalogue = props["track"]["description"].as_str().unwrap();
             assert_eq!(catalogue, music_catalogue(lang));

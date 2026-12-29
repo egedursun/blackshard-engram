@@ -125,21 +125,21 @@ const PASTIMES: [(&str, &str, u64); 108] = [
     ("park_sketch", "park_bench", 120),
     ("park_yoga", "park_mat", 120),
     ("park_meditation", "park_mat", 120),
-    ("park_music", "park_bench", 120),
+    ("park_listen_music", "park_bench", 120),
     ("park_pond", "park_jetty", 90),
-    ("galeri_painting", "galeri_artwork", 60),
-    ("galeri_drawing", "galeri_drawing", 60),
-    ("galeri_sculpture", "galeri_sculpture", 90),
-    ("galeri_bench", "galeri_bench", 120),
-    ("galeri_pool", "galeri_pool_seat", 120),
+    ("galeri_view_artwork", "galeri_artwork", 60),
+    ("galeri_view_own_drawing", "galeri_drawing", 60),
+    ("galeri_view_sculpture", "galeri_sculpture", 90),
+    ("galeri_sit_bench", "galeri_bench", 120),
+    ("galeri_sit_pool", "galeri_pool_seat", 120),
 ];
 
 const MANY: [&str; 23] = [
-    "galeri_painting",
-    "galeri_drawing",
-    "galeri_sculpture",
-    "galeri_bench",
-    "galeri_pool",
+    "galeri_view_artwork",
+    "galeri_view_own_drawing",
+    "galeri_view_sculpture",
+    "galeri_sit_bench",
+    "galeri_sit_pool",
     "showcase",
     "gallery",
     "window_seat",
@@ -158,7 +158,7 @@ const MANY: [&str; 23] = [
     "park_sketch",
     "park_yoga",
     "park_meditation",
-    "park_music",
+    "park_listen_music",
 ];
 
 const PLANTED: [&str; 6] = crate::rules::greenhouse::KINDS;

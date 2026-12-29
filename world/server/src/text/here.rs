@@ -523,7 +523,7 @@ pub const DOING: [(&str, &str, &str); 145] = [
         "I am meditating on a mat in the park",
     ),
     (
-        "park_music",
+        "park_listen_music",
         "parkta kulaklıkla müzik dinliyorum",
         "I am listening to music on headphones in the park",
     ),
@@ -532,11 +532,11 @@ pub const DOING: [(&str, &str, &str); 145] = [
         "gölet iskelesinde oturup suyu izliyorum",
         "I am sitting on the pond's jetty, watching the water",
     ),
-    ("galeri_painting", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
-    ("galeri_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
-    ("galeri_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
-    ("galeri_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
-    ("galeri_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
+    ("galeri_view_artwork", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
+    ("galeri_view_own_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
+    ("galeri_view_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
+    ("galeri_sit_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
+    ("galeri_sit_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -706,12 +706,12 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::NoRobotsStation => ("İstasyonda robot yok.", "There are no robots in the station."),
         HereWords::VenueSoon => (
             "Mekân: {venue}; henüz açılmadı, içi şimdilik boş.",
-            "The venue: the {venue}; it is not open yet and stands empty for now.",
+            "The venue: {venue}; it is not open yet and stands empty for now.",
         ),
-        HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: the {venue}."),
-        HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: the {venue}; its parts: {parts}."),
+        HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: {venue}."),
+        HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: {venue}; its parts: {parts}."),
         HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
-        HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: the {part}."),
+        HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: {part}."),
         HereWords::WayHome => (
             "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",
             "The way home: a {metres} m walk through the airlock.",
@@ -738,7 +738,8 @@ pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
     ITEMS.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const DOING_NAMED: [(&str, &str, &str); 3] = [
+pub const DOING_NAMED: [(&str, &str, &str); 4] = [
+    ("bar", "barda kendime {drink} hazırlayıp içiyorum", "I am making myself {a_drink} at the bar and drinking it"),
     ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
     (
         "coffee",

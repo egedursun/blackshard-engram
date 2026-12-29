@@ -166,6 +166,10 @@ impl Stage {
                 _ if dressing.is_some() => Doing::Life(crate::rules::wardrobe::DRESSING),
                 (Some(f), _) => Doing::Eating(f),
                 (None, Some(v)) => Doing::Drinking(a.kind.name, v),
+                (None, None) if a.kind.name == crate::life::MUSIC && a.variant.and_then(crate::music::track).is_some() => Doing::Music(
+                    a.variant.and_then(crate::music::track).map(|t| t.id.as_str()).unwrap_or_default(),
+                    crate::life::music_spot(a.copy.map(|c| c.id.as_str())),
+                ),
                 (None, None) if a.kind.name == crate::life::MUSIC && a.copy.is_some_and(|c| c.item == crate::rules::music::RECORD) => {
                     Doing::Life(crate::rules::music::RECORD_MOVE)
                 }
@@ -176,6 +180,7 @@ impl Stage {
                     Doing::Life(crate::rules::spa::CHAIR_MOVE)
                 }
                 (None, None) if a.kind.name == crate::rules::spa::MASSAGE && !super::life::robot_side(a) => Doing::Life(crate::rules::spa::ALONE),
+                (None, None) if crate::galeri::is_kind(a.kind.name) => Doing::Galeri(a.kind.name, a.variant),
                 (None, None) => Doing::Life(a.kind.name),
             };
             (doing, act_item)

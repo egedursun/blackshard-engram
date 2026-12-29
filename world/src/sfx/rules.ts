@@ -56,7 +56,7 @@ const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_
 export const STEPS = {
   // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface): the park's
   // walking lap and run, the gallery's steps in to a label and back and its slow walk round a sculpture.
-  moves: ["walk", "park_walk", "exercise.park_run", "galeri_painting", "galeri_drawing", "galeri_sculpture"],
+  moves: ["walk", "park_walk", "exercise.park_run", "galeri_view_artwork", "galeri_view_own_drawing", "galeri_view_sculpture"],
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
@@ -235,8 +235,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   ...BUFFET_CUES,
   // The gallery (station/galeri/sound.ts has its pool water, its hall's hush and its doors): the hall bench's leather
   // cushion taking the weight and the rise; the pool's teak seat on stone as a hard seat.
-  galeri_bench: [sitSoft, rise],
-  galeri_pool: [sitHard, rise],
+  galeri_sit_bench: [sitSoft, rise],
+  galeri_sit_pool: [sitHard, rise],
   stretch: [once("cloth", "enter", 0.3, 0.25)],
   "sit_brief.bench": [sitHard, rise],
   "sit_brief.sofa": [sitSoft, rise],
@@ -259,8 +259,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   // the listening are quiet under the park's birds.
   park_bench: [sitHard, rise],
   park_lawn: [once("cloth", "enter", 3.6, 0.24), once("cloth", "enter", 5.6, 0.2), once("cloth", "loop", 3.2, 0.12), once("cloth", "exit", 0.3, 0.22), once("cloth", "exit", 3.2, 0.24)],
-  "park_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
-  "park_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
+  "park_listen_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
+  "park_listen_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
   park_pond: [once("cloth", "enter", 5.0, 0.24), once("cloth", "enter", 6.8, 0.18), once("cloth", "exit", 0.4, 0.18), once("cloth", "exit", 2.4, 0.24)],
   "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
   "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],

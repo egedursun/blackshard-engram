@@ -143,14 +143,14 @@ pub const LEISURE: [(&str, &str); 108] = [
     ("park_sketch", "park_bench"),
     ("park_yoga", "park_mat"),
     ("park_meditation", "park_mat"),
-    ("park_music", "park_bench"),
+    ("park_listen_music", "park_bench"),
     ("park_pond", "park_jetty"),
     // The gallery (galeri.rs): only the gallery has these copies, so they always happen there.
-    ("galeri_painting", "galeri_artwork"),
-    ("galeri_drawing", "galeri_drawing"),
-    ("galeri_sculpture", "galeri_sculpture"),
-    ("galeri_bench", "galeri_bench"),
-    ("galeri_pool", "galeri_pool_seat"),
+    ("galeri_view_artwork", "galeri_artwork"),
+    ("galeri_view_own_drawing", "galeri_drawing"),
+    ("galeri_view_sculpture", "galeri_sculpture"),
+    ("galeri_sit_bench", "galeri_bench"),
+    ("galeri_sit_pool", "galeri_pool_seat"),
 ];
 
 pub const ASKED: [(&str, &str); 1] = [(NAP, NAP_SEATS[0])];
@@ -292,6 +292,23 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         short: false,
     });
     life.chain(leisure).chain(asked).chain(staged).chain(chores)
+}
+
+/// Kinds renamed so their ids say what the engram does there, not what it might make: the gallery's pastimes look and
+/// sit, they make no painting or drawing, and the park's headphones are listened to. An old id still reads as its new
+/// one in a live call, and migration 30 (db.rs `SCHEMA_RENAMED_KINDS`) moves stored rows to the new id.
+pub const RENAMED: [(&str, &str); 6] = [
+    ("galeri_painting", "galeri_view_artwork"),
+    ("galeri_drawing", "galeri_view_own_drawing"),
+    ("galeri_sculpture", "galeri_view_sculpture"),
+    ("galeri_bench", "galeri_sit_bench"),
+    ("galeri_pool", "galeri_sit_pool"),
+    ("park_music", "park_listen_music"),
+];
+
+/// The current id of a kind asked for by an id it had before.
+pub fn renamed(old: &str) -> Option<&'static str> {
+    RENAMED.iter().find(|(o, _)| *o == old).map(|(_, n)| *n)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -1282,14 +1299,20 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         .then(|| t.variant.as_deref().map(|v| crate::dance::played(v, t.ran_ms)))
         .flatten()
         .and_then(|songs| crate::text::dance_words(&t.kind, &songs));
-    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced) {
-        (Some(((ptr, pen), (ntr, nen))), _) | (None, Some(((ptr, pen), (ntr, nen), _))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
-        (None, None) => (past, p.noun),
+    // A gallery pastime names what it looked at: the work, the sculpture or the engram's own drawing (galeri.rs).
+    let looked = crate::galeri::object_line(&t.kind, t.variant.as_deref(), false, crate::text::Lang::Tr)
+        .zip(crate::galeri::object_line(&t.kind, t.variant.as_deref(), false, crate::text::Lang::En))
+        .filter(|_| t.status != "cancelled");
+    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced, &looked) {
+        (Some(((ptr, pen), (ntr, nen))), _, _) | (None, Some(((ptr, pen), (ntr, nen), _)), _) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
+        (None, None, Some((ltr, len))) => ((ltr.as_str(), len.as_str()), p.noun),
+        (None, None, None) => (past, p.noun),
     };
     let doing = match (track, &danced, &sung) {
         (Some(m), _, _) => crate::text::music_doing(&m.title, spot),
         (None, Some((_, _, d)), _) => d.clone(),
         (None, None, Some(s)) => crate::karaoke::doing(s).0,
+        (None, None, None) if looked.is_some() => crate::galeri::object_line(&t.kind, t.variant.as_deref(), true, crate::text::Lang::Tr).unwrap_or_default(),
         (None, None, None) => match t
             .variant
             .as_deref()

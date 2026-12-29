@@ -258,8 +258,8 @@ export const PARK_CALM: [string, string][] = [
   ["park_sketch", "park_bench"],
   ["park_yoga", "park_mat"],
   ["park_meditation", "park_mat"],
-  ["park_music.park_bench", "park_bench"],
-  ["park_music.park_lawn", "park_lawn"],
+  ["park_listen_music.park_bench", "park_bench"],
+  ["park_listen_music.park_lawn", "park_lawn"],
   ["park_pond", "park_jetty"],
 ];
 
@@ -290,11 +290,11 @@ export const EXTRA_IDS: EkbLine[] = [
   // The park buffet: a picnic of every house meal, a thermos of every hot tea and black coffee.
   ...BUFFET_LINES.map((l): EkbLine => ({ ...l, group: "activity", section: "B.1" })),
   // The gallery's pastimes (anim/kits/galeri.ts), on the gallery's own items in the station.
-  { id: "galeri_painting", group: "idle_time", item: "galeri_artwork", section: "B.1" },
-  { id: "galeri_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
-  { id: "galeri_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
-  { id: "galeri_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
-  { id: "galeri_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
+  { id: "galeri_view_artwork", group: "idle_time", item: "galeri_artwork", section: "B.1" },
+  { id: "galeri_view_own_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
+  { id: "galeri_view_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
+  { id: "galeri_sit_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
+  { id: "galeri_sit_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
 ];
 
 export const CONTINUES = ["result_page"];

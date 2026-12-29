@@ -146,13 +146,13 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["park_sketch", "park_bench"],
   ["park_yoga", "park_mat"],
   ["park_meditation", "park_mat"],
-  ["park_music", "park_bench"],
+  ["park_listen_music", "park_bench"],
   ["park_pond", "park_jetty"],
-  ["galeri_painting", "galeri_artwork"],
-  ["galeri_drawing", "galeri_drawing"],
-  ["galeri_sculpture", "galeri_sculpture"],
-  ["galeri_bench", "galeri_bench"],
-  ["galeri_pool", "galeri_pool_seat"],
+  ["galeri_view_artwork", "galeri_artwork"],
+  ["galeri_view_own_drawing", "galeri_drawing"],
+  ["galeri_view_sculpture", "galeri_sculpture"],
+  ["galeri_sit_bench", "galeri_bench"],
+  ["galeri_sit_pool", "galeri_pool_seat"],
 ];
 
 export const CORRIDOR = "koridor";

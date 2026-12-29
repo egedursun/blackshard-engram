@@ -178,7 +178,7 @@ fn a_chain_of_gallery_pastimes_walks_from_copy_to_copy_inside_the_gallery_and_ne
             _ => {}
         }
     }
-    assert_eq!(seen, ["galeri_painting", "galeri_sculpture", "galeri_pool", "galeri_bench", "galeri_drawing"]);
+    assert_eq!(seen, ["galeri_view_artwork", "galeri_view_sculpture", "galeri_sit_pool", "galeri_sit_bench", "galeri_view_own_drawing"]);
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn the_engines_own_picks_never_choose_an_empty_slot_of_the_drawings_wall() {
             st.life.long_at = None;
             st.start_idle(k * 1000, false, &mut out);
             if let Some(act) = st.life.running.take() {
-                if let Some(c) = act.copy.filter(|c| c.item == galeri::DRAWING) {
+                if let Some(c) = act.copy.filter(|c| c.item == galeri::DRAWING_ITEM) {
                     chosen += 1;
                     assert!(galeri::slot_of(c).unwrap() < hung, "{hung} hung, picked {}", c.id);
                 }
@@ -245,13 +245,95 @@ fn in_the_gallery_the_engram_reads_where_it_is_its_parts_and_what_it_does_and_no
     let lines = crate::here::lines(&seen, &look, &crate::here::tests::today(), &RULES);
     let has = |l: &[String], s: &str| l.iter().any(|x| x.contains(s));
     assert!(has(&lines.tr, "İstasyonda, galerideyim."), "{:?}", lines.tr);
-    assert!(has(&lines.tr, "Mekân: galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."), "{:?}", lines.tr);
-    assert!(has(&lines.en, "The venue: the gallery; its parts: gallery hall, reflection pool, sculpture garden."), "{:?}", lines.en);
+    assert!(has(&lines.tr, "Mekân: İstasyon · Galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."), "{:?}", lines.tr);
+    assert!(has(&lines.en, "The venue: Station · Gallery; its parts: gallery hall, reflection pool, sculpture garden."), "{:?}", lines.en);
+    assert!(has(&lines.tr, "Bulunduğum bölüm: İstasyon · Galeri · Yansıma havuzu."), "{:?}", lines.tr);
     assert!(has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"), "{:?}", lines.en);
     assert!(has(&lines.en, "The way home:"), "{:?}", lines.en);
     for l in lines.tr.iter().chain(lines.en.iter()) {
         for word in ["should", "try ", "you could", "meli", "malısın"] {
             assert!(!l.contains(word), "a fact, not advice: {l}");
         }
+    }
+}
+
+// While a gallery pastime lasts the facts say what it looks at, by name, and the told line after it says the same:
+// one of the engram's own drawings by its title, when it was made in BlackShard and its prompt, a work of the
+// collection by its title and what it shows, a sculpture by its name. What is looked at is fixed when it starts.
+#[test]
+fn looking_at_a_gallery_piece_the_engram_knows_which_one_and_says_so_after() {
+    let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    let facts = |st: &Stage, t: i64| crate::here::lines(&st.seen(t), &look, &crate::here::tests::today(), &RULES);
+    let told = |kind: &str, variant: &str| {
+        crate::life::note_lines(
+            &crate::life::NoteFacts {
+                since: vec![crate::life::Told {
+                    kind: kind.into(),
+                    status: "done".into(),
+                    forced: false,
+                    engine: false,
+                    ran_ms: 60_000,
+                    reason: None,
+                    variant: Some(variant.into()),
+                    shown: None,
+                    book: None,
+                    copy: None,
+                }],
+                ..crate::life::NoteFacts::default()
+            },
+            &RULES,
+        )
+    };
+    // One of its own drawings, hung in the first slot.
+    galeri::remember(&[galeri::Drawing { id: "lighthouse1".into(), title: "Deniz feneri".into(), prompt: "a lighthouse at dusk, blocky".into(), created_at: 1_798_416_000 }]);
+    let mut st = stage();
+    st.set_hung(Some(vec!["lighthouse1".into()]), 0);
+    place_at(&mut st, point(house().item("galeri_drawing_1").unwrap().stand));
+    let mut out = Out::default();
+    ask_at(&mut st, &[galeri::DRAWING], 0, &mut out);
+    let t = run_until(&mut st, 0, 1, &mut out);
+    assert_eq!(st.life.running.as_ref().unwrap().variant, Some("lighthouse1"), "the drawing is fixed when looking starts");
+    let lines = facts(&st, t);
+    assert!(lines.tr.iter().any(|l| l.contains("kendi çizimime bakıyorum: BlackShard'da") && l.contains("“Deniz feneri”") && l.contains("a lighthouse at dusk")), "{:?}", lines.tr);
+    assert!(lines.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, which I made in BlackShard on ")), "{:?}", lines.en);
+    // Rehung meanwhile, the activity still names the drawing it chose.
+    st.set_hung(Some(vec!["other2".into()]), t);
+    assert!(facts(&st, t + 250).en.iter().any(|l| l.contains("“Deniz feneri”")));
+    let after = told(galeri::DRAWING, "lighthouse1");
+    assert!(after.tr.iter().any(|l| l.contains("BlackShard'da yaptığım “Deniz feneri” çizimime baktım")), "{:?}", after.tr);
+    assert!(after.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, made in BlackShard")), "{:?}", after.en);
+    // A work of the collection: the one at the copy it stands in front of, by its title and what it shows.
+    for n in [1usize, 6] {
+        let copy = house().item(&format!("galeri_artwork_{n}")).unwrap();
+        let ((title_tr, title_en), (_, shows_en)) = galeri::work_of(copy).unwrap();
+        let mut st = stage();
+        place_at(&mut st, point(copy.stand));
+        let mut out = Out::default();
+        ask_at(&mut st, &[galeri::PAINTING], 0, &mut out);
+        let t = run_until(&mut st, 0, 1, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.variant, act.copy.map(|c| c.id.as_str()), "the work is its copy");
+        let at = act.copy.unwrap();
+        let ((title_tr, title_en), shows_en) = if at.id == copy.id { ((title_tr, title_en), shows_en) } else { let w = galeri::work_of(at).unwrap(); (w.0, w.1 .1) };
+        let lines = facts(&st, t);
+        assert!(lines.tr.iter().any(|l| l.contains(&format!("“{title_tr}” adlı esere bakıyorum"))), "{:?}", lines.tr);
+        assert!(lines.en.iter().any(|l| l.contains(&format!("“{title_en}”, a work of the World's collection")) && l.contains(shows_en)), "{:?}", lines.en);
+        let after = told(galeri::PAINTING, &at.id);
+        assert!(after.en.iter().any(|l| l.contains(&format!("looked at “{title_en}”"))), "{:?}", after.en);
+    }
+    // A sculpture, by its name.
+    let copy = house().item("galeri_sculpture_3").unwrap();
+    let mut st = stage();
+    place_at(&mut st, point(copy.stand));
+    let mut out = Out::default();
+    ask_at(&mut st, &[galeri::SCULPTURE], 0, &mut out);
+    let t = run_until(&mut st, 0, 1, &mut out);
+    let at = st.life.running.as_ref().unwrap().copy.unwrap();
+    let ((name_tr, _), _) = galeri::sculpture_of(at).unwrap();
+    assert!(facts(&st, t).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde"))));
+    assert!(told(galeri::SCULPTURE, &at.id).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde dolaştım"))));
+    // Every work and sculpture has a name and what it shows in both languages, and each design is a different one.
+    for ((t, e), (st_, se)) in galeri::COLLECTION.iter().chain(galeri::SCULPTURES.iter()) {
+        assert!(![t, e, st_, se].iter().any(|s| s.is_empty()));
     }
 }

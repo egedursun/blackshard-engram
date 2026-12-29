@@ -1472,6 +1472,13 @@ impl Stage {
         if act.kind.name == life::READ {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
+        // What a gallery pastime looks at, fixed when it starts so its facts, told line and record name the same thing:
+        // the work or sculpture by its copy, the engram's own drawing by the drawing that hangs in the slot now.
+        match act.kind.name {
+            crate::galeri::PAINTING | crate::galeri::SCULPTURE => act.variant = Some(copy.id.as_str()),
+            crate::galeri::DRAWING => act.variant = crate::galeri::drawing_at(&self.life.hung, copy).map(crate::karaoke::intern),
+            _ => {}
+        }
         act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
         let paced_park = crate::park::paced_move(&life::act_anim(act.kind.name, act.variant, Some(copy)));
         if paced_park && !crate::park::served(act.kind.name, act.variant, Some(copy)) {
@@ -2164,7 +2171,7 @@ impl Stage {
 
     /// The gallery's drawing slots no drawing hangs in: never offered, never walked to.
     fn unhung(&self) -> impl Iterator<Item = &'static Item> + '_ {
-        life::copies(crate::galeri::DRAWING).into_iter().filter(|c| !self.life.hung.shows(c))
+        life::copies(crate::galeri::DRAWING_ITEM).into_iter().filter(|c| !self.life.hung.shows(c))
     }
 
     fn choose_made(&mut self, act: &mut Act) {

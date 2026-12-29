@@ -459,7 +459,7 @@ fn a_park_music_listen_names_a_track_from_the_house_music_library() {
     ask(&mut st, crate::park::MUSIC, None, None, &mut out);
     arrive(&mut st, &mut out);
     let start = started(&out);
-    assert!(start.animation.starts_with("park_music."), "{}", start.animation);
+    assert!(start.animation.starts_with("park_listen_music."), "{}", start.animation);
     let track = start.track.expect("a track");
     assert!(crate::music::track(&track).is_some(), "{track} is in the music catalogue");
 }
