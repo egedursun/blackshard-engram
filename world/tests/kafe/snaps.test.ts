@@ -82,6 +82,8 @@ describe("café robots in the snap log", () => {
         last.set(r.id, r);
       }
     }
+    // Every episode still open is logged too (the detector logs an episode once it ends).
+    snaps.settle(Infinity);
     // The visits really moved them: the cook, the barista and both tables' service robots.
     for (const id of ["kafe_chef", "kafe_barista", "kafe_robot_west", "kafe_robot_terrace"]) expect(walked.get(id) ?? 0, id).toBeGreaterThan(5);
     expect(reports.slice(0, 5).map((r) => `${r.actor} ${r.kind} ${r.distance_m.toFixed(3)} m`)).toEqual([]);

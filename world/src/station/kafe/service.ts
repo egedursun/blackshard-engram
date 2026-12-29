@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { blend, solve, type Frame } from "../../anim/frame";
+import { solve, type Frame } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { KAFE_ORDER_KEEP, KAFE_ORDERS, SERVE, TABLE_STATES, readTableClock, departOf, railLength, servedMove, walkSeconds, type P2 } from "../../anim/kits/kafe/plan";
 import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld, passYaw, railOf, serveFrame, type Order, type Rail, type RobotFrame } from "../../anim/kits/kafe/robot";
@@ -16,6 +16,7 @@ import type { Held } from "../../anim/frame";
 import { cupBase, guestHeading, platePoint } from "../../anim/kits/kafe/table";
 import { spot } from "../../anim/spots";
 import { applyPose } from "../../character/pose";
+import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { buildRobotRig, type RobotRig } from "../../character/robot";
 import { heldLayer, type HeldLayer } from "../../fx/held";
 import type { FxState } from "../../anim/kits/types";
@@ -53,7 +54,7 @@ type Bot = {
   // when a new order for the same place replaces it.
   leftovers: Map<string, Leftover>;
   fading: { held: Frame["held"]; from: number }[];
-  glide: { from: Frame; at: number } | null;
+  glide: Glide | null;
   shown: Frame | null;
   idle: boolean;
   clock: { key: string; at: number } | null;
@@ -67,7 +68,6 @@ const placeOf = (table: string, o: AnyOrder) => `${table}:${o.kind === "meal" ? 
 // The clock a café move runs on: its start less the offset it began at (a seated hand-over starts at `seated`).
 const clockOf = (st: FxState) => st.origin ?? st.started!;
 
-export const GLIDE = 0.8;
 export const FADE = 0.6;
 
 export const LIVERY: Record<string, string> = { plate: T.green, shade: T.cream, joint: T.iron, visor: "#141a17", eyes: T.lamp, core: T.lamp };
@@ -176,15 +176,17 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
     return { id: r.id, rig, held, rails, home, job: null, leftovers: new Map(), fading: [], glide: null, shown: null, idle: false, clock: null, sounds: [] };
   });
   const last = new Map<Bot, { frame: RobotFrame; job: string | null; table: string | null }>();
+  // When this service last drew (the catch-up rule: a job change after an unseen gap draws the present, no glide).
+  let drawnAt: number | null = null;
   const tables = bots.flatMap((b) => [...b.rails.keys()]);
 
   // `extra` and the fading props are in world yaw (toWorld).
   const draw = (b: Pick<Bot, "glide" | "shown" | "fading" | "rig" | "held">, f: Frame, extra: Frame["held"], time: number) => {
     let shown = f;
     if (b.glide) {
-      const k = (time - b.glide.at) / GLIDE;
-      if (k >= 1) b.glide = null;
-      else shown = blend(b.glide.from, f, smooth(k));
+      const g = glided(b.glide, f, time);
+      if (g.done) b.glide = null;
+      else shown = g.frame;
     }
     b.shown = shown;
     const fades = b.fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / FADE)) })));
@@ -224,7 +226,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
       const f = clearFrame(b.rails.get(prev.table)!, prev.order, s, time).frame;
       b.fading.push({ held: toWorld(f.held, f.heading), from: time });
     }
-    if (prev && b.shown) b.glide = { from: { ...b.shown, held: [] }, at: time };
+    if (prev && b.shown) b.glide = glideFrom({ ...b.shown, held: [] }, time, drawnAt);
     b.job = { kind: "serve", table, order, started, cut: null, handed: false, left: null };
   };
 
@@ -356,7 +358,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
         from: time,
       });
     }
-    if (c.shown) c.glide = { from: { ...c.shown, held: restTools(K!, c.shown.heading, c.who) }, at: time };
+    if (c.shown) c.glide = glideFrom({ ...c.shown, held: restTools(K!, c.shown.heading, c.who) }, time, drawnAt);
     c.job = null;
   };
 
@@ -453,6 +455,7 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
         draw(c, at.frame, at.pass, time);
         c.idle = rest;
       }
+      drawnAt = time;
     },
     heard: () => [
       ...bots.map((b) => {

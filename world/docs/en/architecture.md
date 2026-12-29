@@ -152,12 +152,18 @@ Every actor's motion is a chain of segments: walks, turns and plays (a move's en
 3. **The screen never snaps.** If a play's first frame stands away from the rendered root anyway, the screen walks a short gap at the walk's own pace (a bridge walk, up to `BOUNDARY.walk`) or fades across a long one as teleport mode does, and starts the play on arrival, instead of blending or planting the root across it.
 4. **A reconnect replays the same last segments.** A snapshot hands each actor's last stopped play (`ended`) and its last walks and halts (`replanned`) to the screen with the current walk and play, and keeps a robot's settle until its way into the bay is drawn, so a screen that connects or comes back to the front draws every body where a watching screen does.
 5. **Teleport mode is the only jump.** It fades out and in; nothing else moves a root faster than the fastest legal walk.
+6. **Nothing catches up by playing faster** (`src/live/catchup.ts`). When the screen falls behind the server (the window hidden or in the background, a stalled frame, events told late), the gap is resolved where nobody sees it:
+   - An event about a moment the screen never showed (it arrives while the window is hidden, or starts before the window came back and no frame was drawn since) keeps its server times, so the first frame back shows every actor where it is now.
+   - A late walk the screen was showing for may play at most `CATCH_UP.squeeze` times its planned pace and never above the fastest walk, however late an exit ends; it ends late instead, and the next segment's bridge takes up the difference.
+   - The venue robots draw the present after an unseen gap and glide at walk pace through a job change in view (`glideFrom`, `glided`).
+   - The drawing clock (`ServerClock.smooth`) follows a new server offset at `CLOCK.slew`, so a better clock sample never steps every actor at once.
 
 Three checks hold the rule:
 
 - **The boundary gate.** `server/src/body/boundary.rs` runs every life kind and every variant (read from the life registry, so new ones are covered without a list) through the real server in chained, cut, stopped and closed-and-reopened sequences, and records every actor's motion events and a snapshot after each request. `tests/live/boundary.test.ts` replays them through the screen's real `Feed` and `Actor`. It fails on a play that starts away from the rendered root (a server that did not walk the body there), a bridge walk, a walk faster than the fastest legal walk, a root that moves more than one frame's step, and a reconnect that draws a root somewhere else. The recorded streams in `tests/live/fixtures/boundary/` must match the server: regenerate them with `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in `world/server`.
 - **The snaps gate.** `tests/anim/snaps.test.ts` plays every move's enter, loop, exit and cut exits at 60 frames a second for root, joint, heading, prop and foot jumps.
-- **The snap log.** On the owner's machine, the screen's snap detector (`src/live/snaps.ts`) logs any root jump or over-speed as a `snap` line in `engram-world.log` (see [`POST /api/snap`](http-api.md)).
+- **The catch-up gate.** `tests/live/catchup.test.ts` hides the window for 3 and 20 seconds around the requests of the boundary streams, with events arriving while hidden or held back until the return, and runs the café and restaurant services through the same, and fails on any root that moves more than one frame's step after the return or through a job change in view.
+- **The snap log.** On the owner's machine, the screen's snap detector (`src/live/snaps.ts`) logs any root jump or over-speed as a `snap` line in `engram-world.log` (see [`POST /api/snap`](http-api.md)). Breaches of one actor less than half a second apart are one episode, logged once with its frame count and span.
 
 ## The desktop app
 
