@@ -10,7 +10,12 @@ const DANCE_MARK =
 const BAR_STOOL =
   "Kafe sokak's bar counter runs along the bar's back wall with its stools on the room side, so a guest at the counter can only face north toward the bartender; as at the house bar, the guest swivels on the stool toward the camera, so its face, its glass and every sip read toward the camera while the bartender works facing the camera across the counter.";
 
+const SUNSET_BENCH =
+  "The beach's sunset benches face the artificial horizon on the beach's west side, by the owner's decision (GECE-KARARLARI.md, 26 Dec: the sunset benches face the horizon, not away from it); the sunset is watched over the lagoon, so the sitter's back is to the camera, which sees the bench, the sitter and the painted sunset beyond them together.";
+
 export const SURFACE_EXCEPTIONS: Record<string, string> = {
+  ...Object.fromEntries([1, 2, 3].map((k) => [`plaj_sunset_bench_${k}`, SUNSET_BENCH])),
+  plaj_sandcastle_1: "The sandcastle is built on its patch of sand, which the camera sees from above; the builder kneels on the north side facing south toward the camera, like the cook at the studio stove, so the face, both hands, the bucket, the spade and the growing castle all read toward the camera, while the south side would turn the builder's back to the camera and hide the castle behind the body.",
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((k) => [`bar_stool_${k}`, BAR_STOOL])),
   studio_stove_1: "The cooking studio's stove sits in the cook line in the middle of the room and is worked on its top, which the camera sees from above; the cook stands on the north side of the line facing south toward the camera, so the face, both hands, the pan or pot and the food all read toward the camera, while a stove turned toward the camera would put the cook's back to it and the line between the cook and the food.",
   dance_mark_1: DANCE_MARK,

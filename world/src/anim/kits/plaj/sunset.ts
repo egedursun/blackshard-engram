@@ -86,7 +86,9 @@ export const plajSunset: MoveDef = {
   enter: SUNSET.sit,
   loop: SUNSET.loop,
   exit: SUNSET.exit,
-  facing: "pose",
+  // The sitter watches the painted sunset on the horizon to the west (owner: the benches face the horizon), as the
+  // cinema seat watches its screen: the heading is the view's, not the camera's.
+  facing: "free",
   walkOut: true,
   exitBlend: 0.12,
   allow: [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^(bench\.(seat|slat|back)|seat\.cushion)$/ }],

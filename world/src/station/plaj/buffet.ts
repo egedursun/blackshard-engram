@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { blend, solve, type Frame, type Held } from "../../anim/frame";
+import { solve, type Frame, type Held } from "../../anim/frame";
+import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
 import { KIT } from "../../anim/kits/kafe/kitchen";
 import { BUFFET_DIMS } from "../../anim/kits/plaj/buffet-dims";
@@ -295,11 +296,8 @@ function clockOf(st: FxState): number {
   return st.origin ?? st.started!;
 }
 
-const UNSEEN = 0.25;
-
 // How long the empties stand on the counter before the robot, free, takes them away.
 const CLEAR_WAIT = 1.0;
-const GLIDE = { min: 0.8, speed: 2.0 };
 
 export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } = {}): PlajPart {
   const group = new THREE.Group();
@@ -342,20 +340,19 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   const left: Left[] = [];
   let clearing: { left: Left; from: number } | null = null;
   let shown: Frame | null = null;
-  let glide: { from: Frame; at: number; dur: number } | null = null;
+  let glide: Glide | null = null;
   let fading: { held: Held[]; from: number }[] = [];
-  let lastDrawn = -Infinity;
+  let lastDrawn: number | null = null;
   let clock: { key: string; at: number } | null = null;
   const sounds: { sound: string; gain: number }[] = [];
   let sound: KafeSound | null = null;
   let busy = false;
 
-  // A new order: whatever the robot was doing ends there. Seen, the root glides to the new frame no faster than a
-  // walk (at least GLIDE.min, `distance / GLIDE.speed`); unseen (the window was away, or this layer has not drawn for
-  // over UNSEEN), it is simply drawn at its new frame: nothing races through the missed time (the segment boundary
-  // rule's no-catch-up rule). The duration is set on the first frame drawn after the switch, when the gap is known.
+  // A new order: whatever the robot was doing ends there. The catch-up rule (live/catchup.ts) decides how it gets
+  // to the new frame: seen, the root glides there no faster than a walk; unseen (the window was away, or this layer
+  // has not drawn for a while), it is simply drawn at its new frame, so nothing races through the missed time.
   const switchTo = (time: number) => {
-    if (shown && time - lastDrawn <= UNSEEN) glide = { from: { ...shown, held: [] }, at: time, dur: -1 };
+    glide = glideFrom(shown ? { ...shown, held: [] } : null, time, lastDrawn);
   };
 
   const observe = (time: number) => {
@@ -482,11 +479,10 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
 
   const draw = (f: Frame, extra: Held[], time: number) => {
     let s0 = f;
-    if (glide && glide.dur < 0) glide.dur = Math.max(GLIDE.min, Math.hypot(f.x - glide.from.x, f.y - glide.from.y) / GLIDE.speed);
     if (glide) {
-      const q = (time - glide.at) / glide.dur;
-      if (q >= 1) glide = null;
-      else s0 = blend(glide.from, f, smooth(q));
+      const g = glided(glide, f, time);
+      if (g.done) glide = null;
+      s0 = g.frame;
     }
     shown = s0;
     const fades = fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / 0.6)) })));

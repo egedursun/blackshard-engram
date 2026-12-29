@@ -3,6 +3,7 @@ import { drink as barDrink } from "./items/drinks";
 import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
+import { BEACH_MEAL_IDS, BEACH_SNACKS } from "./items/plaj-menu";
 import { THERMOS_DRINKS } from "./items/park-menu";
 
 export type Name = { tr: string; en: string };
@@ -453,6 +454,10 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("restoran_drink", { tr: "Restoranda içecek", en: "Drink at the restaurant" }, [...COLD, ...HOT]),
   ...variantNames("barsokak_drink", { tr: "Barda, tezgâhta", en: "At the bar counter" }, DRINKS),
   ...variantNames("barsokak_table", { tr: "Barda, yüksek masada", en: "At a high bar table" }, DRINKS),
+  ...variantNames("plaj_eat", { tr: "Plajda yemek", en: "Meal at the beach" }, SERVED.filter((m) => BEACH_MEAL_IDS.includes(m.id))),
+  ...variantNames("plaj_drink", { tr: "Plajda içecek", en: "Drink at the beach" }, COLD),
+  ...variantNames("plaj_snack", { tr: "Plajda atıştırma", en: "Snack at the beach" }, BEACH_SNACKS),
+  plaj_ice_cream: { tr: "Plajda dondurma", en: "Ice cream at the beach" },
 };
 
 export const TOOLS: Record<string, Name> = {

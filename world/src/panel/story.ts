@@ -794,7 +794,39 @@ function wardrobeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: str
   return dressedLine(changes, lang);
 }
 
+// The beach buffet's orders, taken from the counter to a lounger: the same dishes, drinks and snacks, told where they
+// were had.
+const AT_BEACH: Record<"eat" | "drink" | "snack" | "ice_cream", { done: Name; now: Name }> = {
+  eat: { done: { tr: "Plajda şezlongda {tr} yedi", en: "Had {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} yiyor", en: "Having {en_a} on a lounger at the beach" } },
+  drink: { done: { tr: "Plajda şezlongda {tr} içti", en: "Drank {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} içiyor", en: "Drinking {en_a} on a lounger at the beach" } },
+  snack: { done: { tr: "Plajda şezlongda {tr} yedi", en: "Had {en_a} on a lounger at the beach" }, now: { tr: "Plajda şezlongda {tr} yiyor", en: "Having {en_a} on a lounger at the beach" } },
+  ice_cream: { done: { tr: "Plajda şezlongda dondurma yedi", en: "Had ice cream on a lounger at the beach" }, now: { tr: "Plajda şezlongda dondurma yiyor", en: "Having ice cream on a lounger at the beach" } },
+};
+
+function beachLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null }, lang: Lang): string | null {
+  if (r.item !== "plaj_lounger") return null;
+  const head = r.name.split(".")[0] as keyof typeof AT_BEACH;
+  const line = AT_BEACH[head]?.[r.status === "running" ? "now" : "done"];
+  if (!line) return null;
+  const v = parse(r.input);
+  const fields = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const named = (tr: string, en: string) => line[lang].replace("{tr}", tr).replace("{en_a}", en);
+  if (head === "ice_cream") return line[lang];
+  if (head === "eat") {
+    const m = mealOfInput(r.input);
+    return m ? named(m.tr, m.en_a) : null;
+  }
+  if (head === "drink") {
+    const b = typeof fields.beverage === "string" ? beverage(fields.beverage) : undefined;
+    return b ? named(b.tr, b.a) : null;
+  }
+  const s = eatenOf(r);
+  return s ? named(s.tr, s.en_a) : null;
+}
+
 function lifeLine(r: Pick<ActivityRecord, "name" | "input"> & { status?: string; item?: string | null; result?: string | null }, lang: Lang): string {
+  const beach = beachLine(r, lang);
+  if (beach) return beach;
   const dressed = wardrobeLine(r, lang);
   if (dressed) return dressed;
   const worked = workedLine(r, lang);

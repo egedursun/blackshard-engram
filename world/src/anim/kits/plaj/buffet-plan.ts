@@ -1,6 +1,7 @@
 import { COLD, type Poured } from "../../../items/beverages";
 import { MEALS, type Meal } from "../../../items/meals";
-import { SNACKS, coverOf, type Snack } from "../../../items/snacks";
+import { coverOf, type Snack } from "../../../items/snacks";
+import { BEACH_MEAL_IDS, BEACH_SNACKS } from "../../../items/plaj-menu";
 import { STAGE_WALK_MMS, walkMs, type WalkSpec } from "../../paced";
 import type { LegTime } from "../types";
 import { PREP, stationOf, type Station } from "../kafe/times";
@@ -29,9 +30,9 @@ export const PLAJ_ICE = "plaj_ice_cream";
 export const COUNTER_ITEM = "plaj_buffet";
 export const LOUNGER_ITEM = "plaj_lounger";
 
-// The house meals the buffet serves for hunger (owner, 29 Dec): the cold buffet's dishes. Thirst: every cold house
-// beverage. The snack pastime: the house snack menu. The ice cream pastime: the house ice cream.
-export const BEACH_MEAL_IDS = ["sandwich", "club_sandwich", "wrap", "hummus_pita", "greek_salad", "caesar_salad", "poke_bowl", "sushi", "fruit_plate", "cheese_plate"];
+// The beach menus (items/plaj-menu.ts): the cold buffet's dishes for hunger, every cold house beverage for thirst, the
+// house snack menu for the snack pastime and the house ice cream.
+export { BEACH_MEAL_IDS, BEACH_SNACKS } from "../../../items/plaj-menu";
 
 export const BEACH_MEALS: Meal[] = BEACH_MEAL_IDS.map((id) => {
   const m = MEALS.find((x) => x.id === id);
@@ -41,8 +42,6 @@ export const BEACH_MEALS: Meal[] = BEACH_MEAL_IDS.map((id) => {
 
 export const BEACH_DRINKS: Poured[] = COLD;
 
-// The house snack menu, less the greenhouse's own produce (picked from its basket at home, not kept at the kiosk).
-export const BEACH_SNACKS: Snack[] = SNACKS.filter((s) => s.menu === "snack" && s.source !== "basket");
 
 export const ICE_CREAM: Meal = (() => {
   const m = MEALS.find((x) => x.id === "ice_cream");
