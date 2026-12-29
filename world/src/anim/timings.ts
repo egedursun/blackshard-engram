@@ -15,6 +15,7 @@ export type Entry = {
   exit?: number;
   held: string | null;
   walkOut?: boolean;
+  seated?: number;
   stops?: string[];
   marks?: number[];
   legs?: { phase: string; kind: string; station: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number }[];
@@ -38,6 +39,7 @@ export function entryOf(m: MoveDef): Entry {
   const { held: _drop, ...timed } = e;
   const out: Entry = { ...timed, held: m.held ?? _drop };
   if (m.walkOut) out.walkOut = true;
+  if (m.seated !== undefined) out.seated = r(m.seated);
   if (m.stops?.length) out.stops = [...m.stops];
   if (m.marks?.length) out.marks = m.marks.map(r);
   if (m.legs?.length) out.legs = m.legs.map((l) => ({ phase: l.phase, kind: l.kind, station: l.station, dur: r(l.dur), ...(l.ease_mm !== undefined ? { ease_mm: l.ease_mm, min_ms: l.min_ms ?? 0, grain_ms: l.grain_ms ?? 100 } : {}) }));

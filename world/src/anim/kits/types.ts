@@ -78,6 +78,9 @@ export type MoveDef = {
   grips?: string[];
   exitBlend?: number;
   walkOut?: boolean;
+  // A served move (the café's): how far into its enter the guest is seated. An order chained at the same seat
+  // starts its move here, so the guest never stands up between two orders (actor.ts, server life_finish).
+  seated?: number;
   face?: number;
   open?: number;
   upright?: number;
@@ -94,6 +97,9 @@ export type FxState = {
   board?: Staged | null;
   dress?: DressView | null;
   started?: number;
+  // The move's own clock origin: `started` less any offset it started at (a seated café hand-over starts at its
+  // `seated` offset), so the move's time is `time - origin`.
+  origin?: number;
   walk?: number | null;
   dish?: string | null;
   move: string | null;

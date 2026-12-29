@@ -65,6 +65,8 @@ pub struct Anim {
     #[serde(default, rename = "walkOut")]
     pub walk_out: bool,
     #[serde(default)]
+    pub seated: Option<f64>,
+    #[serde(default)]
     pub marks: Vec<f64>,
     #[serde(default)]
     pub legs: Vec<Leg>,

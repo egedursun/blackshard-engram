@@ -34,12 +34,7 @@ export const SERVE = {
 
 export const KAFE_TABLE = "cafe_table";
 
-export const KAFE_EAT = "kafe_eat.";
-export const KAFE_DRINK = "kafe_drink.";
-
-export function kafeMove(move: string | null | undefined): boolean {
-  return !!move && (move.startsWith(KAFE_EAT) || move.startsWith(KAFE_DRINK));
-}
+export { KAFE_DRINK, KAFE_EAT, kafeMove } from "../../../live/kafe-orders";
 
 export function walkSeconds(length: number): number {
   return length / SERVE.speed;
@@ -68,3 +63,5 @@ export const TABLE_STATES = new Map<string, FxState>();
 // The actors' clock as the café tables last saw it, stamped with the service's frame count: while a café table is
 // live this frame, the robots run on exactly the clock the guest's move runs on (also in frozen captures).
 export const TABLE_CLOCK = { time: 0, frame: -1, now: 0 };
+
+export { KAFE_ORDER_KEEP, KAFE_ORDERS, noteKafeOrder, type KafeOrder } from "../../../live/kafe-orders";

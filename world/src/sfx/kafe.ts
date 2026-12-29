@@ -19,7 +19,16 @@ const clinks = every(["cutlery-1", "cutlery-2", "cutlery-3"], [2.4, 4.6], 0.3, 0
 const chew = every("chew-soft", [5, 9], 0.3, 3);
 const sips = every("sip", [SERVE.loop.sip * 1.4, SERVE.loop.sip * 2.4], 0.3, 1.5);
 
+// Built once per move: the director keeps track of a once cue that has played by the cue itself, so a cue made
+// afresh on every frame would play on every frame.
+const BUILT = new Map<string, Cue[] | null>();
+
 export function kafeCues(move: string): Cue[] | null {
+  if (!BUILT.has(move)) BUILT.set(move, build(move));
+  return BUILT.get(move)!;
+}
+
+function build(move: string): Cue[] | null {
   if (move.startsWith(KAFE_EAT)) {
     const S = KAFE_SOUND.set.plate;
     return [sit, once(S.sound, "enter", timesOfMove(move).handed, S.gain), clinks, chew, once("cutlery-1", "exit", 0.2, 0.3), rise];
