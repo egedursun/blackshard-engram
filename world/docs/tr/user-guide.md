@@ -90,7 +90,7 @@ Yeni bir mesaj, bir robot raporu ya da bir tetikleyici yemeği, uykuyu, egzersiz
 
 ### Oyalanmalar
 
-Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 104 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
+Yapacak iş yokken engram, hiçbiri bir ihtiyacı değiştirmeyen 109 oyalanmasından biriyle vakit geçirir. Birkaç dakikada bir (varsayılan 1-3) günün saatine göre ağırlıklandırarak birini seçer; yalnızca sen istersen kestirir, istediğin herhangi birini de ondan isteyebilirsin. Uzun oyalanmalar saatte en fazla bir kez gelir.
 
 - **Sıcak içecekler ve şarap:** kahve makinesinden 23 sıcak içecekten biri ya da yatak odasının şarap köşesinde kırmızı, beyaz veya roze; her biri kendi kabında hazırlanır. Her içecek hangi açıyla tutulursa tutulsun bardağının, fincanının ya da şişesinin içinde kalır; şarap dökülürken kadehte yükselir, yudum yudum azalır ve kadeh tezgâha bırakıldığı düzeyde döner.
 - **Evin içinde:** kanepede uzanmak, döner sandalyede bir tur, yapboz, yıldızları seyretmek, bitkiler, el konsolu, gardırop, ayna, akvaryum, asma koltuk, teleskop, satranç masası, gezegen modeli, galeriler, bahçe, su duvarı, vitrinler, heykel, pencere oturağı, bank, konsol ve saksılar.
