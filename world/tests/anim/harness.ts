@@ -23,6 +23,7 @@ import { PARTITIONS } from "../../src/items/catalog";
 import { nonSolid } from "../../src/scene/occlusion";
 import { builtAll, shrink } from "../models";
 import { useStation } from "../station-setup";
+import { station } from "../../src/station/layout";
 import { intersects, obbFrom, partsOf, type OBB } from "../obb";
 
 export const FPS = 30;
@@ -133,6 +134,13 @@ function near(a: Box, b: Box, d: number): boolean {
 
 const staticCache = new Map<string, Solid[]>();
 
+// The station's water cut into its deck (the beach's pool and lagoon, and the holes the deck is cut back to round
+// them: features of kind "sunk" and "hole"), open below the floor like the house's sunken spa pool.
+function stationSunk(): Box[] {
+  const g = station as unknown as { features?: { kind: string; box: Box }[] };
+  return (g.features ?? []).filter((f) => f.kind === "sunk" || f.kind === "hole").map((f) => f.box);
+}
+
 export function staticSolids(area: Box, skip: Set<string>): Solid[] {
   const key = `${area.map((v) => v.toFixed(2)).join(",")}|${[...skip].sort().join(",")}`;
   const hit = staticCache.get(key);
@@ -145,7 +153,7 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
   }
   for (const w of house.walls) if (near(w.box, area, NEAR)) out.push(boxSolid("wall", w.box, 0, w.height === "full" ? FULL_WALL : house.wall_cut_height));
   for (const o of house.obstacles) if (PARTITIONS[o.name] && near(o.box, area, NEAR)) out.push(boxSolid(`partition.${o.name}`, o.box, 0, FULL_WALL));
-  for (const b of minusBoxes([area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], sunkenBoxes())) out.push(boxSolid("floor", b, -0.5, -0.004));
+  for (const b of minusBoxes([area[0] - NEAR, area[1] - NEAR, area[2] + NEAR, area[3] + NEAR], [...sunkenBoxes(), ...stationSunk()])) out.push(boxSolid("floor", b, -0.5, -0.004));
   staticCache.set(key, out);
   return out;
 }
@@ -169,10 +177,11 @@ export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number 
 // like the house's.
 useStation();
 
-// The guest seats of Kafe sokak are identical by kind: the move-wide gates take one of each (the café's tables, the
-// restaurant's, the bar's stools and high tables), as they take the house's single dining table, and each section's
-// sweep (sweep-kafe, sweep-restoran, sweep-barsokak) takes every copy.
-export const ONE_OF: Record<string, string> = { cafe_table: "kafe_table_1", restoran_table: "restoran_table_1", bar_stool: "bar_stool_1", bar_high_table: "bar_table_1" };
+// The guest seats of Kafe sokak and the beach's loungers are identical by kind: the move-wide gates take one of each
+// (the café's tables, the restaurant's, the bar's stools and high tables, a beach lounger), as they take the house's
+// single dining table, and each place's sweep (sweep-kafe, sweep-restoran, sweep-barsokak, sweep-plaj-buffet) takes
+// every copy.
+export const ONE_OF: Record<string, string> = { cafe_table: "kafe_table_1", restoran_table: "restoran_table_1", bar_stool: "bar_stool_1", bar_high_table: "bar_table_1", plaj_lounger: "plaj_lounger_1" };
 
 export function itemsFor(m: MoveDef): (string | null)[] {
   if (m.item === null || m.item === IN_PLACE) return [null];

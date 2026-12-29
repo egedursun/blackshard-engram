@@ -5,6 +5,7 @@ import { SNACKS, moveId } from "../items/snacks";
 import { ACTIVITIES, GARDEN_DOING, HOBBY_DOING, TOOLS, baseId, worldTool } from "../names";
 import { DRINKS } from "../items/drinks";
 import { THERMOS_DRINKS } from "../items/park-menu";
+import { BEACH_MEAL_IDS, BEACH_SNACKS } from "../items/plaj-menu";
 
 export type Lang = "tr" | "en";
 export type Phrase = { tr: string; en: string };
@@ -120,6 +121,15 @@ const EATING: Record<string, Phrase> = Object.fromEntries(
   SNACKS.map((s) => [moveId(s), { tr: `${s.tr.charAt(0).toLocaleUpperCase("tr-TR")}${s.tr.slice(1)} yiyor`, en: `Eating ${s.en_a}` }]),
 );
 
+// At the beach the buffet's order is carried from the counter to a lounger: the same dishes, drinks and snacks, said
+// where they are had.
+const AT_BEACH: Record<string, Phrase> = Object.fromEntries([
+  ...SERVED.filter((m) => BEACH_MEAL_IDS.includes(m.id)).map((m) => [`plaj_eat.${m.id}`, { tr: `Plajda şezlongda ${m.tr} yiyor`, en: `Having ${m.en_a} on a lounger at the beach` }]),
+  ...BEVERAGES.filter((b) => b.served === "cold").map((b) => [`plaj_drink.${b.id}`, { tr: `Plajda şezlongda ${b.tr} içiyor`, en: `Drinking ${b.a} on a lounger at the beach` }]),
+  ...BEACH_SNACKS.map((s) => [`plaj_snack.${s.id}`, { tr: `Plajda şezlongda ${s.tr} yiyor`, en: `Having ${s.en_a} on a lounger at the beach` }]),
+  ["plaj_ice_cream", { tr: "Plajda şezlongda dondurma yiyor", en: "Having ice cream on a lounger at the beach" }],
+]);
+
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
   walk: { tr: "Yürüyor", en: "Walking" },
@@ -231,6 +241,13 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   "park_music.park_bench": { tr: "Bankta kulaklıkla müzik dinliyor", en: "Listening to music on headphones on a bench" },
   "park_music.park_lawn": { tr: "Çimende kulaklıkla müzik dinliyor", en: "Listening to music on headphones on the grass" },
   park_pond: { tr: "İskelede oturup suyu izliyor", en: "Sitting on the jetty, watching the water" },
+  "read.plaj_lounger": { tr: "Plajda şezlongda kitap okuyor", en: "Reading a book on a beach lounger" },
+  "exercise.plaj_swim": { tr: "Plajda kulvarlı havuzda yüzüyor", en: "Swimming lengths in the beach's lane pool" },
+  plaj_sunbathe: { tr: "Plajda şezlongda güneşleniyor", en: "Sunbathing on a lounger at the beach" },
+  plaj_towel: { tr: "Kumda havlusunun üstünde uzanıyor", en: "Lying on a towel on the sand" },
+  plaj_sandcastle: { tr: "Kumdan kale yapıyor", en: "Building a sandcastle" },
+  plaj_sunset: { tr: "Banktan gün batımını izliyor", en: "Watching the sunset from a bench" },
+  plaj_skip: { tr: "Lagünde taş sektiriyor", en: "Skipping stones across the lagoon" },
   "music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
   "music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
   "cook.pan": { tr: "Mutfak atölyesinde tavada yemek pişiriyor", en: "Cooking in the pan in the cooking studio" },
@@ -322,6 +339,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   ...AT_RESTORAN,
   ...AT_BAR,
   ...AT_PARK,
+  ...AT_BEACH,
 };
 
 export const STATES = {
