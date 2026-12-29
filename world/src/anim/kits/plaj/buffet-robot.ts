@@ -57,7 +57,7 @@ export const CABINET = {
   // The tray's front stands this far behind the cabinet's front face.
   inset: 0.05,
   snack: { y: 1.12, inset: 0.16 },
-  door: { t: 0.016, back: 0.035, front: 0.015, slide: 0.8, pull: 0.07, bar: 1.12, h: 1.58, from: 0.22 },
+  door: { t: 0.016, back: 0.035, front: 0.015, slide: 0.8, pull: 0.07, bar: 1.32, h: 0.895 },
 };
 
 // The robot's side of the counter, and the order's place on it.
@@ -441,7 +441,22 @@ export function postOf(k: Kiosk): Point {
 }
 
 export function idleFrame(k: Kiosk, t: number): Frame {
-  return eyes(standing(k.post[0], k.post[1], NORTH, t));
+  const f = eyes(standing(k.post[0], k.post[1], NORTH, t));
+  f.held = restHeld(k, f.heading);
+  return f;
+}
+
+// Back from the counter to the post after setting an order down: a step back, round and along to the post.
+export function homeSeconds(_k: Kiosk): number {
+  return ROBOT.step + ROBOT.home;
+}
+
+export function homeFrame(k: Kiosk, s: number, t: number): Frame {
+  const x = counterSpot(k)[0];
+  const steps: Step[] = [approachStep(k, t, () => {}, true, x), ...moveSteps([{ x, y: k.walk }, postOf(k)], SOUTH, NORTH, ROBOT.home, t, () => {})];
+  const { frame } = play(steps, s);
+  frame.held = restHeld(k, frame.heading);
+  return frame;
 }
 
 function drinkSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "drink" }>, t: number, s: { item: Held[]; tools: Held[] }): Step[] {

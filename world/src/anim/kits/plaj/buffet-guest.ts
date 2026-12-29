@@ -10,7 +10,7 @@ import { PLAJ_LOUNGER } from "../../../station/plaj/dims";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Hold } from "../../face";
 import { STAGE_WALK_MMS } from "../../paced";
-import { walkRoute } from "../../spots";
+import { nearestOf, walkRoute } from "../../spots";
 import { add3, body, bump, easedWalk, held, lerp3, pathOf, seated, sitPhase, standing, stepBetween, type Seat } from "../kit";
 import { lipsOf, offsetBy, vesselGrip } from "../drinks/plan";
 import { gripOrder } from "../kafe/kitchen";
@@ -20,7 +20,7 @@ import { EAT } from "../salon/multistop";
 import { loopWork, prepWork, shapeOf, type Src } from "../salon/snacks";
 import type { Allow, Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
 import { BUFFET_DIMS } from "./buffet-dims";
-import { BUFFET_STOPS, GUEST, LOUNGER_ITEM, RISE, buffetLegs, dished, loopOf, plajMove, settleOf, strollSeconds, timesOf, type PlajOrder, type Times } from "./buffet-plan";
+import { BUFFET_STOPS, COUNTER_ITEM, GUEST, LOUNGER_ITEM, RISE, buffetLegs, dished, loopOf, plajMove, settleOf, strollSeconds, timesOf, type PlajOrder, type Times } from "./buffet-plan";
 import { emptiesHeld, orderHeld, snackGrip, toolGripOf, toolRest } from "./buffet-robot";
 
 // The engram's side of a beach buffet order: at the counter it steps up, orders and waits watching the robot make it,
@@ -579,6 +579,8 @@ export const ALLOW: Allow[] = [
 
 const paced = new Map<string, MoveDef>();
 
+export const EXIT_BLEND = 0.4;
+
 export function buffetMove(o: PlajOrder): MoveDef {
   const id = plajMove(o);
   const T = timesOf(o, STAGE_WALK_MMS);
@@ -594,15 +596,22 @@ export function buffetMove(o: PlajOrder): MoveDef {
     legs: buffetLegs(o, STAGE_WALK_MMS),
     facing: "free",
     walkOut: true,
-    exitBlend: 0.25,
+    // The engine blends the stopped frame into the exit's first frame over this share of the exit: the exit's own
+    // frames start from the stopped frame, so a short blend in seconds, whatever the exit's length.
+    exitBlend: EXIT_BLEND / T.exit,
     allow: ALLOW,
+    // The move starts at its first stop, the counter's stand, facing the counter.
+    startAt: (s) => {
+      const c = nearestOf(COUNTER_ITEM, s.stand);
+      return { x: c.stand.x, y: c.stand.y, heading: c.look };
+    },
     frame: frameAt(o, STAGE_WALK_MMS),
     paced(walkMms: number): MoveDef {
       const key = `${id}@${walkMms}`;
       const hit = paced.get(key);
       if (hit) return hit;
       const P = timesOf(o, walkMms);
-      const m: MoveDef = { ...base, enter: P.enter, exit: P.exit, legs: buffetLegs(o, walkMms), frame: frameAt(o, walkMms) };
+      const m: MoveDef = { ...base, enter: P.enter, exit: P.exit, exitBlend: EXIT_BLEND / P.exit, legs: buffetLegs(o, walkMms), frame: frameAt(o, walkMms) };
       paced.set(key, m);
       return m;
     },

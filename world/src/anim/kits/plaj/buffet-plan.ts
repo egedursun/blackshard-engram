@@ -116,6 +116,8 @@ export const ROBOT = {
   tool: 1.4,
   grab: 1.2,
   operate: PREP.operate,
+  // Back from the counter to the post once the order stands on it.
+  home: 2.4,
   // Clearing the counter after the guest has gone: to the counter, take the empties, to the bin, drop them in, home.
   clear: { out: 2.4, take: 1.2, back: 3.4, drop: 1.0, home: 3.4 },
 };
