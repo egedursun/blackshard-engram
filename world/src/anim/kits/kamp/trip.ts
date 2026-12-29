@@ -5,7 +5,7 @@ import { sample, type Path } from "../../path";
 import { STAGE_WALK_MMS, paceOf, walkMs, type WalkSpec } from "../../paced";
 import { smooth } from "../../sequence";
 import { nearestOf, walkRoute } from "../../spots";
-import { clamp01, pathOf, standing, walkAlong } from "../kit";
+import { clamp01, pathOf, plantedStep, standing, walkAlong } from "../kit";
 import { pivot } from "../salon/common";
 import type { Ctx, Group, Info, LegTime, MoveDef, Phase, Spot, Stopped } from "../types";
 
@@ -18,11 +18,11 @@ import type { Ctx, Group, Info, LegTime, MoveDef, Phase, Spot, Stopped } from ".
 
 // The average pace of a stroll with something in hand (m/s), and a cut's brisk pace back.
 export const PACE = 1.3;
-export const CUT = { pace: 1.9, ease: 0.45, settle: 0.3 };
+export const CUT = { pace: 1.9, ease: 0.45, settle: 0.3, step: 0.6, stepTime: 0.7 };
 
 export type TripCtx = { ctx: Ctx; spots: Spot[]; walk: number | null | undefined; scale: number };
 
-export type Work = { kind: string; at: number; dur: number; frame(c: TripCtx, lt: number, t: number): Frame };
+export type Work = { kind: string; at: number; dur: number; frame(c: TripCtx, lt: number, t: number, info: Info | null): Frame };
 export type Walk = { kind: "walk"; from: number; to: number; budget: number; carry(c: TripCtx, f: Frame, t: number): Frame };
 export type Leg = Work | Walk;
 
@@ -47,6 +47,9 @@ export type TripDef = {
     carry(c: TripCtx, from: CutFrom, f: Frame, t: number): Frame;
     put(c: TripCtx, from: CutFrom, lt: number, t: number): Frame;
     putDur: number;
+    // Stopped where it is put back from (at its last stop, mid-work): no walk, the put starts at once from the stopped
+    // frame.
+    here?(c: TripCtx, from: CutFrom): boolean;
   };
   extra?: Partial<MoveDef>;
 };
@@ -131,11 +134,11 @@ export function walkFrame(c: TripCtx, l: Walk, lt: number, dur: number, t: numbe
   return l.carry(c, standing(b.stand.x, b.stand.y, b.look, t), t);
 }
 
-function legFrame(c: TripCtx, legs: Leg[], t: number): Frame {
+function legFrame(c: TripCtx, legs: Leg[], t: number, info: Info | null): Frame {
   const { k, lt, dur } = legAt(legs, t, c.walk);
   const l = legs[k];
   if (l.kind === "walk") return walkFrame(c, l as Walk, lt, dur, t);
-  return (l as Work).frame(c, lt, t);
+  return (l as Work).frame(c, lt, t, info);
 }
 
 // Where the play stood when it was stopped (for a cut).
@@ -150,6 +153,7 @@ export function cutFrom(def: TripDef, c: TripCtx, info: Info): CutFrom {
 // A cut: up out of the stopped frame, a brisk walk back to the last stop, the put, then standing to the exit's end.
 function cutFrame(def: TripDef, c: TripCtx, t: number, info: Info, exit: number): Frame {
   const from = cutFrom(def, c, info);
+  if (def.cut.here?.(c, from)) return def.cut.put(c, from, Math.min(def.cut.putDur, t), t);
   const home = c.spots[c.spots.length - 1];
   const stopped = info.from;
   let a = 0;
@@ -167,11 +171,15 @@ function cutFrame(def: TripDef, c: TripCtx, t: number, info: Info, exit: number)
     h0 = stopped ? stopped.heading : home.look;
   }
   const near = Math.hypot(start.x - home.stand.x, start.y - home.stand.y);
-  // Stopped at the last stop already: put back at once. Walking back: the put waits for the walk.
-  const putAt = near < 0.05 ? a + CUT.ease : Math.max(a, exit - def.cut.putDur - CUT.settle);
+  // Stopped at or beside the last stop: a planted step back onto its stand, turning to face it, then the put at once.
+  // Walking back from further: the put waits for the walk.
+  const putAt = near < CUT.step ? a + CUT.stepTime : Math.max(a, exit - def.cut.putDur - CUT.settle);
   const ease = (f: Frame) => (stopped && !rise && t < CUT.ease ? blend(stopped, f, smooth(t / CUT.ease)) : f);
-  if (near < 0.05) {
-    const here = pivot(standing(home.stand.x, home.stand.y, h0, t), h0, home.look, clamp01((t - a) / 0.6));
+  if (near < CUT.step) {
+    const k = clamp01((t - a) / CUT.stepTime);
+    const turned = pivot(standing(start.x, start.y, h0, t), h0, home.look, k);
+    const here = plantedStep({ ...turned, heading: home.look }, standing(home.stand.x, home.stand.y, home.look, t), k);
+    here.heading = turned.heading;
     if (t < putAt) return ease(def.cut.carry(c, from, here, t));
     return def.cut.put(c, from, Math.min(def.cut.putDur, t - putAt), t);
   }
@@ -235,9 +243,9 @@ export function tripMove(def: TripDef): MoveDef {
     frame(ctx, phase, t, info) {
       const c = tripCtx(ctx);
       if (phase === "loop") return def.work(c, t, info.cycle);
-      if (phase === "enter") return legFrame(c, def.enter, t);
+      if (phase === "enter") return legFrame(c, def.enter, t, info);
       if (info.cut) return cutFrame(def, c, t, info, spanOf(def.exit, c.walk));
-      return legFrame(c, def.exit, t);
+      return legFrame(c, def.exit, t, info);
     },
     ...def.extra,
   };

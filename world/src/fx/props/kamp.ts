@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { BEVERAGES } from "../../items/beverages";
-import { container, cup, food, plate, type Container, type GrillMeal } from "../../station/kamp/stock";
+import { G, mat, put } from "../../items/kit";
+import { HELD_CLOTH } from "../held";
+import { STOCK, container, cup, food, plate, type Container, type GrillMeal } from "../../station/kamp/stock";
 import type { PropBuild } from "./core";
-import { FILL_STEPS } from "./beverages";
 import { addProps } from "./index";
 
-// The camp's props in the hand: the cooler's plain containers, the camp cup with a drink in it at every fill step,
+// The camp's props in the hand: the cooler's plain containers, the camp cup and the drink in it as its own liquid,
 // the tin plate and the grill food raw to done. Built with the camp's stock builders (station/kamp/stock.ts), so the
 // prop the hand takes is the very piece that stood in the cooler, on the hook or on the shelf.
 
@@ -24,11 +24,10 @@ export function containerKind(c: Container, o: { open?: boolean; cap?: boolean }
   return `kamp.${c}${o.open ? ".open" : ""}${o.cap === false ? ".uncapped" : ""}`;
 }
 
-export function cupKind(id: string | null, level: number): string {
-  if (!id || level <= 0) return "kamp.cup";
-  const n = Math.max(1, Math.min(FILL_STEPS, Math.round(level * FILL_STEPS)));
-  return n >= FILL_STEPS ? `kamp.cup.${id}` : `kamp.cup.${id}.f${n}`;
-}
+// The camp cup is always the empty cup; the drink in it is the liquid prop, tinted the drink's colour and stretched
+// to its depth (anim/kits/kamp/drink.ts liquidIn).
+export const CUP_KIND = "kamp.cup";
+export const LIQUID_KIND = "kamp.liquid";
 
 export function foodKind(meal: GrillMeal, cooked: number, onPlate: boolean): string {
   const n = Math.round(Math.max(0, Math.min(1, cooked)) * COOK_STEPS);
@@ -44,11 +43,14 @@ for (const c of CONTAINERS)
     const kind = containerKind(c, o);
     PROPS[kind] = () => named(kind, container(c, o));
   }
-for (const b of BEVERAGES.filter((x) => x.served === "cold"))
-  for (let n = 1; n <= FILL_STEPS; n++) {
-    const kind = cupKind(b.id, n / FILL_STEPS);
-    PROPS[kind] = () => named(kind, cup(b.colour, n / FILL_STEPS));
-  }
+// The liquid: the cup's inside, one metre tall (Held.stretch sets its depth), its colour the tint (HELD_CLOTH).
+PROPS[LIQUID_KIND] = () => {
+  const o = new THREE.Group();
+  o.name = `prop.${LIQUID_KIND}`;
+  const inner = STOCK.cup.w - STOCK.cup.wall * 2 - 0.002;
+  put(o, G.box(inner, 1, inner), mat("#ffffff", { rough: 0.2 }), [0, 0.5, 0], { name: HELD_CLOTH });
+  return o;
+};
 for (const m of GRILL_MEALS)
   for (let n = 0; n <= COOK_STEPS; n++) {
     const k = n / COOK_STEPS;

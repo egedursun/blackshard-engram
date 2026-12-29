@@ -13,11 +13,12 @@ export const KAMP = {
   fire: { box: [13.25, 16.85, 14.75, 18.35], stand: 0.36 },
   // Camp chairs: [centre x, centre y, facing]; the seat looks the way it faces, the engram stands beside it.
   chair: { half: 0.34, front: 0.66 },
+  // Three along the north side and one on the west, every seat turned toward the camera side of the fire.
   chairs: [
-    [13.05, 15.72, "south"],
-    [14.95, 15.72, "south"],
+    [12.25, 15.72, "south"],
+    [14.0, 15.72, "south"],
+    [15.75, 15.72, "south"],
     [11.95, 17.6, "east"],
-    [16.05, 17.6, "west"],
   ],
   // The two chests south of the pit: matches, kindling, roasting sticks and marshmallows; the guitar.
   chest: [12.75, 19.0, 13.95, 19.48],
