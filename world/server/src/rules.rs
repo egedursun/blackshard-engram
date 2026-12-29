@@ -580,9 +580,6 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 106] = [
     ("steam_room", [0, 1, 3, 3]),
     ("jacuzzi", [0, 1, 3, 5]),
     ("massage", [0, 1, 3, 4]),
-    ("kamp_marshmallow", [3, 0, 2, 8]),
-    ("kamp_guitar", [3, 0, 3, 7]),
-    ("kamp_hammock", [1, 2, 7, 4]),
     // The park: out in the day and the early evening, little at night (the pavilion follows the real sky).
     ("park_walk", [1, 6, 6, 5]),
     ("park_bench", [1, 4, 5, 5]),
@@ -592,6 +589,10 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 106] = [
     ("park_meditation", [2, 6, 3, 5]),
     ("park_music", [2, 3, 5, 6]),
     ("park_pond", [2, 4, 5, 6]),
+    // The camp: the fire in the evening and at night, the hammock in the afternoon.
+    ("kamp_marshmallow", [3, 0, 2, 8]),
+    ("kamp_guitar", [3, 0, 3, 7]),
+    ("kamp_hammock", [1, 2, 7, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -771,9 +772,6 @@ pub const LEISURE_MS: [(&str, u64); 106] = [
     ("steam_room", spa::base_min(3) * 60 * 1000),
     ("jacuzzi", spa::base_min(4) * 60 * 1000),
     ("massage", spa::base_min(5) * 60 * 1000),
-    ("kamp_marshmallow", 3 * 60 * 1000),
-    ("kamp_guitar", 4 * 60 * 1000),
-    ("kamp_hammock", 5 * 60 * 1000),
     ("park_walk", 3 * 60 * 1000),
     ("park_bench", 60 * 1000),
     ("park_lawn", 2 * 60 * 1000),
@@ -782,6 +780,9 @@ pub const LEISURE_MS: [(&str, u64); 106] = [
     ("park_meditation", 2 * 60 * 1000),
     ("park_music", 2 * 60 * 1000),
     ("park_pond", 90 * 1000),
+    ("kamp_marshmallow", 3 * 60 * 1000),
+    ("kamp_guitar", 4 * 60 * 1000),
+    ("kamp_hammock", 5 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

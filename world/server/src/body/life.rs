@@ -2382,11 +2382,10 @@ impl Stage {
     /// venue's own (the park's thermos drinks and equipment), are all candidates, so a drink asked at a park bench is
     /// a thermos there, not a drink somewhere else. When the place offers no variant of its own, the usual pick.
     fn place_variant(&mut self, kind: Kind, place: &str, now: i64) -> Option<&'static str> {
-        // The camp asked for by name: what the camp serves there (a grill dish, the trout at the deck, a cooler drink).
+        // The camp asked for by name: what the camp serves there (a grill dish, the trout at the deck, a cooler drink;
+        // its coffee is the cezve's own, no variant).
         if crate::kamp::is_place(place) && crate::kamp::serves(kind.name, None) {
-            if let Some(v) = self.kamp_pick(kind.name, Some(place)) {
-                return Some(v);
-            }
+            return self.kamp_pick(kind.name, Some(place));
         }
         let mut offered = self.offered(kind, now);
         if kind.name == life::EXERCISE || crate::park::serves(kind.name) {
@@ -4245,12 +4244,27 @@ mod tests {
 
     fn longest_still(events: &[ServerEvent]) -> i64 {
         let mut marks: Vec<(i64, i64)> = Vec::new();
+        let mut walk: std::collections::HashMap<&str, u64> = std::collections::HashMap::new();
         for e in events {
             match e {
                 ServerEvent::ActorMove(m) if m.actor == AGENT => marks.push((m.start, m.start + m.duration_ms)),
-                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE => marks.push((a.start, a.start + a.first_cycle_ms)),
+                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE => {
+                    marks.push((a.start, a.start + a.first_cycle_ms));
+                    if let Some(w) = a.walk_mms {
+                        walk.insert(a.animation.as_str(), u64::from(w));
+                    }
+                }
                 ServerEvent::ActivityState(a) if a.status == LifeStatus::Running => {
                     marks.push((a.started_at.unwrap_or(0), a.ends_at.unwrap_or(0)));
+                }
+                // An act's exit plays on after it is done: a trip between places (the park's buffet, the camp's
+                // cooler and grill) walks back to its last stop in it, so the body is busy until the exit ends.
+                ServerEvent::ActivityState(a) if matches!(a.status, LifeStatus::Done | LifeStatus::Cut) => {
+                    let exit = walk
+                        .get(a.animation.as_str())
+                        .and_then(|w| anims::paced(&a.animation, *w))
+                        .map_or_else(|| anims::timing(&a.animation).exit_ms, |p| p.exit_ms);
+                    marks.push((a.at, a.at + exit));
                 }
                 _ => {}
             }
