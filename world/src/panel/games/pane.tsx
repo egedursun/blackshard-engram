@@ -552,6 +552,7 @@ export function GamePane() {
       <aside
         ref={setLayer}
         data-game-pane
+        data-game-kind={game && showing ? game.kind : undefined}
         aria-label={title}
         onKeyDown={(e) => historyKeys(e, store, !!board)}
         className="fixed top-4 right-[calc(var(--panel-w)+12px)] bottom-4 z-30 flex w-[min(500px,calc(100%-var(--panel-w)-200px))] min-w-[300px] animate-panel-in flex-col overflow-hidden rounded-2xl border border-border bg-popover/95 shadow-2xl backdrop-blur-xl motion-reduce:animate-none"

@@ -127,7 +127,8 @@ world/src/
 
 - **One source of truth.** The server owns all state. The screen draws what the server sends and asks for a full `snapshot` when it misses an event.
 - **Drawing only when needed.** The scene stops drawing while the window is hidden or nothing moves. It draws at about 30 frames a second while the window is in the background. An open 3D game pane draws on its own canvas beside it, and the house keeps its full frame rate while anything in it moves.
-- **Warm-up in batches.** After the world opens, every shader the house can show is compiled and drawn once off screen, a batch at a time within the frame budget. Each batch touches only its own objects, so the warm-up ends within seconds and a first use never stalls a frame.
+- **Warm-up in batches.** After the world opens, every shader the house can show is compiled and drawn once off screen, a batch at a time within the frame budget. Each batch touches only its own objects, so the warm-up ends within seconds and a first use never stalls a frame. The hidden warm-up set (about 80,000 objects) is kept out of the scene's per-frame matrix update and settled once before the first batch, so waiting for a calm run of frames costs no frame time.
+- **Frame stats.** While the live screen is drawing, it posts its frame stats to `POST /api/frame-stats` about every 30 seconds. The server writes them to `engram-world.log` as a `frame_stats` line. See [the HTTP API](http-api.md) for the fields.
 - **Same layout everywhere.** `world/layout/ev-yerlesimi.json` is read by both the server (paths, items, rooms) and the screen (walls, furniture).
 - **Wire types.** `world/src/protocol/*.ts` are generated from `protocol.rs`; regenerate them with `ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol` in `world/server`.
 

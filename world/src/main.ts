@@ -72,8 +72,9 @@ import { insetTarget, listenInset, makeInset, stepInset } from "./scene/inset";
 import { SCENE_INSET_EVENT } from "./ui/scene-inset";
 import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
+import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
-import { Primer, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -240,7 +241,7 @@ let primed = false;
 const gpu = probe ? gpuWatch(stage.renderer) : null;
 
 function warmUp(robots: () => void): Warm {
-  const under = new THREE.Group();
+  const under = new StillGroup();
   under.name = "warm";
   under.position.y = WARM.under;
   under.visible = false;
@@ -265,6 +266,7 @@ function warmUp(robots: () => void): Warm {
     .catch(() => {})
     .then(() => drawnSoon(stage.scene, pause))
     .then((targets) => {
+      under.settle();
       primer.load(targets);
       loop.wake();
     });
@@ -656,6 +658,27 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
 const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
   last = performance.now();
 });
+const frameStats = new FrameStats(performance.now());
+if (live)
+  reportFrames(
+    frameStats,
+    () => ({
+      geometries: stage.renderer.info.memory.geometries,
+      textures: stage.renderer.info.memory.textures,
+      programs: stage.renderer.info.programs?.length ?? 0,
+      heapMb: heapMb(performance),
+      width: canvas.width,
+      height: canvas.height,
+      pixelRatio: stage.renderer.getPixelRatio(),
+      quality,
+      focused: !loop.blurred,
+      follow: controls.follow,
+      warming: !primed,
+      panels: panelsOpen(document),
+    }),
+    () => document.visibilityState === "visible" && !loop.resting,
+    postFrames(),
+  );
 stage.restored(() => loop.wake());
 const ghosts = new Map<string, THREE.Object3D>();
 const stillness = new Motion();
@@ -709,6 +732,7 @@ function stepScreen(time: number): void {
 
 function render(): void {
   const nowMs = performance.now();
+  const gap = loop.steady && frames > 0 ? nowMs - last : null;
   const dt = Math.min((nowMs - last) / 1000, 0.1);
   if (frames > 0) {
     deltas.push(nowMs - last);
@@ -780,6 +804,7 @@ function render(): void {
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
+    frameStats.frame(gap, performance.now() - nowMs, stage.renderer.info.render.calls, stage.renderer.info.render.triangles);
     loop.next(!moved, Math.min(world.due(live.time()) * 1000 + REST_LATE, screen.dueMs(time), views?.dueMs(stage.camera) ?? Infinity, drones?.due(bus.clock.now()) ?? Infinity, mops?.due(mopsNow()) ?? Infinity));
     return;
   }
