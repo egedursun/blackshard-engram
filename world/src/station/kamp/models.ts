@@ -605,10 +605,10 @@ function reeds(s: Size): THREE.Group {
 
 // ---- the tent ----------------------------------------------------------------------------------------------------
 
-// How wide the door is at wall layer k of `layers` (from the floor): nearly straight-sided low down, closing in toward
-// the ridge, wide enough to crawl through.
+// How wide the door is at wall layer k of `layers` (from the floor): a triangle inside the front A-frame's poles (its
+// width at the layer's top, so the opening stays inside the poles all the way up), wide enough to crawl through.
 export function doorAt(k: number, layers: number): number {
-  return D.tent.door * (1 - 0.62 * (k / layers));
+  return Math.max(0, D.tent.door * (1 - (k + 1) / layers));
 }
 
 // A ridge tent: groundsheet, two flysheet planes from the ridge to the pegs, a stepped back wall, a front wall with
@@ -647,7 +647,7 @@ export function tent(s: Size): THREE.Group {
   put(g, G.box(0.07, 0.07, 0.07), deep, [0, P.ridge + 0.035, -0.1], { name: "tent.ridge.cap" });
   put(g, G.box(0.05, 0.05, len + 0.16), deep, [0, P.ridge + 0.005, -0.1], { name: "tent.ridge" });
   // The back: one upright pole and a guy line straight back. The front: an A-frame of two poles either side of the door
-  // and two guy lines out to the front corners, so the way in is clear.
+  // (just in front of the wall) and two guy lines out to the sides, so the way in is clear.
   const pole = (from: [number, number, number], to: [number, number, number], name: string, w: number, m: THREE.Material) => {
     const dx = to[0] - from[0];
     const dy = to[1] - from[1];
@@ -666,12 +666,12 @@ export function tent(s: Size): THREE.Group {
     peg(0, z - 0.3);
   }
   {
-    const z = -0.1 + (len / 2 + 0.06);
-    const foot = doorAt(0, layers) / 2 + 0.09;
+    const z = -0.1 + len / 2 + 0.02;
+    const foot = P.door / 2 + 0.06;
     for (const sx of [-1, 1]) {
       pole([0, P.ridge + 0.02, z], [sx * foot, 0, z], "tent.pole", 0.03, steel);
-      pole([0, P.ridge, z], [sx * 0.9, 0.02, z + 0.55], "tent.guy", 0.008, rope);
-      peg(sx * 0.9, z + 0.55);
+      pole([0, P.ridge, z], [sx * (hw + 0.05), 0.02, z + 0.25], "tent.guy", 0.008, rope);
+      peg(sx * (hw + 0.05), z + 0.25);
     }
   }
   for (const zEnd of [-1, 1]) for (const sx of [-1, 1]) peg(sx * (hw + 0.03), -0.1 + zEnd * (len / 2 + 0.06));
@@ -688,8 +688,10 @@ export function tent(s: Size): THREE.Group {
   const [px, py, pz] = P.pillow;
   put(g, G.bev(px, py, pz, 0.02), mat(T.pillow), [B.x * hw, 0.012 + P.mat + py / 2 - SINK, -0.1 - B.len / 2 + pz / 2 + 0.04], { name: "tent.pillow" });
   put(g, G.bev(0.32, 0.4, 0.22, 0.03), mat(T.pack), [hw * 0.5, 0.2 + 0.01, -0.1 - len / 2 + 0.3], { name: "tent.pack" });
-  lanternHead(g, [0, P.ridge - 0.34, -0.1 - len / 4], 0.1);
-  put(g, G.box(0.008, 0.16, 0.008), mat(T.frame), [0, P.ridge - 0.12, -0.1 - len / 4], { name: "tent.lantern.cord" });
+  // The lantern hangs from the ridge over the pillow, back from where the engram sits up.
+  const lz = -0.1 - len / 2 + 0.2;
+  lanternHead(g, [0, P.ridge - 0.34, lz], 0.1);
+  put(g, G.box(0.008, 0.16, 0.008), mat(T.frame), [0, P.ridge - 0.12, lz], { name: "tent.lantern.cord" });
   return g;
 }
 
