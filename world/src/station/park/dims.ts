@@ -73,7 +73,8 @@ export const PARK_DIMS = {
     pack: -0.3,
     hob: { x0: -0.02, x1: 0.52, h: 0.025, pan: 0.1, pot: 0.4 },
     kettle: { x: 0.95, z: -1.3, base: 0.03, w: 0.16 },
-    coffee: { x: 1.25, z: -1.55, w: 0.3, h: 0.4, d: 0.3, grate: { z: -1.3, h: 0.012 }, spout: 1.165, button: 1.27 },
+    // The spout stands clear of an open thermos on the grate (prep + grate + 0.257 = 1.189).
+    coffee: { x: 1.25, z: -1.55, w: 0.3, h: 0.48, d: 0.3, grate: { z: -1.3, h: 0.012 }, spout: 1.25, button: 1.33 },
   },
   // The thermos the buffet fills: a square-faceted flask with its cup screwed on as its cap.
   thermos: { w: 0.09, h: 0.3, cup: { w: 0.08, h: 0.075 } },
