@@ -49,14 +49,18 @@ export const PLAJ_CONTACT = {
   lounger: { seat: 0.36, pad: 0.06, frame: 0.05, back: { len: 0.72, tilt: 0.62 } },
   // The station bench (station/rules.ts BED.bench) facing the horizon.
   bench: { seat: 0.45, back: 0.84, d: 0.5 },
-  // A towel spread on its place: its size and thickness on the sand (its top at ground + t).
+  // A towel spread on its place: its size and thickness on the sand (its top at ground + t). It folds in quarters
+  // along its length (both ends to the middle, then in half), 0.85 × 0.45 and four layers thick.
   towel: { w: 0.85, len: 1.8, t: 0.012 },
-  // The book shelf: a low open shelf, the takeable book standing on the middle board at x 0, the rest of the boards
-  // filled with the shelf's own books.
-  bookShelf: { boards: [0.42, 0.82, 1.22], top: 1.5, depth: 0.3, take: { board: 1, x: 0 } },
-  // The towel shelf: folded towels in stacks of `per` on its boards; the takeable stack on the middle board, the
-  // engram takes the top towel.
-  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, depth: 0.45, folded: { w: 0.42, d: 0.34, t: 0.035 }, per: 4, stacks: [-0.27, 0.27], take: { board: 1, stack: 0 } },
+  // The book shelf: a low open shelf, the takeable book standing on the middle board at x 0 with its spine `front`
+  // along local z (the shelf's front face is at +d/2), the rest of the boards filled with the shelf's own books. The
+  // shelf's model leaves the takeable book's place empty: the stock layer draws that book.
+  bookShelf: { boards: [0.42, 0.82, 1.22], top: 1.5, depth: 0.3, take: { board: 1, x: 0, front: 0.14, gap: 0.3 } },
+  // The towel shelf: folded towels (the towel folded in quarters, 0.45 wide along the shelf and 0.85 deep, the
+  // folded edge facing out and standing `out` past the shelf's front) in stacks of `per`, two stacks a board at
+  // `stacks` along it; the engram takes the top towel of the middle board's first stack, which the stock layer
+  // draws (the shelf's model leaves that stack out).
+  towelShelf: { boards: [0.45, 0.9, 1.35], top: 1.5, depth: 0.45, folded: { w: 0.45, d: 0.85, t: 0.048 }, per: 4, stacks: [-0.25, 0.25], out: 0.15, take: { board: 1, stack: 0 } },
   // The toy rack: the square sand pails on its shelf, the spades hanging from hooks above them.
   toyRack: { shelf: 0.45, hooks: 1.2, top: 1.4, depth: 0.45, sets: [-0.22, 0.22], take: 0 },
   // The sand pail (square, tapered) and the spade (a flat blade on a square shaft).
