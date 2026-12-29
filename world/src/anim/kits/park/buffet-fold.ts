@@ -140,13 +140,13 @@ export function bundleCells(p: Place, opacity = 1): Held[] {
 
 // The two points on the moving side's free edge the hands hold it by during fold `k` at `phi`, `spread` apart along
 // the edge around `centre` (a place coordinate along the edge), on the face that is up when it is flat (`face`
-// "flat") or when it is folded over ("folded"), a palm's thickness off it.
-export function freeEdge(p: Place, k: number, phi: number, centre: number, spread: number, face: "flat" | "folded"): [Vec3, Vec3] {
+// "flat") or when it is folded over ("folded"), a palm's thickness off it and `inset` in from the edge.
+export function freeEdge(p: Place, k: number, phi: number, centre: number, spread: number, face: "flat" | "folded", inset = 0.02): [Vec3, Vec3] {
   const s = STEPS[k];
   const L = s.line;
   const palm = 0.012;
   const h = face === "flat" ? s.top + palm : s.bottom - palm;
-  const r = turnAbout(s, L.side * (s.reach - 0.02), h, phi);
+  const r = turnAbout(s, L.side * (s.reach - inset), h, phi);
   const at = L.at + r.along;
   const pts = [centre - spread / 2, centre + spread / 2];
   return pts.map((e) => (L.axis === "z" ? p.at(e, GROUND.blanket + r.height, at) : p.at(at, GROUND.blanket + r.height, e))) as [Vec3, Vec3];

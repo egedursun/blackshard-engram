@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { STREAM_LENGTHS, streamKind } from "../../../fx/props/beverages";
+import { pourKind } from "../../../fx/props/park";
 import { PARK_PROPS, cupKind, cupSurface } from "../../../fx/props/park";
 import type { Poured } from "../../../items/beverages";
 import { FLUSH } from "../../../items/kit";
@@ -15,7 +15,7 @@ import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { BENCH, BENCH_STEPS, KIOSK, SIP, legsOf, thermosCycle, paceOf, thermosMove, timesOf, type BuffetOrder } from "./buffet-plan";
 import { CARRY, CUT_BLEND, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
 import { THERMOS_AT, cupAtCentre, cupCentre, rel, thermosHeld } from "./buffet-kiosk";
-import { EXIT_BLEND } from "./buffet-picnic";
+import { exitBlendOf } from "./buffet-picnic";
 
 // The thermos: the engram takes the filled thermos off the kiosk's counter, carries it to a bench, sits, sets it
 // down beside it and takes a quiet moment; then unscrews the cup, turns it upright, pours (a stream and a rising
@@ -189,10 +189,9 @@ export function tpAt(t: number): number {
   return 0.5 * (sm(t, SIP.lift[0], SIP.lift[1]) + sm(t, SIP.out[0], SIP.out[1]) - sm(t, SIP.back[0], SIP.back[1]) - sm(t, SIP.seat[0], SIP.seat[1]));
 }
 
-// A stream from a spout down `len` metres: the house's stream prop, stretched to land exactly on the surface.
+// A stream from a spout down `len` metres, as the house's drinks pour (pourKind), landing exactly on the surface.
 export function streamHeld(colour: string, from: Vec3, len: number): Held {
-  const base = STREAM_LENGTHS[0];
-  return { kind: streamKind(colour, base), hand: null, opacity: 1, at: from, rot: [0, 0, 0], stretch: len / base };
+  return { kind: pourKind(colour), hand: null, opacity: 1, at: from, rot: [0, 0, 0], stretch: Math.max(0.01, len) };
 }
 
 function loopFrame(b: Poured, g: Geo, t: number, cycle: number): Frame {
@@ -485,12 +484,12 @@ export function thermosMoveDef(b: Poured): MoveDef {
       const hit = cache.get(v);
       if (hit) return hit;
       const P = timesOf(o, v);
-      const out: MoveDef = { ...def, enter: P.enter, exit: P.exit, legs: legsOf(o, v) };
+      const out: MoveDef = { ...def, enter: P.enter, exit: P.exit, exitBlend: exitBlendOf(P.exit), legs: legsOf(o, v) };
       cache.set(v, out);
       return out;
     },
     facing: "free",
-    exitBlend: EXIT_BLEND,
+    exitBlend: exitBlendOf(T.exit),
     walkOut: true,
     startAt: (s) => {
       const k = nearestOf(KIOSK, s.stand);

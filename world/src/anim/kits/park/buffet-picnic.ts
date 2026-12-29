@@ -5,6 +5,7 @@ import { PARK_PROPS } from "../../../fx/props/park";
 import { PARK_DIMS } from "../../../station/park/dims";
 import type { Meal } from "../../../items/meals";
 import { mealKind } from "../../../fx/props/meals";
+import { EAT } from "../salon/multistop";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot } from "../../face";
 import { floorAt, nearestOf } from "../../spots";
@@ -183,11 +184,12 @@ function bowTo(f: Frame, pts: Vec3[], w: number): void {
 
 const KNEEL_BOW = 3.2;
 
-// A walk's heading eased in from where the body faced before it (a short walk turns as it starts).
-function turnInWalk(f: Frame, from: number, to: number, q: number): Frame {
+// A walk's heading eased in from where the body faced before it (a short walk turns as it starts) to the walk's own
+// heading along its path at that moment.
+function turnInWalk(f: Frame, from: number, _to: number, q: number): Frame {
   const k = sm(q, 0, 0.35);
   if (k >= 1) return f;
-  f.heading = from + angleGap(from, to) * k;
+  f.heading = from + angleGap(from, f.heading) * k;
   return f;
 }
 
@@ -310,7 +312,7 @@ const GO = { rise: 0.7, kneel: 0.7, turn: 0.6 };
 
 // --- the blanket folding and opening ------------------------------------------------------------------------------
 
-type FoldHands = { both: boolean; side?: "L" | "R"; centre: number; spread: number; release: number };
+type FoldHands = { both: boolean; side?: "L" | "R"; centre: number; spread: number; release: number; inset?: number };
 
 // One fold done (`open` false: from flat to folded over, by its free edge where it lies flat) or undone (`open`
 // true: from folded to flat, by its free edge on top of the fold), kneeling at `spot` facing `heading`. The hands take
@@ -323,7 +325,7 @@ function foldFrame(g: Geo, k: number, open: boolean, spot: Point, heading: numbe
   const f = kneelAt(spot, heading, 1, u);
   // The hands follow the edge until they let it go, then stay where they let it go as they come off it.
   const held = Math.min(a, hands.release);
-  const pts = freeEdge(g.p, k, open ? Math.PI - held : held, hands.centre, hands.spread, open ? "folded" : "flat");
+  const pts = freeEdge(g.p, k, open ? Math.PI - held : held, hands.centre, hands.spread, open ? "folded" : "flat", hands.inset);
   const grab = sm(u, 0, dur * FOLD_T.grab);
   const let_go = sm(u, dur * FOLD_T.lift, dur * FOLD_T.free);
   const w = grab * (1 - let_go);
@@ -358,7 +360,7 @@ function openHands(k: number): FoldHands {
   const [a, b] = edgeSpan(k);
   const mid = (a + b) / 2;
   if (k === 0) return { both: true, centre: PICNIC_AT.open[0], spread: 0.34, release: 0.8 };
-  if (k === 1) return { both: false, side: "L", centre: Math.max(a + 0.08, -0.22), spread: 0, release: 1.35 };
+  if (k === 1) return { both: false, side: "L", centre: Math.max(a + 0.08, -0.22), spread: 0, release: 1.35, inset: 0.07 };
   if (k === 2) return { both: false, side: "R", centre: Math.max(a + 0.08, -0.22), spread: 0, release: 1.5 };
   // The far small fold (u2) is let go before upright: past it the edge is beyond the kneeler's reach.
   return { both: true, centre: mid, spread: 0.26, release: k === 3 ? 0.95 : 1.75 };
@@ -627,8 +629,9 @@ function shiftFrame(m: Meal, g: Geo, D: number, u: number, on: boolean): Frame {
   const reach = sm(u, 0, D * 0.3) * (1 - sm(u, D * 0.78, D));
   const rest = body(f, [-0.2, 0.55, 0.2]);
   const p = q > 0 && q < 1 ? hand : lerp3(rest, hand, reach);
-  f.hands.R = { p, w: Math.max(reach, q > 0 && q < 1 ? 1 : 0), elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
-  bowTo(f, [p], 1);
+  const w = Math.max(reach, q > 0 && q < 1 ? 1 : 0);
+  f.hands.R = { p, w, elbow: CARRY.reach.elbow, wrist: CARRY.reach.wrist };
+  bowTo(f, [p], w);
   f.look = { p: base, w: 0.5 };
   const spread = SPREAD(g);
   f.held = rel(scene(g, base, OPEN, spread, inside(m, g, base)), f.heading);
@@ -717,6 +720,9 @@ function eatSeat(g: Pick<Geo, "p" | "seat">, t: number): Frame {
 // The forward lean while eating, over groundSit's own: the trunk within the dining table's seated eating posture.
 export const UPRIGHT = -0.06;
 
+// The middle of the house's bite (EAT.bite: up from 0.2 s, down from 1.9 s over 0.4 s).
+const BITE_MID = (EAT.bite[0] + EAT.bite[1] + EAT.bite[2]) / 2;
+
 // --- the exit at the place --------------------------------------------------------------------------------------
 
 function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
@@ -742,7 +748,10 @@ function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
       name: "down",
       dur: X.down,
       frame: (u) => {
-        const t = stopAt * (1 - sm(u, 0, X.down * 0.55));
+        // Before the bite's middle it plays back to its start; past it, it plays on to the cycle's rest.
+        const L = PICNIC_STEPS.loop;
+        const k = sm(u, 0, X.down * 0.75);
+        const t = stopAt > BITE_MID ? stopAt + (L - stopAt) * k : stopAt * (1 - k);
         const e = eatUpright(m, eatSeat(g, u), t, g.plate, g.chest);
         const f = blend(e, groundSit(g.seat, south, u, SIT.lean), sm(u, X.down * 0.5, X.down));
         f.hands = e.hands;
@@ -1102,12 +1111,12 @@ export function picnicMoveDef(m: Meal): MoveDef {
       const hit = cache.get(v);
       if (hit) return hit;
       const P = timesOf(o, v);
-      const out: MoveDef = { ...def, enter: P.enter, exit: P.exit, legs: legsOf(o, v) };
+      const out: MoveDef = { ...def, enter: P.enter, exit: P.exit, exitBlend: exitBlendOf(P.exit), legs: legsOf(o, v) };
       cache.set(v, out);
       return out;
     },
     facing: "free",
-    exitBlend: EXIT_BLEND,
+    exitBlend: exitBlendOf(T.exit),
     walkOut: true,
     startAt: (s) => {
       const k = nearestOf(KIOSK, s.stand);
@@ -1118,9 +1127,14 @@ export function picnicMoveDef(m: Meal): MoveDef {
   return def;
 }
 
-// The engine blends the stopped frame into the exit's first frame over this share of the exit; the exit's frames
-// start from the stopped frame themselves (the bite plays back, a cut rises from where it was), so a short blend.
-export const EXIT_BLEND = 0.02;
+// The engine blends the stopped frame into the exit's first frame over a share of the exit; the exit's frames start
+// from the stopped frame themselves (the bite plays back, a cut rises from where it was), so a short blend: this many
+// seconds, whatever the exit's length, done before a cut's first turn ends.
+export const EXIT_BLEND_S = 0.4;
+
+export function exitBlendOf(exit: number): number {
+  return Math.min(1, EXIT_BLEND_S / exit);
+}
 
 // The place's beats on the move's clock (enter beats in enter time, pack-up beats in exit time): for the gates.
 export function picnicBeats(m: Meal, ctx: Ctx): { enter: { name: string; at: number; dur: number }[]; exit: { name: string; at: number; dur: number }[] } {

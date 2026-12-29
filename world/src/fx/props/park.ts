@@ -6,6 +6,8 @@ import { PARK_DIMS } from "../../station/park/dims";
 import { FILL_STEPS } from "./beverages";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
+import { STREAM } from "../pour";
+import * as Facet from "../../items/facet";
 
 // The park buffet's props (anim/kits/park/buffet*.ts, station/park/buffet.ts): the picnic basket in its parts (body,
 // lid with the handle and the straps, the folded blanket), the blanket's cells as it folds and the spread blanket,
@@ -43,7 +45,7 @@ export const PARK_PROPS = {
   bundle: { w: B.blanket.w + 0.004, d: B.blanket.d + 0.004, h: B.blanket.h },
   // One cell of the blanket folding on the ground (a quarter of its width by a sixth of its depth, the bundle's top),
   // one layer of cloth thick; the folded stack of 24 such layers fits inside the bundle.
-  cell: { w: BL.w / 4, d: BL.d / 6, layer: 0.0031 },
+  cell: { w: BL.w / 4, d: BL.d / 6, layer: 0.0027 },
   // The thermos: the flask's body, the neck the cup screws over, the cup (upright: its walls, its floor, its fill).
   flask: { w: TH.w, body: TH.h - TH.cup.h + 0.012, neck: 0.05, neckH: 0.02, mouth: 0.036 },
   cup: { w: TH.cup.w, h: TH.cup.h, wall: 0.004, floor: 0.005, fill: 0.8 },
@@ -234,6 +236,20 @@ export const PROPS: Record<string, PropBuild> = {
 
 export function addThermosCups(drinks: Poured[]): void {
   addProps(Object.fromEntries(drinks.flatMap((b) => Array.from({ length: FILL_STEPS }, (_, k) => [cupKind(b.id, (k + 1) / FILL_STEPS), () => cup(b, k + 1)]))));
+  addProps(Object.fromEntries([...new Set(drinks.map((b) => b.colour))].map((c) => [pourKind(c), () => pourProp(c)])));
+}
+
+// A drink poured from a spout, drawn as the house's drinks pour (fx/pour.ts: the stream's radius, sides and
+// roughness, opaque, in the drink's colour): a metre long straight down from the origin (the spout), stretched
+// (Held.stretch) to land on the surface it pours onto.
+export function pourKind(colour: string): string {
+  return `park.pour.${colour.replace("#", "")}`;
+}
+
+function pourProp(colour: string): THREE.Group {
+  const o = g(pourKind(colour));
+  put(o, Facet.cylinder(STREAM.r, STREAM.r, 1, STREAM.sides), mat(colour.startsWith("#") ? colour : `#${colour}`, { rough: STREAM.rough }), [0, -0.5, 0], { name: "prop.stream" });
+  return o;
 }
 
 addProps(PROPS);

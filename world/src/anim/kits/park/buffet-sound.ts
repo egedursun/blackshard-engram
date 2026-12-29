@@ -10,8 +10,9 @@ import { cookingOf } from "../kafe/times";
 export type Moment = { at: number; sound: string; gain: number; where: "robot" | "kiosk" | "place" };
 
 export const BUFFET_SOUND = {
-  // Wicker creaks when the basket is lifted or its lid moves; it lands softly; the blanket is cloth.
-  lift: { sound: "swing-creak", gain: 0.1 },
+  // The basket lifted or its lid moved is a soft rustle of its straps and cloth (the house's creak is a loop, not a
+  // one-shot); it lands softly; the blanket is cloth.
+  lift: { sound: "cloth", gain: 0.12 },
   land: { sound: "cloth", gain: 0.16 },
   buckle: { sound: "switch-click", gain: 0.12 },
   shake: { sound: "sheets", gain: 0.28 },

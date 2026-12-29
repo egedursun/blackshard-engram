@@ -19,14 +19,22 @@ import { BENCH, PICNIC, PICNIC_STEPS, THERMOS_BEVERAGES, WAYS, picnicMove, therm
 import { counterSpot, counterYaw, handleOf, kioskOf } from "../../src/anim/kits/park/buffet-kiosk";
 import { onCounter } from "../../src/anim/kits/park/buffet-robot";
 import { tripOf } from "../../src/anim/kits/park/buffet-trip";
-import { GROUND, blanketCentre, placeOf } from "../../src/anim/kits/park/buffet-ground";
+import { GROUND, PICNIC_AT, blanketCentre, placeOf } from "../../src/anim/kits/park/buffet-ground";
+import { FOLD, FOLDED_HEIGHT, flatCells, panelHeld } from "../../src/anim/kits/park/buffet-fold";
+import { picnicBeats } from "../../src/anim/kits/park/buffet-picnic";
+import { dishGrip } from "../../src/anim/kits/park/buffet-eat";
+import { heldMatrix } from "../../src/fx/held";
+import { buildProp } from "../../src/fx/props";
+import { itemsFor } from "../anim/harness";
 import { REACH_TOL, runFor } from "../anim/harness";
 import { HELD_REACH } from "../anim/beat";
 import { pathOf } from "../../src/anim/kits/kit";
 
 // The engram's side of the park buffet: the way fits its budget from every copy, the hands are on the basket's handle
 // and the thermos while they are carried, the hand-overs at the counter are at the robot's transform, the sitter sits
-// on the blanket (not in the ground, not floating), and the blanket lies flat on the mown patch with no face on it.
+// on the blanket (not in the ground, not floating) in the middle of its near half with the basket beside it, eats
+// sitting up (as upright as at the dining table) with the dish held in the left hand at the lap, the blanket opens
+// out and folds up fold by fold with no face on another, and it lies flat on the mown patch with no face on it.
 
 const MEALS = [...new Map(SERVED.map((m) => [`${m.utensil}:${lookOf(m.id).vessel}`, m])).values()];
 const PICNICS = MEALS.map((m) => move(picnicMove(m)));
@@ -250,4 +258,155 @@ describe("park buffet: every move has its sounds", () => {
       }
     }
   });
+});
+
+// --- eating sitting up ---------------------------------------------------------------------------------------------
+
+// The trunk's forward bend (hips, spine, chest) and the neck's (neck, head) in the drawn pose, over a run's loop.
+function flexion(run: ReturnType<typeof runFor>, from: number, to: number): { trunk: [number, number]; neck: [number, number] } {
+  const out = { trunk: [Infinity, -Infinity] as [number, number], neck: [Infinity, -Infinity] as [number, number] };
+  for (let t = from; t < to; t += 1 / 30) {
+    const j = run.actor.at(t).pose.joints;
+    const trunk = j.hips[0] + j.spine[0] + j.chest[0];
+    const neck = j.neck[0] + j.head[0];
+    out.trunk = [Math.min(out.trunk[0], trunk), Math.max(out.trunk[1], trunk)];
+    out.neck = [Math.min(out.neck[0], neck), Math.max(out.neck[1], neck)];
+  }
+  return out;
+}
+
+describe("park buffet: the picnic is eaten sitting up, as at the dining table", () => {
+  const eat = move("eat");
+  const dining = flexion(runFor(eat, itemsFor(eat)[0], { loops: 2 }), eat.enter, eat.enter + eat.loop * 2);
+  for (const m of PICNICS)
+    it(`${m.id}: the back and the neck stay within the dining table's seated eating range`, () => {
+      const got = flexion(runFor(m, copiesOf(PICNIC)[0].id, { loops: 2 }), m.enter, m.enter + m.loop * 2);
+      expect(got.trunk[0], "trunk").toBeGreaterThanOrEqual(dining.trunk[0] - 1e-6);
+      expect(got.trunk[1], "trunk").toBeLessThanOrEqual(dining.trunk[1] + 1e-6);
+      expect(got.neck[0], "neck").toBeGreaterThanOrEqual(dining.neck[0] - 1e-6);
+      expect(got.neck[1], "neck").toBeLessThanOrEqual(dining.neck[1] + 1e-6);
+    });
+});
+
+describe("park buffet: the sitter in the middle of the blanket's near half, the basket beside it, the dish in hand", () => {
+  for (const m of PICNICS)
+    it(m.id, () => {
+      const s = copiesOf(PICNIC)[0];
+      const p = placeOf(s);
+      const run = runFor(m, s.id, { loops: 1 });
+      const meal = orderOf(m.id);
+      if (meal.kind !== "picnic") throw new Error("not a picnic");
+      const A = PICNIC_AT.blanket;
+      const B = PARK_DIMS.blanket;
+      for (let t = m.enter; t < m.enter + m.loop; t += 0.2) {
+        const af = run.actor.at(t);
+        const seat = p.local(af.x, af.y);
+        // Centred across the blanket, within its near (stand-side) half.
+        expect(Math.abs(seat.x - (A.x0 + B.w / 2)), "across").toBeLessThan(0.05);
+        expect(seat.z, "near half").toBeGreaterThan(A.z0 + B.d / 2);
+        expect(seat.z, "near half").toBeLessThan(A.z0 + B.d);
+        // The basket stands on the blanket at the sitter's side, all of it on the blanket.
+        const body = af.held.find((h) => h.kind === "park.basket.body")!;
+        const b = p.local(body.at![0], body.at![2]);
+        expect(body.at![1]).toBeCloseTo(GROUND.top + FLUSH, 9);
+        // Its front toward the sitter (east), its depth across the blanket and its width along it.
+        const half = { x: PARK_DIMS.basket.d / 2, z: PARK_DIMS.basket.w / 2 };
+        expect(b.x - half.x).toBeGreaterThan(A.x0);
+        expect(b.z - half.z).toBeGreaterThan(A.z0);
+        expect(b.z + half.z).toBeLessThan(A.z0 + B.d);
+        expect(Math.abs(b.z - seat.z), "beside").toBeLessThan(0.25);
+        // The dish held in the left hand at the lap: the palm on its edge, the dish over the seat's root, below the chin.
+        const dish = af.held.find((h) => /^meal\.[a-z_]+(\.rest)?$/.test(h.kind))!;
+        const palm = palmWorld(af, "L");
+        expect(gap(palm, dishGrip(meal.meal, af, dish.at!)), "left palm on the dish").toBeLessThan(HELD_REACH);
+        expect(dish.at![1] - (GROUND.top + FLUSH), "off the blanket").toBeGreaterThan(0.2);
+      }
+    });
+});
+
+// --- the blanket opening out and folding up ----------------------------------------------------------------------
+
+type Slab = { name: string; box: THREE.Box3; flat: boolean };
+
+function slabs(held: ActorFrame["held"], af: ActorFrame): Slab[] {
+  const out: Slab[] = [];
+  for (const h of held) {
+    if (!/^park\.blanket/.test(h.kind) || h.opacity < 0.001) continue;
+    const o = buildProp(h.kind);
+    o.applyMatrix4(heldMatrix(af, h));
+    o.updateMatrixWorld(true);
+    o.traverse((c) => {
+      const mesh = c as THREE.Mesh;
+      if (!mesh.isMesh || mesh.name !== "prop.blanket") return;
+      const box = new THREE.Box3().setFromObject(mesh);
+      // Lying flat (turned a whole number of half turns) or turning about its fold line.
+      const q = new THREE.Quaternion();
+      mesh.matrixWorld.decompose(new THREE.Vector3(), q, new THREE.Vector3());
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+      const flat = h.kind === "park.blanket" || Math.abs(Math.abs(up.y) - 1) < 1e-12;
+      out.push({ name: h.kind, box, flat });
+    });
+  }
+  return out;
+}
+
+describe("park buffet: the blanket opens out and folds up fold by fold, no face on another", () => {
+  const m = PICNICS[0];
+  const s = copiesOf(PICNIC)[0];
+  const p = placeOf(s);
+  const meal = SERVED.find((x) => picnicMove(x) === m.id)!;
+  const ctx = buildCtx(m, s.id, { x: 0, y: 0, heading: 0 }, null, false);
+  const beats = picnicBeats(meal, ctx);
+  const run = runFor(m, s.id, { loops: 1 });
+  const exit0 = m.enter + m.loop;
+
+  it("the flat cells tile the spread panel and the folded stack fits inside the bundle", () => {
+    const af = run.actor.at(m.enter + 0.5);
+    const cells = new THREE.Box3();
+    for (const sl of slabs(flatCells(p).map((h) => ({ ...h, rot: [h.rot![0], h.rot![1] - af.heading, h.rot![2]] })), af)) cells.union(sl.box);
+    const panel = slabs([{ ...panelHeld(p), rot: [Math.PI / 2, p.north - af.heading, 0] }], af)[0].box;
+    for (const k of ["x", "z"] as const) {
+      expect(cells.min[k]).toBeCloseTo(panel.min[k], 6);
+      expect(cells.max[k]).toBeCloseTo(panel.max[k], 6);
+    }
+    expect(FOLDED_HEIGHT).toBeLessThan(PARK_DIMS.basket.blanket.h - 0.001);
+    expect(24 * FOLD.layer).toBeLessThan(FOLDED_HEIGHT + 1e-9);
+  });
+
+  for (const [phase, names, t0] of [
+    ["opening", ["place", "u1", "u2", "u3", "u4", "u5", "smooth"], 0],
+    ["folding", ["f1", "toWest", "f2", "toNear", "f3", "f4", "f5", "toBundle", "gather"], exit0],
+  ] as const)
+    it(`${phase}: each fold turns about its line, flat pieces never touch face to face or go under the lawn`, () => {
+      const list = phase === "opening" ? beats.enter : beats.exit;
+      const span = list.filter((b) => (names as readonly string[]).includes(b.name));
+      const turning = new Set<string>();
+      const problems: string[] = [];
+      for (const b of span)
+        for (let t = b.at; t < b.at + b.dur; t += 1 / 30) {
+          const af = run.actor.at(t0 + t);
+          const sl = slabs(af.held, af);
+          if (sl.some((x) => !x.flat)) turning.add(b.name);
+          for (const x of sl) if (x.box.min.y < GROUND.lawn - 1e-6) problems.push(`${b.name} ${x.name} under the lawn at ${t.toFixed(2)}`);
+          const flat = sl.filter((x) => x.flat);
+          for (let i = 0; i < flat.length; i++)
+            for (let j = i + 1; j < flat.length; j++) {
+              const a = flat[i].box;
+              const c = flat[j].box;
+              // Lying over each other (more than a millimetre of each other's footprint), not side by side.
+              const overlap = Math.min(a.max.x, c.max.x) - Math.max(a.min.x, c.min.x) > 1e-3 && Math.min(a.max.z, c.max.z) - Math.max(a.min.z, c.min.z) > 1e-3;
+              if (!overlap) continue;
+              for (const [u, v] of [
+                [a.max.y, c.max.y],
+                [a.min.y, c.min.y],
+                [a.max.y, c.min.y],
+                [a.min.y, c.max.y],
+              ])
+                if (Math.abs(u - v) < 2e-4) problems.push(`${b.name} faces meet at ${t.toFixed(2)} (${flat[i].name}, ${flat[j].name})`);
+            }
+        }
+      expect(problems.slice(0, 6)).toEqual([]);
+      // Every fold is seen turning: the cloth goes over its fold line, it does not jump.
+      for (const n of names.filter((x) => /^[uf]\d$/.test(x))) expect(turning.has(n), n).toBe(true);
+    });
 });
