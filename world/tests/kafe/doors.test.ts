@@ -9,7 +9,9 @@ import { doorPassers, doorwayActors } from "../../src/scene/doorway";
 import { kafeScene } from "../../src/station/kafe";
 import { station } from "../../src/station/layout";
 import type { VenueLayer } from "../../src/station/venues";
+import { DoorCues } from "../../src/station/venues/door-sound";
 import { VENUE_DOOR } from "../../src/station/venues/doors";
+import { DOORS as DOOR_SOUNDS } from "../../src/sfx/rules";
 import { installKafeSokak } from "../restoran/fixture";
 
 // Every doorway of Kafe sokak has sliding leaves on the station's door rule, like the house doors and the airlock:
@@ -124,6 +126,26 @@ describe("Kafe sokak's doors", () => {
       expect(through, `a robot walks through ${name}`).toBeGreaterThan(0);
       expect(hits.slice(0, 3)).toEqual([]);
     });
+
+  it("sounds like the house doors: one open sound as someone comes to it and one close sound after they go", () => {
+    const layer = kafeScene(venue);
+    const cues = new DoorCues();
+    const heard: string[] = [];
+    const listen = () => heard.push(...cues.step(layer.doors!().map((d) => d.open)).map((c) => `${layer.doors!()[c.door].name}:${c.sound}`));
+    const run = (actors: { x: number; y: number }[], seconds: number) => {
+      for (let k = 0; k < seconds * RATE; k++) {
+        layer.update?.(k / RATE, 1 / RATE, actors);
+        listen();
+      }
+    };
+    run([], 1);
+    expect(heard).toEqual([]);
+    for (const d of layer.doors!()) {
+      run([d.center], 2);
+      run([], 2);
+    }
+    expect(heard).toEqual(layer.doors!().flatMap((d) => [`${d.name}:${DOOR_SOUNDS.open}`, `${d.name}:${DOOR_SOUNDS.close}`]));
+  });
 
   it("never sweeps a leaf into a wall, a piece of furniture or another door's leaf", () => {
     const layer = kafeScene(venue);

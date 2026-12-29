@@ -3,6 +3,7 @@ import type { Box } from "../../house";
 import { station, type Venue } from "../layout";
 import { VENUE_SCENES, type VenueLayer } from "../venues";
 import { doorwayActors, passThroughDoors } from "../../scene/doorway";
+import { DoorSound } from "../venues/door-sound";
 import { venueDoors, type DoorSpec } from "../venues/doors";
 import { buildKafe, KAFE_LEAVES, SHELL, type KafeData, type KafeFeature, type KafeWall } from "./scene";
 import type { ServiceEntry } from "./service";
@@ -67,6 +68,7 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
   const roots = () => [...scene.service.roots(), ...restoran.service.roots(), ...bar.service.roots()];
   // The robots open the doors like the engram does, the house's way (scene/doorway.ts).
   passThroughDoors("kafe-sokak", roots);
+  let doorSound: DoorSound | null = null;
   return {
     group: scene.group,
     // One seats' clock per frame for the three sections' robots, so none of them lags or leads the guests.
@@ -76,12 +78,14 @@ export function kafeScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
       restoran.update(time, dt, actors, clock);
       bar.update(time, dt, actors, clock);
       doors.update(dt, doorwayActors(actors));
+      doorSound?.update(doors.doors(), time);
     },
     moving: () => scene.moving() || restoran.moving() || bar.moving() || doors.moving(),
     listen: (audio, bank) => {
       scene.listen(audio, bank);
       restoran.listen(audio, bank);
       bar.listen(audio, bank);
+      doorSound = new DoorSound(audio, bank);
     },
     roots,
     doors: () => doors.doors(),
