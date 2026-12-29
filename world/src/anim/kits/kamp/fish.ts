@@ -15,6 +15,7 @@ import { D, beside, bowed, handFor, heldAt, mix3, originFor, reach, rotated, sto
 import {
   FORK_BACK,
   MEAL,
+  atGrill,
   carryForkHand,
   carryFull,
   carryPlateHand,
@@ -503,7 +504,7 @@ function loadFish(grill: Spot, lt: number, t: number): Frame {
   const q = seg(lt, m);
   const heading = grill.look;
   const lean = MEAL.lean * smooth(clamp01(lt / 0.5));
-  const f = bowed(grill.stand, heading, lean, t);
+  const f = atGrill(grill, heading, lean, lt, fishLoadDur(), t, true, false);
   const restR = restHand(f, "R");
   const restL = restHand(f, "L");
   const grate = grateSurface(grill);
@@ -590,12 +591,12 @@ export function fishLoadDur(): number {
 export const STACK_BACK = { marks: [0, 0.5, 1.2, 1.5, 2.0, 2.5] };
 
 // The plate (with what is still on it: `load`) from the left hand onto the top of the stack, by the right hand.
-function stackBack(grill: Spot, lt: number, t: number, load: (base: Vec3, heading: number, hand: "L" | "R" | null) => Held[], scraps: boolean): Frame {
+function stackBack(grill: Spot, lt: number, t: number, load: (base: Vec3, heading: number, hand: "L" | "R" | null) => Held[], scraps: boolean, into = false): Frame {
   const m = STACK_BACK.marks;
   const q = seg(lt, m);
   const heading = grill.look;
   const lean = q.i === 0 ? MEAL.lean * smooth(q.k) : q.i >= 4 ? MEAL.lean * (1 - smooth(q.k)) : MEAL.lean;
-  const f = bowed(grill.stand, heading, lean, t);
+  const f = atGrill(grill, heading, lean, lt, m[m.length - 1], t, into, true);
   const restR = restHand(f, "R");
   const restL = restHand(f, "L");
   const stack = stackPlate(grill);
@@ -692,7 +693,7 @@ export function fishDef(): TripDef {
       dur: putDur,
       frame: (c, lt, t) =>
         lt < forkDur
-          ? forkBackFrame(c.spots[3], lt, t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly)
+          ? forkBackFrame(c.spots[3], lt, t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly, { into: true, out: false })
           : stackBack(c.spots[3], lt - forkDur, t, (base, yaw, hand) => [heldAt("kamp.plate", hand, base, yaw, c.spots[3].look)], false),
     },
   ];
@@ -738,9 +739,9 @@ export function fishDef(): TripDef {
         if (st === "put") return fishPutFrom(grill, from, lt, t);
         const fork = st !== "grill" && z.fork.kinds.length > 0;
         const plate = (f: Frame, base: Vec3) => frozenPlate("trout", z, base, f.heading, "L");
-        if (fork && lt < forkDur) return forkBackFrame(grill, lt, t, z.fork, plate);
+        if (fork && lt < forkDur) return forkBackFrame(grill, lt, t, z.fork, plate, { into: true, out: false });
         const at = fork ? lt - forkDur : lt;
-        return stackBack(grill, Math.min(stackBackDur(), at), t, (base, yaw, hand) => frozenPlate("trout", { ...z, fork: { kinds: [], inHand: false } }, base, yaw, hand), true);
+        return stackBack(grill, Math.min(stackBackDur(), at), t, (base, yaw, hand) => frozenPlate("trout", { ...z, fork: { kinds: [], inHand: false } }, base, yaw, hand), true, !fork);
       },
       here: (_c, from) => stageOf(from) === "put",
       // A trout caught but not cooked goes back into the pond, at the deck's stand, before the engram goes to the grill.
@@ -797,7 +798,7 @@ function fishPutFrom(grill: Spot, from: CutFrom, lt: number, t: number): Frame {
   const at = Math.min(forkDur + stackBackDur(), from.lt + lt);
   const plateOnly = (f: Frame, base: Vec3) => [heldAt("kamp.plate", "L", base, f.heading, f.heading)];
   return at < forkDur
-    ? forkBackFrame(grill, at, t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly)
+    ? forkBackFrame(grill, at, t, { kinds: [{ kind: "kamp.fork", opacity: 1 }], inHand: false }, plateOnly, { into: true, out: false })
     : stackBack(grill, at - forkDur, t, (base, yaw, hand) => [heldAt("kamp.plate", hand, base, yaw, grill.look)], false);
 }
 

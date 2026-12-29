@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { forwardOf, type Point } from "../../../layout";
 import type { Vec3 } from "../../../character/pose";
 import { FORK_KIND, TONGS_KIND, biteKind, pieceCount, pieceKind, type CampMeal } from "../../../fx/props/kamp-meals";
 import { forkInTin } from "../../../station/kamp/models";
@@ -6,7 +7,7 @@ import { bitesOf, FORK, PLATE, TONGS, TROUT, pieces } from "../../../station/kam
 import { inHand, toFace, type Aim, type Grip, type Hold } from "../../face";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { clamp01 } from "../kit";
+import { clamp01, plantedStep } from "../kit";
 import { body } from "../kit";
 import { lookTo, seg } from "../private/util";
 import { restHand } from "../bar/common";
@@ -186,8 +187,24 @@ export function cookedAt(n: number, lt: number): number {
 
 export type Cook = { meal: CampMeal; grill: Spot; heading: number; stand: { x: number; y: number } };
 
-function cookFrame0(c: Cook, lean: number, t: number): Frame {
-  return bowed(c.stand, c.heading, lean, t);
+// The grill's stand is out on the free floor (clear of the grill for the walking grid); the engram works a step in
+// from it, at the grate and the shelf. A leg at the grill steps in at its start and back out at its end as it needs
+// (planted steps), so it arrives and leaves at the stand.
+export const GRILL_STEP = { in: 0.12, dur: 0.5 };
+
+export function grillWork(grill: Spot): Point {
+  const f = forwardOf(grill.look);
+  return { x: grill.stand.x + f.x * GRILL_STEP.in, y: grill.stand.y + f.y * GRILL_STEP.in };
+}
+
+// The body at the grill `lt` into a leg lasting `dur`, bowed by `lean`: stepping in from the stand over the first moments
+// (`into`), back out over the last (`out`), at the work place between.
+export function atGrill(grill: Spot, heading: number, lean: number, lt: number, dur: number, t: number, into: boolean, out: boolean): Frame {
+  const work = bowed(grillWork(grill), heading, lean, t);
+  const S = GRILL_STEP.dur;
+  if (into && lt < S) return plantedStep(bowed(grill.stand, heading, lean, t), work, lt / S);
+  if (out && lt > dur - S) return plantedStep(work, bowed(grill.stand, heading, lean, t), (lt - (dur - S)) / S);
+  return work;
 }
 
 // The plate in the left hand over the grill's front edge, and the hand on it.
@@ -204,7 +221,7 @@ export function cookingFrame(c: Cook, lt: number, t: number): Frame {
   const m = cookMarks(n);
   const q = seg(lt, m);
   const lean = q.i >= m.length - 2 ? M.lean * (1 - smooth(q.k)) : M.lean;
-  const f = cookFrame0(c, lean, t);
+  const f = atGrill(c.grill, c.heading, lean, lt, m[m.length - 1], t, false, true);
   const grate = grateSurface(c.grill);
   const plate = cookPlate(c);
   const surfPlate = plateSurface(plate.base, c.heading);
@@ -530,12 +547,12 @@ export const FORK_BACK = { marks: [0, 0.4, 1.0, 1.25, 1.95, 2.2, 2.7] };
 // At the grill with the plate in the left hand: the right hand takes the fork off the plate (or has it already) and
 // stands it back in the cutlery tin, tines down, then comes back to rest. `held` is what else is in hand (the plate
 // and what is left on it, at the carry) as a function of the frame.
-export function forkBackFrame(grill: Spot, lt: number, t: number, fork: { kinds: { kind: string; opacity: number }[]; inHand: boolean }, plate: (f: Frame, base: Vec3) => Held[]): Frame {
+export function forkBackFrame(grill: Spot, lt: number, t: number, fork: { kinds: { kind: string; opacity: number }[]; inHand: boolean }, plate: (f: Frame, base: Vec3) => Held[], steps = { into: true, out: true }): Frame {
   const m = FORK_BACK.marks;
   const q = seg(lt, m);
   const heading = grill.look;
   const lean = q.i === 0 ? M.lean * 0.6 * smooth(q.k) : q.i >= 5 ? M.lean * 0.6 * (1 - smooth(q.k)) : M.lean * 0.6;
-  const f = bowed(grill.stand, heading, lean, t);
+  const f = atGrill(grill, heading, lean, lt, m[m.length - 1], t, steps.into, steps.out);
   const L = carryPlateHand(f);
   reach(f, "L", L);
   const base = plateAtHand(L, heading);

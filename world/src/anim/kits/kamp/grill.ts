@@ -4,7 +4,7 @@ import { COOLER_FOOD_SINK, coolerHinge } from "../../../station/kamp/models";
 import { PLATE, TONGS } from "../../../station/kamp/stock";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
-import { clamp01 } from "../kit";
+import { clamp01, plantedStep } from "../kit";
 import { lookTo, seg } from "../private/util";
 import { restHand } from "../bar/common";
 import type { Spot } from "../types";
@@ -12,6 +12,8 @@ import { D, bowed, handFor, heldAt, lidFront, mix3, reach, stockYaw } from "./ge
 import {
   FORK_BACK,
   MEAL,
+  atGrill,
+  grillWork,
   carryEmpty,
   carryForkHand,
   carryFull,
@@ -209,7 +211,7 @@ function loadFrame(meal: CampMeal, grill: Spot, lt: number, t: number): Frame {
   const c: Cook = { meal, grill, heading, stand: grill.stand };
   const n = pieceCount(meal);
   const lean = MEAL.lean * smooth(clamp01(lt / 0.4));
-  const f = bowed(grill.stand, heading, lean, t);
+  const f = atGrill(grill, heading, lean, lt, loadDur(meal), t, true, false);
   const rest = restHand(f, "R");
   const plate = cookPlate(c);
   // The plate from the carry to over the grill's front edge.
@@ -529,7 +531,11 @@ function tidyFrame(meal: CampMeal, grill: Spot, from: CutFrom, z: Frozen, q: num
   const heading = grill.look;
   // Bowed over the grill until the tongs (or the fork) are let go, then straightening up.
   const lean = MEAL.lean * (1 - smooth(clamp01((q - 0.9) / 0.1)));
-  const f = bowed(grill.stand, heading, lean, t);
+  // From where the stop found the body (at the work place, or stepping in) to the work place, back out to the stand at
+  // the end.
+  const work = bowed(grillWork(grill), heading, lean, t);
+  const there = stopped ? bowed({ x: stopped.x, y: stopped.y }, heading, lean, t) : work;
+  const f = q < 0.12 ? plantedStep(there, work, q / 0.12) : q > 0.84 ? plantedStep(work, bowed(grill.stand, heading, lean, t), (q - 0.84) / 0.16) : work;
   // The free right hand eases off in front of the body (a hand at its side would swing back past the hip).
   const rest = carryForkHand(f);
   const plate0 = stopped?.held.find((h) => h.kind === "kamp.plate")?.at ?? cookPlate(cookOf(meal, grill)).base;
