@@ -33,8 +33,46 @@ export const PARK_DIMS = {
       [0.29, 0.815, 0.15],
     ] as [number, number, number][],
   },
-  // The buffet kiosk: a timber pavilion with a counter on its front, a prep line behind for its buffet robot.
-  kiosk: { counter: 1.02, counterDepth: 0.45, front: 0.3, roof: 2.75, prep: 0.92, robotZ: -0.6 },
+  // The buffet kiosk: a timber pavilion with a counter on its front, a prep line along its back wall for its buffet
+  // robot. The static model holds what never moves (counter, rack, plate and bowl stacks, cutlery tray, hob, kettle
+  // base, coffee machine); the buffet robot's layer (station/park/buffet.ts) draws every movable piece (the baskets
+  // and thermoses on the rack, the kettle, the pan and the pot), like the café robots draw their kettle and jar.
+  // x across the 4.2 m front, z from the back wall (-) to the counter (+).
+  kiosk: {
+    counter: 1.02,
+    counterDepth: 0.45,
+    front: 0.3,
+    // The counter's x span, and the spot on its top where the robot sets the basket or the thermos for the guest.
+    counterX: 1.6,
+    hand: { x: 0, z: 1.32 },
+    roof: 2.75,
+    // The back wall's inner face and the prep line along it (its top, its front edge).
+    back: -1.75,
+    prep: 0.92,
+    prepFront: -1.15,
+    prepX: 1.9,
+    // The robot's work line facing the prep line, and its stand facing the counter; the walkway between is free.
+    robotZ: -0.85,
+    serveZ: 0.8,
+    // The stock racks standing on the prep top (board top y, board z span, the two racks' x spans), the baskets'
+    // and the thermoses' places on them (centred at z).
+    rack: { y: 1.24, z0: -1.5, z1: -1.15, baskets: [-1.9, -0.75], thermoses: [1.45, 1.9] },
+    stockZ: -1.32,
+    baskets: [-1.6, -1.1],
+    thermoses: [1.55, 1.68, 1.81],
+    // Under the basket rack, on the prep top: the plate and bowl stacks (x, top above the prep top).
+    plates: { x: -1.55, top: 0.026 },
+    bowls: { x: -1.1, top: 0.061 },
+    cutlery: { x: -0.62, w: 0.2, d: 0.26, h: 0.04 },
+    // The packing spot (kept bare), the hob plate and its two burners (pan, pot), the kettle base and the coffee
+    // machine with its drip grate and spout.
+    pack: -0.3,
+    hob: { x0: -0.02, x1: 0.52, h: 0.025, pan: 0.1, pot: 0.4 },
+    kettle: { x: 0.95, z: -1.3, base: 0.03, w: 0.16 },
+    coffee: { x: 1.25, z: -1.55, w: 0.3, h: 0.4, d: 0.3, grate: { z: -1.3, h: 0.012 }, spout: 1.165, button: 1.27 },
+  },
+  // The thermos the buffet fills: a square-faceted flask with its cup screwed on as its cap.
+  thermos: { w: 0.09, h: 0.3, cup: { w: 0.08, h: 0.075 } },
   // The picnic basket the buffet packs, with the folded blanket strapped on its lid, and the blanket spread.
   basket: { w: 0.44, d: 0.3, h: 0.24, handle: 0.16, blanket: { w: 0.36, d: 0.26, h: 0.07 } },
   blanket: { w: 1.6, d: 1.3, thick: 0.006 },
