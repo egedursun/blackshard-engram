@@ -27,24 +27,25 @@ pub const LANE_MM: u64 = 600;
 pub const CORRIDOR_LANE_MM: u64 = 900;
 pub const RUN_MIN_MM: u64 = 800;
 pub const CORRIDOR_RUN_MIN_MM: u64 = 1_500;
-pub const CHUNK_MM: u64 = 24_000;
+pub const CHUNK_MM: u64 = 12_000;
 pub const CHUNK_MIN_MM: u64 = 2_000;
 pub const BODY_CLEAR_MM: u64 = 250;
 
-pub const SPEED_PERMILLE: u64 = 300;
+pub const SPEED_PERMILLE: u64 = 150;
 pub const SCAN_MS: i64 = 2_400;
 pub const WAKE_MS: i64 = 30 * 60 * 1000;
 pub const OUTING_MS: i64 = 5 * 60 * 1000;
 pub const RETURN_MS: i64 = 30 * 1000;
+pub const OVERRUN_MS: i64 = 90 * 1000;
 pub const FIRST_GAP_MS: i64 = 40 * 1000;
 pub const FIRST_STAGGER_MS: i64 = 20 * 1000;
 pub const TASKS_MAX: usize = 24;
 
 pub const QUIET_CHECK_MS: i64 = 60 * 1000;
 pub const YIELD_MM: u64 = 900;
-pub const YIELD_AHEAD_MS: i64 = 2_500;
+pub const YIELD_AHEAD_MS: i64 = 4_000;
 pub const YIELD_STEP_MS: i64 = 250;
-pub const YIELD_WAIT_MAX_MS: i64 = 6_000;
+pub const YIELD_WAIT_MAX_MS: i64 = 8_000;
 pub const ASIDE_MM: [u64; 3] = [700, 1_000, 1_400];
 pub const BACK_MAX_MM: u64 = 3_000;
 
