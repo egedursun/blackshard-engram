@@ -338,7 +338,7 @@ function carrying(f: Frame): Frame {
   return f;
 }
 
-export const CASTLE_TRIP: TripTimes = { kind: "plaj_sandcastle", source: "plaj_toy_rack", core: 2.4, grip: 1.2, pivot: 0.6, budget: 24.0, settle: 3.2, leave: 4.0, put: 2.6, release: 1.4, slackAt: "place" };
+export const CASTLE_TRIP: TripTimes = { kind: "plaj_sandcastle", source: "plaj_toy_rack", core: 2.4, grip: 1.2, pivot: 0.6, budget: 27.0, settle: 3.2, leave: 4.0, put: 2.6, release: 1.4, slackAt: "place" };
 
 function atRack(rack: Spot, t: number, r: number, inHand: boolean): Frame {
   const k = smooth(clamp01(r));

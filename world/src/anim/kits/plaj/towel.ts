@@ -95,7 +95,7 @@ export const STACK = { mid: -PANEL.d / 2, top: 4 * LAYER };
 
 // ---- at the shelf --------------------------------------------------------------------------------------------------
 
-export const TOWEL_TRIP: TripTimes = { kind: "plaj_towel", source: "plaj_towel_shelf", core: 2.2, grip: 1.1, pivot: 0.6, budget: 9.5, settle: 12.6, leave: 18.2, put: 2.4, release: 1.3, slackAt: "source" };
+export const TOWEL_TRIP: TripTimes = { kind: "plaj_towel", source: "plaj_towel_shelf", core: 2.2, grip: 1.1, pivot: 0.6, budget: 11.5, settle: 12.6, leave: 18.2, put: 2.4, release: 1.3, slackAt: "source" };
 
 // The towel is always held by the folded stack's near short edge (its +x end, 0.45 m long, where the towel's
 // width folds round), both hands on it: on the shelf that edge faces out, carried it is towards the body with the
