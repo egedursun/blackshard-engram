@@ -24,6 +24,7 @@ import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
 import { choresIn, choresParam } from "./live/chores";
 import { mopsIn, mopsParam } from "./live/mops";
+import { doorwayActors, passThroughDoors } from "./scene/doorway";
 import type { MopsView } from "./protocol/MopsView";
 import { dronesIn } from "./live/drones";
 import type { GreenhouseView } from "./protocol/GreenhouseView";
@@ -329,6 +330,7 @@ if (live || mopsFixed) {
       layer.set(mopsFixed ? (await import("./items/mops/demo")).demoMops(mopsFixed) : mopsView);
       stage.scene.add(layer.group);
       mops = layer;
+      passThroughDoors("mops", () => layer.positions());
       if (opts.frozenAt === null) loop.wake();
       else render();
     })
@@ -460,6 +462,7 @@ void lateItems
     layer.set(dronesView);
     layer.setStation(stationView);
     drones = layer;
+    passThroughDoors("drones", () => layer.positions());
     hearDrones();
     if (opts.frozenAt === null) loop.wake();
     else render();
@@ -746,12 +749,12 @@ function render(): void {
     const lead = frames.get(FEED.agent) ?? null;
     const animTime = opts.reducedMotion ? 0 : time;
     drones?.update(bus.clock.now(), animTime);
-    building.update(animTime, dt, [...[...frames.values()].map((f) => ({ x: f.x, y: f.y })), ...(drones?.positions() ?? [])]);
+    mops?.update(mopsNow());
+    building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     items.update(animTime);
     station?.update(animTime);
   spa?.update(animTime);
     spa?.update(animTime);
-    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) stage.frameWidth(focused.target, focused.width);
     else {
@@ -769,7 +772,7 @@ function render(): void {
     backdrop?.follow(stage.camera.position);
     hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
-    sfx?.mops(mops?.heard ?? [], nowMs / 1000, mops?.quiet ?? false);
+    sfx?.mops(mops?.heard ?? [], mops?.quiet ?? false);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
@@ -815,11 +818,11 @@ function render(): void {
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(demo.cast[0].name);
     drones?.update(DRONE_STILL_MS + time * 1000, time);
-    building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, [...frames.values()].map((f) => ({ x: f.x, y: f.y })));
+    mops?.update(mopsNow());
+    building.update(opts.reducedMotion ? 0 : time, opts.frozenAt === null ? dt : 1, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     items.update(opts.reducedMotion ? 0 : time);
     station?.update(opts.reducedMotion ? 0 : time);
     spa?.update(opts.reducedMotion ? 0 : time);
-    mops?.update(mopsNow());
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
     stage.frameWidth(v.target, v.width);
@@ -846,10 +849,10 @@ function render(): void {
   lamps.follow([anchorOf(active.group)]);
   const animTime = opts.reducedMotion ? 0 : time;
   drones?.update(DRONE_STILL_MS + time * 1000, animTime);
-  building.update(animTime, opts.frozenAt === null ? dt : 1, [{ x: state.x, y: state.y }]);
+  mops?.update(mopsNow());
+  building.update(animTime, opts.frozenAt === null ? dt : 1, doorwayActors([{ x: state.x, y: state.y }]));
   items.update(animTime);
   station?.update(animTime);
-  mops?.update(mopsNow());
   updateGhosts(state.x, state.y, time);
 
   if (focused) stage.frameWidth(focused.target, focused.width);

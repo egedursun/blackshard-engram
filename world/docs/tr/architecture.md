@@ -115,6 +115,7 @@ world/src/
 ├── scene/                        three.js sahnesi, kamera, gün ışığı, mevsimler, GPU ısınması
 ├── sky/                          İstasyonun çevresindeki uzay arka planı, sahne açıldıktan sonra yüklenir
 ├── items/                        Mobilyalar ve araçların kullanıldığı eşyalar; items/mops/ paspas robotlarını çizer, açılıştan sonra yüklenir
+├── scene/doorway.ts              Kapıları engram dışındaki aktörler için açan ortak yardımcı (paspas robotları, dronlar)
 ├── character/, anim/             İskelet, kıyafetler, yürüyüş, ters kinematik ve animasyon setleri
 ├── fx/, garden/, tv/             Aksesuarlar ve efektler, bitkiler, televizyonun kanalları ve programları
 ├── live/                         Canlı durum, saat, hareket ve görünürlük

@@ -115,6 +115,7 @@ world/src/
 ├── scene/                        three.js stage, camera, daylight, seasons, GPU warm-up
 ├── sky/                          The space backdrop around the station, loaded after the scene starts
 ├── items/                        Furniture and the items tools are used at; items/mops/ draws the mop robots, loaded after startup
+├── scene/doorway.ts              The shared helper that opens doors for actors other than the engram (mop robots, drones)
 ├── character/, anim/             The rig, outfits, gait, inverse kinematics and animation kits
 ├── fx/, garden/, tv/             Props and effects, plants, the TV's channels and programmes
 ├── live/                         Live state, the clock, motion and visibility
