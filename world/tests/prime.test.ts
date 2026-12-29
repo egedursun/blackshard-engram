@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { PRIME, Primer, drawn, only, sliced } from "../src/scene/prime";
+import { PRIME, Primer, StillGroup, drawn, only, sliced } from "../src/scene/prime";
 
 function lights(root: THREE.Object3D): THREE.Light[] {
   const out: THREE.Light[] = [];
@@ -248,5 +250,47 @@ describe("the warm set is built in slices", () => {
     expect(yields).toBe(1);
     await pause();
     expect(yields).toBe(1);
+  });
+});
+
+describe("the warm set stays out of the per-frame matrix walk", () => {
+  it("keeps a still group's subtree out of the scene's matrix update and settles it once on demand", () => {
+    const scene = new THREE.Scene();
+    const still = new StillGroup();
+    still.position.y = -40;
+    const inner = new THREE.Group();
+    inner.position.x = 2;
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    leaf.position.z = 3;
+    inner.add(leaf);
+    still.add(inner);
+    const moving = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    scene.add(still, moving);
+    let walked = 0;
+    const count = THREE.Object3D.prototype.updateMatrix;
+    THREE.Object3D.prototype.updateMatrix = function (this: THREE.Object3D) {
+      walked++;
+      count.call(this);
+    };
+    try {
+      scene.updateMatrixWorld();
+      expect(walked).toBe(2);
+      expect(leaf.matrixWorld.elements[13]).toBe(0);
+      still.settle();
+      expect(new THREE.Vector3().setFromMatrixPosition(leaf.matrixWorld).toArray()).toEqual([2, -40, 3]);
+      walked = 0;
+      moving.position.x = 1;
+      for (let i = 0; i < 60; i++) scene.updateMatrixWorld();
+      expect(walked).toBe(120);
+      expect(moving.matrixWorld.elements[12]).toBe(1);
+    } finally {
+      THREE.Object3D.prototype.updateMatrix = count;
+    }
+  });
+
+  it("builds the warm set as a still group and settles it right before the primer draws it", () => {
+    const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
+    expect(main).toMatch(/const under = new StillGroup\(\);\n\s+under\.name = "warm";/);
+    expect(main).toMatch(/under\.settle\(\);\n\s+primer\.load\(targets\);/);
   });
 });
