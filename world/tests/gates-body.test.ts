@@ -141,6 +141,7 @@ describe("house layout (spec 16.2)", () => {
       makine: [58.86, 12.16, 9.54, 9],
       dans: [60.16, 0, 8.24, 9],
       karaoke: [60.64, 49.64, 7.76, 12],
+      mutfak: [58.56, 34.48, 9.84, 9.84],
     };
     expect(Object.keys(house.rooms).sort()).toEqual(Object.keys(spec).sort());
     for (const [id, [x, y, w, h]] of Object.entries(spec)) expect(house.rooms[id], id).toEqual({ x, y, w, h });

@@ -847,6 +847,7 @@ const PERSON_LINES: Record<string, Line> = {
   artifact_save: { tr: ["Bir belgeyi düzenledin", "Bir belgeyi düzenledin"], en: ["You edited a document", "You edited a document"] },
   artifact_cell: { tr: ["Bir tabloda bir hücreyi değiştirdin", "Bir tabloda bir hücreyi değiştirdin"], en: ["You changed a cell in a sheet", "You changed a cell in a sheet"] },
   artifact_delete: { tr: ["Bir belgeyi sildin", "Bir belgeyi sildin"], en: ["You deleted a document", "You deleted a document"] },
+  artifact_restore: { tr: ["Bir belgenin eski bir sürümünü geri yükledin", "Bir belgenin eski bir sürümünü geri yükledin"], en: ["You restored an earlier version of a document", "You restored an earlier version of a document"] },
   made_forget: { tr: ["Kitaplıktaki listeden bir şeyi kaldırdın", "Kitaplıktaki listeden bir şeyi kaldırdın"], en: ["You removed something from the library list", "You removed something from the library list"] },
 };
 
