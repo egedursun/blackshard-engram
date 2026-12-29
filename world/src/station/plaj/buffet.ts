@@ -1,12 +1,534 @@
 import * as THREE from "three";
-import type { Venue } from "../layout";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { blend, solve, type Frame, type Held } from "../../anim/frame";
+import { smooth } from "../../anim/sequence";
+import { KIT } from "../../anim/kits/kafe/kitchen";
+import { BUFFET_DIMS } from "../../anim/kits/plaj/buffet-dims";
+import { GUEST, HANDOVER, clearSeconds, plajOrderOf, prepSeconds, timesOf, type PlajOrder } from "../../anim/kits/plaj/buffet-plan";
+import { levelAt } from "../../anim/kits/plaj/buffet-guest";
+import { BEACH_MEAL_IDS } from "../../anim/kits/plaj/buffet-plan";
+import {
+  BIN,
+  CABINET,
+  STACK,
+  COUNTER_YAW,
+  ICE,
+  binFront,
+  clearFrame,
+  clearMoments,
+  counterSpot,
+  cutleryBase,
+  doorX,
+  emptiesHeld,
+  homeFrame,
+  homeSeconds,
+  idleFrame,
+  lidFront,
+  orderHeld,
+  placeSpot,
+  restHeld,
+  robotFrame,
+  robotMoments,
+  traySlot,
+  BUFFET_SOUNDS,
+  type Kiosk,
+  type Place,
+} from "../../anim/kits/plaj/buffet-robot";
+import { PLAJ_CLOCK, PLAJ_STATES } from "../../anim/kits/plaj/states";
+import type { FxState } from "../../anim/kits/types";
+import { applyPose } from "../../character/pose";
+import { buildRobotRig, type RobotRig } from "../../character/robot";
+import { heldLayer, type HeldLayer } from "../../fx/held";
+import { TRAY, TRAY_FOOD } from "../../fx/props/plaj-buffet";
+import { M, mat } from "../../items/kit";
+import { buildProp } from "../../fx/props";
+import { materialClass } from "../../scene/instancer";
+import { station, type Venue } from "../layout";
+import { add, cube, merged, type Parts } from "../kafe/scene";
+import { KafeSound } from "../kafe/sound";
+import { toWorld } from "../kafe/service";
 import type { PlajPart } from "./part";
+import { BUFFET_TONES as T } from "./buffet-models";
 
-// STUB (buffet owner replaces): the beach buffet's robot behind its counter.
+// The beach buffet's kiosk layer: the equipment on the back fitting (the café's drinks line measures, the ice cream
+// well, the board and its shelves, the cutlery pot, the dish return, the cold cabinet with its trays and snacks), the
+// cabinet's two sliding doors and the well's lid, and the kiosk robot. The robot is a pure function of time on the
+// house robot rig, driven by the lounger orders' live state (anim/kits/plaj/states.ts PLAJ_STATES): it makes the
+// order from the moment the engram has ordered, sets it on the counter at the exact moment the engram's move takes
+// it, and clears the empties from the counter's west end when it is free. It never leaves its corridor behind the
+// counter.
+
+export type KioskEntry = { id: string; counter: string; kiosk: Kiosk };
+
+export function kioskOf(v: Venue): KioskEntry | null {
+  const g = station as unknown as { service?: (KioskEntry & { venue?: string })[] };
+  return (g.service ?? []).find((s) => s.venue === v.id && "kiosk" in s) ?? null;
+}
+
+const paint = (surface: "matte" | "lit" | "metal" | "glass" | "frosted", color: string) => ({ surface, color });
+const tone = {
+  steel: () => paint("metal", T.steel),
+  steelDeep: () => paint("metal", T.steelDeep),
+  brass: () => paint("metal", "#c99b5b"),
+  teak: () => paint("matte", T.teak),
+  teakDeep: () => paint("matte", T.teakDeep),
+  stone: () => paint("matte", T.stone),
+  white: () => paint("matte", T.white),
+  sea: () => paint("matte", T.sea),
+  ink: () => paint("matte", T.ink),
+  ceramic: () => paint("matte", "#f3efe6"),
+  glass: () => paint("glass", T.glass),
+  frosted: () => paint("frosted", T.white),
+  lamp: () => paint("lit", T.lamp),
+  ice: (k: number) => paint("matte", ["#c9e3b3", "#f6ead2", "#f2b8c0"][k % 3]),
+  stock: (k: number) => paint("matte", [T.sea, "#e0a24a", "#d65f4a", T.white, "#7fb36a", T.sand][k % 6]),
+};
+
+const cz = (b: [number, number, number, number]) => (b[1] + b[3]) / 2;
+const cx = (b: [number, number, number, number]) => (b[0] + b[2]) / 2;
+
+// The static equipment, merged per surface class (a handful of draws for the whole kiosk).
+export type Piece = { name: string; box: [number, number, number, number, number, number] };
+
+function equipment(parts: Parts, k: Kiosk, out: Piece[] = []): void {
+  let name = "plaj.buffet.kit";
+  const cub = (p: ReturnType<typeof tone.steel>, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+    cube(parts, p, x0, y0, z0, x1, y1, z1);
+    out.push({ name, box: [x0, y0, z0, x1, y1, z1] });
+  };
+  const named = (n: string) => (name = `plaj.buffet.kit.${n}`);
+  const D = k.drinks;
+  const x0 = cx(D);
+  // The drinks line's own centre line (the café station box, a little forward), and the work top's.
+  const zd = cz(D);
+  const z0 = cz(k.back);
+  const y = KIT.top;
+  const box = (p: ReturnType<typeof tone.steel>, x: number, w: number, y0: number, h: number, z: number, d: number) => cub(p, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2);
+  named("rack");
+  // The glasses, two by two on a teak tray on the top between the blender and the fountain (nothing hangs over the
+  // top: the robot leans over everything it works at).
+  const G = STACK.glass;
+  box(tone.teakDeep(), k.glasses, 0.26, y, STACK.rack, z0 + (G.front + G.back) / 2, 0.26);
+  named("glass");
+  for (const dz of [G.front, G.back]) for (const dx of [-G.dx, G.dx]) box(tone.glass(), k.glasses + dx, 0.06, y + STACK.rack, 0.11, z0 + dz, 0.06);
+  named("blender");
+  // The blender's motor base and its button (the jar on it is drawn by the robot's layer).
+  box(tone.ink(), x0 + KIT.drinks.blender, 0.16, y, 0.12, zd + KIT.blender.z, 0.16);
+  box(tone.brass(), x0 + KIT.drinks.blender, 0.05, y + 0.035, 0.03, zd + KIT.blender.z + 0.086, 0.012);
+  named("fountain");
+  // The drinks fountain: tower, arm, nozzle over a drip grate, and the lever the robot holds down.
+  const fx = x0 + KIT.drinks.fountain;
+  box(tone.steel(), fx, 0.34, y, 0.48, zd - 0.13, 0.3);
+  box(tone.ink(), fx, 0.1, 1.2, 0.04, zd + 0.08, 0.13);
+  box(tone.brass(), fx, 0.03, 1.18, 0.02, zd + 0.13, 0.03);
+  named("lever");
+  box(tone.brass(), fx, 0.03, 1.25, 0.1, zd + 0.16, 0.02);
+  named("grate");
+  box(tone.ink(), fx, 0.2, y, 0.012, zd + 0.1, 0.16);
+  box(tone.lamp(), fx, 0.26, 1.3, 0.03, zd + 0.021, 0.01);
+  named("bin");
+  // The dish return: a steel box with a slot in its front.
+  const B = k.bin;
+  const bz = binFront(k) - B.d / 2;
+  const top = y + B.depth;
+  cub(tone.steelDeep(), B.x - B.w / 2, y, bz - B.d / 2, B.x + B.w / 2, y + BIN.wall, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2, top - BIN.wall, bz - B.d / 2, B.x + B.w / 2, top, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2, y + BIN.wall, bz - B.d / 2, B.x + B.w / 2, top - BIN.wall, bz - B.d / 2 + BIN.wall);
+  for (const s of [-1, 1]) cub(tone.steel(), B.x + s * (B.w / 2) - (s > 0 ? BIN.wall : 0), y + BIN.wall, bz - B.d / 2 + BIN.wall, B.x + s * (B.w / 2) + (s < 0 ? BIN.wall : 0), top - BIN.wall, bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.wall, bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, y + BIN.slot[0], bz + B.d / 2);
+  cub(tone.steel(), B.x - B.w / 2 + BIN.wall, y + BIN.slot[1], bz + B.d / 2 - BIN.wall, B.x + B.w / 2 - BIN.wall, top - BIN.wall, bz + B.d / 2);
+  cub(tone.ink(), B.x - B.w / 2 + BIN.wall + 0.002, y + BIN.wall + 0.002, bz - B.d / 2 + BIN.wall + 0.002, B.x + B.w / 2 - BIN.wall - 0.002, y + BIN.wall + 0.004, bz + B.d / 2 - BIN.wall - 0.002);
+  named("tub");
+  // The ice cream well: three tubs on the top under a glass hood (the lid is drawn apart, it slides), the house
+  // counter's brass posts, and the scoop's cup of water at the front.
+  const ix = k.ice.x;
+  for (let i = 0; i < 3; i++) {
+    const x = ix + ICE.tubs[i];
+    box(tone.steel(), x, 0.13, y, 0.05, z0 + ICE.tubZ, 0.13);
+    box(tone.ice(i), x, 0.11, y + 0.05, 0.02, z0 + ICE.tubZ, 0.11);
+  }
+  named("hood");
+  const hw = 0.23;
+  for (const s of [-1, 1]) cub(tone.glass(), ix + s * hw - 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + s * hw + 0.004, y + ICE.hood, z0 + ICE.lidZ + ICE.lid / 2);
+  cub(tone.glass(), ix - hw + 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + hw - 0.004, y + ICE.hood, z0 + ICE.lidZ - ICE.lid / 2 + 0.008);
+  for (const s of [-1, 1]) for (const e of [-1, 1]) box(tone.brass(), ix + s * (hw + 0.011), 0.014, y, ICE.hood + 0.016, z0 + ICE.lidZ + e * (ICE.lid / 2 - 0.007), 0.014);
+  named("cup");
+  box(tone.glass(), k.ice.cup, 0.06, y, ICE.cupH, z0 + ICE.cupZ, 0.06);
+  named("board");
+  // The prep board, the shelf over it with the plates and bowls, and the cutlery pot with its forks, spoons and
+  // chopsticks standing in it.
+  box(tone.teakDeep(), k.board.x, k.board.w, y, KIT.boardH, z0 + 0.1, k.board.d);
+  named("plate");
+  for (let n = 0; n < STACK.plates; n++) box(tone.ceramic(), k.plates, 0.22, y + n * STACK.plate, 0.012, z0 + STACK.z, 0.22);
+  named("bowl");
+  for (let n = 0; n < STACK.bowls; n++) box(tone.ceramic(), k.bowls, 0.16, y + n * STACK.bowl, 0.06, z0 + STACK.z, 0.16);
+  named("cutlery");
+  const cut = cutleryBase(k);
+  box(tone.sea(), cut[0], 0.09, y, 0.11, cut[2], 0.09);
+  for (const [dx, dz, h] of [
+    [-0.02, -0.015, 0.21],
+    [0.018, -0.012, 0.2],
+    [-0.012, 0.02, 0.22],
+    [0.02, 0.018, 0.19],
+  ] as [number, number, number][])
+    box(tone.steel(), cut[0] + dx, 0.012, y + 0.02, h - 0.02, cut[2] + dz, 0.008);
+  named("cabinet");
+  // The cold cabinet on the top, open-fronted behind its doors: carcass, the divider between the trays and the
+  // snacks, the tray shelves, the snack shelves and their stock, the lit strip under its top, the door tracks.
+  const C = k.cabinet.box;
+  const ch = k.cabinet.height - KIT.top - 0.02;
+  const back = C[1] + 0.035;
+  const front = C[3] - CABINET.door.back - CABINET.door.t / 2 - 0.004;
+  const W = CABINET.wall;
+  cub(tone.white(), C[0], y, back, C[0] + W, y + ch, C[3]);
+  cub(tone.white(), C[2] - W, y, back, C[2], y + ch, C[3]);
+  cub(tone.white(), C[0] + W, y + ch - W, back, C[2] - W, y + ch, C[3]);
+  cub(tone.white(), C[0] + W, y, back, C[2] - W, y + 0.03, C[3]);
+  cub(tone.steelDeep(), C[0] + W, y + 0.03, back, C[2] - W, y + ch - W, back + 0.015);
+  cub(tone.white(), k.cabinet.split - 0.012, y + 0.03, back + 0.015, k.cabinet.split + 0.012, y + ch - W, front);
+  named("cabinet.shelf");
+  for (const s of CABINET.shelves.west) cub(tone.steel(), C[0] + W, s - 0.012, back + 0.015, k.cabinet.split - 0.012, s, front);
+  for (const s of [CABINET.snack.y, ...CABINET.shelves.east]) cub(tone.steel(), k.cabinet.split + 0.012, s - 0.012, back + 0.015, C[2] - W, s, front);
+  named("cabinet.stock");
+  // The snacks on their shelf, packed two deep, clear of the trays below and above.
+  for (let i = 0; i < 6; i++) {
+    const x = k.cabinet.split + 0.08 + i * ((C[2] - W - k.cabinet.split - 0.16) / 5);
+    for (const dz of [0.1, 0.24]) box(tone.stock(i + (dz > 0.2 ? 1 : 0)), x, 0.07, CABINET.snack.y + 0.001, 0.12 + 0.03 * (i % 2), back + 0.015 + dz, 0.06);
+  }
+  named("cabinet");
+  cub(tone.lamp(), C[0] + W + 0.02, y + ch - W - 0.018, back + 0.06, C[2] - W - 0.02, y + ch - W - 0.004, back + 0.09);
+  // The door tracks along the cabinet's foot and head.
+  cub(tone.steelDeep(), C[0] + W, y + 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + 0.045, C[3] - 0.004);
+  cub(tone.steelDeep(), C[0] + W, y + ch - W - 0.03, C[3] - CABINET.door.back - CABINET.door.t, C[2] - W, y + ch - W - 0.003, C[3] - 0.004);
+  void add;
+}
+
+// A sliding door: a steel frame round a glass (west, the trays) or frosted (east, the snacks) pane, with its pull
+// bar on its outer edge. Built about its own centre, drawn at its slide (a matrix per frame).
+function doorMesh(k: Kiosk, side: "west" | "east"): THREE.Group {
+  const C = k.cabinet.box;
+  const D = CABINET.door;
+  const w = side === "west" ? k.cabinet.split - C[0] - CABINET.wall + 0.01 : C[2] - k.cabinet.split - CABINET.wall + 0.01;
+  const h = D.h;
+  const t = D.t;
+  const g = new THREE.Group();
+  g.name = `plaj.buffet.door.${side}`;
+  const parts: Parts = new Map();
+  const f = 0.035;
+  cube(parts, tone.steel(), -w / 2, 0, -t / 2, w / 2, f, t / 2);
+  cube(parts, tone.steel(), -w / 2, h - f, -t / 2, w / 2, h, t / 2);
+  cube(parts, tone.steel(), -w / 2, f, -t / 2, -w / 2 + f, h - f, t / 2);
+  cube(parts, tone.steel(), w / 2 - f, f, -t / 2, w / 2, h - f, t / 2);
+  const bar = side === "west" ? -w / 2 + D.pull : w / 2 - D.pull;
+  cube(parts, tone.brass(), bar - 0.01, D.bar - KIT.top - 0.16, t / 2, bar + 0.01, D.bar - KIT.top + 0.16, t / 2 + 0.03);
+  cube(parts, side === "west" ? tone.glass() : tone.frosted(), -w / 2 + f, f, -0.003, w / 2 - f, h - f, 0.003);
+  for (const m of merged(parts, `plaj.buffet.door.${side}`)) g.add(m);
+  return g;
+}
+
+// The kiosk's equipment as boxes, each named for what it is (for the tests that keep the robot clear of it).
+export function kioskPieces(k: Kiosk): Piece[] {
+  const out: Piece[] = [];
+  equipment(new Map(), k, out);
+  return out;
+}
+
+// The well's glass lid, sliding back over the tubs.
+function lidMesh(): THREE.Mesh {
+  const geo = new THREE.BoxGeometry(0.44, 0.014, ICE.lid);
+  const mesh = new THREE.Mesh(geo, M.glass());
+  mesh.name = "plaj.buffet.ice.lid";
+  return mesh;
+}
+
+// The cold trays standing in their slots: one instanced steel tray and one instanced food fill (each meal its colour),
+// a slot drawn empty while its tray is out in the robot's hands.
+function trayMeshes(k: Kiosk): { trays: THREE.InstancedMesh; food: THREE.InstancedMesh; show(out: string | null): void } {
+  const prop = buildProp("plaj.tray");
+  prop.updateMatrixWorld(true);
+  const geos: THREE.BufferGeometry[] = [];
+  prop.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) geos.push(m.geometry.clone().applyMatrix4(m.matrixWorld).toNonIndexed());
+  });
+  for (const g of geos) for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal") g.deleteAttribute(a);
+  const trayGeo = mergeGeometries(geos, false)!;
+  const n = BEACH_MEAL_IDS.length;
+  const trays = new THREE.InstancedMesh(trayGeo, materialClass(mat(T.steel, { rough: 0.3, metal: 0.55 }))!, n);
+  const top = TRAY.h - TRAY.food;
+  const foodGeo = new THREE.BoxGeometry(TRAY.w - TRAY.wall * 2 - 0.002, top - TRAY.wall, TRAY.d - TRAY.wall * 2 - 0.002).translate(0, TRAY.wall + (top - TRAY.wall) / 2, 0);
+  const food = new THREE.InstancedMesh(foodGeo, materialClass(mat("#ffffff", { rough: 0.7 }))!, n);
+  trays.name = "plaj.buffet.trays";
+  food.name = "plaj.buffet.trays.food";
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, COUNTER_YAW, 0));
+  BEACH_MEAL_IDS.forEach((id, i) => food.setColorAt(i, new THREE.Color(TRAY_FOOD[id])));
+  const show = (out: string | null) => {
+    BEACH_MEAL_IDS.forEach((id, i) => {
+      const at = traySlot(k, id);
+      const s = id === out ? 0 : 1;
+      m4.compose(new THREE.Vector3(at[0], at[1], at[2]), q, new THREE.Vector3(s, s, s));
+      trays.setMatrixAt(i, m4);
+      food.setMatrixAt(i, m4);
+    });
+    trays.instanceMatrix.needsUpdate = true;
+    food.instanceMatrix.needsUpdate = true;
+    trays.computeBoundingSphere();
+    food.computeBoundingSphere();
+  };
+  show(null);
+  if (food.instanceColor) food.instanceColor.needsUpdate = true;
+  return { trays, food, show };
+}
+
+// --- the robot's jobs ----------------------------------------------------------------------------------------------
+
+// An order: the lounger it is for, its clock (the move's origin), its pace, and what the robot has seen of its exit.
+type Job = { lounger: string; order: PlajOrder; origin: number; walk: number | null; exit: number | null; stopped: FxState["stopped"]; cycle: number; done: boolean };
+
+// Something left on the counter for the robot to take away: from `from` on, at `place`. Set down by the engram, it
+// fades in under the engram's own copy over the HANDOVER before `from` (the end of the engram's move).
+type Left = { order: PlajOrder; fill: number; place: Place; from: number; fade: boolean; empty: boolean };
+
+// The order as the robot's layer sees it at `time`: where its clock is, and whether the engram has it.
+function clockOf(st: FxState): number {
+  return st.origin ?? st.started!;
+}
+
+const UNSEEN = 0.25;
+
+// How long the empties stand on the counter before the robot, free, takes them away.
+const CLEAR_WAIT = 1.0;
+const GLIDE = { min: 0.8, speed: 2.0 };
+
 export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } = {}): PlajPart {
-  void v;
-  void options;
   const group = new THREE.Group();
   group.name = "plaj.buffet";
-  return { group, update: () => {}, moving: () => false, listen: () => {}, roots: () => [] };
+  const entry = kioskOf(v);
+  if (!entry) return { group, update: () => {}, moving: () => false, listen: () => {}, roots: () => [] };
+  const still = options.reducedMotion ?? false;
+  const k = entry.kiosk;
+  const parts: Parts = new Map();
+  equipment(parts, k);
+  for (const m of merged(parts, "plaj.buffet.kit")) group.add(m);
+  const doors = { west: doorMesh(k, "west"), east: doorMesh(k, "east") };
+  const lid = lidMesh();
+  const trays = trayMeshes(k);
+  group.add(doors.west, doors.east, lid, trays.trays, trays.food);
+  const C = k.cabinet.box;
+  const D = CABINET.door;
+  const placeDoors = (west: number, east: number) => {
+    doors.west.position.set(doorX(k, "west", west), KIT.top + 0.03, C[3] - D.back);
+    doors.east.position.set(doorX(k, "east", east), KIT.top + 0.03, C[3] - D.front);
+  };
+  const placeLid = (open: number) => {
+    const p = lidFront(k, open);
+    lid.position.set(k.ice.x, KIT.top + ICE.hood + 0.007, p[2] - ICE.lid / 2);
+  };
+  placeDoors(0, 0);
+  placeLid(0);
+
+  const rig: RobotRig = buildRobotRig({ merged: true });
+  for (const m of rig.materials as THREE.MeshStandardMaterial[]) {
+    const c = ({ plate: T.sea, shade: T.white, joint: T.ink, visor: "#141a17", eyes: T.lamp, core: T.lamp } as Record<string, string>)[m.name];
+    if (c) m.color.set(c);
+  }
+  rig.setEyes(1, T.lamp);
+  const held: HeldLayer = heldLayer();
+  group.add(rig.root, held.group);
+  const loungers = station.items.filter((i) => i.item === "plaj_lounger").map((i) => i.id);
+
+  let job: Job | null = null;
+  const left: Left[] = [];
+  let clearing: { left: Left; from: number } | null = null;
+  let shown: Frame | null = null;
+  let glide: { from: Frame; at: number; dur: number } | null = null;
+  let fading: { held: Held[]; from: number }[] = [];
+  let lastDrawn = -Infinity;
+  let clock: { key: string; at: number } | null = null;
+  const sounds: { sound: string; gain: number }[] = [];
+  let sound: KafeSound | null = null;
+  let busy = false;
+
+  // A new order: whatever the robot was doing ends there. Seen, the root glides to the new frame no faster than a
+  // walk (at least GLIDE.min, `distance / GLIDE.speed`); unseen (the window was away, or this layer has not drawn for
+  // over UNSEEN), it is simply drawn at its new frame: nothing races through the missed time (the segment boundary
+  // rule's no-catch-up rule). The duration is set on the first frame drawn after the switch, when the gap is known.
+  const switchTo = (time: number) => {
+    if (shown && time - lastDrawn <= UNSEEN) glide = { from: { ...shown, held: [] }, at: time, dur: -1 };
+  };
+
+  const observe = (time: number) => {
+    for (const id of loungers) {
+      const st = PLAJ_STATES.get(id);
+      const order = st ? plajOrderOf(st.move) : null;
+      if (!st || !order || st.phase === "idle" || st.started === undefined) {
+        if (job && job.lounger === id && !job.done) job.done = true;
+        continue;
+      }
+      const origin = clockOf(st);
+      if (!job || job.lounger !== id || job.origin !== origin) {
+        if (job && !job.done) job.done = true;
+        if (job) retire(job, time);
+        if (clearing) {
+          const f = clearFrame(k, clearing.left.order, clearing.left.fill, clearing.left.place, time - clearing.from, time, clearing.left.empty).frame;
+          fading.push({ held: toWorld(f.held, f.heading), from: time });
+          clearing = null;
+        }
+        switchTo(time);
+        job = { lounger: id, order, origin, walk: st.walk ?? null, exit: null, stopped: null, cycle: 0, done: false };
+      }
+      if (st.phase === "exit" && job.exit === null) {
+        job.exit = time - st.t;
+        job.stopped = st.stopped;
+        job.cycle = st.cycle;
+      }
+    }
+  };
+
+  // What an order leaves on the counter once its move is over: the empties at the west end, or (taken back before
+  // the engram left the counter, or never taken) the order on the middle.
+  const leftOf = (j: Job): Left | null => {
+    const T = timesOf(j.order, j.walk);
+    const stopped = j.stopped;
+    const atCounter = !!stopped && stopped.phase === "enter" && stopped.t < T.leave;
+    const taken = !stopped || stopped.phase !== "enter" || stopped.t >= T.grab;
+    const made = !stopped || stopped.phase !== "enter" || stopped.t >= T.start;
+    if (!made) return null;
+    const end = j.exit === null ? j.origin + T.enter : j.exit + T.exit;
+    if (!taken) return { order: j.order, fill: 1, place: "set", from: j.origin + T.ready, fade: false, empty: false };
+    // Taken back before the engram had it on its lap, the order goes back untouched (a pack still shut).
+    const settled = !stopped || stopped.phase !== "enter" || stopped.t >= T.leave + T.walk + GUEST.sit;
+    return { order: j.order, fill: levelAt(j.order, stopped, j.cycle), place: atCounter ? "set" : "back", from: end, fade: true, empty: settled };
+  };
+
+  const retire = (j: Job, _time: number) => {
+    const l = leftOf(j);
+    if (l && !left.some((x) => x.from === l.from && x.place === l.place)) left.push(l);
+  };
+
+  // The robot's frame and what it draws at `time`, and what stands on the counter.
+  const step = (time: number): { frame: Frame; extra: Held[]; doors: { west: number; east: number }; lid: number; tray: string | null } => {
+    const none = { west: 0, east: 0 };
+    const shown = (l: Left): Held[] => {
+      const a = l.fade ? Math.min(1, (time - (l.from - HANDOVER)) / HANDOVER) : time >= l.from ? 1 : 0;
+      if (a <= 0) return [];
+      return l.empty ? emptiesHeld(l.order, placeSpot(k, l.place), COUNTER_YAW, 0, l.fill, a) : orderHeld(l.order, placeSpot(k, l.place), COUNTER_YAW, 0, l.fill, a);
+    };
+    const j = job;
+    // What the current order will leave, once its exit is known: drawn coming in under the engram's copy.
+    const coming = j && j.exit !== null ? leftOf(j) : null;
+    const counter: Held[] = [...left.filter((l) => clearing?.left !== l), ...(coming && coming.fade && !left.some((x) => x.from === coming.from) ? [coming] : [])].flatMap(shown);
+    if (j) {
+      const T = timesOf(j.order, j.walk);
+      const s = time - j.origin - T.start;
+      const prep = prepSeconds(j.order);
+      const made = !j.stopped || j.stopped.phase !== "enter" || j.stopped.t >= T.start;
+      if (made && s >= 0 && s < prep) {
+        const r = robotFrame(k, j.order, still ? prep + 1 : s, time);
+        busy = true;
+        return { frame: r.frame, extra: counter, doors: r.doors, lid: r.lid, tray: r.trayOut };
+      }
+      // The order on the counter until the engram's hand closes on it.
+      const taken = !j.stopped || j.stopped.phase !== "enter" || j.stopped.t >= T.grab;
+      // The order stands on the counter until the engram's own copy has faded in over it (HANDOVER from its grab).
+      const handed = time - (j.origin + T.grab);
+      const onCounter = made && s >= prep && (!taken || handed < HANDOVER) && !(j.done && !taken) ? orderHeld(j.order, counterSpot(k), COUNTER_YAW, 0, 1, taken && handed > 0 ? 1 - handed / HANDOVER : 1) : [];
+      if (made && s >= prep && s < prep + homeSeconds(k)) {
+        busy = true;
+        return { frame: homeFrame(k, s - prep, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null };
+      }
+      if (j.done) {
+        retire(j, time);
+        job = null;
+      } else if (s < prep + homeSeconds(k)) {
+        busy = true;
+        return { frame: idleFrame(k, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null };
+      } else {
+        // The engram has the order (or it waits on the counter): the robot is free to clear.
+        const extra = [...counter, ...onCounter];
+        const c = clearStep(time);
+        if (c) return { ...c, extra: [...extra, ...c.extra] };
+        busy = false;
+        return { frame: idleFrame(k, time), extra, doors: none, lid: 0, tray: null };
+      }
+    }
+    const c = clearStep(time);
+    if (c) return { ...c, extra: [...counter, ...c.extra] };
+    busy = false;
+    return { frame: idleFrame(k, time), extra: counter, doors: none, lid: 0, tray: null };
+  };
+
+  // Clearing what was left, oldest first, once it has stood there a moment and while no order is being made.
+  const clearStep = (time: number) => {
+    const none = { west: 0, east: 0 };
+    if (!clearing) {
+      const next = left.filter((l) => time >= l.from + CLEAR_WAIT).sort((a, b) => a.from - b.from)[0];
+      if (!next) return null;
+      clearing = { left: next, from: time };
+      clock = null;
+    }
+    const c = clearing;
+    const s = time - c.from;
+    if (still || s >= clearSeconds()) {
+      left.splice(left.indexOf(c.left), 1);
+      clearing = null;
+      return null;
+    }
+    busy = true;
+    const r = clearFrame(k, c.left.order, c.left.fill, c.left.place, s, time, c.left.empty);
+    return { frame: r.frame, extra: [] as Held[], doors: none, lid: 0, tray: null as string | null };
+  };
+
+  const draw = (f: Frame, extra: Held[], time: number) => {
+    let s0 = f;
+    if (glide && glide.dur < 0) glide.dur = Math.max(GLIDE.min, Math.hypot(f.x - glide.from.x, f.y - glide.from.y) / GLIDE.speed);
+    if (glide) {
+      const q = (time - glide.at) / glide.dur;
+      if (q >= 1) glide = null;
+      else s0 = blend(glide.from, f, smooth(q));
+    }
+    shown = s0;
+    const fades = fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / 0.6)) })));
+    fading = fading.filter((x) => time - x.from < 0.6);
+    const sol = solve({ ...s0, held: [...s0.held, ...toWorld([...extra, ...fades], -s0.heading)] }, null);
+    rig.root.position.set(sol.x, sol.rootY, sol.y);
+    rig.root.rotation.y = sol.heading;
+    applyPose(rig, sol.pose);
+    held.update(sol);
+    lastDrawn = time;
+  };
+
+  const first = idleFrame(k, 0);
+  first.held = restHeld(k, first.heading);
+  draw(first, [], 0);
+
+  return {
+    group,
+    update(animTime) {
+      const time = PLAJ_CLOCK.frame === PLAJ_CLOCK.now ? PLAJ_CLOCK.time : animTime;
+      observe(time);
+      const at = step(time);
+      placeDoors(at.doors.west, at.doors.east);
+      placeLid(at.lid);
+      trays.show(at.tray);
+      // The robot's sounds: the order's beats while it is made, the clearing's while it clears.
+      const key = job && time - job.origin >= timesOf(job.order, job.walk).start ? `job:${job.origin}` : clearing ? `clear:${clearing.from}` : null;
+      if (key) {
+        const now = key.startsWith("job") ? time - job!.origin - timesOf(job!.order, job!.walk).start : time - clearing!.from;
+        const list = key.startsWith("job") ? robotMoments(job!.order) : clearMoments(clearing!.left.order);
+        if (clock?.key === key) for (const m of list) if (clock.at < m.at && now >= m.at) sounds.push({ sound: m.sound, gain: m.gain });
+        clock = { key, at: now };
+      } else clock = null;
+      draw(at.frame, at.extra, time);
+      sound?.update([{ id: entry.id, x: shown?.x ?? k.post[0], y: shown?.y ?? k.post[1], heading: shown?.heading ?? Math.PI, sounds: sounds.splice(0) }], time);
+    },
+    moving: () => busy || glide !== null || fading.length > 0 || left.length > 0,
+    listen(audio, bank) {
+      sound ??= new KafeSound(audio, bank, BUFFET_SOUNDS);
+    },
+    roots: () => (shown ? [{ id: entry.id, x: shown.x, y: shown.y }] : []),
+  };
 }
+
+export { GUEST, BUFFET_DIMS };

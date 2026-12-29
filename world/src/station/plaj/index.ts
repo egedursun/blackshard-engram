@@ -3,6 +3,7 @@ import type { Venue } from "../layout";
 import { buildPlaj } from "./scene";
 import { buildPlajBuffet } from "./buffet";
 import { buildPlajStock } from "./stock";
+import { PLAJ_CLOCK } from "../../anim/kits/plaj/states";
 
 // Yapay plaj's scene in its footprint: the beach itself (scene.ts: the horizon, the pool, the lagoon, the sand and
 // everything standing on it), the buffet's robot (buffet.ts) and the movable stock the moves take and put back, with
@@ -18,6 +19,9 @@ export function plajScene(v: Venue, options: { reducedMotion?: boolean } = {}): 
       scene.update(time, dt, actors);
       buffet.update(time, dt, actors);
       stock.update(time, dt, actors);
+      // Once per frame, after every part has read it: the beach items' clock is fresh again only when an item writes it
+      // next frame (anim/kits/plaj/states.ts).
+      PLAJ_CLOCK.now++;
     },
     moving: (seen) => [scene.moving(seen), buffet.moving(seen), stock.moving(seen)].some(Boolean),
     listen: (audio, bank) => {
