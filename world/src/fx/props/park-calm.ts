@@ -103,10 +103,11 @@ export function sketchLines(): THREE.Group {
 export function sketchPencil(): THREE.Group {
   const o = group("sketch_pencil");
   const P = SKETCH_PROPS.pencil;
-  put(o, G.box(P.w, P.w, P.len - P.tip), mat(P.wood, { rough: 0.6 }), [0, 0, -P.tip / 2], { name: "prop.handle" });
+  // The body starts inside the eraser's ferrule, which stands a millimetre proud of it all round, so no faces meet.
+  put(o, G.box(P.w, P.w, P.len - P.tip - 0.006), mat(P.wood, { rough: 0.6 }), [0, 0, -P.tip / 2 + 0.003], { name: "prop.handle" });
   put(o, G.box(P.w * 0.55, P.w * 0.55, P.tip), mat("#e9d2a6", { rough: 0.7 }), [0, 0, P.len / 2 - P.tip / 2], { name: "prop.wood" });
   put(o, G.box(P.w * 0.3, P.w * 0.3, 0.006), mat(P.lead, { rough: 0.5 }), [0, 0, P.len / 2 + 0.002], { name: "prop.tip" });
-  put(o, G.box(P.w * 1.05, P.w * 1.05, 0.014), mat(P.end, { rough: 0.7 }), [0, 0, -P.len / 2 + 0.007], { name: "prop.end" });
+  put(o, G.box(P.w + 0.002, P.w + 0.002, 0.014), mat(P.end, { rough: 0.7 }), [0, 0, -P.len / 2 + 0.007], { name: "prop.end" });
   return o;
 }
 

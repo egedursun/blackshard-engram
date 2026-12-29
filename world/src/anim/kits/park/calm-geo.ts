@@ -98,7 +98,9 @@ export const SKETCH = { pencil: { len: 0.17, w: 0.008, along: 0.04 } };
 
 export function sketchStack(shelf: Spot, n: number): Stock {
   const [x, z] = S.sketchSlot;
-  return { at: shelf.model(x, S.cubby + S.sketchbook.t * (n + 0.5), z), yaw: facing(shelf) };
+  // Pads under the top one lie turned round, spiral to the front, so two spirals never share a face.
+  const turn = n < S.sketchbook.count - 1 && (S.sketchbook.count - 1 - n) % 2 === 1 ? Math.PI : 0;
+  return { at: shelf.model(x, S.cubby + S.sketchbook.t * (n + 0.5), z), yaw: facing(shelf) + turn };
 }
 
 export function pencilOn(pad: Stock): Stock {
