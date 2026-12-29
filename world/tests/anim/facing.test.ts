@@ -24,10 +24,11 @@ const VIEW: [RegExp, [number, number, number]][] = [
   [/^file_sheet$/, UP],
   [/^page$/, FRONT],
   [/^card$/, FRONT],
+  [/^sketchbook$/, UP],
 ];
 const STEP = 1 / 10;
 const LOOKED = { near: 0.18, weight: 0.5, opacity: 0.5, gaze: (25 * Math.PI) / 180, reach: 0.65 };
-const READERS = ["read", "read.bed", "handheld", "tv", "task_create", "artifact_list.typewriter", "artifact_view.typewriter", "ask_user", "stay_silent", "reach_out", "reach_out_list", "proactive_update"];
+const READERS = ["read", "read.bed", "read.park_bench", "read.park_lawn", "park_sketch", "handheld", "tv", "task_create", "artifact_list.typewriter", "artifact_view.typewriter", "ask_user", "stay_silent", "reach_out", "reach_out_list", "proactive_update"];
 const FACING = (75 * Math.PI) / 180;
 
 const viewOf = (kind: string) => VIEW.find(([re]) => re.test(kind))?.[1] ?? null;

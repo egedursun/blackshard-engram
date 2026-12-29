@@ -152,7 +152,9 @@ impl Stage {
                 .variant
                 .zip(a.copy.and_then(|c| crate::kafe::table_section(Some(c.id.as_str()))))
                 .filter(|_| a.copy.is_some_and(|c| crate::kafe::seat_serves(c, a.kind.name)));
+            let park = a.variant.filter(|_| crate::park::served(a.kind.name, a.variant, a.copy));
             let doing = match (food, sip) {
+                _ if park.is_some() => Doing::Park(a.kind.name, park.unwrap_or_default()),
                 _ if kafe.is_some() => {
                     let (id, section) = kafe.unwrap_or_default();
                     Doing::Kafe(a.kind.name, id, section)

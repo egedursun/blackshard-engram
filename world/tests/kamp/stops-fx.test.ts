@@ -16,7 +16,7 @@ describe("the stops of a camp trip see the play", () => {
     const move = "kamp_drink.cola";
     const actor = new Actor({ start: { x: chair.stand.x, y: chair.stand.y, heading: 0 } });
     actor.push({ type: "animation_start", start: 0, animation: move, item: chair.id });
-    const enter = animations.find((a) => a.id === move)!.enter;
+    const enter = animations.find((a) => a.id === move)!.enter!;
     let opened = 0;
     let taken = false;
     for (let t = 0.2; t < enter; t += 0.25) {
