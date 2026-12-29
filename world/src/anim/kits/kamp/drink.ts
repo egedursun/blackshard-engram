@@ -426,7 +426,7 @@ function keepMaking(a: At, lt: number, t: number): Frame {
 
 // ---- seated ----------------------------------------------------------------------------------------------------
 
-function seatOf(chair: Spot): Seat {
+export function seatOf(chair: Spot): Seat {
   return { x: chair.pose.x, y: chair.pose.y, heading: chair.poseLook, height: D.chair.seat };
 }
 
@@ -434,7 +434,7 @@ function lapHand(f: Frame): Vec3 {
   return body(f, [-P.lap.right, D.chair.seat + P.lap.up, P.lap.fwd]);
 }
 
-function seatedAt(chair: Spot, t: number, k = 1): Frame {
+export function seatedAt(chair: Spot, t: number, k = 1): Frame {
   return sitPhase(standing(chair.stand.x, chair.stand.y, chair.look, t), seatOf(chair), k, t, true);
 }
 
@@ -551,7 +551,7 @@ function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
 }
 
 // The free left hand while sitting down or getting up: in front of the thigh, inside the chair's arms, to the lap.
-function lapLeft(f: Frame, k: number): Vec3 {
+export function lapLeft(f: Frame, k: number): Vec3 {
   const from: Vec3 = [0.2, 0.86, 0.12];
   const to: Vec3 = [0.14, D.chair.seat + 0.16, 0.27];
   return body(f, mix3(from, to, k));
