@@ -14,7 +14,7 @@ const LIPS: Record<string, number> = { "bar.mixing": BAR_PROP.mixing.r, "bar.jug
 const COUNTER = ["bar.shaker", "bar.mixing", "bar.blender.jug"];
 
 function glassOf(kind: string): GlassKind {
-  const id = kind.replace(/^bar\.(glass|drink)\./, "");
+  const id = kind.replace(/^bar\.(glass|drink)\./, "").replace(/\.f\d+$/, "");
   return (kind.startsWith("bar.glass.") ? id : DRINKS.find((d) => d.id === id)!.glass) as GlassKind;
 }
 

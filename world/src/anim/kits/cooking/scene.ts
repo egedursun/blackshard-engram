@@ -194,8 +194,10 @@ export const BOARD_TOP = 0.0285;
 export const SOUP = 0.05;
 export const FLOOR = { "cook.pan": 0.0075, "cook.pot": 0.0124, "cook.grill_pan": 0.016, "cook.deep_bowl": 0.008, "cook.tray": 0.0042, rim: 0.112 } as const;
 
+export const LID_TINT = "#c3c8cf";
+
 export function lidHeld(f: Frame, top: Vec3, yaw: number, opacity = 1): Held[] {
-  return [place(f, "cook.liquid", [top[0], top[1] - 0.004, top[2]], yaw, { tint: "#c3c8cf", scale: 1.55, opacity }), place(f, "cook.bits", [top[0], top[1] + 0.002, top[2]], yaw, { tint: "#2b2e35", scale: 0.7, opacity })];
+  return [place(f, "cook.liquid", [top[0], top[1] - 0.004, top[2]], yaw, { tint: LID_TINT, scale: 1.55, opacity }), place(f, "cook.bits", [top[0], top[1] + 0.002, top[2]], yaw, { tint: "#2b2e35", scale: 0.7, opacity })];
 }
 export const POT_SCALE = 1.55;
 export const PAN_SCALE = 1.25;

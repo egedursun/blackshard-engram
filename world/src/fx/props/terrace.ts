@@ -146,10 +146,10 @@ export const PROPS: Record<string, PropBuild> = {
   coffee_cup: () => {
     const o = g("coffee_cup");
     const q = TERRACE_PROPS.cup;
-    put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
+    put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
     put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0] });
     put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
-    put(o, G.cyl(q.r - 0.004, q.r - 0.004, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, q.h - 0.006, 0], { name: "prop.fill" });
+    put(o, G.cyl(q.r - 0.0045, q.r - 0.0045, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, q.h - 0.006, 0], { name: "prop.fill" });
     return o;
   },
   coffee_saucer: () => {

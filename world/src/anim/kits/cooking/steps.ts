@@ -510,7 +510,7 @@ const fin: StepFrame = (sc, t, s, o) => {
   lookAt(f, at, 0.9);
   const v = { kind, load: kind === "cook.pot" ? "water" : "oil", lid: false } as NonNullable<Scene["vessel"]>;
   const inside: Vec3 = [at[0], at[1] + (kind === "cook.pot" ? FLOOR["cook.pot"] + 0.05 : FLOOR["cook.pan"] + 0.0005), at[2]];
-  return finish(f, [...vesselHeld(f, sc, v, at, cy()).map((h, k) => (k === 0 ? { ...h, opacity: on } : h)), ...food(f, sc, "cook.bits", inside, cy(), drop, 1.1, 0.035), place(f, "cook.board", brd, cy(), { scale: BOARD_SCALE, opacity: 1 - ease(t, 2.6, 3.0) }), ...loadHeld(f, sc, "shaped", up(brd, BOARD_TOP), cy(), 1 - drop), ...(st2 > 0 ? [held("cook.spoon", "R", st2, { rot: [0.5, 0, 0], scale: 1.5 })] : []), ...drawScene(f, sc, { ...s, vessel: null, board: null })]);
+  return finish(f, [...vesselHeld(f, sc, v, at, cy()).map((h) => ({ ...h, opacity: h.opacity * on })), ...food(f, sc, "cook.bits", inside, cy(), drop, 1.1, 0.035), place(f, "cook.board", brd, cy(), { scale: BOARD_SCALE, opacity: 1 - ease(t, 2.6, 3.0) }), ...loadHeld(f, sc, "shaped", up(brd, BOARD_TOP), cy(), 1 - drop), ...(st2 > 0 ? [held("cook.spoon", "R", st2, { rot: [0.5, 0, 0], scale: 1.5 })] : []), ...drawScene(f, sc, { ...s, vessel: null, board: null })]);
 };
 
 const laySheet: StepFrame = (sc, t, s, o) => {

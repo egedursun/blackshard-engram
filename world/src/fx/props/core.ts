@@ -13,7 +13,35 @@ function g(name: string): THREE.Group {
   return out;
 }
 
-export const CORE_PROPS = { fruit: { r: 0.04 }, wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032 }, bottle: { mouth: 0.26, cork: { h: 0.04, r: 0.0125, out: 0.035 } } };
+export const CORE_PROPS = {
+  fruit: { r: 0.04 },
+  wineGlass: { stem: 0.08, bowl: 0.09, rim: 0.032, profile: [[0.004, 0], [0.03, 0.02], [0.036, 0.06], [0.032, 0.09]] as [number, number][], pour: 0.55, floor: 0.004, inset: 0.92 },
+  bottle: { mouth: 0.26, cork: { h: 0.04, r: 0.0125, out: 0.035 } },
+};
+
+export function wineFill(level: number): [number, number][] {
+  const W = CORE_PROPS.wineGlass;
+  const top = W.floor + (W.bowl * W.pour - W.floor) * Math.max(0.05, Math.min(1, level));
+  const at = (y: number) => {
+    const p = W.profile;
+    let i = 1;
+    while (i < p.length - 1 && p[i][1] < y) i++;
+    const [[r0, y0], [r1, y1]] = [p[i - 1], p[i]];
+    return (r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)) * W.inset;
+  };
+  return [[0, W.floor], [at(W.floor), W.floor], ...W.profile.filter(([, y]) => y > W.floor && y < top).map(([r, y]): [number, number] => [r * W.inset, y]), [at(top), top], [0, top]];
+}
+
+export function wineGlassProp(name: string, colour: string, level: number): THREE.Group {
+  const o = g(name);
+  const glass = mat(C.glass, { rough: 0.05, opacity: 0.45, side: THREE.DoubleSide });
+  const W = CORE_PROPS.wineGlass;
+  put(o, G.cyl(0.03, 0.03, 0.004, 18), glass, [0, 0.002, 0]);
+  put(o, G.cyl(0.004, 0.004, W.stem, 8), glass, [0, 0.002 + W.stem / 2, 0]);
+  put(o, G.lathe("wineglass.bowl", W.profile, 20), glass, [0, W.stem, 0], { name: "prop.vessel" });
+  if (level > 0) put(o, G.lathe(`wineglass.fill.${level.toFixed(2)}`, wineFill(level), 20), mat(colour, { rough: 0.2, opacity: 0.85 }), [0, W.stem, 0], { name: "prop.fill" });
+  return o;
+}
 
 export const CORE: Record<string, PropBuild> = {
   engram_holo: () => {
@@ -31,8 +59,10 @@ export const CORE: Record<string, PropBuild> = {
   },
   glass: () => {
     const o = g("glass");
-    put(o, G.cyl(0.034, 0.028, 0.11, 20, true), mat(C.glass, { rough: 0.05, opacity: 0.45, side: THREE.DoubleSide }), [0, 0.055, 0]);
-    put(o, G.cyl(0.031, 0.027, 0.075, 20), mat(C.water, { rough: 0.1, opacity: 0.7 }), [0, 0.04, 0], { name: "prop.fill" });
+    const glass = mat(C.glass, { rough: 0.05, opacity: 0.45, side: THREE.DoubleSide });
+    put(o, G.cyl(0.034, 0.028, 0.11, 20, true), glass, [0, 0.055, 0]);
+    put(o, G.cyl(0.028, 0.028, 0.004, 20), glass, [0, 0.002, 0]);
+    put(o, G.cyl(0.031, 0.027, 0.075, 20), mat(C.water, { rough: 0.1, opacity: 0.7 }), [0, 0.042, 0], { name: "prop.fill" });
     return o;
   },
   cup: () => {
@@ -42,16 +72,7 @@ export const CORE: Record<string, PropBuild> = {
     put(o, G.torus(0.022, 0.006, 12, Math.PI), M.white(), [0.04, 0.04, 0], { rot: [0, 0, -Math.PI / 2] });
     return o;
   },
-  wine_glass: () => {
-    const o = g("wine_glass");
-    const glass = mat(C.glass, { rough: 0.05, opacity: 0.45, side: THREE.DoubleSide });
-    put(o, G.cyl(0.03, 0.03, 0.004, 18), glass, [0, 0.002, 0]);
-    put(o, G.cyl(0.004, 0.004, 0.08, 8), glass, [0, 0.042, 0]);
-    const W = CORE_PROPS.wineGlass;
-    put(o, G.lathe("wineglass", [[0.004, 0], [0.03, 0.02], [0.036, 0.06], [W.rim, W.bowl]], 20), glass, [0, W.stem, 0], { name: "prop.vessel" });
-    put(o, G.sphere(0.028, 16, 10), mat("#8c2440", { rough: 0.2, opacity: 0.85 }), [0, 0.105, 0], { scale: [1, 0.55, 1], name: "prop.fill" });
-    return o;
-  },
+  wine_glass: () => wineGlassProp("wine_glass", "#8c2440", 1),
   bottle: () => wineBottle("bottle", true),
   bottle_open: () => wineBottle("bottle_open", false),
   cork: () => {
