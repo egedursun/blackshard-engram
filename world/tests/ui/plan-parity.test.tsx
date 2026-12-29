@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import kindsTable from "../../src/protocol/kinds.json";
 import { house } from "../../src/house";
 import { ACTIVITIES, ITEMS, NEEDS } from "../../src/names";
-import { itemIcon } from "../../src/panel/rooms";
+import { itemIcon, placeRole } from "../../src/panel/rooms";
 import { LIFE_RULES } from "../../src/panel/rooms-data";
 import { DECOR_NAMES } from "../../src/station/decor-names";
 import { station } from "../../src/station/layout";
@@ -178,7 +178,23 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
       for (const a of pastimes) expect(r.pastimes, `${r.key} pastime ${a}`).toContain(a);
     }
     const park = places.find((x) => x.key === "park");
-    if (park) expect(park.pastimes.length).toBeGreaterThanOrEqual(10);
+    expect(park).toBeDefined();
+    expect(park!.pastimes.length).toBeGreaterThanOrEqual(10);
+    // The owner's decision: in the park, the buffet's thermos meets thirst, as its picnic meets hunger.
+    expect(park!.needs).toEqual(expect.arrayContaining(["hunger", "thirst"]));
+  });
+
+  it("gives every venue one short role sentence, like a room's, and keeps the full list in the Here section", () => {
+    for (const lang of LANGS) {
+      const g = INFO[lang].guide;
+      const longestRoom = Math.max(...Object.values(g.rooms).map((r) => r.length));
+      for (const r of places) {
+        const role = placeRole(r, lang, g.plan, g.rooms);
+        expect(role.length, `${lang} ${r.key}: ${role}`).toBeLessThanOrEqual(Math.max(longestRoom, 70));
+        if (!r.place!.pending) expect(role, `${lang} ${r.key}: what it is for`).toContain(" · ");
+        for (const a of r.pastimes) expect(role, `${lang} ${r.key}`).not.toContain((ACTIVITIES as Record<string, Record<string, string>>)[a][lang]);
+      }
+    }
   });
 });
 

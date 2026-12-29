@@ -501,13 +501,15 @@ function placeIcon(r: RoomFacts): LucideIcon {
 }
 
 // A venue's or section's role line, from its data: where it is, whether it is open, and what happens there.
-function placeRole(r: RoomFacts, lang: Lang, p: PlanCopy, roles: Record<string, string>): string {
+export function placeRole(r: RoomFacts, _lang: Lang, p: PlanCopy, roles: Record<string, string>): string {
   const pl = r.place;
   if (!pl) return roles[r.key] ?? "";
   const where = pl.section ? fill(p.station.role.inVenue, { v: p.station.venues[pl.venue as keyof PlanCopy["station"]["venues"]] ?? pl.venue }) : p.station.role.outside;
   const state = pl.pending ? p.station.soon : p.station.open;
-  const doing = [...r.needs.map((n) => name(NEEDS, n, lang)), ...r.pastimes.map((a) => name(ACTIVITIES, a, lang))];
-  return [`${where}, ${state}.`, doing.length ? fill(p.station.role.here, { v: doing.join(", ") }) : ""].filter(Boolean).join(" ");
+  // One short sentence, as a room's: where it is, whether it is open, and what it is for. The full list of what
+  // happens there is the card's and the side panel's "Here" section.
+  const what = p.station.role.what[(pl.section ?? pl.venue) as keyof PlanCopy["station"]["role"]["what"]];
+  return what ? `${where}, ${state} · ${what}` : `${where}, ${state}`;
 }
 
 function ariaOf(r: RoomFacts, lang: Lang, p: PlanCopy): string {

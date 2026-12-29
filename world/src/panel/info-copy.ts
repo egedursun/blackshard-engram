@@ -33,7 +33,7 @@ export type PlanCopy = {
   emptyBody: string;
   scale: string;
   spaces: Record<"court" | "reserved", string>;
-  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; here: string }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
+  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; what: Partial<Record<"kafe" | "restoran" | "bar" | "park" | "plaj" | "galeri" | "galeri_salon" | "galeri_havuz" | "galeri_bahce" | "kamp", string>> }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -373,7 +373,22 @@ const tr: InfoCopy = {
         road: "İstasyon yolu",
         soon: "yakında açılacak",
         open: "açık",
-        role: { inVenue: "{v} içinde", outside: "Evin dışında, istasyonda", here: "Burada: {v}." },
+        role: {
+          inVenue: "{v} içinde",
+          outside: "İstasyonda",
+          what: {
+            kafe: "kahve, yemek ve içecek",
+            restoran: "yemek ve içecek",
+            bar: "bar içkileri",
+            park: "yürüyüş, spor ve piknik",
+            plaj: "yüzme, güneşlenme ve büfe",
+            galeri: "resim, heykel ve havuz",
+            galeri_salon: "resim ve çizim",
+            galeri_havuz: "havuz başında oturma",
+            galeri_bahce: "heykel ve bank",
+            kamp: "çadır ve kamp ateşi",
+          },
+        },
         venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Galeri" },
         sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar", galeri_salon: "Galeri salonu", galeri_havuz: "Yansıma havuzu", galeri_bahce: "Heykel bahçesi" },
       },
@@ -738,7 +753,22 @@ const en: InfoCopy = {
         road: "Station road",
         soon: "opening soon",
         open: "open",
-        role: { inVenue: "Part of {v}", outside: "Outside the house, on the station", here: "Here: {v}." },
+        role: {
+          inVenue: "Part of {v}",
+          outside: "On the station",
+          what: {
+            kafe: "coffee, food and drinks",
+            restoran: "meals and drinks",
+            bar: "bar drinks",
+            park: "walks, exercise and picnics",
+            plaj: "swimming, sunbathing and the buffet",
+            galeri: "paintings, sculpture and the pool",
+            galeri_salon: "paintings and drawing",
+            galeri_havuz: "sitting by the pool",
+            galeri_bahce: "sculpture and a bench",
+            kamp: "tents and a campfire",
+          },
+        },
         venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Gallery" },
         sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar", galeri_salon: "Gallery hall", galeri_havuz: "Reflection pool", galeri_bahce: "Sculpture garden" },
       },
