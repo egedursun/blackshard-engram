@@ -655,7 +655,8 @@
       "table": "need",
       "item": "bed",
       "moves": [
-        "sleep"
+        "sleep",
+        "kamp_sleep"
       ]
     },
     {
@@ -704,6 +705,7 @@
       "item": "coffee_machine",
       "moves": [
         "coffee",
+        "kamp_coffee",
         "coffee.espresso",
         "kafe_drink.espresso",
         "restoran_drink.espresso",
@@ -1274,7 +1276,8 @@
       "table": "pastime",
       "item": "sand_stove",
       "moves": [
-        "turkish_coffee"
+        "turkish_coffee",
+        "kamp_coffee"
       ]
     },
     {
@@ -1731,24 +1734,6 @@
       ]
     },
     {
-      "name": "kamp_marshmallow",
-      "table": "pastime",
-      "item": "kamp_chair",
-      "moves": []
-    },
-    {
-      "name": "kamp_guitar",
-      "table": "pastime",
-      "item": "kamp_chair",
-      "moves": []
-    },
-    {
-      "name": "kamp_hammock",
-      "table": "pastime",
-      "item": "kamp_hammock",
-      "moves": []
-    },
-    {
       "name": "park_walk",
       "table": "pastime",
       "item": "park_trail",
@@ -1811,6 +1796,32 @@
       "item": "park_jetty",
       "moves": [
         "park_pond"
+      ]
+    },
+    {
+      "name": "kamp_marshmallow",
+      "table": "pastime",
+      "item": "kamp_chair",
+      "moves": [
+        "kamp_marshmallow",
+        "kamp_marshmallow.light"
+      ]
+    },
+    {
+      "name": "kamp_guitar",
+      "table": "pastime",
+      "item": "kamp_chair",
+      "moves": [
+        "kamp_guitar",
+        "kamp_guitar.light"
+      ]
+    },
+    {
+      "name": "kamp_hammock",
+      "table": "pastime",
+      "item": "kamp_hammock",
+      "moves": [
+        "kamp_hammock"
       ]
     },
     {

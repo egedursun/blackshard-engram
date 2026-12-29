@@ -1783,7 +1783,7 @@ mod tests {
             assert!(!said.contains("kitchen") && !said.contains("mutfakta") && !said.contains("coffee machine"), "{said}");
         }
         // At home the same kinds keep the house's words.
-        assert!(line(at("drink", Some("cola"), "fridge")).contains("kitchen"));
+        assert!(line(at("drink", Some("cola"), "synthesizer_food")).contains("kitchen"));
         for (kind, variant) in [("drink", Some("cola")), ("turkish_coffee", None), (SLEEP, None), (choices::EAT, Some(crate::kamp::TROUT))] {
             let (tr, en) = crate::text::kamp::doing(kind, variant).unwrap();
             assert!(tr.starts_with("kamp") && en.contains("camp"), "{kind}: {tr} / {en}");

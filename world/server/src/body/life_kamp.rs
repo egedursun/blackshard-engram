@@ -238,7 +238,7 @@ fn the_fire_pastimes_light_the_fire_when_it_is_out_and_the_fire_dies_once_the_en
     let now = running_end(&st) + 1000;
     run_until(&mut st, end + 30_000, now, &mut again);
     let mut home = Out::default();
-    ask_at(&mut st, "drink", Some("water"), Some("mutfak"), None, now, &mut home);
+    ask_at(&mut st, "drink", Some("water"), Some("synthesizer_food"), None, now, &mut home);
     run_until(&mut st, now, now + 120_000, &mut home);
     let left = st.life.camp.left_at.expect("the engram has left the camp");
     assert!(!st.life.camp.burning(now + 120_000));
