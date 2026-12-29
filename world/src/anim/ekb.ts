@@ -266,6 +266,12 @@ export const EXTRA_IDS: EkbLine[] = [
   ...SERVED.map((m): EkbLine => ({ id: mealMove(m), group: "activity", item: "synthesizer_food", section: "B.1" })),
   ...DRINKS.map((d): EkbLine => ({ id: `bar.${d.id}`, group: "idle_time", item: "bar_counter", section: "B.1" })),
   ...COOK_MOVE_IDS.map((id): EkbLine => ({ id, group: "activity", item: "studio_stove", section: "B.1" })),
+  // The park's exercise moves (anim/kits/park/exercise.ts): the walking lap is a pastime, the rest meet movement.
+  { id: "park_walk", group: "idle_time", item: "park_trail", section: "B.1" },
+  { id: "exercise.park_run", group: "activity", item: "park_track", section: "B.1" },
+  { id: "exercise.park_pull_up", group: "activity", item: "park_pull_up_bar", section: "B.1" },
+  { id: "exercise.park_dips", group: "activity", item: "park_parallel_bars", section: "B.1" },
+  { id: "exercise.park_stretch", group: "activity", item: "park_stretch", section: "B.1" },
   // The park buffet: a picnic of every house meal, a thermos of every hot tea and black coffee.
   ...BUFFET_LINES.map((l): EkbLine => ({ ...l, group: "activity", section: "B.1" })),
 ];

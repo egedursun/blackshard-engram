@@ -4,7 +4,7 @@ import { toWorld } from "../items/place";
 import type { Placement } from "../items/spec";
 import { forwardOf, headingOf, rightOf, type Point } from "../layout";
 import { route } from "../nav";
-import { stationItems, stationPlacements } from "../station/registry";
+import { stationFloorAt, stationItems, stationPlacements } from "../station/registry";
 import type { Spot } from "./kits/types";
 
 let placements: Map<string, Placement> | null = null;
@@ -107,6 +107,7 @@ export function walkRoute(a: Point, b: Point): Point[] {
 export const PLATE_TOP = 0.031;
 const raised = house.items.filter((i) => i.item === "robot_bay").map((i) => i.box);
 
+// The floor under a point: a robot bay's plate, or a raised station floor (the park's lanes, paths and turf).
 export function floorAt(x: number, y: number): number {
-  return raised.some((b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) ? PLATE_TOP : 0;
+  return Math.max(raised.some((b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) ? PLATE_TOP : 0, stationFloorAt(x, y));
 }

@@ -206,8 +206,12 @@ function kiosk(_s: Size): THREE.Group {
   for (const sx of [-1, 1])
     for (const z of [K.back - 0.05, front + 0.15]) bx(g, [sx > 0 ? wall : -wall - 0.1, 0, z - 0.05], [sx > 0 ? wall + 0.1 : -wall, H, z + 0.05], deep, "kiosk.post", 0.012);
   bx(g, [-2.25, H, -1.95], [2.25, H + 0.1, 1.95], deep, "kiosk.roof", 0.016);
-  bx(g, [-2.15, H + 0.1, -1.85], [2.15, K.roof, 1.85], matte(T.timberGrey), "kiosk.roof", 0.01);
-  bx(g, [-1.8, H + 0.02, 1.95], [1.8, H + 0.08, 1.958], lit(T.park), "glow.kiosk.fascia");
+  // A zinc-grey cap with standing seams, and the park's green lit along the fascia on every side.
+  bx(g, [-2.15, H + 0.1, -1.85], [2.15, K.roof - 0.02, 1.85], matte(T.timberGrey), "kiosk.roof", 0.01);
+  for (let x = -1.95; x < 1.96; x += 0.39) bx(g, [x - 0.02, K.roof - 0.02, -1.84], [x + 0.02, K.roof, 1.84], matte(T.frame), "kiosk.roof.seam");
+  const band = lit(T.park);
+  for (const sz of [-1, 1]) bx(g, [-1.8, H + 0.03, sz > 0 ? 1.95 : -1.958], [1.8, H + 0.07, sz > 0 ? 1.958 : -1.95], band, "glow.kiosk.fascia");
+  for (const sx of [-1, 1]) bx(g, [sx > 0 ? 2.25 : -2.258, H + 0.03, -1.6], [sx > 0 ? 2.258 : -2.25, H + 0.07, 1.6], band, "glow.kiosk.fascia");
   for (const [x, z] of [
     [-1.1, 0.15],
     [1.1, 0.15],
@@ -237,7 +241,7 @@ function kiosk(_s: Size): THREE.Group {
 
   // The counter: a dark plinth, timber body clad in vertical boards on its plain front, a stone top.
   bx(g, [-wall, 0, back + 0.02], [wall, 0.08, front - 0.04], dark, "kiosk.counter.plinth");
-  bx(g, [-wall, 0.08, back], [wall, K.counter - 0.04, front - 0.01], deep, "kiosk.counter");
+  bx(g, [-wall, 0.08, back], [wall, K.counter - 0.04, front - 0.01], wood, "kiosk.counter");
   for (let i = 0, x = -wall; x < wall - 1e-6; i++, x += 0.12) bx(g, [x + 0.006, 0.1, front - 0.01], [Math.min(wall, x + 0.12) - 0.006, K.counter - 0.04, front], i % 3 === 1 ? woodLight : wood, "kiosk.counter.board");
   bx(g, [-wall, K.counter - 0.04, back], [wall, K.counter, front], stoneTop, "kiosk.counter.top", 0.006);
   // Cups upside down on a tray at the north end, a herb pot at the south end; the hand-over spot stays clear.

@@ -129,6 +129,8 @@ pub enum LifeWrite {
 pub struct Life {
     pub chore_robots: u64,
     pub errands: Vec<super::chores::RobotChore>,
+    /// When the errands pass last ran (the life tick's `now`): the clock a robot's errand is judged stuck against.
+    pub errands_at: Option<i64>,
     pub worked: crate::chores::Worked,
     pub kept: crate::chores::Worked,
     pub credit_until: Option<i64>,
@@ -1836,7 +1838,11 @@ impl Stage {
                     Class::Leisure | Class::Chore => None,
                 };
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
-                let at = self.cook_stop(&act, now).unwrap_or_else(|| Self::stop_at(&act, now));
+                // A cut move that walks out with stops (the park's trips to the shelf, the rack or the buffet) plays
+                // its whole exit back to its last stop, where the screen's body ends: the server puts it there too.
+                let walked_back =
+                    (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
+                let at = walked_back.or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = at;
                 }
