@@ -4,7 +4,7 @@ import { blend, solve, type Frame, type Held } from "../../anim/frame";
 import { smooth } from "../../anim/sequence";
 import { KIT } from "../../anim/kits/kafe/kitchen";
 import { BUFFET_DIMS } from "../../anim/kits/plaj/buffet-dims";
-import { GUEST, clearSeconds, plajOrderOf, prepSeconds, timesOf, type PlajOrder } from "../../anim/kits/plaj/buffet-plan";
+import { GUEST, HANDOVER, clearSeconds, plajOrderOf, prepSeconds, timesOf, type PlajOrder } from "../../anim/kits/plaj/buffet-plan";
 import { levelAt } from "../../anim/kits/plaj/buffet-guest";
 import { BEACH_MEAL_IDS } from "../../anim/kits/plaj/buffet-plan";
 import {
@@ -286,8 +286,9 @@ function trayMeshes(k: Kiosk): { trays: THREE.InstancedMesh; food: THREE.Instanc
 // An order: the lounger it is for, its clock (the move's origin), its pace, and what the robot has seen of its exit.
 type Job = { lounger: string; order: PlajOrder; origin: number; walk: number | null; exit: number | null; stopped: FxState["stopped"]; cycle: number; done: boolean };
 
-// Something left on the counter for the robot to take away: from `from` on, at `place`.
-type Left = { order: PlajOrder; fill: number; place: Place; from: number };
+// Something left on the counter for the robot to take away: from `from` on, at `place`. Set down by the engram, it
+// fades in under the engram's own copy over the HANDOVER before `from` (the end of the engram's move).
+type Left = { order: PlajOrder; fill: number; place: Place; from: number; fade: boolean; empty: boolean };
 
 // The order as the robot's layer sees it at `time`: where its clock is, and whether the engram has it.
 function clockOf(st: FxState): number {
@@ -295,6 +296,9 @@ function clockOf(st: FxState): number {
 }
 
 const UNSEEN = 0.25;
+
+// How long the empties stand on the counter before the robot, free, takes them away.
+const CLEAR_WAIT = 1.0;
 const GLIDE = { min: 0.8, speed: 2.0 };
 
 export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } = {}): PlajPart {
@@ -367,7 +371,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
         if (job && !job.done) job.done = true;
         if (job) retire(job, time);
         if (clearing) {
-          const f = clearFrame(k, clearing.left.order, clearing.left.fill, clearing.left.place, time - clearing.from, time).frame;
+          const f = clearFrame(k, clearing.left.order, clearing.left.fill, clearing.left.place, time - clearing.from, time, clearing.left.empty).frame;
           fading.push({ held: toWorld(f.held, f.heading), from: time });
           clearing = null;
         }
@@ -392,8 +396,10 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
     const made = !stopped || stopped.phase !== "enter" || stopped.t >= T.start;
     if (!made) return null;
     const end = j.exit === null ? j.origin + T.enter : j.exit + T.exit;
-    if (!taken) return { order: j.order, fill: 1, place: "set", from: j.origin + T.ready };
-    return { order: j.order, fill: levelAt(j.order, stopped, j.cycle), place: atCounter ? "set" : "back", from: end };
+    if (!taken) return { order: j.order, fill: 1, place: "set", from: j.origin + T.ready, fade: false, empty: false };
+    // Taken back before the engram had it on its lap, the order goes back untouched (a pack still shut).
+    const settled = !stopped || stopped.phase !== "enter" || stopped.t >= T.leave + T.walk + GUEST.sit;
+    return { order: j.order, fill: levelAt(j.order, stopped, j.cycle), place: atCounter ? "set" : "back", from: end, fade: true, empty: settled };
   };
 
   const retire = (j: Job, _time: number) => {
@@ -404,8 +410,15 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   // The robot's frame and what it draws at `time`, and what stands on the counter.
   const step = (time: number): { frame: Frame; extra: Held[]; doors: { west: number; east: number }; lid: number; tray: string | null } => {
     const none = { west: 0, east: 0 };
-    const counter: Held[] = left.filter((l) => time >= l.from && clearing?.left !== l).flatMap((l) => emptiesHeld(l.order, placeSpot(k, l.place), COUNTER_YAW, 0, l.fill));
+    const shown = (l: Left): Held[] => {
+      const a = l.fade ? Math.min(1, (time - (l.from - HANDOVER)) / HANDOVER) : time >= l.from ? 1 : 0;
+      if (a <= 0) return [];
+      return l.empty ? emptiesHeld(l.order, placeSpot(k, l.place), COUNTER_YAW, 0, l.fill, a) : orderHeld(l.order, placeSpot(k, l.place), COUNTER_YAW, 0, l.fill, a);
+    };
     const j = job;
+    // What the current order will leave, once its exit is known: drawn coming in under the engram's copy.
+    const coming = j && j.exit !== null ? leftOf(j) : null;
+    const counter: Held[] = [...left.filter((l) => clearing?.left !== l), ...(coming && coming.fade && !left.some((x) => x.from === coming.from) ? [coming] : [])].flatMap(shown);
     if (j) {
       const T = timesOf(j.order, j.walk);
       const s = time - j.origin - T.start;
@@ -418,7 +431,9 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       }
       // The order on the counter until the engram's hand closes on it.
       const taken = !j.stopped || j.stopped.phase !== "enter" || j.stopped.t >= T.grab;
-      const onCounter = made && s >= prep && (!taken || time < j.origin + T.grab) && !(j.done && !taken) ? orderHeld(j.order, counterSpot(k), COUNTER_YAW, 0) : [];
+      // The order stands on the counter until the engram's own copy has faded in over it (HANDOVER from its grab).
+      const handed = time - (j.origin + T.grab);
+      const onCounter = made && s >= prep && (!taken || handed < HANDOVER) && !(j.done && !taken) ? orderHeld(j.order, counterSpot(k), COUNTER_YAW, 0, 1, taken && handed > 0 ? 1 - handed / HANDOVER : 1) : [];
       if (made && s >= prep && s < prep + homeSeconds(k)) {
         busy = true;
         return { frame: homeFrame(k, s - prep, time), extra: [...counter, ...onCounter], doors: none, lid: 0, tray: null };
@@ -448,7 +463,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
   const clearStep = (time: number) => {
     const none = { west: 0, east: 0 };
     if (!clearing) {
-      const next = left.filter((l) => time >= l.from + 1.0).sort((a, b) => a.from - b.from)[0];
+      const next = left.filter((l) => time >= l.from + CLEAR_WAIT).sort((a, b) => a.from - b.from)[0];
       if (!next) return null;
       clearing = { left: next, from: time };
       clock = null;
@@ -461,7 +476,7 @@ export function buildPlajBuffet(v: Venue, options: { reducedMotion?: boolean } =
       return null;
     }
     busy = true;
-    const r = clearFrame(k, c.left.order, c.left.fill, c.left.place, s, time);
+    const r = clearFrame(k, c.left.order, c.left.fill, c.left.place, s, time, c.left.empty);
     return { frame: r.frame, extra: [] as Held[], doors: none, lid: 0, tray: null as string | null };
   };
 

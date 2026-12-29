@@ -351,3 +351,8 @@ export function buffetLegs(o: PlajOrder, walkMms: number | null | undefined): Le
 }
 
 export const BUFFET_STOPS = [COUNTER_ITEM, LOUNGER_ITEM, COUNTER_ITEM];
+
+// How long the engram's copy of what stands on the counter fades in over the robot's layer's copy as its hand closes
+// on it (or out, under it, as its move ends with the empties set down): at least nine frames at 60 fps, so no frame
+// changes a prop's opacity by more than an eighth.
+export const HANDOVER = 0.15;

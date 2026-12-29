@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import "../../../fx/props/plaj-buffet";
 import { TRAY, TRAY_FOOD, plajEmptyKind } from "../../../fx/props/plaj-buffet";
-import { kindOf, type Snack } from "../../../items/snacks";
+import { coverOf, kindOf, type Snack } from "../../../items/snacks";
 import { lookOf, mealKind } from "../../../fx/props/meals";
 import type { Meal } from "../../../items/meals";
 import { MEAL } from "../salon/meals";
@@ -237,7 +237,11 @@ export function toolRest(m: Meal, yaw: number, plate: Vec3, scoop = 0): Hold {
 // The order's props for a body facing `heading` (its fill for a drink); a dish with its utensil laid in it unless
 // `tool` is false (before the robot lays it).
 export function orderHeld(o: PlajOrder, base: Vec3, yaw: number, heading: number, fill = 1, opacity = 1, tool = true): Held[] {
-  if (o.kind === "snack") return [snackHeld(o.snack, base, yaw, heading, opacity)];
+  if (o.kind === "snack") {
+    // A pack still shut wears its cover (the house snack's own strip, lid or wrap: salon/snacks.ts takenAt).
+    const pack = snackHeld(o.snack, base, yaw, heading, opacity);
+    return coverOf(o.snack) ? [pack, { ...pack, kind: kindOf(o.snack, "cover") }] : [pack];
+  }
   const out = itemHeld(asCafe(o), base, yaw, heading, fill, opacity);
   if (tool && hasTool(o) && dished(o)) {
     const r = toolRest(o.meal, yaw, base);
@@ -1027,7 +1031,8 @@ function toolSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "meal" | "ice" }>, st
 }
 
 // Setting a snack down on the counter: over it, down onto it, the hand up and back before it lets go.
-function putSnack(f: Frame, sn: Snack, spot: Vec3, yaw: number, u: number, carry: Vec3): Held[] {
+function putSnack(f: Frame, o: Extract<PlajOrder, { kind: "snack" }>, spot: Vec3, yaw: number, u: number, carry: Vec3): Held[] {
+  const sn = o.snack;
   const D = ROBOT.put;
   const over = add3(spot, [0, KIT.over, 0]);
   const k = sm(u, 0, D * 0.55);
@@ -1039,7 +1044,7 @@ function putSnack(f: Frame, sn: Snack, spot: Vec3, yaw: number, u: number, carry
   const clear = add3([f.x, 0, f.y], dirToWorld(f.heading, [-0.12, KIT.carry.high, 0.16]));
   const p = back <= 0 ? grip : back < 0.4 ? lerp3(grip, up, back / 0.4) : lerp3(up, clear, (back - 0.4) / 0.6);
   f.hands.R = { p, w, ...ARM.R };
-  return [snackHeld(sn, base, yaw, f.heading)];
+  return orderHeld(o, base, yaw, f.heading);
 }
 
 function snackSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "snack" }>, t: number, s: { item: Held[]; tools: Held[]; doors: Doors }): Step[] {
@@ -1059,7 +1064,7 @@ function snackSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "snack" }>, t: numbe
   const holdAt = (f: Frame, base: Vec3, w = 1) => {
     const y = f.heading + (yaw - SOUTH);
     f.hands.R = { p: snackGrip(sn, base, y), w, ...ARM.R };
-    s.item = [snackHeld(sn, base, y, f.heading)];
+    s.item = orderHeld(o, base, y, f.heading);
   };
   const path = carryPath(k, takeStand);
   return [
@@ -1086,7 +1091,7 @@ function snackSteps(k: Kiosk, o: Extract<PlajOrder, { kind: "snack" }>, t: numbe
       frame: (u) => {
         const end = atCounter(k);
         const f = crouch(eyes(standing(end.x, end.y, SOUTH, t + u)), OVER * Math.sin(Math.PI * Math.min(1, u / R.put)));
-        s.item = putSnack(f, sn, spot, f.heading + yaw, u, carry(f));
+        s.item = putSnack(f, o, spot, f.heading + yaw, u, carry(f));
         return f;
       },
     },
@@ -1164,6 +1169,8 @@ export function stepDurations(k: Kiosk, o: PlajOrder): number[] {
 // What the guest left on the counter: the order as it was left (the glass with what is left in it, the plate with its
 // utensil, the opened pack). The house's meals and packs stay whole, as the café's do on the table.
 export function emptiesHeld(o: PlajOrder, base: Vec3, yaw: number, heading: number, fill = 1, opacity = 1): Held[] {
+  // An opened pack has lost its cover (the house snack's opening takes it off).
+  if (o.kind === "snack") return [snackHeld(o.snack, base, yaw, heading, opacity)];
   return orderHeld(o, base, yaw, heading, fill, opacity);
 }
 
@@ -1192,7 +1199,9 @@ export function placeSpot(k: Kiosk, place: Place): Vec3 {
   return place === "back" ? returnSpot(k) : counterSpot(k);
 }
 
-export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s: number, t: number): { frame: Frame; held: Held[]; onCounter: Held[]; done: boolean } {
+export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s: number, t: number, empty = true): { frame: Frame; held: Held[]; onCounter: Held[]; done: boolean } {
+  // The empties, or an order taken back untouched (a pack still shut, a full glass).
+  const what = (base: Vec3, yaw: number, heading: number) => (empty ? emptiesHeld(o, base, yaw, heading, fill) : orderHeld(o, base, yaw, heading, fill));
   const R = ROBOT.clear;
   const K = kitchenOf(k);
   const spot = placeSpot(k, place);
@@ -1201,7 +1210,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
   const inside = binInside(k);
   const binStand = { x: mouth[0], y: k.work };
   let item: Held[] = [];
-  let left: Held[] = emptiesHeld(o, spot, COUNTER_YAW, 0, fill);
+  let left: Held[] = what(spot, COUNTER_YAW, 0);
   const asOrder: Order = dished(o) ? { kind: "meal", meal: o.meal } : { kind: "drink", drink: o.kind === "drink" ? o.drink : ({ vessel: "tumbler" } as never) };
   const grip = (f: Frame, at: Vec3, w = 1) => {
     const y = f.heading + (COUNTER_YAW - SOUTH);
@@ -1210,7 +1219,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
   };
   const hold = (f: Frame, at: Vec3, w = 1) => {
     grip(f, at, w);
-    item = emptiesHeld(o, at, f.heading + (COUNTER_YAW - SOUTH), f.heading, fill);
+    item = what(at, f.heading + (COUNTER_YAW - SOUTH), f.heading);
   };
   const carry = (f: Pick<Frame, "x" | "y" | "heading">) => carryOf(asOrder, f, K);
   const out = [postOf(k), { x: spot[0], y: k.walk }];
@@ -1245,7 +1254,7 @@ export function clearFrame(k: Kiosk, o: PlajOrder, fill: number, place: Place, s
         const w = 1 - sm(u, R.drop * 0.7, R.drop);
         grip(f, at, w);
         // Past the box's front wall the empties are inside it: no longer drawn.
-        item = at[2] < binFront(k) - BIN.inside ? [] : emptiesHeld(o, at, f.heading + (COUNTER_YAW - SOUTH), f.heading, fill);
+        item = at[2] < binFront(k) - BIN.inside ? [] : what(at, f.heading + (COUNTER_YAW - SOUTH), f.heading);
         return f;
       },
     },

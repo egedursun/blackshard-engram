@@ -20,7 +20,7 @@ import { EAT } from "../salon/multistop";
 import { loopWork, prepWork, shapeOf, type Src } from "../salon/snacks";
 import type { Allow, Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
 import { BUFFET_DIMS } from "./buffet-dims";
-import { BUFFET_STOPS, COUNTER_ITEM, GUEST, LOUNGER_ITEM, RISE, buffetLegs, dished, loopOf, plajMove, settleOf, strollSeconds, timesOf, type PlajOrder, type Times } from "./buffet-plan";
+import { BUFFET_STOPS, COUNTER_ITEM, GUEST, HANDOVER, LOUNGER_ITEM, RISE, buffetLegs, dished, loopOf, plajMove, settleOf, strollSeconds, timesOf, type PlajOrder, type Times } from "./buffet-plan";
 import { emptiesHeld, orderHeld, snackGrip, toolGripOf, toolRest } from "./buffet-robot";
 
 // The engram's side of a beach buffet order: at the counter it steps up, orders and waits watching the robot make it,
@@ -181,12 +181,12 @@ function holdOrder(f: Frame, o: PlajOrder, base: Vec3, yaw: number, w: number, f
     return [{ kind: fillKind(o.drink.id, fill), hand: null, opacity: 1, at: h.at, rot: [0, yaw - f.heading, 0] }];
   }
   f.hands.R = { p: snackHand(o.snack, base, yaw), w, ...ARM_R };
-  return [{ kind: kindOf(o.snack), hand: null, opacity: 1, at: base, rot: [0, yaw - f.heading, 0] }];
+  return empty ? emptiesHeld(o, base, yaw, f.heading) : orderHeld(o, base, yaw, f.heading);
 }
 
 // The level of a drink: down a step with each sip (it changes while the glass rests on the lap, at a sip cycle's
-// start), never quite empty while the engram sits; what is left is what goes back to the counter.
-export const LEVEL = { full: 1, sip: 0.12, low: 0.15 };
+// end), never quite empty while the engram sits; what is left is what goes back to the counter.
+export const LEVEL = { full: 1, sip: 0.12, low: 0.15, fade: 0.2 };
 
 export function drinkLevel(cycle: number, _t: number, _loop: number): number {
   return Math.max(LEVEL.low, LEVEL.full - LEVEL.sip * cycle);
@@ -196,7 +196,8 @@ export function drinkLevel(cycle: number, _t: number, _loop: number): number {
 export function levelAt(o: PlajOrder, stopped: Stopped | null, cycle: number): number {
   if (o.kind !== "drink") return 1;
   if (!stopped || stopped.phase !== "loop") return stopped?.phase === "enter" ? 1 : drinkLevel(cycle, loopOf(o), loopOf(o));
-  return drinkLevel(cycle, stopped.t, loopOf(o));
+  // Stopped in the last half of the end-of-cycle fade, the next level shows the most: it goes back at that level.
+  return drinkLevel(stopped.t > loopOf(o) - LEVEL.fade / 2 ? cycle + 1 : cycle, stopped.t, loopOf(o));
 }
 
 // --- eating on the lap ---------------------------------------------------------------------------------------------
@@ -271,7 +272,7 @@ function lapEat(m: Meal, f: Frame, t: number, plate: Vec3, chest: Vec3): Frame {
 
 export const SIP = { marks: [0.35, 1.25, 2.35, 3.05], tilt: 0.11, elbow: [-0.55, -1, 0.3] as Vec3 };
 
-function sip(o: Extract<PlajOrder, { kind: "drink" }>, f: Frame, t: number, level: number): Frame {
+function sip(o: Extract<PlajOrder, { kind: "drink" }>, f: Frame, t: number, level: number, next: number | null = null): Frame {
   const v = o.drink.vessel;
   const g = vesselGrip(v);
   const lips = lipsOf(v);
@@ -285,7 +286,14 @@ function sip(o: Extract<PlajOrder, { kind: "drink" }>, f: Frame, t: number, leve
   const h = up > 0 ? mixHold(rest, toFace(f, g, lips), up) : rest;
   f.hands.R = { p: h.grip, w: 1, elbow: [-0.6 + (SIP.elbow[0] + 0.6) * up, -1, -0.2 + (SIP.elbow[2] + 0.2) * up], wrist: [-0.2, 0, 0.3] };
   f.look = { p: base, w: 0.3 * (1 - up) };
-  f.held = [{ kind: fillKind(o.drink.id, level), hand: null, opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
+  const glass = { kind: fillKind(o.drink.id, level), hand: null, opacity: 1, at: h.at, rot: bodyRot(h, f.heading) };
+  f.held = [glass];
+  // The next cycle's level comes in over this one's at the cycle's end, while the glass rests on the lap (LEVEL.fade).
+  const loop = loopOf(o);
+  if (next !== null && fillKind(o.drink.id, next) !== glass.kind && t > loop - LEVEL.fade) {
+    const q = Math.min(1, (t - (loop - LEVEL.fade)) / LEVEL.fade);
+    f.held = [{ ...glass, opacity: 1 - q }, { ...glass, kind: fillKind(o.drink.id, next), opacity: q }];
+  }
   return f;
 }
 
@@ -321,7 +329,7 @@ function seatedFrame(g: Geo, t: number): Frame {
 function work(o: PlajOrder, g: Geo, t: number, cycle: number): Frame {
   const f = seatedFrame(g, t);
   if (dished(o)) return lapEat(o.meal, f, t, carryBase(o, f, 1), lapChest(f));
-  if (o.kind === "drink") return sip(o, f, t, drinkLevel(cycle, t, loopOf(o)));
+  if (o.kind === "drink") return sip(o, f, t, drinkLevel(cycle, t, loopOf(o)), drinkLevel(cycle + 1, 0, loopOf(o)));
   return loopWork(SRC, o.snack, f, t);
 }
 
@@ -374,7 +382,9 @@ function counterFrame(o: PlajOrder, g: Geo, T: Times, t: number): Frame {
       f.look = { p: g.spot, w: 0.5 };
       return f;
     }
-    f.held = holdOrder(f, o, lerp3(g.spot, carry, sm(u, G.grab, G.take)), yaw, 1, 1, false);
+    // Its own copy fades in over the robot layer's as the hand closes on it (HANDOVER).
+    const shown = Math.min(1, (u - G.grab) / HANDOVER);
+    f.held = holdOrder(f, o, lerp3(g.spot, carry, sm(u, G.grab, G.take)), yaw, 1, 1, false).map((h) => ({ ...h, opacity: h.opacity * shown }));
     return f;
   }
   const turnAt = backAt + G.back;
@@ -506,10 +516,43 @@ function homeFrame(o: PlajOrder, g: Geo, way: Way, u: number, t: number): Frame 
 
 // The order as the engram leaves it on the counter, for the body facing `heading` that draws it.
 function setDown(o: PlajOrder, g: Geo, way: Way, heading: number, at: Vec3): Held[] {
-  return emptiesHeld(o, at, g.look, heading, way.fill);
+  return way.empty ? emptiesHeld(o, at, g.look, heading, way.fill) : orderHeld(o, at, g.look, heading, way.fill);
+}
+
+// Held props from one frame's to another's: each of `b`'s moves from the same kind's place in `a`; one only in `a`
+// fades out, one only in `b` fades in, so nothing pops.
+export function blendHeld(a: Held[], b: Held[], k: number): Held[] {
+  const used = new Set<number>();
+  const out: Held[] = [];
+  for (const h of b) {
+    const i = a.findIndex((x, n) => !used.has(n) && x.kind === h.kind);
+    if (i < 0) {
+      out.push({ ...h, opacity: h.opacity * k });
+      continue;
+    }
+    used.add(i);
+    const p = a[i];
+    const at: Vec3 | undefined = p.at && h.at ? lerp3(p.at, h.at, k) : h.at;
+    const ra = p.rot ?? [0, 0, 0];
+    const rb = h.rot ?? [0, 0, 0];
+    const turn = (x: number, y: number) => x + Math.atan2(Math.sin(y - x), Math.cos(y - x)) * k;
+    out.push({ ...h, at, rot: [turn(ra[0], rb[0]), turn(ra[1], rb[1]), turn(ra[2], rb[2])] });
+  }
+  a.forEach((h, n) => {
+    if (!used.has(n) && h.opacity * (1 - k) > 0.001) out.push({ ...h, opacity: h.opacity * (1 - k) });
+  });
+  return out;
 }
 
 function exitFrame(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info: Info, walkMms: number): Frame {
+  const f = exitPlay(o, g, T, own, t, info, walkMms);
+  // What it set down on the counter fades out under the robot layer's copy as its move ends (HANDOVER).
+  const left = Math.max(0, Math.min(1, (T.exit - t) / HANDOVER));
+  if (left < 1) f.held = f.held.map((h) => ({ ...h, opacity: h.opacity * left }));
+  return f;
+}
+
+function exitPlay(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info: Info, walkMms: number): Frame {
   const way = wayOf(o, g, T, own, info.stopped, info.cycle);
   const G = GUEST;
   // At the counter (stopped there): back to the stand with it, then the counter's end.
@@ -542,8 +585,9 @@ function exitFrame(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info:
       if (u < G.unsettle) {
         const a = info.from ?? ready(o, g, 0);
         const b = seatedCarry(o, g, t, way.fill, way.empty);
-        const f = blend(a, b, sm(u / G.unsettle, 0, 1));
-        f.held = u < G.unsettle * 0.5 ? (a.held.length ? a.held : b.held) : b.held;
+        const q = sm(u / G.unsettle, 0, 1);
+        const f = blend(a, b, q);
+        f.held = blendHeld(a.held, b.held, q);
         return f;
       }
       u -= G.unsettle;
@@ -559,13 +603,21 @@ function exitFrame(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info:
   const start = way.from ?? g.lounger.stand;
   const back = way.seated > 0 || !info.stopped ? g.back : walkRoute(start, g.stand);
   const heading0 = way.seated > 0 ? g.lounger.look : (info.from?.heading ?? walkHeading(back));
+  // Stopped a step or two from the counter's stand: it turns back to the counter as it steps onto the stand, no walk.
+  const near = way.seated <= 0 && routeLength(back) < NEAR;
   if (u < G.turn) {
-    const f = pivot(standing(start.x, start.y, heading0, t), heading0, walkHeading(back), u / G.turn);
+    const to = near ? g.look : walkHeading(back);
+    const f = pivot(standing(start.x, start.y, heading0, t), heading0, to, u / G.turn);
+    if (near) {
+      const q = sm(u / G.turn, 0, 1);
+      f.x = start.x + (g.stand.x - start.x) * q;
+      f.y = start.y + (g.stand.y - start.y) * q;
+    }
     f.held = holdOrder(f, o, carryBase(o, f, 0), f.heading, 1, way.fill, way.empty);
     return f;
   }
   u -= G.turn;
-  const walk = way.seated > 0 ? own : strollSeconds(routeLength(back), walkMms);
+  const walk = near ? 0 : way.seated > 0 ? own : strollSeconds(routeLength(back), walkMms);
   if (u < walk) return carryWalk(o, back, u / walk, walk, t, g.look, way.fill, way.empty);
   u -= walk;
   return homeFrame(o, g, way, u, t);
@@ -598,6 +650,9 @@ export const ALLOW: Allow[] = [
 const paced = new Map<string, MoveDef>();
 
 export const EXIT_BLEND = 0.4;
+
+// A way back shorter than this is a step, not a walk.
+const NEAR = 0.3;
 
 export function buffetMove(o: PlajOrder): MoveDef {
   const id = plajMove(o);
