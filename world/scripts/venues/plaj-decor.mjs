@@ -108,7 +108,10 @@ export function plajDecor(v, at, out) {
   deco("plaj kumul tarhi", [1.0, 8.75, 6.0, 9.85]);
   deco("plaj palmiyesi", [6.3, 8.7, 7.5, 9.9]);
   deco("plaj kumul tarhi", [0.9, 30.95, 8.7, 31.4]);
-  lamp(8.35, 9.3);
+  // Two lanterns on the deck's edge, at the head of the shore walk, their night light clear of the lagoon's rim and
+  // the pool's coping.
+  lamp(6.15, 8.45);
+  lamp(9.4, 8.45);
 
   // The towel lawn and the south kerb: dune beds along the kerb broken by palms, a palm and a bed east of the towels,
   // a bed between the sandcastle place and the shore walk.
