@@ -517,7 +517,7 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
   const frames = new THREE.InstancedMesh(unitFrame, leafFrame, specs.length);
   panes.name = "station.door.glass";
   frames.name = "station.door.frame";
-  frames.castShadow = true;
+  frames.castShadow = false;
   group.add(panes, frames);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();

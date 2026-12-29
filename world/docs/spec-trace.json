@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:718",
+     "at": "src/main.ts:769",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:718",
+     "at": "src/main.ts:769",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:718",
+     "at": "src/main.ts:769",
      "has": "if (live && world) {"
     }
    ],
@@ -2554,7 +2554,7 @@
    "text": "The robot station and every need item exist once.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1865",
+     "at": "layout/ev-yerlesimi.json:1875",
      "has": "\"items\": ["
     }
    ],
@@ -2572,7 +2572,7 @@
    "text": "The number of corridor pastime items comes from the layout file.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:5256",
+     "at": "layout/ev-yerlesimi.json:5266",
      "has": "\"room\": \"koridor\","
     },
     {
@@ -2648,7 +2648,7 @@
      "has": "fn choose"
     },
     {
-     "at": "server/src/path.rs:529",
+     "at": "server/src/path.rs:550",
      "has": "pub fn nearest"
     }
    ],
@@ -2844,7 +2844,7 @@
      "has": "fn route"
     },
     {
-     "at": "server/src/path.rs:523",
+     "at": "server/src/path.rs:544",
      "has": "pub fn route"
     },
     {
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:815",
+     "at": "src/main.ts:871",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:718",
+     "at": "src/main.ts:769",
      "has": "if (live && world) {"
     }
    ],
@@ -2919,7 +2919,7 @@
    "text": "Characters do not block each other.",
    "impl": [
     {
-     "at": "server/src/layout.rs:133",
+     "at": "server/src/layout.rs:208",
      "has": "pub fn build"
     }
    ],
@@ -3537,7 +3537,7 @@
      "has": "pub fn docks"
     },
     {
-     "at": "layout/ev-yerlesimi.json:4164",
+     "at": "layout/ev-yerlesimi.json:4174",
      "has": "\"room\": \"robot\","
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:720",
+     "at": "src/main.ts:771",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13197,7 +13197,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:846",
+     "at": "src/main.ts:904",
      "has": "if (controls.follow) {"
     },
     {
@@ -13205,7 +13205,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:739",
+     "at": "src/main.ts:792",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13227,15 +13227,15 @@
    "text": "The person can drag and zoom.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:98",
+     "at": "src/scene/camera.ts:108",
      "has": "export function attachControls"
     },
     {
-     "at": "src/scene/camera.ts:62",
+     "at": "src/scene/camera.ts:64",
      "has": "export function zoomAt"
     },
     {
-     "at": "src/scene/camera.ts:80",
+     "at": "src/scene/camera.ts:90",
      "has": "export function keyMove"
     }
    ],
@@ -13254,7 +13254,7 @@
    "text": "A double-click returns the camera to following.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:150",
+     "at": "src/scene/camera.ts:160",
      "has": "const dbl"
     }
    ],
@@ -13275,7 +13275,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:558",
+     "at": "src/main.ts:585",
      "has": "const houseView"
     }
    ],
@@ -13533,7 +13533,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:886",
+     "at": "src/main.ts:944",
      "has": "const hook"
     }
    ],
@@ -13549,7 +13549,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:200",
+     "at": "src/scene/instancer.ts:203",
      "has": "export function buildBatches"
     }
    ],
@@ -13567,7 +13567,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:107",
+     "at": "src/main.ts:113",
      "has": "const media"
     },
     {
@@ -13583,7 +13583,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:531",
+     "at": "src/main.ts:558",
      "has": "const motion"
     }
    ],
@@ -13643,7 +13643,7 @@
    "text": "Library holds the orb cabinet, orb bench, hologram pedestal and light table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2820",
+     "at": "layout/ev-yerlesimi.json:2830",
      "has": "\"room\": \"kutuphane\","
     }
    ],
@@ -13663,7 +13663,7 @@
    "text": "Review room holds the mail tube, microfilm reader, magnet board and editing desk.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4472",
+     "at": "layout/ev-yerlesimi.json:4482",
      "has": "\"room\": \"inceleme\","
     }
    ],
@@ -13683,7 +13683,7 @@
    "text": "Command room holds the hacker station, plasma core, kanban board and timer switch panel.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3268",
+     "at": "layout/ev-yerlesimi.json:3278",
      "has": "\"room\": \"komuta\","
     }
    ],
@@ -13703,7 +13703,7 @@
    "text": "Workshop holds the typewriter, whiteboard, drafting table, synthesizer and microphone.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:3716",
+     "at": "layout/ev-yerlesimi.json:3726",
      "has": "\"room\": \"atolye\","
     }
    ],
@@ -13724,7 +13724,7 @@
    "text": "Lab holds the scan cabin and the DNA helix.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:5032",
+     "at": "layout/ev-yerlesimi.json:5042",
      "has": "\"room\": \"lab\","
     }
    ],
@@ -13744,7 +13744,7 @@
    "text": "Meeting room holds the obsidian round table.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4920",
+     "at": "layout/ev-yerlesimi.json:4930",
      "has": "\"room\": \"gorusme\","
     }
    ],
@@ -13764,7 +13764,7 @@
    "text": "Lounge holds the food synthesizer, dining table, coffee machine, fridge, island, sofas, music player, glass and plant walls, bookshelf, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1868",
+     "at": "layout/ev-yerlesimi.json:1878",
      "has": "\"room\": \"salon\","
     },
     {
@@ -13788,7 +13788,7 @@
    "text": "Bedroom holds the bed, cryo pod, wine corner, wardrobe, mirror, aquarium, hanging chair, telescope, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2288",
+     "at": "layout/ev-yerlesimi.json:2298",
      "has": "\"room\": \"yatak\","
     }
    ],
@@ -13808,7 +13808,7 @@
    "text": "Bathroom holds the washbasin, shower, toilet, washing machine, plus decor.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2568",
+     "at": "layout/ev-yerlesimi.json:2578",
      "has": "\"room\": \"banyo\","
     }
    ],
@@ -13828,7 +13828,7 @@
    "text": "Gym holds pull-up bar, weight bench with dumbbells, jump rope area, punch bag, treadmill; all fill movement and no pastime happens there.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:2680",
+     "at": "layout/ev-yerlesimi.json:2690",
      "has": "\"room\": \"spor\","
     },
     {
@@ -13853,11 +13853,11 @@
    "text": "Robot room holds the robot station, 10 docks, status board, capsule tubes and a maintenance bench.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:4164",
+     "at": "layout/ev-yerlesimi.json:4174",
      "has": "\"room\": \"robot\","
     },
     {
-     "at": "layout/ev-yerlesimi.json:10723",
+     "at": "layout/ev-yerlesimi.json:10733",
      "has": "\"name\": \"kapsul borulari\","
     }
    ],
@@ -13878,7 +13878,7 @@
    "text": "Corridors hold chess table, planet model, gallery, garden, water wall, showcases, sculpture, window seats, benches, consoles, planters.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:5256",
+     "at": "layout/ev-yerlesimi.json:5266",
      "has": "\"room\": \"koridor\","
     }
    ],
@@ -14011,7 +14011,7 @@
    "text": "The file holds rooms, walls, doors, item box/stand/pose/look/pose_look/alt, windows and decor obstacles.",
    "impl": [
     {
-     "at": "server/src/layout.rs:74",
+     "at": "server/src/layout.rs:75",
      "has": "pub struct Raw"
     },
     {
@@ -14053,7 +14053,7 @@
    "text": "Every copy of the same item is its own row.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1865",
+     "at": "layout/ev-yerlesimi.json:1875",
      "has": "\"items\": ["
     }
    ],
@@ -14257,7 +14257,7 @@
    "text": "Paths use A* on a 0.1 m grid.",
    "impl": [
     {
-     "at": "server/src/path.rs:448",
+     "at": "server/src/path.rs:469",
      "has": "fn search"
     },
     {
@@ -14278,7 +14278,7 @@
    "text": "The actor radius is 0.3 m; cells closer than that to walls and boxes are blocked.",
    "impl": [
     {
-     "at": "server/src/path.rs:218",
+     "at": "server/src/path.rs:222",
      "has": "pub fn new"
     },
     {
@@ -14300,7 +14300,7 @@
    "text": "The found path is smoothed by joining points with a clear line of sight.",
    "impl": [
     {
-     "at": "server/src/path.rs:497",
+     "at": "server/src/path.rs:518",
      "has": "fn smooth"
     }
    ],
@@ -14319,7 +14319,7 @@
    "text": "The grid is built once at startup.",
    "impl": [
     {
-     "at": "server/src/layout.rs:152",
+     "at": "server/src/layout.rs:234",
      "has": "pub fn house"
     },
     {
@@ -14344,7 +14344,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:725",
+     "at": "src/main.ts:776",
      "has": "building.update("
     }
    ],
@@ -14362,7 +14362,7 @@
    "text": "Doors never block the path or hold anyone.",
    "impl": [
     {
-     "at": "server/src/layout.rs:133",
+     "at": "server/src/layout.rs:208",
      "has": "pub fn build"
     }
    ],
@@ -14383,7 +14383,7 @@
      "has": "fn spot"
     },
     {
-     "at": "server/src/path.rs:639",
+     "at": "server/src/path.rs:660",
      "has": "pub fn spot"
     }
    ],
@@ -14474,7 +14474,7 @@
      "has": "\"walls\": ["
     },
     {
-     "at": "server/src/layout.rs:38",
+     "at": "server/src/layout.rs:39",
      "has": "pub struct Wall"
     }
    ],
@@ -14526,7 +14526,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:200",
+     "at": "src/scene/instancer.ts:203",
      "has": "export function buildBatches"
     }
    ],
@@ -14543,7 +14543,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:683",
+     "at": "src/main.ts:734",
      "has": "const live"
     },
     {
@@ -14551,7 +14551,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:731",
+     "at": "src/main.ts:784",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14685,7 +14685,7 @@
    "text": "The walk between the two farthest points of the house is 30 s in the original plan. The owner approved the east wing and the south extension on 2026-12-25 and the five-row corridor plan on 2026-12-27, which grows the house to 68.72 x 61.96 m. The walk must be at least the original 30 s and at most 30 s plus the stride time of the added width and the stride time of the added depth, both measured from the real walls, plus 10%; the corridor grid makes the real walk shorter than that sum. The farthest points are the item stands and the centre of every room that has no item yet.",
    "impl": [
     {
-     "at": "layout/ev-yerlesimi.json:1865",
+     "at": "layout/ev-yerlesimi.json:1875",
      "has": "\"items\": ["
     }
    ],
@@ -16404,19 +16404,19 @@
      "has": "pub fn walk_ms"
     },
     {
-     "at": "server/src/path.rs:529",
+     "at": "server/src/path.rs:550",
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:15017",
+     "at": "layout/ev-yerlesimi.json:15027",
      "has": "\"actor_radius\": 0.3,"
     },
     {
-     "at": "layout/ev-yerlesimi.json:5265",
+     "at": "layout/ev-yerlesimi.json:5275",
      "has": "22.08"
     },
     {
-     "at": "layout/ev-yerlesimi.json:2389",
+     "at": "layout/ev-yerlesimi.json:2399",
      "has": "25.5"
     },
     {
@@ -16945,7 +16945,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:15019",
+     "at": "layout/ev-yerlesimi.json:15029",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
@@ -17493,11 +17493,11 @@
    "text": "The camera follows the character and can be dragged.",
    "impl": [
     {
-     "at": "src/scene/camera.ts:98",
+     "at": "src/scene/camera.ts:108",
      "has": "export function attachControls"
     },
     {
-     "at": "src/scene/camera.ts:169",
+     "at": "src/scene/camera.ts:179",
      "has": "canvas.addEventListener("
     },
     {
@@ -17505,7 +17505,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:739",
+     "at": "src/main.ts:792",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17549,7 +17549,7 @@
      "has": "fn choose"
     },
     {
-     "at": "server/src/path.rs:529",
+     "at": "server/src/path.rs:550",
      "has": "pub fn nearest"
     }
    ],
@@ -17896,7 +17896,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:718",
+     "at": "src/main.ts:769",
      "has": "if (live && world) {"
     }
    ],

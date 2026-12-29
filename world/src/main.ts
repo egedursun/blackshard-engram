@@ -613,8 +613,9 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?
       const a = (n[2] * Math.PI) / 180;
       const e = (EYE_TILT * Math.PI) / 180;
       const back = new THREE.Vector3(-Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
-      const target = new THREE.Vector3(n[0], EYE_HEIGHT, n[1]).addScaledVector(back, -EYE_AHEAD);
-      return { target, width: n[3] ?? EYE_WIDTH, direction: back, distance: EYE_AHEAD };
+      const width = n[3] ?? EYE_WIDTH;
+      const target = new THREE.Vector3(n[0], Math.max(EYE_HEIGHT, width / aspect / 2), n[1]).addScaledVector(back, -EYE_AHEAD);
+      return { target, width, direction: back, distance: EYE_AHEAD };
     }
     return null;
   }
