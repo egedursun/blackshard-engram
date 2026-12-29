@@ -11,17 +11,21 @@ import { station } from "../../src/station/layout";
 import { buildPlajStock } from "../../src/station/plaj/stock";
 import type { TripTimes } from "../../src/anim/kits/plaj/trip";
 import { runFor } from "../anim/harness";
+import { SKIP } from "../../src/anim/kits/plaj/skip";
 
 // The beach's stock hands over to the hand in one crossfade at one place: at the frame the hand closes on the book,
 // the top towel, or the pail, the held copy stands where the stock copy stood, and while one fades in the other fades
 // out by the same amount; the shelf, the shelf and the rack show their copy again from the frame it is let go.
 const venue = station.venues.find((v) => v.id === "plaj")!;
 
-type Case = { move: string; item: string; trip: TripTimes; kind: RegExp; stock: RegExp };
+// `loop`: the take is in the loop (a stone a throw), not the enter; `returns`: the copy comes back to its place (a
+// thrown stone does not).
+type Case = { move: string; item: string; trip: TripTimes; kind: RegExp; stock: RegExp; loop?: boolean; returns?: boolean };
 const CASES: Case[] = [
   { move: "read.plaj_lounger", item: "plaj_lounger_1", trip: READ_TRIP, kind: /^book/, stock: /\.book$/ },
   { move: "plaj_towel", item: "plaj_towel_1", trip: TOWEL_TRIP, kind: /^plaj\.towel\.panel$/, stock: /\.towel\.3$/ },
   { move: "plaj_sandcastle", item: "plaj_sandcastle_1", trip: CASTLE_TRIP, kind: /^plaj\.pail$/, stock: /\.pail$/ },
+  { move: "plaj_skip", item: "plaj_skip_1", trip: { grip: SKIP.grip } as TripTimes, kind: /^plaj\.stone$/, stock: /^plaj\.stones\.current$/, loop: true, returns: false },
 ];
 
 function opacityOf(o: THREE.Object3D): number {
@@ -53,7 +57,7 @@ describe("beach stock hand-overs", () => {
         const held = af.frame.held.filter((h) => c.kind.test(h.kind));
         return { af, copies, held };
       };
-      const grip = c.trip.grip;
+      const grip = c.trip.grip + (c.loop ? m.enter : 0);
       // Just after the grip, inside the crossfade: one copy fading out, its held twin fading in at the same place.
       const mid = at(grip + 0.07);
       const shown = mid.copies.reduce((a, o) => Math.max(a, opacityOf(o)), 0);
@@ -65,10 +69,10 @@ describe("beach stock hand-overs", () => {
         if (best > 0.01) problems.push(`the held copy is ${best.toFixed(3)} m from the stock copy at the grip`);
       } else problems.push(`no copies to compare (${mid.copies.length} stock, ${mid.held.length} held)`);
       // Long after the take, the stock copy is gone; at the end, back.
-      const away = at(m.enter + 1);
+      const away = at(c.loop ? grip + 0.6 : m.enter + 1);
       if (away.copies.some((o) => opacityOf(o) > 0.01)) problems.push("the stock copy still shows while it is in hand");
       const back = at(run.end - 0.05);
-      if (!back.copies.some((o) => opacityOf(o) > 0.99)) problems.push("the stock copy is not back when it has been put back");
+      if (c.returns !== false && !back.copies.some((o) => opacityOf(o) > 0.99)) problems.push("the stock copy is not back when it has been put back");
       PLAJ_STATES.delete(c.item);
       expect(problems).toEqual([]);
     });
@@ -133,6 +137,6 @@ describe("the stock layer's cost", () => {
       shown.push(m.name);
     });
     expect(shown.length).toBeLessThanOrEqual(6);
-    expect(shown.sort()).toEqual(["stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_towel_shelf_1.towels", "stock.plaj_toy_rack_1.pail", "stock.plaj_toy_rack_1.spade"].sort());
+    expect(shown.sort()).toEqual(["plaj.stones", "stock.plaj_book_shelf_1.book", "stock.plaj_towel_shelf_1.towel.3", "stock.plaj_towel_shelf_1.towels", "stock.plaj_toy_rack_1.pail"].sort());
   });
 });

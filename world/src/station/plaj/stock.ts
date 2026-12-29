@@ -11,6 +11,8 @@ import type { FxState, Spot } from "../../anim/kits/types";
 import { bookSlot, READ_TRIP, SHELF_BOOK } from "../../anim/kits/plaj/lounge";
 import { FOLDED, shelfTowel, TOWEL_PANEL, TOWEL_TRIP, panelsAt } from "../../anim/kits/plaj/towel";
 import { CASTLE, CASTLE_TRIP, PIECES, builtAt, pit, rackPail, rackSpade, shownAt, spadeIn } from "../../anim/kits/plaj/castle";
+import { SKIP, STONE, STONE_SLOTS, stoneSlot } from "../../anim/kits/plaj/skip";
+import { HANDOVER } from "../../anim/kits/plaj/trip";
 import { inHand, paceScale, route, sourceOf, type TripTimes } from "../../anim/kits/plaj/trip";
 import { PLAJ_CASTLE, PLAJ_CLOCK, PLAJ_STATES, plajNow } from "../../anim/kits/plaj/states";
 import { PLAJ_CONTACT as C } from "./contact";
@@ -169,15 +171,40 @@ export function buildPlajStock(v: Venue): PlajPart {
     towels.push({ shelf: sh, top: take });
   }
   // ---- the toy rack's take set
-  const racks: { rack: Spot; pail: Copy; spade: Copy }[] = [];
+  const racks: { rack: Spot; set: Copy }[] = [];
   for (const r of copiesOf("plaj_toy_rack")) {
-    const pail = placed("plaj.pail", rackPail(r), r.place.yaw, 0, `stock.${r.id}.pail`);
+    const pail = placed("plaj.pail", rackPail(r), r.place.yaw);
     const sp = rackSpade(r);
     const h = spadeIn(sp.hand, sp.tip, false, 0, r.place.yaw);
-    const spade = placed("plaj.spade", h.at!, h.rot![1], h.rot![0], `stock.${r.id}.spade`);
-    group.add(pail.o, spade.o);
-    racks.push({ rack: r, pail, spade });
+    const spade = placed("plaj.spade", h.at!, h.rot![1], h.rot![0]);
+    // The pail and its spade are taken together, so they are one mesh, placed at the pail.
+    const set = together([pail, spade], `stock.${r.id}.pail`);
+    group.add(set.o);
+    racks.push({ rack: r, set });
   }
+  // ---- the jetty's crate of flat stones: the layer under, and the top layer one a throw (STONE_SLOTS); the stone
+  // the hand is taking or putting back is its own mesh, the rest one instanced mesh
+  const crates = copiesOf("plaj_skip");
+  const stoneGeo = (() => {
+    const o = buildProp(STONE);
+    const m = bake(o, "stone");
+    return m.geometry;
+  })();
+  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
+  const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, Math.max(1, crates.length) * STONE_SLOTS.length * 2);
+  stones.name = "plaj.stones";
+  stones.castShadow = true;
+  stones.receiveShadow = true;
+  group.add(stones);
+  const current = new THREE.Mesh(stoneGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }));
+  current.name = "plaj.stones.current";
+  current.visible = false;
+  group.add(current);
+  // How many of each crate's top stones are gone, thrown in the last play; they are back once the crate has been
+  // out of view.
+  const spent = new Map<string, number>();
+  let seenCrate = true;
+  let crateSeenOn = -1;
   // ---- the sandcastle: one instanced mesh of sand blocks, and the pit
   const places = copiesOf("plaj_sandcastle");
   const towelPlaces = copiesOf("plaj_towel");
@@ -261,9 +288,61 @@ export function buildPlajStock(v: Venue): PlajPart {
       for (const r of racks) {
         let k = 1;
         for (const p of places) k = Math.min(k, left(CASTLE_TRIP, "plaj_sandcastle", PLAJ_STATES.get(p.id), p));
-        fade(r.pail.o, k);
-        fade(r.spade.o, k);
+        fade(r.set.o, k);
       }
+      // The stones.
+      let n = 0;
+      current.visible = false;
+      for (const c of crates) {
+        const st = PLAJ_STATES.get(c.id);
+        const playing = st?.move === "plaj_skip" && st.phase !== "idle";
+        let gone = spent.get(c.id) ?? 0;
+        let inHand = -1;
+        let left = 1;
+        if (playing && st) {
+          const lt = st.phase === "loop" ? st.t : st.phase === "exit" && st.stopped?.phase === "loop" ? st.stopped.t : -1;
+          const cycle = st.cycle;
+          if (lt >= 0) {
+            // Thrown in earlier loops; this loop's stone is in the hand from the grip, gone once thrown.
+            const thrown = lt >= SKIP.release;
+            gone = Math.min(STONE_SLOTS.length, cycle + (thrown ? 1 : 0));
+            if (!thrown && lt >= SKIP.grip) {
+              inHand = cycle % STONE_SLOTS.length;
+              left = 1 - Math.min(1, (lt - SKIP.grip) / HANDOVER);
+              // Stopped with it in hand: it is set back in the crate as the exit's hand lets it go.
+              if (st.phase === "exit") left = Math.min(1, Math.max(0, (st.t / SKIP.exit - 0.5) * SKIP.exit / HANDOVER));
+            }
+          }
+          spent.set(c.id, gone);
+        } else if (gone > 0 && !seenCrate && crateSeenOn === tick - 1) {
+          gone = 0;
+          spent.set(c.id, 0);
+        }
+        const yaw = c.place.yaw;
+        for (let k = 0; k < STONE_SLOTS.length; k++) {
+          for (const layer of [1, 0]) {
+            const top = layer === 0;
+            if (top && (k < gone || k === inHand)) continue;
+            const p = stoneSlot(c, k);
+            pos.set(p[0], p[1] - (top ? 0 : C.stones.stone.t), p[2]);
+            // The top layer lies square to the crate's stand, as the hand that takes a stone holds it; the layer
+            // under it lies every which way.
+            quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), top ? c.look : yaw + 0.4 + k * 0.7);
+            m4.compose(pos, quat, scale.set(1, 1, 1));
+            stones.setMatrixAt(n++, m4);
+          }
+        }
+        if (inHand >= 0 && left > 0.001) {
+          const p = stoneSlot(c, inHand);
+          current.position.set(p[0], p[1], p[2]);
+          current.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.look);
+          fade(current, left);
+          current.visible = true;
+        }
+      }
+      stones.count = n;
+      stones.instanceMatrix.needsUpdate = true;
+      stones.computeBoundingSphere();
       // The castle.
       const s = places[0];
       if (!s) return;
@@ -312,6 +391,9 @@ export function buildPlajStock(v: Venue): PlajPart {
       const s = places[0];
       seenCastle = s ? seen(castleSphere(s)) : false;
       seenOn = tick;
+      const c = crates[0];
+      seenCrate = c ? seen(new THREE.Sphere(new THREE.Vector3(...c.model(0, 0.1, 0)), 0.6)) : false;
+      crateSeenOn = tick;
       return false;
     },
     listen() {},

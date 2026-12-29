@@ -134,11 +134,11 @@ function near(a: Box, b: Box, d: number): boolean {
 
 const staticCache = new Map<string, Solid[]>();
 
-// The station's water cut into its deck (the beach's pool and lagoon: features of kind "sunk"), open below the floor
-// like the house's sunken spa pool.
+// The station's water cut into its deck (the beach's pool and lagoon, and the holes the deck is cut back to round
+// them: features of kind "sunk" and "hole"), open below the floor like the house's sunken spa pool.
 function stationSunk(): Box[] {
   const g = station as unknown as { features?: { kind: string; box: Box }[] };
-  return (g.features ?? []).filter((f) => f.kind === "sunk").map((f) => f.box);
+  return (g.features ?? []).filter((f) => f.kind === "sunk" || f.kind === "hole").map((f) => f.box);
 }
 
 export function staticSolids(area: Box, skip: Set<string>): Solid[] {

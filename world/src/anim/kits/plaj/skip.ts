@@ -6,7 +6,7 @@ import { smooth } from "../../sequence";
 import { nudge, STANCE } from "../../stance";
 import { ANKLE } from "../../ik";
 import { body, clamp01, held, spotOf } from "../kit";
-import { KNEEL, grip, sm } from "../salon/common";
+import { grip, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
 import { kneelReach, stepTurn } from "./pose";
 import { HANDOVER, upAt } from "./trip";
@@ -58,9 +58,15 @@ function west(s: Spot): number {
   return dirOf(s, -Math.PI / 2);
 }
 
-// The basket's top stone, where the hand closes on it.
-function stoneInBasket(s: Spot): Vec3 {
-  return s.model(0.08, C.stones.top, 0.02);
+// The crate's top layer of flat stones (basket frame x, z), in the order they are taken, one a throw; the stock
+// layer draws them (and the layer under them) and leaves out the ones taken.
+// Two rows either side of the crate's middle line, the nearest the middle taken first, so a hand reaching in stays
+// clear of the walls.
+export const STONE_SLOTS: [number, number][] = [0, 0.07, -0.07, 0.14, -0.14, 0.21, -0.21, 0.035, -0.105].map((x, i) => [x, i % 2 ? 0.026 : -0.026] as [number, number]);
+
+export function stoneSlot(s: Spot, k: number): Vec3 {
+  const [x, z] = STONE_SLOTS[((k % STONE_SLOTS.length) + STONE_SLOTS.length) % STONE_SLOTS.length];
+  return s.model(x, C.stones.top - C.stones.stone.t / 2, z);
 }
 
 // Where the stone leaves the hand: low and out to the right side, ahead of the body, at the release.
@@ -120,17 +126,21 @@ function handStone(f: Frame, side: "R", at: Vec3, opacity = 1): Held {
 }
 
 // Standing at the stand facing the basket, bent to it with the right hand on the top stone (r 0..1 the reach).
+// Kneeling at the basket: the root steps in `step` (the back foot staying where it stood), and the front foot is set
+// down beside the basket, out to the left of it and short of its front, so neither foot nor shin is ever in it.
+const IN = { step: 0.2, front: { x: 0.3, z: 0.1 } };
+
 // The toe tip of a foot's sole in the foot's frame (the snaps gate's front sole point).
 const SOLE = { y: -0.061, z: 0.15 };
 
-// Kneeling to the basket is a step in: the root goes forward by the kneel's own back-foot reach (salon KNEEL.behind),
-// so the back foot stays where it stood and kneels on it, while the front foot steps through, lifted clear.
-function atBasket(s: Spot, t: number, r: number, holding: boolean): Frame {
+// Kneeling to the basket is a step in (IN.step) with the back foot staying where it stood and kneeling on it, while
+// the front foot steps to beside the basket, lifted clear.
+function atBasket(s: Spot, t: number, r: number, holding: boolean, slot = 0): Frame {
   // The body goes down first; the hand follows it to the stone.
   const k = smooth(clamp01(r / 0.7));
   const kh = smooth(clamp01((r - 0.3) / 0.7));
   const fw = forwardOf(s.look);
-  const step = -KNEEL.behind * k;
+  const step = IN.step * k;
   const f = upAt({ x: s.stand.x + fw.x * step, y: s.stand.y + fw.y * step }, s.look, t);
   // Down on one knee to the low basket, leaning out over it.
   kneelReach(f, k, 1.3);
@@ -143,21 +153,26 @@ function atBasket(s: Spot, t: number, r: number, holding: boolean): Frame {
     const a = back.toe ?? 0;
     const lift = -SOLE.y + SOLE.y * Math.cos(a) + SOLE.z * Math.sin(a);
     const fore = SOLE.z - SOLE.z * Math.cos(a) - SOLE.y * Math.sin(a);
-    f.feet.R = { ...back, p: [-STANCE.footX, ANKLE + lift, STANCE.footZ + KNEEL.behind * k + fore] };
+    f.feet.R = { ...back, p: [-STANCE.footX, ANKLE + lift, STANCE.footZ - IN.step * k + fore] };
   }
   const front = f.feet.L;
   if (front) {
     // It lifts before it travels and is down before it stops, so it never slides on the boards. Its kneel place in
     // the world is the kneel's front foot, the root having stepped in.
     const go = smooth(clamp01((k - 0.1) / 0.65));
-    const from = { x: STANCE.footX, z: STANCE.footZ + KNEEL.behind * k };
+    const from = { x: STANCE.footX, z: STANCE.footZ - IN.step * k };
     // Where it lands, fixed in the world: the full kneel's front foot ahead of the full step in.
-    const to = { x: front.p[0], z: STANCE.footZ + KNEEL.front - KNEEL.behind * (1 - k) };
+    const to = { x: IN.front.x, z: IN.front.z + IN.step * (1 - k) };
     f.feet.L = { ...front, p: [from.x + (to.x - from.x) * go, front.p[1] + 0.08 * Math.sin(Math.PI * k), from.z + (to.z - from.z) * go] };
   }
-  const stone = stoneInBasket(s);
+  const stone = stoneSlot(s, slot);
   const rest = body(f, [-0.2, 0.95 + f.body.hips[1], 0.15]);
-  const p: Vec3 = [rest[0] + (stone[0] - rest[0]) * kh, rest[1] + (stone[1] + 0.012 - rest[1]) * kh, rest[2] + (stone[2] - rest[2]) * kh];
+  // The hand goes in over the crate's wall and comes straight down onto the stone (and back up the same way), so it
+  // is never low inside the crate while it moves across: across first, then down.
+  const across = smooth(clamp01(kh / 0.6));
+  const down = smooth(clamp01((kh - 0.45) / 0.55));
+  const high = Math.max(rest[1], C.stones.crate.h + 0.1);
+  const p: Vec3 = [rest[0] + (stone[0] - rest[0]) * across, rest[1] + (high - rest[1]) * across * (1 - down) + (stone[1] + 0.012 - rest[1]) * down, rest[2] + (stone[2] - rest[2]) * across];
   f.hands.R = grip(p, { w: 1, elbow: [-0.6, -1, -0.3], wrist: [0.4, 0, 0] });
   f.look = { p: stone, w: 0.7 * kh };
   if (holding) f.held = [handStone(f, "R", [p[0], p[1] - 0.012, p[2]])];
@@ -184,7 +199,7 @@ function throwing(s: Spot, t: number, w: number, x: number, holding: boolean, he
   return f;
 }
 
-function loopFrame(s: Spot, t: number): Frame {
+function loopFrame(s: Spot, t: number, cycle = 0): Frame {
   const K = SKIP;
   const flying = stoneAt(s, t);
   const fly: Held[] = flying ? [held(STONE, null, flying.opacity, { at: flying.at, rot: [0, flying.yaw, 0] })] : [];
@@ -193,13 +208,13 @@ function loopFrame(s: Spot, t: number): Frame {
     return f;
   };
   if (t < K.rise[0]) {
-    const f = atBasket(s, t, sm(t, K.reach[0], K.grip), t >= K.grip);
+    const f = atBasket(s, t, sm(t, K.reach[0], K.grip), t >= K.grip, cycle);
     // The stone in hand fades in over the hand-over as the fingers close on it at the basket.
     if (t >= K.grip) f.held = f.held.map((h) => ({ ...h, opacity: Math.min(1, (t - K.grip) / HANDOVER) }));
     return withStone(f);
   }
   if (t < K.rise[1]) {
-    const f = atBasket(s, t, 1 - sm(t, K.rise[0], K.rise[1]), true);
+    const f = atBasket(s, t, 1 - sm(t, K.rise[0], K.rise[1]), true, cycle);
     f.held = f.held.map((h) => ({ ...h, opacity: Math.min(1, (t - K.grip) / HANDOVER) }));
     return withStone(f);
   }
@@ -209,7 +224,7 @@ function loopFrame(s: Spot, t: number): Frame {
     const h = s.look + Math.atan2(Math.sin(west(s) - s.look), Math.cos(west(s) - s.look)) * smooth(k);
     const f = stepTurn(throwing(s, t, 0, 0, true, h), s.look, west(s), k);
     // The hand comes from where it rose to the ready over the turn's first part; the feet are the turn's own.
-    const g = blend(atBasket(s, t, 0, true), f, sm(k, 0, 0.3));
+    const g = blend(atBasket(s, t, 0, true, cycle), f, sm(k, 0, 0.3));
     g.feet = f.feet;
     g.heading = f.heading;
     return withStone(g);
@@ -230,7 +245,7 @@ function loopFrame(s: Spot, t: number): Frame {
 
 function skipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
-  if (phase === "loop") return loopFrame(s, t);
+  if (phase === "loop") return loopFrame(s, t, info.cycle);
   if (phase === "enter") return upAt(s.stand, s.look, t);
   // Out of the loop: a stone in hand is set back in the basket before standing; one in flight finishes its skips.
   const st = info.stopped;
@@ -243,7 +258,7 @@ function skipFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   let f: Frame;
   if (inHand) {
     const q = t / SKIP.exit;
-    f = q < 0.6 ? atBasket(s, t, sm(q, 0, 0.5), true) : atBasket(s, t, 1 - sm(q, 0.6, 1), false);
+    f = q < 0.6 ? atBasket(s, t, sm(q, 0, 0.5), true, info.cycle) : atBasket(s, t, 1 - sm(q, 0.6, 1), false, info.cycle);
     if (q >= 0.5) f.held = f.held.map((h) => ({ ...h, opacity: Math.max(0, 1 - (q - 0.5) * SKIP.exit / HANDOVER) })).filter((h) => h.opacity > 0.001);
   } else f = home;
   f.held = [...f.held, ...flying];

@@ -336,7 +336,7 @@ export const plajSwim: MoveDef = {
   walkOut: true,
   exitBlend: 0.04,
   allow: [
-    { body: /^(foot|shin)\.[LR]$/, part: /^pool\.(coping|coping\.edge|coping\.seam|grate|step|step\.nosing|floor|lane|lane\.end|wall|waterline)$/ },
+    { body: /^(foot|shin)\.[LR]$/, part: /^pool\.(coping|coping\.edge|coping\.seam|coping\.mark|grate|step|step\.nosing|floor|lane|lane\.end|wall|waterline)$/ },
     { body: /^(hand|forearm)\.[LR]$/, part: /^pool\.rail$/ },
     { body: /^thigh\.[LR]$/, part: /^pool\.(step|step\.nosing|coping|coping\.edge)$/ },
   ],
