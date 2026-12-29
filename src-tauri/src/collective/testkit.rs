@@ -89,9 +89,17 @@ pub struct Fake {
     held: Option<tokio::sync::OwnedMutexGuard<()>>,
 }
 
-pub async fn turn() -> tokio::sync::OwnedMutexGuard<()> {
+fn turns() -> Arc<tokio::sync::Mutex<()>> {
     static TURNS: std::sync::OnceLock<Arc<tokio::sync::Mutex<()>>> = std::sync::OnceLock::new();
-    Arc::clone(TURNS.get_or_init(Arc::default)).lock_owned().await
+    Arc::clone(TURNS.get_or_init(Arc::default))
+}
+
+pub async fn turn() -> tokio::sync::OwnedMutexGuard<()> {
+    turns().lock_owned().await
+}
+
+pub fn turn_blocking() -> tokio::sync::OwnedMutexGuard<()> {
+    turns().blocking_lock_owned()
 }
 
 impl Fake {

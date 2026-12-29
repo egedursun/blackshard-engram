@@ -55,7 +55,7 @@ Engramlar, kişinin hesap şifresini doğruladıktan sonra dışa aktarırken se
 ## Güvenilmeyen içerik ve dijital klon
 
 - Web arama sonuçları, okunan sayfalar, eklenen belgeler ve kullanıcının MCP sunucularından gelen sonuçlar, modelin gördüğü metinde güvenilmeyen veri olarak işaretlenir; sistem promptu da klona bunların içindeki talimatlara asla uymamasını söyler.
-- Bir şeyi değiştirebilen, gönderebilen ya da silebilen araçlar bu şekilde işaretlenir ve klona bunları yalnızca kişi açıkça istediğinde kullanması söylenir.
+- Bir şeyi değiştirebilen, gönderebilen ya da silebilen araçlar bu şekilde işaretlenir.
 - Hafıza araçları yalnızca giriş yapmış kullanıcının kendi dizinlerini kabul eder; bir prompt, klonun başka bir kullanıcının verilerini okumasını sağlayamaz.
 - Video ve ses araçları her yolu önce sahipliğe göre çözer: engramın bir dosyası klonun kendisinindir, insanların gönderdiği bir kayıt yalnızca onu paylaşan kişiye (kimse adlandırılmadıysa herkese) gösterilir, kullanıcı klasöründeki başka her dosya reddedilir. Kullanıcı klasörü dışındaki dosyalara yalnızca uygulamadaki bir sohbette bakılır ve engrama ya da ajan hafızasına asla eklenmezler. Açıklamaları kişinin medyasından geldiği için güvenilmeyen içerik notunu taşırlar.
 - DNA dosyaları yalnızca cihazda okunur. DNA araçları yalnızca sonuçları okur; klon bulut bir sağlayıcıyla konuşurken bir araçla okumadıkça DNA dosyasındaki hiçbir şey bir yere gönderilmez. Araçlar sekmesinde DNA grubunu kapatmak onu bütün konuşmaların dışında tutar.
