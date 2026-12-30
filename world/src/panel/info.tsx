@@ -58,6 +58,7 @@ import { cn } from "../ui/utils";
 import { ShortcutList, shortcutGroups, type Row } from "./help";
 import { useController, useTr, usePanel } from "./hooks";
 import { Button } from "../ui/button";
+import { ScrollFit } from "../ui/scroll-fit";
 import { fill, INFO, type FaqCategory, type FaqItem, type GuideTarget, type HouseCard, type InfoCopy, type InfoTab, type JourneyStage, type SetupCard, type TipKey } from "./info-copy";
 import type { Lang } from "./strings";
 
@@ -575,7 +576,7 @@ function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang })
   }, []);
   if (!list) return <p className="mt-2 text-[12.5px] text-muted-foreground">{c.loading}</p>;
   return (
-    <div data-selectable className="mt-2 max-h-[420px] space-y-4 overflow-auto pr-1 scrollbar-thin">
+    <ScrollFit fit={false} data-selectable className="mt-2 max-h-[420px] overflow-auto pr-1" contentClassName="space-y-4">
       {list.groups.map((g) => (
         <div key={g.key} data-credit-group={g.key}>
           <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
@@ -628,7 +629,7 @@ function CreditsList({ c, lang }: { c: InfoCopy["about"]["music"]; lang: Lang })
           </ul>
         </div>
       ) : null}
-    </div>
+    </ScrollFit>
   );
 }
 
@@ -668,7 +669,7 @@ function SfxList({ c }: { c: InfoCopy["about"]["sfx"] }) {
   }, []);
   if (!groups) return <p className="mt-2 text-[12.5px] text-muted-foreground">{c.loading}</p>;
   return (
-    <div data-selectable className="mt-2 max-h-[420px] space-y-4 overflow-auto pr-1 scrollbar-thin">
+    <ScrollFit fit={false} data-selectable className="mt-2 max-h-[420px] overflow-auto pr-1" contentClassName="space-y-4">
       {groups.map((g) => (
         <div key={g.key} data-sfx-group={g.key}>
           <p className="mb-1.5 flex items-baseline justify-between gap-3 text-[12px] font-medium text-brand-lavender">
@@ -698,7 +699,7 @@ function SfxList({ c }: { c: InfoCopy["about"]["sfx"] }) {
           </ul>
         </div>
       ))}
-    </div>
+    </ScrollFit>
   );
 }
 

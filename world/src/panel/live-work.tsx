@@ -8,6 +8,7 @@ import { ComputerLive, computerAction } from "../ui/chat/computer-live";
 import { IconButton } from "../ui/chat/controls";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { InlineError } from "../ui/inline-error";
+import { ScrollFit } from "../ui/scroll-fit";
 import { cn } from "../ui/utils";
 import { RobotDialog, RobotStatusIcon, robotLine, robotName, rowStatus } from "./crew";
 import { JobStop, useBackgroundWait, useJobOutput } from "./background";
@@ -273,7 +274,7 @@ export function BackgroundPanel() {
       </Button>
       <InlineError message={message} onRetry={retry} className="border-t border-border/50 px-3.5 py-1.5" />
       {open && (
-        <div className="max-h-[min(260px,30vh)] space-y-3 overflow-y-auto border-t border-border/50 px-2 py-2.5 scrollbar-thin">
+        <ScrollFit fit={false} data-background-scroll className="max-h-[min(260px,30vh)] border-t border-border/50 px-2 py-2.5" contentClassName="space-y-3">
           {shownTasks.length > 0 && (
             <section>
               <div className="flex items-center justify-between px-2 pb-1">
@@ -337,7 +338,7 @@ export function BackgroundPanel() {
               </ul>
             </section>
           )}
-        </div>
+        </ScrollFit>
       )}
       {dialogs}
     </div>

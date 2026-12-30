@@ -54,27 +54,40 @@ fn the_typescript_protocol_in_world_src_is_generated_from_these_types() {
 async fn a_screen_gets_the_snapshot_first_then_events_with_rising_seq_and_the_server_time() {
     let w = start().await;
     let (fake, c) = w.profile("ev").await;
-    let (cookie, _) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
     let mut s = w.screen(&cookie).await;
     let before = crate::db::now_ms();
     let first = s.next().await.unwrap();
     assert_eq!(first["event"]["type"], "snapshot");
     let start_seq = first["seq"].as_u64().unwrap();
     super::answered(&mut s, "sıra").await;
-    while tokio::time::timeout(std::time::Duration::from_millis(150), s.next()).await.is_ok() {}
+    // The world keeps living after the answer (mops, needs, drones), so no quiet window can say
+    // "every event is in". The fresh snapshot is judged against the stream itself instead: it must
+    // carry the seq of the event delivered right before it, whatever arrived in the meantime.
+    // An event the screen has not read yet always lands before the request, so the case a busy
+    // machine hit by chance (a mop or needs update after the answer) runs on every pass.
+    w.app.emit_state(world);
+    s.say(json!({ "type": "snapshot" })).await;
+    let again = s
+        .until("a fresh snapshot", |v| {
+            v["event"]["type"] == "snapshot" && v["seq"].as_u64().unwrap() > start_seq
+        })
+        .await;
+    let at = s.seen.iter().rposition(of_type("snapshot")).unwrap();
     let mut last = start_seq;
-    for event in &s.seen[1..] {
+    for event in &s.seen[1..at] {
         let seq = event["seq"].as_u64().unwrap();
         assert!(seq > last, "{:#?}", s.seen);
         last = seq;
         assert!(event["server_time"].as_i64().unwrap() >= before - 1000);
     }
-    assert!(s.seen.iter().any(|v| v["event"]["type"] == "chat_delta"));
-    assert!(s.seen.iter().any(|v| v["event"]["type"] == "conversation"));
-    s.say(json!({ "type": "snapshot" })).await;
-    let again = s
-        .until("a fresh snapshot", |v| v["event"]["type"] == "snapshot" && v["seq"].as_u64().unwrap() == last)
-        .await;
+    assert_eq!(
+        again["seq"].as_u64().unwrap(),
+        last,
+        "a fresh snapshot carries the seq of the last event the screen already has: no gap, no bump"
+    );
+    assert!(s.seen[1..at].iter().any(|v| v["event"]["type"] == "chat_delta"));
+    assert!(s.seen[1..at].iter().any(|v| v["event"]["type"] == "conversation"));
     assert!(again["event"]["jobs"].as_array().unwrap().is_empty());
     s.say(json!({ "type": "nonsense" })).await;
     s.say(json!({ "type": "snapshot" })).await;

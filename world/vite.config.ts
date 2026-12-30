@@ -1,5 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,28 @@ export async function shippedProblems(): Promise<string[]> {
 }
 
 export const CHUNK_MAX = 480 * 1024;
+
+// The lucide icons that only the About plan's venue and decor lists draw (src/panel/place-icons.tsx imports them and
+// no other screen module does). They stay out of the startup "ui" group that holds every other icon and load with the
+// plan's own chunk: a long list of venue pieces must not cost the startup bundle.
+export const PLACE_ICONS = join(ROOT, "src", "panel", "place-icons.tsx");
+function lucideNames(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g)) for (const n of m[1].split(",")) if (/^[A-Z]\w*$/.test(n.trim())) out.push(n.trim());
+  return out;
+}
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
+}
+export const UI_DEPS = /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/;
+export function planOnlyIcons(): RegExp | null {
+  const elsewhere = new Set(sources(join(ROOT, "src")).filter((f) => f !== PLACE_ICONS).flatMap((f) => lucideNames(readFileSync(f, "utf8"))));
+  const mine = lucideNames(readFileSync(PLACE_ICONS, "utf8")).filter((n) => !elsewhere.has(n));
+  if (!mine.length) return null;
+  const file = (n: string) => n.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([a-zA-Z])(\d)/g, "$1-$2").toLowerCase();
+  return new RegExp(`node_modules[\\\\/]lucide-react[\\\\/]dist[\\\\/]esm[\\\\/]icons[\\\\/](${mine.map(file).join("|")})\\.js$`);
+}
+const PLAN_ICONS = planOnlyIcons();
 
 export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
 
@@ -311,7 +333,7 @@ export default defineConfig({
             { name: "three", test: /node_modules[\\/]three[\\/]/, priority: 30, maxSize: CHUNK_MAX },
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
             { name: "markdown", test: /node_modules[\\/](react-markdown|remark-[\w-]+|micromark[\w-]*|mdast-[\w-]+|hast-[\w-]+|unist-[\w-]+|unified|vfile[\w-]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|decode-named-character-reference|character-entities[\w-]*|ccount|escape-string-regexp|markdown-table|longest-streak|zwitch|html-url-attributes|estree-util-is-identifier-name|trim-lines|inline-style-parser|style-to-[\w-]+)[\\/]/, priority: 20 },
-            { name: "ui", test: /node_modules[\\/](@radix-ui|@floating-ui|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/, priority: 15, maxSize: CHUNK_MAX },
+            { name: "ui", test: (id: string) => UI_DEPS.test(id) && !PLAN_ICONS?.test(id), priority: 15, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "late", test: /[\\/]src[\\/](items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|mutfak[\\/]|drones[\\/]|mops[\\/]|music(-room)?\.ts$)|cinema[\\/]|panel[\\/]games[\\/]bowling[\\/]rules\.ts$|tv[\\/]font\.ts$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dance", test: /[\\/](src[\\/](dance[\\/]|music[\\/]catalogue\.ts$)|assets[\\/]music\.json$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "cooking", test: /[\\/]src[\\/](anim[\\/]kits[\\/]cooking(\.ts$|[\\/])|cooking[\\/]|fx[\\/]props[\\/]cooking\.ts$|sfx[\\/]cooking\.ts$|protocol[\\/]cooking\.json$)/, priority: 13, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },

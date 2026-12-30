@@ -308,6 +308,15 @@ fn in_the_park_a_meal_is_a_picnic_from_the_buffet_and_leaves_no_dishes_at_home()
 }
 
 #[test]
+fn the_kinds_table_lists_the_thermos_under_thirst_and_coffee() {
+    // The screen's About plan reads what a venue offers from this table, so the park's thirst must be in it.
+    for kind in ["drink", "coffee"] {
+        let moves = crate::life::moves(kind);
+        assert!(moves.iter().any(|m| m.starts_with("park_thermos.")), "{kind}: {moves:?}");
+    }
+}
+
+#[test]
 fn in_the_park_thirst_and_a_coffee_are_a_thermos_on_a_bench_and_a_cold_drink_is_had_at_home() {
     for kind in ["drink", "coffee"] {
         let mut st = stage();

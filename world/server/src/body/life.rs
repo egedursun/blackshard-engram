@@ -110,14 +110,26 @@ pub struct Behind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LifeWrite {
     Row(Box<LifeRow>),
-    Needs { values: [f64; COUNT], at: i64, frozen: i64 },
-    Leftover { id: i64, reason: &'static str },
+    Needs {
+        values: [f64; COUNT],
+        at: i64,
+        frozen: i64,
+    },
+    Leftover {
+        id: i64,
+        reason: &'static str,
+    },
     Book(Box<Shelved>),
     Screening(Box<crate::cinema::Watched>),
     Chore(&'static str),
     Began(&'static str),
-    Worked { chore: &'static str, ms: u64 },
+    Worked {
+        chore: &'static str,
+        ms: u64,
+    },
     Errand(Box<super::chores::ErrandRow>),
+    /// A robot was on this chore when the server stopped: the restart sends one back to it.
+    Resume(Box<crate::chores::Resume>),
     Look(Box<crate::wardrobe::Look>),
     Dry(Option<Box<crate::wardrobe::Look>>),
     Work(Box<crate::hobby::Work>),
@@ -131,6 +143,8 @@ pub struct Life {
     pub errands: Vec<super::chores::RobotChore>,
     /// When the errands pass last ran (the life tick's `now`): the clock a robot's errand is judged stuck against.
     pub errands_at: Option<i64>,
+    /// When the app next looks for chores to resume or for a robot to take one over (`App::chores_auto`).
+    pub auto_at: Option<i64>,
     pub worked: crate::chores::Worked,
     pub kept: crate::chores::Worked,
     pub credit_until: Option<i64>,

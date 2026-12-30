@@ -111,7 +111,7 @@ import { useUi } from "../ui/i18n";
 import { ACTIVITIES, ITEMS, itemName, TOOLS } from "../names";
 import { blank, PAGE, pageLabel, queryOf, span, type Filters } from "../life/format";
 import { byDay, dayLabel, deepText, effectOf, robotOf, roomOf, storyOf, timeOf, TOLD_KINDS } from "./story";
-import { label, options, say, type Lang } from "../life/words";
+import { AUTO_SOURCE, label, options, say, type Lang } from "../life/words";
 import { ApiError } from "./client";
 import { useController, useNow, usePanel } from "./hooks";
 import { relative, say as sayText, t } from "./strings";
@@ -619,7 +619,7 @@ function Detail({ record, lang }: { record: ActivityRecord; lang: Lang }) {
           <Stat icon={Hourglass} label={say("took", lang)} value={lasted(record, now, lang)} sub={live ? label("status", "running", lang) : undefined} live={live} />
           <Stat icon={MapPin} label={say("where", lang)} value={item[lang]} sub={room?.[lang]} />
           {record.actor === "robot" ? (
-            <Stat icon={Users} label={say("byRobot", lang)} value={robotOf(record, lang) ?? say("aRobot", lang)} sub={`${say("askedBy", lang)} · ${label("source", record.source, lang)}`} />
+            <Stat icon={Users} label={say("byRobot", lang)} value={robotOf(record, lang) ?? say("aRobot", lang)} sub={record.source === AUTO_SOURCE ? label("source", record.source, lang) : `${say("askedBy", lang)} · ${label("source", record.source, lang)}`} />
           ) : (
             <Stat icon={History} label={say("how", lang)} value={label("source", record.source, lang)} sub={label("actor", record.actor, lang)} />
           )}

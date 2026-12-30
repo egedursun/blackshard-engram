@@ -18,7 +18,8 @@ import { PLAJ_CONTACT as C } from "./contact";
 import { PLAJ_PROP_TONES } from "../../fx/props/plaj";
 import type { Venue } from "../layout";
 import type { PlajPart } from "./part";
-import { mergeInto, mergeSafe } from "../../scene/geometry";
+import { mergeSafe, setGeometry } from "../../scene/geometry";
+import { NO_GHOST, isHideable } from "../ghostwalls";
 
 // The beach's movable stock: the book on the buffet shelf's take board, the folded towels of the towel shelf's take
 // stack, the take set's pail and spade on the toy rack, and the sandcastle on its place. The shelf's, the shelf's and
@@ -214,6 +215,7 @@ export function buildPlajStock(v: Venue): PlajPart {
     if (under) fixed.push(under);
   }
   let restKey = "";
+  let restMerged = false;
   // Draws `atRest` and the copies that never leave in the merged mesh, and every other copy on its own at its share.
   // `lying`: the crate's stones at rest, each a matrix for the stone's geometry, and a key that names that set.
   let lying: { key: string; at: THREE.Matrix4[] } = { key: "", at: [] };
@@ -228,14 +230,22 @@ export function buildPlajStock(v: Venue): PlajPart {
         return m.geometry.clone().applyMatrix4(m.matrix);
       });
       for (const at of lying.at) geos.push(stoneGeo.clone().applyMatrix4(at));
-      mergeInto(rest, geos);
-      rest.visible = geos.length > 0;
+      // The wall ghosting (ghostwalls.ts) puts piece ids on some copies' geometry (the towel shelves' stacks) and not
+      // on the stones'; they are left out (mergeSafe keeps only what every part carries). The merged rest is no ghost
+      // piece of its own; a hideable material gets zero ids (no piece) for it.
+      for (const g of geos) g.deleteAttribute("pieceId");
+      const merged = geos.length ? mergeSafe(geos) : null;
+      rest.geometry.dispose();
+      setGeometry(rest, merged);
+      if (merged && isHideable(rest.material)) merged.setAttribute("pieceId", new THREE.BufferAttribute(new Float32Array(merged.attributes.position.count), 1));
+      rest.visible = !!merged;
+      restMerged = !!merged;
     }
-    for (const o of fixed) o.visible = false;
+    for (const o of fixed) o.visible = !restMerged;
     // `atRest`: the copy is drawn as part of the merged mesh (its own mesh hidden), for the tests and the probe.
     for (const [o, k] of shares) {
-      o.userData.atRest = k >= 1;
-      if (k >= 1) o.visible = false;
+      o.userData.atRest = k >= 1 && restMerged;
+      if (k >= 1 && restMerged) o.visible = false;
       else {
         o.visible = true;
         fade(o, k);
@@ -261,6 +271,10 @@ export function buildPlajStock(v: Venue): PlajPart {
   sand.visible = false;
   sand.castShadow = true;
   sand.receiveShadow = true;
+  // The castle grows and goes, so it is no wall piece: the station's wall ghosting (ghostwalls.ts) leaves it alone.
+  // Registered there while empty at load, it got a piece-id buffer for no instances, and every draw of the built castle
+  // then failed while its shadow (which reads no piece id) still drew: the owner saw only shadow blobs on the patch.
+  sand.userData[NO_GHOST] = true;
   group.add(sand);
   // The pit is one more instance of the same mesh, in its darker damp colour.
   const SAND = new THREE.Color(PLAJ_PROP_TONES.sandWet);
