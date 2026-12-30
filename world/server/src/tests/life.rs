@@ -285,7 +285,7 @@ async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_i
     let before = sc.s.seen.len();
     let done = answered(&mut sc.s, "hava nasıl").await;
     assert_eq!(done["event"]["status"], "done");
-    let shower = sc.s.until("the shower ends", state("shower", "done")).await;
+    let shower = sc.s.until_from(before, "the shower ends", state("shower", "done")).await;
     let ended = shower["event"]["at"].as_i64().unwrap();
     let ran = sc.fake.answers().last().cloned().unwrap();
     assert_eq!(ran.1, json!({ "decision": "run" }));
@@ -293,7 +293,7 @@ async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_i
     let first_text = sc.s.seen[before..].iter().find(|v| v["event"]["type"] == "chat_delta").unwrap();
     assert!(first_text["server_time"].as_i64().unwrap() >= ended, "the answer waits for the shower too");
     assert!(!sc.s.seen.iter().any(state("shower", "cut")));
-    sc.s.until("the queue goes on", state("coffee", "walking")).await;
+    sc.s.until_from(before, "the queue goes on", state("coffee", "walking")).await;
     assert!(!sc.s.seen.iter().any(state("coffee", "cancelled")));
     assert!((values(&sc)[3] - 100.0).abs() < 1.0);
     assert!(leftovers(&sc).is_empty());
@@ -309,8 +309,9 @@ async fn acceptance_9_eat_then_research_finishes_the_meal_before_the_research_st
         tools: vec![life("live", json!({ "activities": [{ "type": "eat" }] })), tool("web_search")],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "yemek ye, sonra araştır").await;
-    let eaten = sc.s.until("the meal", state("eat", "done")).await;
+    let eaten = sc.s.until_from(from, "the meal", state("eat", "done")).await;
     let ended = eaten["event"]["at"].as_i64().unwrap();
     let ran = sc.fake.answers().last().cloned().unwrap();
     assert_eq!(ran.1, json!({ "decision": "run" }));
@@ -536,6 +537,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         tools: vec![life("live", json!({ "activities": [{ "type": "coffee" }] }))],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "bir kahve yap").await;
     let coffee = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(coffee.2["activities"][0]["type"], "coffee");
@@ -543,7 +545,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     assert_eq!(coffee.2["activities"][0]["started"], true);
     assert_eq!(coffee.2["needs"].as_array().unwrap().len(), 7);
     assert_eq!(coffee.2["needs"][0]["text"], "Pek aç değilim.");
-    sc.s.until("the coffee", state("coffee", "walking")).await;
+    sc.s.until_from(from, "the coffee", state("coffee", "walking")).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     // The fake BlackShard keeps no drawings: an empty gallery wall refuses looking at one of them, a hung one is looked at.

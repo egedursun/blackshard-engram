@@ -1064,12 +1064,13 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         .add_made("songs", super::karaoke::song("3a1b2c3d4e5f60718293a4b5c6d7e8f9", "Uzak", "own", Some(true)));
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
+    let from = sc.s.mark();
     ask(&sc, &job, json!({ "activities": [{ "type": far }, { "type": "eat" }] })).await;
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let walking = sc.s.until("the walk", state(far, "walking")).await;
     let at = walking["event"]["at"].as_i64().unwrap();
     let walk =
-        sc.s.until("the move", |v| {
+        sc.s.until_from(from, "the move", |v| {
             v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT && v["event"]["start"].as_i64().unwrap() >= at - 5
         })
         .await;
@@ -1083,8 +1084,9 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         }],
         ..Turn::default()
     });
+    let asked = sc.s.mark();
     answered(&mut sc.s, "orada mısın").await;
-    let cancelled = sc.s.until("the walk is called off", state(far, "cancelled")).await;
+    let cancelled = sc.s.until_from(asked, "the walk is called off", state(far, "cancelled")).await;
     assert!(cancelled["event"]["at"].as_i64().unwrap() < arrival(&walk), "called off on the way");
     assert!(!sc.s.seen.iter().any(state(far, "running")) && !sc.s.seen.iter().any(state(far, "cut")));
     sc.s.until("the meal goes on", state("eat", "running")).await;
@@ -1102,11 +1104,12 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         }],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "bir bakar mısın").await;
-    let cut = sc.s.until("the meal is cut", state("eat", "cut")).await;
+    let cut = sc.s.until_from(from, "the meal is cut", state("eat", "cut")).await;
     let gained = cut["event"]["gained"].as_f64().unwrap();
     assert!(gained > 50.0, "the started meal fills hunger in full from about 30: {gained}");
-    sc.s.until("the coffee goes on", state("coffee", "walking")).await;
+    sc.s.until_from(from, "the coffee goes on", state("coffee", "walking")).await;
     assert!(!sc.s.seen.iter().any(state("coffee", "cancelled")) && !sc.s.seen.iter().any(state("shower", "cancelled")));
     assert_eq!(leftovers(&sc.w, sc.world), ["cancelled"]);
 }
@@ -1144,11 +1147,12 @@ async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once
         tools: vec![live_tool(json!({ "activities": [{ "type": "shower" }] }))],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     let done = answered(&mut sc.s, "bir yıkan").await;
     assert_eq!(done["event"]["text"], "Yıkanıyorum");
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["started"], true, "the shower starts at once");
-    let walking = sc.s.until("the shower", state("shower", "walking")).await;
+    let walking = sc.s.until_from(from, "the shower", state("shower", "walking")).await;
     let ends = walking["event"]["ends_at"].as_i64().unwrap();
     assert!(done["server_time"].as_i64().unwrap() < ends, "the answer is done before the shower ends");
     let answered_at = sc.s.seen.iter().position(|v| v == &done).unwrap();
@@ -1174,9 +1178,10 @@ async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_ne
         }],
         ..Turn::default()
     });
+    let asked = sc.s.mark();
     answered(&mut sc.s, "gel buraya").await;
     let cut =
-        sc.s.until("the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
+        sc.s.until_from(asked, "the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
             .await;
     assert!(cut["event"]["gained"].as_f64().unwrap() > 90.0, "the started meal meets hunger in full: {cut}");
     assert!(leftovers(&sc.w, sc.world).is_empty(), "a forced activity is never left unfinished");
@@ -1199,6 +1204,7 @@ async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_ne
 #[tokio::test(flavor = "multi_thread")]
 async fn the_engine_idles_between_pastimes_without_writing_the_idling_down() {
     let mut sc = scene(lively(20, 10)).await;
+    let from = sc.s.mark();
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
     let mut done = BTreeSet::new();
     while done.len() < 3 {
@@ -1226,7 +1232,7 @@ async fn the_engine_idles_between_pastimes_without_writing_the_idling_down() {
     assert!(rows.len() >= 3);
     for (id, name, engine) in &rows {
         assert!(*engine && life::is_leisure(name), "{name} is an engine pastime");
-        sc.s.until("its state on the screen", |v| {
+        sc.s.until_from(from, "its state on the screen", |v| {
             v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == *id
         })
         .await;

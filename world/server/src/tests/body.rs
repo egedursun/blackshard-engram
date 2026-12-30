@@ -491,10 +491,11 @@ async fn a_refused_chat_after_a_stop_shows_the_puzzled_reaction_not_the_stopped_
     })
     .await;
     sc.fake.switch_services(false, true);
+    let from = sc.s.mark();
     sc.s.say(json!({ "type": "send", "text": "bu hata alacak" })).await;
     sc.s.until("the refused answer", |v| v["event"]["type"] == "message" && v["event"]["status"] == "error")
         .await;
-    sc.s.until("the puzzled reaction", |v| {
+    sc.s.until_from(from, "the puzzled reaction", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "error"
     })
     .await;
@@ -670,9 +671,10 @@ async fn an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     timed(&sc.fake, &job, "s1", "shell_run", json!({ "command": "ls" })).await;
+    let from = sc.s.mark();
     sc.fake.approval(&job, "s1", "shell_run", "waiting").await.unwrap();
     let locked =
-        sc.s.until("the lock", |v| {
+        sc.s.until_from(from, "the lock", |v| {
             v["event"]["type"] == "item_state"
                 && v["event"]["kind"] == "hacker_station"
                 && v["event"]["copies"].as_array().unwrap().iter().any(|c| c["lock"] == true)
@@ -683,13 +685,15 @@ async fn an_approval_lights_the_lock_holds_the_copy_and_the_next_tool_waits_for_
         .unwrap()
         .iter()
         .any(|c| c["owner"] == AGENT && c["lock"] == true));
-    let approval = sc.s.until("the approval", of_type("approval")).await;
+    let approval = sc.s.until_from(from, "the approval", of_type("approval")).await;
     assert_eq!(
         (approval["event"]["state"].clone(), approval["event"]["tool"].clone()),
         (json!("waiting"), json!("shell_run"))
     );
-    sc.s.until("the wave", |v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "approval")
-        .await;
+    sc.s.until_from(from, "the wave", |v| {
+        v["event"]["type"] == "animation_start" && v["event"]["animation"] == "approval"
+    })
+    .await;
     let fake = sc.fake.clone();
     let next_job = job.clone();
     let next = tokio::spawn(async move { fake.tool_start(&next_job, "n1", "SearchIndexTool", json!({})).await.unwrap() });
@@ -919,6 +923,7 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
     };
     assert_eq!(patch(json!({ "walk_speed": 9.0 })).await.unwrap().status(), 400);
     assert_eq!(patch(json!({ "copies": 0 })).await.unwrap().status(), 400);
+    let from = sc.s.mark();
     let set = patch(json!({ "walk_mode": "teleport", "copies": 1 })).await.unwrap();
     assert_eq!(set.status(), 200);
     let body: Value = set.json().await.unwrap();
@@ -936,8 +941,10 @@ async fn walk_mode_speed_and_copy_count_come_from_the_persons_settings() {
     let longest = crate::anims::all().iter().map(|a| crate::anims::timing(&a.id).exit_ms).max().unwrap_or(0) as u64 * pace / 1000;
     assert!(hold > 0 && hold <= cut.max(longest), "the teleport waits for the exit before it: {hold} ms");
     let state =
-        sc.s.until("one active copy", |v| v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet")
-            .await;
+        sc.s.until_from(from, "one active copy", |v| {
+            v["event"]["type"] == "item_state" && v["event"]["kind"] == "orb_cabinet"
+        })
+        .await;
     let active = state["event"]["copies"].as_array().unwrap().iter().filter(|c| c["active"] == true).count();
     assert_eq!(active, 1);
     let bot = robots(&sc, 1).await.remove(0);

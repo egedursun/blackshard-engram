@@ -95,3 +95,48 @@ async fn a_screen_gets_the_snapshot_first_then_events_with_rising_seq_and_the_se
         assert!(s.next().await.is_some(), "a bad message does not end the screen");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn until_never_returns_an_event_a_wait_already_passed_and_seen_or_until_looks_back_on_purpose() {
+    let w = start().await;
+    let (fake, c) = w.profile("ev").await;
+    let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
+    let mut s = w.screen(&cookie).await;
+    s.until("the snapshot", of_type("snapshot")).await;
+    let state = of_type("world_state");
+    let seq = |v: &serde_json::Value| v["seq"].as_u64().unwrap();
+
+    w.app.emit_state(world);
+    let first = s.until("a world state", &state).await;
+    w.app.emit_state(world);
+    let second = s.until("the next world state", &state).await;
+    assert!(seq(&second) > seq(&first), "a second wait is never met by the first one's event");
+
+    let back = s.seen_or_until("a world state already read", &state).await;
+    assert!(seq(&back) <= seq(&first), "seen_or_until finds what was already read");
+
+    w.app.emit_state(world);
+    let marker = s.caught_up().await;
+    assert!(s.seen.iter().any(|v| state(v) && seq(v) > seq(&second)), "the marker read the third state");
+    w.app.emit_state(world);
+    let fourth = s.until("the state after the marker", &state).await;
+    assert!(seq(&fourth) > seq(&marker), "what a finished wait read is history");
+
+    w.app.emit_state(world);
+    let read = loop {
+        let v = s.next().await.unwrap();
+        if state(&v) {
+            break v;
+        }
+    };
+    s.mark();
+    w.app.emit_state(world);
+    let after_mark = s.until("the state after the mark", &state).await;
+    assert!(seq(&after_mark) > seq(&read), "mark makes what next() read history");
+
+    s.forget();
+    assert!(s.seen.is_empty());
+    w.app.emit_state(world);
+    let fresh = s.until("a state after forgetting", &state).await;
+    assert!(seq(&fresh) > seq(&after_mark), "forget starts the stream over");
+}

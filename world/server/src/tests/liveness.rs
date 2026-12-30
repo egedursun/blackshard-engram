@@ -14,13 +14,14 @@ async fn a_silent_blackshard_closes_its_worlds_even_with_a_screen_open_and_they_
     let mut t = w.screen(&other_cookie).await;
     assert!(s.until("snapshot", of_type("snapshot")).await["event"]["world"]["open"].as_bool().unwrap());
     t.until("snapshot", of_type("snapshot")).await;
+    let from = s.mark();
     fake.silence_models(true);
     let closed = s
         .until("the world to close", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
         .await;
     assert_eq!(closed["event"]["reason"]["code"], "world_closed_restarting");
     let down = s
-        .until("the connection to go down", |v| {
+        .until_from(from, "the connection to go down", |v| {
             v["event"]["type"] == "connection" && v["event"]["alive"] == false
         })
         .await;
@@ -118,7 +119,7 @@ async fn a_blackshard_that_restarts_into_a_locked_profile_says_so_and_a_sign_in_
     s.until("the world to close while it restarts", closed_for("world_closed_restarting")).await;
     fake.lock_profile(true);
     fake.silence_models(false);
-    s.seen.clear();
+    s.forget();
     s.until("BlackShard to come back locked", moved_to("locked")).await;
     assert_eq!(w.app.world_state(world).reason.unwrap().code, Code::WorldClosedLocked);
     assert_eq!(w.health().await["connections"][0]["blackshard"], "locked");
@@ -126,7 +127,7 @@ async fn a_blackshard_that_restarts_into_a_locked_profile_says_so_and_a_sign_in_
     let missed = w.logs.all().matches("\"profile_missed\"").count();
     w.app.refresh_any(c).await;
     assert_eq!(w.logs.all().matches("\"profile_missed\"").count(), missed + 1, "a locked profile can't be read");
-    s.seen.clear();
+    s.forget();
     let signed_in = std::time::Instant::now();
     fake.lock_profile(false);
     s.until("BlackShard to be ready again", moved_to("ready")).await;

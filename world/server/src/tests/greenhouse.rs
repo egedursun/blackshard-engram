@@ -68,12 +68,13 @@ fn stage_of(view: &Value, plant: &str) -> Option<u64> {
 async fn every_gardening_pastime_runs_through_the_live_tool_on_the_named_plant_and_the_change_reaches_the_screen_the_store_and_the_facts() {
     let mut sc = scene(lively()).await;
     quiet(&sc).await;
-    let first = sc.s.until("the snapshot", |v| v["event"]["type"] == "snapshot").await;
+    let first = sc.s.seen_or_until("the first snapshot", |v| v["event"]["type"] == "snapshot").await;
     for p in &PLANTS {
         assert_eq!(stage_of(&first["event"]["greenhouse"], p.id), Some(u64::from(p.default_stage)), "{}", p.id);
     }
     for kind in KINDS {
         let plant = PLANTS.iter().rev().find(|p| rules::accepts(kind, p)).unwrap();
+        let tending = sc.s.mark();
         let (failed, answer) = live(&mut sc, json!({ "type": kind, "plant": plant.tr.name, "minutes": 5 })).await;
         assert!(!failed, "{kind}: {answer}");
         assert_eq!(answer["activities"][0]["affects"], "none", "{kind}");
@@ -84,7 +85,7 @@ async fn every_gardening_pastime_runs_through_the_live_tool_on_the_named_plant_a
         let tended = Tended::parse(shown.as_deref().unwrap()).unwrap();
         assert_eq!(tended.plant, plant.id);
         let seen =
-            sc.s.until("the garden on the screen", |v| {
+            sc.s.until_from(tending, "the garden on the screen", |v| {
                 v["event"]["type"] == "greenhouse" && stage_of(&v["event"], plant.id) == Some(u64::from(tended.to))
             })
             .await;
@@ -125,11 +126,12 @@ async fn produce_is_a_snack_only_while_it_is_in_the_kitchen_basket_and_eating_it
     assert_eq!(Tended::parse(shown.as_deref().unwrap()).map(|t| t.outcome), Some(Outcome::Picked));
     let said = note(&sc).await;
     assert!(said.contains("Mutfaktaki sepette seradan topladığım ürünler var: 1 çilek."), "{said}");
+    let from = sc.s.mark();
     let (failed, answer) = live(&mut sc, json!({ "type": "snack", "snack": "greenhouse_strawberry" })).await;
     assert!(!failed, "{answer}");
     let (status, variant, _, _) = row(&sc, &answer["activities"][0]["id"]);
     assert_eq!((status.as_str(), variant.as_deref()), ("done", Some("greenhouse_strawberry")));
-    sc.s.until("the basket empty on the screen", |v| {
+    sc.s.until_from(from, "the basket empty on the screen", |v| {
         v["event"]["type"] == "greenhouse" && v["event"]["basket"].as_array().is_some_and(|b| b.is_empty())
     })
     .await;
