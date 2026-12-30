@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mat, shared, type V3 } from "../kit";
 import { TONES } from "../../scene/theme";
 import * as Facet from "../facet";
+import { mergeSafe } from "../../scene/geometry";
 
 export type Inst = { p: V3; r?: V3; s?: V3 };
 
@@ -56,7 +56,7 @@ export function merged(key: string, make: () => THREE.BufferGeometry[]): THREE.B
       for (const a of Object.keys(n.attributes)) if (a !== "position" && a !== "normal") n.deleteAttribute(a);
       return n;
     });
-    return mergeGeometries(list, false)!;
+    return mergeSafe(list);
   });
 }
 

@@ -11,6 +11,7 @@ import { nudge } from "../../stance";
 import { clamp01, lerp3, seated, sitPhase, spotOf, standing, type Seat } from "../kit";
 import { lying, reachTo } from "../private/util";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
+import { geoBox } from "../../../scene/geometry";
 
 // Lying in the hammock between the two birches (the owner's decision of 29 Dec): from the hammock's stand the engram
 // sits onto the middle of the bed from its near side, swings its legs in and lies back along it, head to the east end;
@@ -239,7 +240,7 @@ export function partsFor(body: BodyType | undefined, build?: Build): Parts {
     while (j && !joints.has(j.name)) j = j.parent;
     if (!j) return;
     mesh.geometry.computeBoundingBox();
-    const b = mesh.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(j.matrixWorld.clone().invert(), mesh.matrixWorld));
+    const b = geoBox(mesh.geometry).clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(j.matrixWorld.clone().invert(), mesh.matrixWorld));
     boxes.set(j.name, (boxes.get(j.name) ?? b.clone()).union(b));
   });
   rig.root.traverse((o) => {

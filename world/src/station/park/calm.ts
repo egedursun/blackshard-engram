@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BOOK_SIZES, DEFAULT_BOOK, bookKind, lookOf } from "../../items/books";
 import { buildProp } from "../../fx/props";
 import { cloneMaterials, fade } from "../../fx/glow";
@@ -12,6 +11,7 @@ import { PARK_STATES, parkTime } from "../../anim/kits/park/states";
 import { PARK_DIMS as D } from "./dims";
 import type { Venue } from "../layout";
 import type { VenueLayer } from "../venues";
+import { mergeInto } from "../../scene/geometry";
 
 // The calm moves' stock: the book exchange's takeable books and sketchbooks (with the pencil on the top pad) and the
 // mat rack's rolled mats. The shelf's and rack's models leave these places empty (PARK_DIMS); this layer draws the
@@ -141,8 +141,7 @@ export function buildCalmStock(_v: Venue): VenueLayer {
     }
     for (const sf of surfaces.values()) {
       const list = parts.get(sf.key) ?? [];
-      sf.mesh.geometry.dispose();
-      sf.mesh.geometry = list.length ? mergeGeometries(list, false)! : new THREE.BufferGeometry();
+      mergeInto(sf.mesh, list);
       sf.mesh.geometry.computeBoundingSphere();
       sf.mesh.visible = list.length > 0;
     }

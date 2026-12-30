@@ -5,6 +5,7 @@ import { NO_GHOST } from "../ghostwalls";
 import { cube, merged, type Paint, type Parts } from "../kafe/scene";
 import { HANG } from "./models";
 import { GALERI_TONES as T } from "./theme";
+import { setGeometry } from "../../scene/geometry";
 
 // The engram's own drawings on the west room's north wall (owner's decision, 29 Dec 2026). They are BlackShard's
 // AI-made images, which World only reads (GET /api/made?kind=drawings, the server's read-only proxy of BlackShard's
@@ -230,7 +231,7 @@ export function buildDrawings(features: Feature[], options: DrawingsOptions = {}
     g.setIndex(idx);
     g.computeVertexNormals();
     pictures.geometry.dispose();
-    pictures.geometry = g;
+    setGeometry(pictures, g);
     pictures.visible = idx.length > 0 && !!texture;
     changed = true;
     redrawAsk?.();

@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE, SNAP_ROUTE};
+use crate::diagnostics::{AUDIO_STATE_ROUTE, FRAME_STATS_ROUTE, RENDER_ERROR_ROUTE, SNAP_ROUTE};
 use crate::testkit::start;
 
 fn report(state: &str, resume: &str) -> Value {
@@ -174,6 +174,7 @@ fn frames(panels: Value, quality: &str) -> Value {
         "follow": false,
         "warming": false,
         "restores": 1,
+        "errors": 2,
         "panels": panels,
     })
 }
@@ -217,6 +218,7 @@ async fn the_screen_reports_its_frame_stats_into_the_log_as_numbers_and_known_pa
     assert_eq!(v["follow"], 0);
     assert_eq!(v["warming"], 0);
     assert_eq!(v["restores"], 1);
+    assert_eq!(v["errors"], 2);
     assert_eq!(v["panels"], "chat-games-go");
 
     let odd = w
@@ -354,4 +356,44 @@ async fn a_snap_from_another_origin_or_a_broken_body_writes_nothing() {
         .unwrap();
     assert_eq!(broken.status().as_u16(), 400);
     assert!(!w.logs.all().contains("\"snap\""));
+}
+
+#[tokio::test]
+async fn a_render_error_is_logged_as_code_text_only() {
+    let w = start().await;
+    let sent = w
+        .http
+        .post(w.url(RENDER_ERROR_ROUTE))
+        .header("origin", w.origin())
+        .json(&json!({
+            "message": "TypeError: null is not an object (evaluating 't.boundingSphere')\n<img src=x onerror=alert(1)> \"quoted\" {json}",
+            "stack": "intersectsObject@three.core.js:26085:18 | render@main.ts:900",
+            "mesh": "plaj.stock.rest",
+            "repeats": 3,
+            "quarantined": 1,
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(sent.status().as_u16(), 204);
+    let line = w.logs.all().lines().find(|l| l.contains("\"render_error\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&line).unwrap();
+    let message = v["message"].as_str().unwrap();
+    assert!(message.starts_with("TypeError: null is not an object (evaluating 't.boundingSphere')"));
+    assert!(!message.contains('"') && !message.contains('{') && !message.contains('\n'));
+    assert_eq!(v["stack"], "intersectsObject@three.core.js:26085:18 | render@main.ts:900");
+    assert_eq!(v["mesh"], "plaj.stock.rest");
+    assert_eq!(v["repeats"], 3);
+    assert_eq!(v["quarantined"], 1);
+    let long = "x".repeat(1000);
+    w.http
+        .post(w.url(RENDER_ERROR_ROUTE))
+        .header("origin", w.origin())
+        .json(&json!({ "message": long, "stack": "", "mesh": "", "repeats": 1, "quarantined": 0 }))
+        .send()
+        .await
+        .unwrap();
+    let last = w.logs.all().lines().rfind(|l| l.contains("\"render_error\"")).map(str::to_string).unwrap();
+    let v: Value = serde_json::from_str(&last).unwrap();
+    assert_eq!(v["message"].as_str().unwrap().len(), crate::log::TEXT_CHARS);
 }
