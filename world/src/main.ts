@@ -205,10 +205,11 @@ let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
 const stationDone = lateItems
   .then(() => import("./station"))
-  .then(({ loadStation }) => {
+  .then(({ loadStation, cullByCells }) => {
     const layer = loadStation({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     items.extend(layer.pieces);
+    cullByCells(items.group);
     // The house's own walls ghost the same way for an engram outside, behind them.
     layer.walls.register(building.group);
     if (seasonSeen) items.setSeason(seasonSeen);
