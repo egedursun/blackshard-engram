@@ -57,7 +57,7 @@ The corridor holds the chess table, a planet model, galleries, showcases, a scul
 
 <p align="center">
   <img src="../screenshots/garden.jpg" alt="The indoor garden court with its lawns, trees, fountain and benches" width="49%" />
-  <img src="../screenshots/gameroom.jpg" alt="The game room" width="49%" />
+  <img src="../screenshots/gameroom.jpg" alt="The game room, the engram playing pool against a robot" width="49%" />
 </p>
 
 ## The station
@@ -273,7 +273,7 @@ Open the **Games** pane from the panel's header. You play from the pane, and the
 
 <p align="center">
   <img src="../screenshots/games.jpg" alt="The games pane with board games and skill games" width="100%" />
-  <img src="../screenshots/chess.jpg" alt="A game of chess in the games pane while the engram sits at the chess table" width="100%" />
+  <img src="../screenshots/chess.jpg" alt="A game of chess against the engram in the games pane, after its knight reply" width="100%" />
 </p>
 
 ## Looks and the wardrobe

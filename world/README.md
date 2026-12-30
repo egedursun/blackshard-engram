@@ -27,7 +27,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
   <img src="docs/screenshots/overview.jpg" alt="Engram World: the house on the left and the chat panel on the right, for a fictional sample engram" width="100%" />
 </p>
 
-> The screenshots show a fictional sample engram, Deniz, connected to a stand-in for BlackShard. Every image in them comes from World itself; no third-party pictures appear.
+> The screenshots show a fictional sample engram, Deniz: the panel shots are connected to a stand-in for BlackShard, and the rooms and venues come from World's built-in demo scenes. Every image in them comes from World itself; no third-party pictures appear.
 
 ## Contents
 
@@ -90,8 +90,8 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/gameroom.jpg" alt="The game room with table tennis, foosball, the dartboard, the console, arcade cabinets and pinball" /></td>
-    <td valign="top"><img src="docs/screenshots/chess.jpg" alt="A game of chess in the games pane while the engram sits at the chess table" /></td>
+    <td valign="top"><img src="docs/screenshots/gameroom.jpg" alt="The game room: the engram playing pool against a robot, with table tennis, foosball, the dartboard, the console, arcade cabinets and pinball" /></td>
+    <td valign="top"><img src="docs/screenshots/chess.jpg" alt="A game of chess against the engram in the games pane, after its knight reply" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -104,8 +104,8 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/hobby.jpg" alt="The hobby room with its stations, the calm corner and the displays" /></td>
-    <td valign="top"><img src="docs/screenshots/hobby-works.jpg" alt="Finished work on the hobby room's art wall, pottery shelf and display cabinet" /></td>
+    <td valign="top"><img src="docs/screenshots/hobby.jpg" alt="The hobby room with its stations, the calm corner and the displays, the engram at the pottery wheel" /></td>
+    <td valign="top"><img src="docs/screenshots/hobby-works.jpg" alt="Finished work on the hobby room's art wall, pottery shelf and display cabinet, the engram painting at the easel" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -118,8 +118,8 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/greenhouse.jpg" alt="The glass greenhouse with its raised beds, potted plants, potting bench, pond and bistro corner, the engram watering the strawberries" /></td>
-    <td valign="top"><img src="docs/screenshots/greenhouse-work.jpg" alt="The engram picking roses at a potted plant in the greenhouse, facing the camera" /></td>
+    <td valign="top"><img src="docs/screenshots/greenhouse.jpg" alt="The glass greenhouse with its raised beds, potted plants, potting bench, fountain and bistro corner, the engram watering the tomatoes" /></td>
+    <td valign="top"><img src="docs/screenshots/greenhouse-work.jpg" alt="The engram harvesting ripe tomatoes at a raised bed in the greenhouse" /></td>
   </tr>
   <tr>
     <td valign="top">
@@ -132,6 +132,10 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
   </tr>
   <tr>
+    <td valign="top"><img src="docs/screenshots/station.jpg" alt="The whole station from above: the house in the corner and, around it, the gallery, the beach, the camp, café street and the park" /></td>
+    <td valign="top"><img src="docs/screenshots/cafe.jpg" alt="Café street: the café terrace and its open kitchen, the restaurant and its pergola garden, and the cocktail bar" /></td>
+  </tr>
+  <tr>
     <td valign="top">
       <h3>The beach, the park, the camp and the gallery</h3>
       <p>The artificial beach has a 25 m pool with four lanes, a lagoon under a painted horizon that follows the clock, loungers, towels, a sandcastle patch and a buffet. The park has a running and walking loop, a pond with a jetty, a fitness corner, a picnic lawn and a buffet kiosk. At the camp the engram lights the fire, toasts marshmallows, plays the guitar, grills, catches trout and, when it asks to, sleeps in a tent. The gallery hangs its five newest BlackShard drawings beside nine works of World's own, with a reflection pool and a garden of eight sculptures.</p>
@@ -140,6 +144,10 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
       <h3>The tablet outside</h3>
       <p>Past the airlock's outer door the engram never walks home for a tool: it holds a tablet in both hands and uses every tool on it, where it is. Each kind of tool has its own screen, which never shows what the tool reads or writes; a long activity pauses and goes on from the same moment afterwards; helper robots and chores are ordered remotely; and board games are played on the tablet. In the house and the airlock, the tools stay at their room stations.</p>
     </td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/screenshots/beach.jpg" alt="The artificial beach with its lane pool, lagoon, painted horizon, loungers and parasols, the engram sunbathing" /></td>
+    <td valign="top"><img src="docs/screenshots/tablet.jpg" alt="The engram on a park bench using a tool on its tablet" /></td>
   </tr>
 </table>
 
@@ -163,8 +171,17 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
 - **Several people.** Everyone who signs in with their own BlackShard key gets their own world, and worlds never see each other.
 
 <p align="center">
-  <img src="docs/screenshots/bar.jpg" alt="The bar in the north row, with its back-bar, counter and stools" width="49%" />
+  <img src="docs/screenshots/bar.jpg" alt="The bar in the north row: the engram mixing a drink behind the counter, with the back-bar, stools and armchairs" width="49%" />
   <img src="docs/screenshots/garden.jpg" alt="The indoor garden court with its lawns, trees, fountain and benches" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/cinema.jpg" alt="The cinema with a film on the big screen, the engram in the stalls" width="49%" />
+  <img src="docs/screenshots/spa.jpg" alt="The spa center with its sunken pool, sauna, steam room, loungers and massage table, the engram in the jacuzzi" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/kitchen.jpg" alt="The cooking studio with its pantry, cook line, wall oven and dining table" width="32%" />
+  <img src="docs/screenshots/camp.jpg" alt="The camp under its glass dome, with tents, a campfire, a hammock and a fishing pond" width="32%" />
+  <img src="docs/screenshots/gallery.jpg" alt="The gallery hall and its sculpture garden, the engram looking at a sculpture" width="32%" />
 </p>
 
 ## How it works

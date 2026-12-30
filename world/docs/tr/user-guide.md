@@ -57,7 +57,7 @@ Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel
 
 <p align="center">
   <img src="../screenshots/garden.jpg" alt="İç bahçe: çimenler, ağaçlar, çeşme ve banklar" width="49%" />
-  <img src="../screenshots/gameroom.jpg" alt="Oyun odası" width="49%" />
+  <img src="../screenshots/gameroom.jpg" alt="Oyun odası: engram bir robota karşı bilardo oynuyor" width="49%" />
 </p>
 
 ## İstasyon
@@ -273,7 +273,7 @@ Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram
 
 <p align="center">
   <img src="../screenshots/games.jpg" alt="Masa oyunları ve beceri oyunlarıyla oyun paneli" width="100%" />
-  <img src="../screenshots/chess.jpg" alt="Engram satranç masasında otururken oyun panelinde bir satranç oyunu" width="100%" />
+  <img src="../screenshots/chess.jpg" alt="Oyun panelinde engrama karşı bir satranç oyunu, engramın at hamlesinden sonra" width="100%" />
 </p>
 
 ## Görünüm ve gardırop
