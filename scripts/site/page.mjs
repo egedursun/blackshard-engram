@@ -117,14 +117,15 @@ const AUDIENCE = [
 const WORLD_README = `${REPO_URL}/blob/main/world/README.md`;
 const WORLD_RELEASES = `${REPO_URL}/releases`;
 // Every Engram World image on the site, in one place: swap a file here and nowhere else.
+// Shots that show World's panel come in each site language (`by`), so each page shows the panel in its own language.
 const WORLD_SHOTS = {
-  overview: { src: "world-overview.jpg", width: 1600, height: 900 },
+  overview: { src: "world-overview.jpg", by: { tr: "world-overview-tr.jpg" }, width: 1600, height: 900 },
   house: { src: "world-station.jpg", width: 1280, height: 720 },
   work: { src: "world-tablet.jpg", width: 1280, height: 720 },
-  approvals: { src: "world-approval.jpg", width: 1600, height: 900, position: "100% 50%" },
+  approvals: { src: "world-approval.jpg", by: { tr: "world-approval-tr.jpg" }, width: 1600, height: 900, position: "100% 50%" },
   day: { src: "world-kitchen.jpg", width: 1280, height: 720 },
   pastimes: { src: "world-beach.jpg", width: 1280, height: 720 },
-  games: { src: "world-chess.jpg", width: 1600, height: 900 },
+  games: { src: "world-chess.jpg", by: { tr: "world-chess-tr.jpg" }, width: 1600, height: 900 },
 };
 const WORLD_FEATURES = ["house", "work", "approvals", "day", "pastimes", "games"];
 const WORLD_POINTS = [["robots", "bot"], ["local", "lock"], ["open", "code"], ["languages", "globe"]];
@@ -622,10 +623,11 @@ function collective(d) {
   </section>`;
 }
 
-function worldShot(key, alt, eager = false) {
+function worldShot(key, alt, lang, eager = false) {
   const shot = WORLD_SHOTS[key];
+  const src = shot.by?.[lang] ?? shot.src;
   const position = shot.position ? ` style="object-position:${shot.position}"` : "";
-  return `<img src="../screens/${shot.src}" alt="${esc(alt)}" width="${shot.width}" height="${shot.height}"${eager ? "" : ' loading="lazy"'} decoding="async"${position} />`;
+  return `<img src="../screens/${src}" alt="${esc(alt)}" width="${shot.width}" height="${shot.height}"${eager ? "" : ' loading="lazy"'} decoding="async"${position} />`;
 }
 
 function world(d) {
@@ -639,7 +641,7 @@ function world(d) {
           <span class="screen-glow" aria-hidden="true"></span>
           <div class="screen">
             <div class="screen-bar" aria-hidden="true"><i></i><i></i><i></i><span>Engram World</span></div>
-            <div class="world-stage">${worldShot("overview", s.screen)}</div>
+            <div class="world-stage">${worldShot("overview", s.screen, d.meta.code)}</div>
           </div>
         </div>
         <figcaption class="fine">${esc(s.caption)}</figcaption>
@@ -661,7 +663,7 @@ function world(d) {
       <ul class="world-features">
         ${WORLD_FEATURES.map(
           (k, i) => `<li class="card world-feature reveal" data-spot data-hue="${HUES[i % 3]}">
-          <span class="world-shot">${worldShot(k, s.features[k].alt)}</span>
+          <span class="world-shot">${worldShot(k, s.features[k].alt, d.meta.code)}</span>
           <div class="world-feature-text">
             <h3 class="h4">${esc(s.features[k].title)}</h3>
             <p>${esc(s.features[k].body)}</p>
