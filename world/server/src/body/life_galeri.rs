@@ -439,3 +439,41 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
     }
     std::fs::write(dir.join("facts.md"), facts).unwrap();
 }
+
+// In a part of a venue the facts list that part's items, and name the other parts with what they hold; at a venue's
+// piece every kind that uses it is named (the camp's chair, tent, fishing deck, cooler, grill and stove).
+#[test]
+fn a_venue_parts_facts_list_its_own_items_and_every_venue_piece_names_the_kinds_that_use_it() {
+    let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    let hall = house().outdoor.venues.iter().find(|v| v.id == galeri::ROOM).unwrap().sections.iter().find(|s| s.id == "galeri_salon").unwrap();
+    let mut st = stage();
+    place_at(&mut st, Point { x: (hall.rect[0] + hall.rect[2]) / 2.0, y: (hall.rect[1] + hall.rect[3]) / 2.0 });
+    let lines = crate::here::lines(&st.seen(0), &look, &crate::here::tests::today(), &RULES);
+    let here = lines.tr.iter().find(|l| l.starts_with("Buradaki eşyalar: ")).expect("items here");
+    assert!(here.contains("koleksiyondan bir eser") && !here.contains("havuz kenarı oturağı") && !here.contains("bahçe heykeli"), "{here}");
+    let others = lines.tr.iter().find(|l| l.starts_with("Öteki bölümler: ")).expect("the other parts");
+    assert!(others.contains("yansıma havuzu: havuz kenarı oturağı") && others.contains("; heykel bahçesi: bahçe heykeli"), "{others}");
+    assert!(lines.en.iter().any(|l| l.starts_with("Items here: ")) && lines.en.iter().any(|l| l.starts_with("The other parts: ")));
+    assert!(!lines.tr.iter().any(|l| l.starts_with("Odadaki eşyalar: ")));
+    // Every kind that uses a station piece is named at it.
+    let names = |item: &str| crate::here::live_names(item, false);
+    let has = |item: &str, kinds: &[&str]| {
+        let got = names(item);
+        for k in kinds {
+            assert!(got.iter().any(|g| g == k), "{item}: {k} missing from {got:?}");
+        }
+    };
+    has("kamp_chair", &["eat", "drink", "coffee", "turkish_coffee", "kamp_marshmallow", "kamp_guitar"]);
+    has("kamp_tent", &["sleep"]);
+    has("kamp_fishing", &["eat"]);
+    has("kamp_cooler", &["eat", "drink"]);
+    has("kamp_grill", &["eat"]);
+    has("kamp_stove", &["coffee", "turkish_coffee"]);
+    has("cafe_table", &["eat", "drink", "coffee"]);
+    has("restoran_table", &["eat", "drink", "coffee"]);
+    has("bar_stool", &["bar"]);
+    has("park_picnic", &["eat"]);
+    has("park_bench", &["drink", "coffee", "read"]);
+    has("plaj_lounger", &["eat", "drink"]);
+    has("plaj_lane", &["exercise plaj_swim"]);
+}

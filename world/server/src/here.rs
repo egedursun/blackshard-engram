@@ -263,6 +263,25 @@ pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
     if crate::rules::books::SPOTS.contains(&kind) && !out.iter().any(|n| n == crate::life::READ) {
         out.push(crate::life::READ.to_string());
     }
+    // A station venue's piece is used by every kind it serves there: its seat, its stops (the camp's cooler, grill and
+    // stove), as each kind's copies and stops say.
+    let copies = crate::life::copies(kind);
+    if !copies.is_empty() && copies.iter().all(|c| outdoors(&c.room)) {
+        for k in crate::places::askable() {
+            if out.iter().any(|n| n == k.name) {
+                continue;
+            }
+            let variants = crate::life::variants(k.name);
+            let uses = variants.iter().any(|v| {
+                crate::life::spots_of(k.name, *v).iter().any(|c| {
+                    c.item == kind || crate::kamp::stop_items(k.name, *v, c).is_some_and(|l| l.iter().any(|s| s.item == kind))
+                })
+            });
+            if uses {
+                out.push(k.name.to_string());
+            }
+        }
+    }
     out
 }
 
@@ -793,13 +812,40 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     let found = around(seen.at, rules);
     let bearded = has_facial_hair(look);
     let mut out = vec![summary_line(seen, when, lang), place_line(seen, &found, lang, rules)];
-    if !found.is_empty() {
+    // In a part of a venue, only that part's items are here; the other parts are named with what they hold.
+    let part = crate::places::of_point(seen.at).filter(|p| p.section.is_some());
+    let in_place = |q: &'static crate::places::Place| -> Vec<(&'static Item, f64)> { found.iter().filter(|(i, _)| crate::places::of_item(i) == Some(q)).cloned().collect() };
+    let shown = match part {
+        Some(p) => in_place(p),
+        None => found.clone(),
+    };
+    if !shown.is_empty() {
         let words = if region(seen.at) == CORRIDOR {
             HereWords::NearItems
+        } else if outdoors(region(seen.at)) {
+            HereWords::HereItems
         } else {
             HereWords::RoomItems
         };
-        out.push(fill(w(lang, words), &[("items", &listed(&found, lang, rules.here_items_max, bearded))]));
+        out.push(fill(w(lang, words), &[("items", &listed(&shown, lang, rules.here_items_max, bearded))]));
+    }
+    if let Some(p) = part {
+        let others: Vec<String> = crate::places::all()
+            .iter()
+            .filter(|q| q.region == p.region && q.section.is_some() && *q != p)
+            .map(|q| {
+                let held = in_place(q);
+                let name = lang.pick(q.name).to_string();
+                if held.is_empty() {
+                    name
+                } else {
+                    format!("{name}: {}", listed(&held, lang, rules.here_items_max, bearded))
+                }
+            })
+            .collect();
+        if !others.is_empty() {
+            out.push(fill(w(lang, HereWords::OtherParts), &[("parts", &others.join("; "))]));
+        }
     }
     out.extend(outdoor_lines(seen, lang));
     let look = look_line(look, lang);
@@ -1086,7 +1132,7 @@ pub(crate) mod tests {
                 "Yatak odasındayım. Yanımda: gardırop.",
                 "Odadaki eşyalar: gardırop (live: wardrobe), boy aynası (live: mirror), makyaj masası (live: makeup, nail_clip, nail_polish, perfume), akvaryum (live: aquarium), kriyo kapsülü, yatak (live: sleep, make_bed, read), şarap köşesi (live: wine), ütü masası (live: fold, iron), teleskop (live: telescope), asılı koltuk (live: swing, nap).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
-                "İstasyon: hepsi normalde.",
+                "Yaşam destek: hepsi normalde.",
                 "Odada robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: koridor.",
@@ -1099,7 +1145,7 @@ pub(crate) mod tests {
                 "I am in the bedroom. Next to me: wardrobe.",
                 "Items in the room: wardrobe (live: wardrobe), full-length mirror (live: mirror), vanity table (live: makeup, nail_clip, nail_polish, perfume), aquarium (live: aquarium), cryo pod, bed (live: sleep, make_bed, read), wine corner (live: wine), ironing board (live: fold, iron), telescope (live: telescope), hanging chair (live: swing, nap).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
-                "The station: all normal.",
+                "Life support: all normal.",
                 "There are no robots in the room.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: corridor.",
@@ -1117,7 +1163,7 @@ pub(crate) mod tests {
                 "Banyodayım. Yanımda: ışık ve buhar kabini.",
                 "Odadaki eşyalar: ışık ve buhar kabini (live: shower), aynalı lavabo (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), çamaşır sepeti (live: clean_bathroom), tuvalet kabini (live: toilet), çamaşır makinesi (live: laundry).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
-                "İstasyon: hepsi normalde.",
+                "Yaşam destek: hepsi normalde.",
                 "Odadaki robotlar: “Raporları derle”: yürüyor.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: koridor.",
@@ -1130,7 +1176,7 @@ pub(crate) mod tests {
                 "I am in the bathroom. Next to me: light and steam cabin.",
                 "Items in the room: light and steam cabin (live: shower), mirrored washbasin (live: brush, face_wash, hair_comb, hair_dry, face_mask, cream), laundry basket (live: clean_bathroom), toilet cabin (live: toilet), washing machine (live: laundry).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
-                "The station: all normal.",
+                "Life support: all normal.",
                 "Robots in the room: “Raporları derle”: walking.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: corridor.",
@@ -1171,7 +1217,7 @@ pub(crate) mod tests {
                 "Koridordayım. Yanımda: konsol.",
                 "Yakındaki eşyalar: konsol ×2 (live: console), bank ×2 (live: bench).",
                 "Saçım: kısa, kahverengi. Üstümde: mavi ceket, lacivert kumaş pantolon, lacivert spor ayakkabı.",
-                "İstasyon: hepsi normalde.",
+                "Yaşam destek: hepsi normalde.",
                 "Koridorda robot yok.",
                 "Bugün 25 Aralık 2026, Cuma. Saat 12:06. Mevsim: kış. Günün vakti: öğle.",
                 "Bulunduğum yerin komşuları: salon, yatak odası, banyo, spor odası, kütüphane, komuta odası, atölye, robot odası, inceleme odası, görüşme odası, laboratuvar, müzik odası, teras, bar, oyun odası, sinema odası, hobi odası, karaoke odası, bowling salonu, okçuluk alanı, sera, spa merkezi, yaşam destek odası, dans stüdyosu, mutfak atölyesi.",
@@ -1184,7 +1230,7 @@ pub(crate) mod tests {
                 "I am in the corridor. Next to me: console table.",
                 "Items nearby: console table ×2 (live: console), bench ×2 (live: bench).",
                 "My hair: short, brown. I am wearing: blue jacket, navy trousers, navy trainers.",
-                "The station: all normal.",
+                "Life support: all normal.",
                 "There are no robots in the corridor.",
                 "Today is Friday, 25 December 2026. The time is 12:06. The season: winter. The time of day: midday.",
                 "The places next to where I am: living room, bedroom, bathroom, gym, library, command room, workshop, robot room, review room, meeting room, lab, music room, terrace, bar, game room, cinema room, hobby room, karaoke room, bowling alley, archery range, greenhouse, spa center, life support room, dance studio, cooking studio.",
@@ -1311,11 +1357,13 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 40] = [
+    const TR_OPENERS: [&str; 42] = [
+        "Buradaki eşyalar:",
+        "Öteki bölümler:",
         "Bulunduğum bölüm:",
         "Paspas robotları:",
         "Göstergeler:",
-        "İstasyon:",
+        "Yaşam destek:",
         "Bekleyen ev işleri:",
         "İhmal ettiğim ev işleri:",
         "Evi derli toplu tutmak bana düşüyor:",
@@ -1353,11 +1401,13 @@ pub(crate) mod tests {
         "Mekân:",
         "Eve uzaklık:",
     ];
-    const EN_OPENERS: [&str; 39] = [
+    const EN_OPENERS: [&str; 41] = [
+        "Items here:",
+        "The other parts:",
         "The part I am in:",
         "The mop robots:",
         "The gauges:",
-        "The station:",
+        "Life support:",
         "Chores waiting:",
         "Chores I am neglecting:",
         "Keeping the house tidy is up to me:",

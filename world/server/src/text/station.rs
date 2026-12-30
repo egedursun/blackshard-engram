@@ -1,11 +1,11 @@
 use crate::protocol::BatteryState;
 
 pub const ROOM_LINE: (&str, &str) = (
-    "Göstergeler: su tankları {water} ({water_ref}), oksijen {oxygen} ({oxygen_ref}), akü bankası {battery} ({battery_ref}; {state}); güneş panelleri {solar} veriyor ({solar_ref}), istasyon {draw} kW çekiyor.",
-    "The gauges: water tanks {water} ({water_ref}), oxygen {oxygen} ({oxygen_ref}), battery bank {battery} ({battery_ref}; {state}); the solar panels give {solar} ({solar_ref}) and the station draws {draw} kW.",
+    "Göstergeler: su tankları {water} ({water_ref}), oksijen {oxygen} ({oxygen_ref}), akü bankası {battery} ({battery_ref}; {state}); güneş panelleri {solar} veriyor ({solar_ref}), ev {draw} kW çekiyor.",
+    "The gauges: water tanks {water} ({water_ref}), oxygen {oxygen} ({oxygen_ref}), battery bank {battery} ({battery_ref}; {state}); the solar panels give {solar} ({solar_ref}) and the house draws {draw} kW.",
 );
 
-pub const SHORT_LINE: (&str, &str) = ("İstasyon: {list}.", "The station: {list}.");
+pub const SHORT_LINE: (&str, &str) = ("Yaşam destek: {list}.", "Life support: {list}.");
 
 pub const ALL_NORMAL: (&str, &str) = ("hepsi normalde", "all normal");
 

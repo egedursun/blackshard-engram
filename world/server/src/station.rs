@@ -411,17 +411,17 @@ mod tests {
         let s = sample();
         assert_eq!(
             line(&s, true, Lang::Tr),
-            "Göstergeler: su tankları %87 (normalde %87), oksijen %93 (normalde %96, 3 puan altında), akü bankası %74 (normalde %74; şarj oluyor); güneş panelleri 9,8 kW veriyor (normalde 9,8 kW), istasyon 5,6 kW çekiyor."
+            "Göstergeler: su tankları %87 (normalde %87), oksijen %93 (normalde %96, 3 puan altında), akü bankası %74 (normalde %74; şarj oluyor); güneş panelleri 9,8 kW veriyor (normalde 9,8 kW), ev 5,6 kW çekiyor."
         );
         assert_eq!(
             line(&s, true, Lang::En),
-            "The gauges: water tanks 87% (normally 87%), oxygen 93% (normally 96%, 3 points below), battery bank 74% (normally 74%; charging); the solar panels give 9.8 kW (normally 9.8 kW) and the station draws 5.6 kW."
+            "The gauges: water tanks 87% (normally 87%), oxygen 93% (normally 96%, 3 points below), battery bank 74% (normally 74%; charging); the solar panels give 9.8 kW (normally 9.8 kW) and the house draws 5.6 kW."
         );
-        assert_eq!(line(&s, false, Lang::Tr), "İstasyon: oksijen %93 (normalde %96, 3 puan altında).");
-        assert_eq!(line(&s, false, Lang::En), "The station: oxygen 93% (normally 96%, 3 points below).");
+        assert_eq!(line(&s, false, Lang::Tr), "Yaşam destek: oksijen %93 (normalde %96, 3 puan altında).");
+        assert_eq!(line(&s, false, Lang::En), "Life support: oxygen 93% (normally 96%, 3 points below).");
         let calm = StationView { oxygen: 96.1, ..s };
-        assert_eq!(line(&calm, false, Lang::Tr), "İstasyon: hepsi normalde.");
-        assert_eq!(line(&calm, false, Lang::En), "The station: all normal.");
+        assert_eq!(line(&calm, false, Lang::Tr), "Yaşam destek: hepsi normalde.");
+        assert_eq!(line(&calm, false, Lang::En), "Life support: all normal.");
         let slow = StationView {
             water: 85.6,
             solar_kw: 7.4,
@@ -430,7 +430,7 @@ mod tests {
         };
         assert_eq!(
             line(&slow, false, Lang::En),
-            "The station: water 86% (normally 87%, 1 point below), battery 71% (normally 74%, 3 points below), solar input 7.4 kW (normally 9.8 kW, 2.4 kW below)."
+            "Life support: water 86% (normally 87%, 1 point below), battery 71% (normally 74%, 3 points below), solar input 7.4 kW (normally 9.8 kW, 2.4 kW below)."
         );
     }
 }

@@ -613,6 +613,8 @@ pub enum HereWords {
     Cryo,
     Doing,
     RoomItems,
+    HereItems,
+    OtherParts,
     NearItems,
     Live,
     Many,
@@ -657,7 +659,7 @@ pub enum HereWords {
     WayHome,
 }
 
-pub const ALL: [HereWords; 49] = [
+pub const ALL: [HereWords; 51] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -668,6 +670,8 @@ pub const ALL: [HereWords; 49] = [
     HereWords::Cryo,
     HereWords::Doing,
     HereWords::RoomItems,
+    HereWords::HereItems,
+    HereWords::OtherParts,
     HereWords::NearItems,
     HereWords::Live,
     HereWords::Many,
@@ -721,6 +725,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::Cryo => ("Şu an kriyo kapsülündeyim.", "Right now I am in the cryo pod."),
         HereWords::Doing => ("Şu an {doing}.", "Right now {doing}."),
         HereWords::RoomItems => ("Odadaki eşyalar: {items}.", "Items in the room: {items}."),
+        HereWords::HereItems => ("Buradaki eşyalar: {items}.", "Items here: {items}."),
+        HereWords::OtherParts => ("Öteki bölümler: {parts}.", "The other parts: {parts}."),
         HereWords::NearItems => ("Yakındaki eşyalar: {items}.", "Items nearby: {items}."),
         HereWords::Live => ("{item} (live: {names})", "{item} (live: {names})"),
         HereWords::Many => ("{item} ×{count}", "{item} ×{count}"),

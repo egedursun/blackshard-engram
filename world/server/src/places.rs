@@ -154,6 +154,9 @@ pub enum Rule {
 
 /// Every word, in either language, that names places or items in more than one place, with how it is taken.
 pub const RESOLVE: &[(&str, Rule)] = &[
+    ("istasyon", Rule::Generic),
+    ("station", Rule::Generic),
+    ("house", Rule::Generic),
     ("book", Rule::HereFirst),
     ("gitar", Rule::HereFirst),
     ("guitar", Rule::HereFirst),
@@ -270,7 +273,10 @@ const STOP: [&str; 12] = ["the", "and", "with", "for", "its", "bir", "ile", "ola
 pub fn collisions() -> Vec<(String, Vec<String>)> {
     let mut by: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = Default::default();
     for p in all() {
-        for w in name_words(p.name) {
+        // A place goes by its own name and by its whole location's first word: "İstasyon" names every station place,
+        // which the life support's gauges no longer share ("Yaşam destek").
+        let root = if p.house { HOUSE } else { STATION };
+        for w in name_words(p.name).into_iter().chain(name_words(root)) {
             by.entry(w).or_default().insert(p.key.clone());
         }
     }

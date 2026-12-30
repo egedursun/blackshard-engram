@@ -266,8 +266,8 @@ fn no_kind_id_reads_as_making_what_it_only_looks_at_or_as_another_kind_unless_it
 fn asked_what_it_can_do_in_the_gallery_the_engram_reads_looking_there_and_making_in_the_hobby_room() {
     // The live tool's text as the engram receives it, from the list of world tools.
     for (lang, hall, hobby, looks, paints) in [
-        (Lang::Tr, "İstasyon · Galeri · Galeri salonu: ", "Ev · Hobi odası: ", "galeri_view_artwork — galeri salonunda World'ün koleksiyonundan asılı bir esere bakarsın; resim yapmazsın", "painting — şövalede resim yaparsın; bir tablo yaparsın"),
-        (Lang::En, "Station · Gallery · Gallery hall: ", "House · Hobby room: ", "galeri_view_artwork — you look at a work of the World's collection hung in the gallery hall; you paint nothing", "painting — you paint at the easel; you make a painting"),
+        (Lang::Tr, "İstasyon · Galeri · Galeri salonu: ", "Ev · Hobi odası: ", "galeri_view_artwork — World'ün koleksiyonundan asılı bir esere bakarsın; resim yapmazsın", "painting — şövalede resim yaparsın; bir tablo yaparsın"),
+        (Lang::En, "Station · Gallery · Gallery hall: ", "House · Hobby room: ", "galeri_view_artwork — you look at a work of the World's collection hung on the wall; you paint nothing", "painting — you paint at the easel; you make a painting"),
     ] {
         let tools = crate::living::tools(&RULES, lang);
         let live = tools.iter().find(|t| t.name == crate::living::LIVE).unwrap().description.as_deref().unwrap().to_string();
@@ -295,4 +295,125 @@ fn an_old_id_of_a_renamed_kind_still_asks_for_its_new_one_and_no_table_keeps_the
         assert!(life::kind(new).is_some(), "{new}");
         assert!(crate::text::here::doing(new).is_some() && crate::text::phrase_of(new).is_some(), "{new} has its words");
     }
+}
+
+// The words of every room, venue and venue part (and, for the hand rules, of every item) in each language, and
+// whether a text says something stands or happens at one of them: in Turkish a name's word with a locative ending
+// ("terastaki", "sinemadaki", "kanepede"), in English a preposition and "the" before the name ("on the terrace").
+fn located(text: &str, lang: Lang, names: &[(&str, &str)]) -> Vec<String> {
+    let low = lower(text);
+    let mut found = Vec::new();
+    for n in names {
+        let name = lower(lang.pick(*n));
+        match lang {
+            Lang::Tr => {
+                // The whole name with a locative ending ("kahve makinesinde", "terastaki"), so a word a name shares
+                // with an activity (spor, dans, oyun) is not taken for the room.
+                for w in [name.as_str()].into_iter().filter(|w| w.chars().count() >= 3) {
+                    for end in ["daki", "deki", "taki", "teki", "ndaki", "ndeki", "nda", "nde", "da", "de", "ta", "te"] {
+                        let said = format!("{w}{end}");
+                        let at = low.match_indices(&said).any(|(i, _)| {
+                            let before = low[..i].chars().next_back();
+                            let after = low[i + said.len()..].chars().next();
+                            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+                        });
+                        if at {
+                            found.push(said);
+                        }
+                    }
+                }
+            }
+            Lang::En => {
+                for prep in ["in", "at", "on", "to", "from", "by", "near"] {
+                    let said = format!("{prep} the {name}");
+                    let at = low.match_indices(&said).any(|(i, _)| {
+                        let before = low[..i].chars().next_back();
+                        let after = low[i + said.len()..].chars().next();
+                        !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+                    });
+                    if at {
+                        found.push(said);
+                    }
+                }
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn place_names() -> Vec<(&'static str, &'static str)> {
+    all().iter().map(|p| p.name).collect()
+}
+
+fn item_names() -> Vec<(&'static str, &'static str)> {
+    here::ITEMS.iter().map(|(_, tr, en)| (*tr, *en)).collect()
+}
+
+#[test]
+fn the_hand_written_rules_name_no_room_venue_or_item_where_anything_happens() {
+    for lang in [Lang::Tr, Lang::En] {
+        let rules = lang.pick(crate::text::words(crate::text::Code::LiveDescription));
+        let mut names = place_names();
+        names.extend(item_names());
+        let at = located(rules, lang, &names);
+        assert!(at.is_empty(), "{lang:?}: the live tool's hand rules say where: {at:?}");
+        // The café rule is the venues' own, and the chores' rule is #637's.
+        let rule = lang.pick((
+            "Bir istasyon mekânındayken o mekânın karşıladığı ihtiyaçlar orada, mekânın kendi yoluyla olur",
+            "Inside a station venue, the needs it serves happen there, its own way",
+        ));
+        assert!(rules.contains(rule), "{lang:?}");
+        assert!(!rules.contains("Kafe sokaktaki kafedeyken") && !rules.contains("While you are at the café"));
+        let chores = lang.pick(("3. aşamada 6 saattir kimse yapmadan bekleyen bir işi boştaki bir yardımcı robot", "waited at stage 3 for 6 hours with nobody on it is taken over by an idle helper robot"));
+        assert!(rules.contains(chores), "{lang:?}");
+        assert!(!rules.contains("World onları kendiliğinden yapmaz") && !rules.contains("the World never does them on its own"));
+    }
+}
+
+#[test]
+fn no_activity_line_names_a_room_or_a_venue_and_each_place_has_its_own_where_the_act_differs() {
+    let names = place_names();
+    for lang in [Lang::Tr, Lang::En] {
+        for (k, tr, en) in KIND_LINES.iter() {
+            let at = located(lang.pick((tr, en)), lang, &names);
+            assert!(at.is_empty(), "{lang:?}: {k}'s line says where: {at:?}");
+        }
+        for (k, p, tr, en) in PLACE_LINES.iter() {
+            let at = located(lang.pick((tr, en)), lang, &names);
+            assert!(at.is_empty(), "{lang:?}: {k} at {p} says where: {at:?}");
+        }
+    }
+    // Music and working out are another act at each place: each place they stand under has its own line.
+    for kind in [life::MUSIC, life::EXERCISE] {
+        let places = kind_places(kind);
+        assert!(places.len() >= 3, "{kind}: {places:?}");
+        let mut seen: Vec<&str> = Vec::new();
+        for p in places {
+            let (_, _, _, en) = PLACE_LINES.iter().find(|(k, pk, _, _)| *k == kind && *pk == p.key).unwrap_or_else(|| panic!("{kind} at {} has no line of its own", p.key));
+            assert!(!seen.contains(en), "{kind}: two places share a line");
+            seen.push(en);
+        }
+    }
+    let text = live_description(Lang::En);
+    let line_of = |head: &str| text.lines().find(|l| l.starts_with(head)).unwrap_or_else(|| panic!("{head}")).to_string();
+    assert!(line_of("House · Music room: ").contains("listen_music — you take a record from the shelf, put it on the turntable"));
+    assert!(line_of("House · Karaoke room: ").contains("listen_music — you put a track on at the jukebox"));
+    assert!(line_of("Station · Park: ").contains("exercise — you run laps of the running track"));
+    assert!(line_of("Station · Artificial beach: ").contains("exercise — you swim lengths in the swimming lanes"));
+    // The greenhouse's bench is a bench, not the corridor's.
+    assert!(line_of("House · Greenhouse: ").contains("bench — you sit on a bench") && !line_of("House · Greenhouse: ").contains("corridor"));
+}
+
+#[test]
+fn the_life_support_is_named_so_and_station_names_only_the_station() {
+    for lang in [Lang::Tr, Lang::En] {
+        let line = crate::station::line(&crate::here::tests::today().station, false, lang);
+        assert!(line.starts_with(lang.pick(("Yaşam destek:", "Life support:"))), "{line}");
+        for text in [live_description(lang), crate::text::place_hint(lang), crate::minigames::tool::description(lang)] {
+            assert!(!text.contains("İstasyon:") && !text.contains("The station:"), "{lang:?}");
+        }
+    }
+    assert!(collisions().iter().any(|(w, _)| w == "istasyon") && RESOLVE.iter().any(|(w, _)| *w == "istasyon"));
 }
