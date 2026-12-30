@@ -1,8 +1,8 @@
 import type { StartupReport } from "./protocol/StartupReport";
 
-// The page's startup timeline, told once to the server as one `startup` log line (diagnostics.rs), so every real
+// The page's startup timeline, told once to the server as one `startup` log line (server/src/startup.rs), so every real
 // launch in the owner's log shows where its time went. Marks are milliseconds since the page's navigation began
-// (performance.timeOrigin); the server adds its own process-side phases (startup.rs).
+// (performance.timeOrigin); the server adds its own process-side phases.
 //
 // Interactive is the first moment, once the first frame is drawn, the house's late rooms and the station are in the
 // scene and the panel has signed in (or shown its sign-in form), from which the main thread stays answerable: a timer
@@ -23,7 +23,7 @@ export type StartupOptions = {
   now?: Now;
   wait?: Wait;
   origin?: number;
-  resources?: () => readonly { name: string; initiatorType: string; responseEnd: number }[];
+  resources?: () => readonly { name: string; responseEnd: number }[];
   document?: () => number | undefined;
 };
 
@@ -142,7 +142,7 @@ export function postStartup(fetcher: typeof fetch = fetch): (r: StartupReport) =
   };
 }
 
-function pageResources(): readonly { name: string; initiatorType: string; responseEnd: number }[] {
+function pageResources(): readonly { name: string; responseEnd: number }[] {
   try {
     return performance.getEntriesByType("resource") as PerformanceResourceTiming[];
   } catch {

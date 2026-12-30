@@ -112,19 +112,19 @@ const WARM = { under: -40 };
 const REST_LATE = 16;
 const DRONE_STILL_MS = 1000;
 
-const boot0 = startup();
-boot0.mark("script");
+const launch = startup();
+launch.mark("script");
 const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
-boot0.panel = panelled;
+launch.panel = panelled;
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
 const quality = qualityFrom(window.location.search, detectQuality());
-const stage = boot0.span("stage", () => buildStage(canvas, quality));
-const building = boot0.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
+const stage = launch.span("stage", () => buildStage(canvas, quality));
+const building = launch.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
 
 const placed = placements();
@@ -135,7 +135,7 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = boot0.span("items", () => buildBatches(itemPieces));
+const items = launch.span("items", () => buildBatches(itemPieces));
 stage.scene.add(items.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
@@ -171,8 +171,8 @@ const ghosting = new Ghosting(ghostParts);
 let latePieces: Piece[] = [];
 const lateItems = loadLateItems()
   .then((late) => {
-    if (!late.length) return boot0.mark("late");
-    const lp = boot0.span("late_build", () => {
+    if (!late.length) return launch.mark("late");
+    const lp = launch.span("late_build", () => {
       const lp = pieces(late);
       items.extend(lp);
       return lp;
@@ -181,7 +181,7 @@ const lateItems = loadLateItems()
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
-    boot0.mark("late");
+    launch.mark("late");
     const spots = lampSpots(lp, items.prototype);
     if (spots.length) {
       latePools = buildPools(spots);
@@ -222,46 +222,40 @@ async function buildOutdoor(m: typeof import("./station")): Promise<Outdoor> {
   }
   const began = performance.now();
   let busy = 0;
-  const timed = (step: () => void) => {
+  const timed = <T>(step: () => T): T => {
     const t = performance.now();
-    step();
-    busy += performance.now() - t;
+    try {
+      return step();
+    } finally {
+      busy += performance.now() - t;
+    }
   };
   const steps = m.stationSteps({ reducedMotion: opts.reducedMotion });
-  let layer: import("./station").StationLayer | null = null;
-  for (;;) {
-    let done = false;
-    timed(() => {
-      const step = steps.next();
-      if (step.done) {
-        layer = step.value;
-        done = true;
-      }
-    });
-    if (done) break;
+  let step = timed(() => steps.next());
+  while (!step.done) {
     await nextTask();
+    step = timed(() => steps.next());
   }
-  const built = layer!;
-  const owners = new Set(built.pieces.map((p) => p.owner));
-  for (const part of byVariants(built.pieces)) {
+  const layer = step.value;
+  const owners = new Set(layer.pieces.map((p) => p.owner));
+  for (const part of byVariants(layer.pieces)) {
     await nextTask();
     timed(() => {
       items.extend(part);
       for (const p of part) items.setHidden(p.owner, true);
     });
   }
-  let found: Omit<Outdoor, "layer"> | null = null;
   await nextTask();
-  timed(() => void (found = { bounds: ownerBounds(built.pieces, items.prototype), parts: new Map() }));
+  const found = timed(() => ownerBounds(layer.pieces, items.prototype));
   await nextTask();
-  timed(() => void (found!.parts = ownerParts(built.pieces, items.prototype)));
-  await Promise.all([stage.renderer.compileAsync(built.group, stage.camera, stage.scene), stage.renderer.compileAsync(items.group, stage.camera, stage.scene)]).catch(() => {});
+  const parts = timed(() => ownerParts(layer.pieces, items.prototype));
+  await Promise.all([stage.renderer.compileAsync(layer.group, stage.camera, stage.scene), stage.renderer.compileAsync(items.group, stage.camera, stage.scene)]).catch(() => {});
   timed(() => {
     for (const o of owners) items.setHidden(o, false);
   });
-  boot0.spans.station_build = busy;
-  boot0.spans.station_wait = performance.now() - began - busy;
-  return { layer: built, ...found! };
+  launch.spans.station_build = busy;
+  launch.spans.station_wait = performance.now() - began - busy;
+  return { layer, bounds: found, parts };
 }
 const stationDone = lateItems
   .then(() => import("./station"))
@@ -281,7 +275,7 @@ const stationDone = lateItems
     layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
-    boot0.mark("station");
+    launch.mark("station");
     if (opts.frozenAt === null) loop.wake();
     else render();
   })
@@ -368,7 +362,7 @@ function warmUp(robots: () => void): Warm {
     .then((targets) => {
       under.settle();
       primer.load(targets);
-      boot0.mark("prime");
+      launch.mark("prime");
       loop.wake();
     });
   return {
@@ -645,7 +639,7 @@ if (live) {
   }));
 }
 share({ bus, view });
-window.__engram = { bus, view, live, startup: boot0 };
+window.__engram = { bus, view, live, startup: launch };
 watchVisibility(document, (v) => bus.setVisible(v));
 let teleportMode = false;
 const motion = () =>
@@ -766,7 +760,7 @@ function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
   if (startPanel(document, bus)) window.dispatchEvent(new Event("resize"));
-  boot0.mark("panel");
+  launch.mark("panel");
 });
 stage.resize();
 
@@ -923,8 +917,8 @@ function stepScreen(time: number): void {
 
 // Draws the frame.
 function draw(_dt: number): void {
-  if (frames === 0) boot0.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
-  else if (outdoor && boot0.spans.station_draw === undefined) boot0.span("station_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  if (frames === 0) launch.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  else if (outdoor && launch.spans.station_draw === undefined) launch.span("station_draw", () => stage.renderer.render(stage.scene, stage.camera));
   else stage.renderer.render(stage.scene, stage.camera);
 }
 
@@ -1019,7 +1013,7 @@ function render(): void {
       warm.finish();
       warm = null;
       primed = true;
-      boot0.mark("warm");
+      launch.mark("warm");
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
@@ -1132,7 +1126,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   if (drawn) frames++;
   if (frames === 1 && drawn) {
     boot.ready("scene");
-    boot0.mark("first_frame");
+    launch.mark("first_frame");
   }
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -1167,10 +1161,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
 
 watchVisibility(document, (v) => loop.setShown(v));
 watchFocus(document, (f) => loop.setFocused(f));
-void moves.then(() => boot0.mark("moves")).catch(() => {});
-boot0.extra = () => ({ programs: stage.renderer.info.programs?.length ?? 0, geometries: stage.renderer.info.memory.geometries, draws: stage.renderer.info.render.calls });
-boot0.mark("scene");
-if (live) boot0.watch(postStartup());
+void moves.then(() => launch.mark("moves")).catch(() => {});
+launch.extra = () => ({ programs: stage.renderer.info.programs?.length ?? 0, geometries: stage.renderer.info.memory.geometries, draws: stage.renderer.info.render.calls });
+launch.mark("scene");
+if (live) launch.watch(postStartup());
 if (opts.frozenAt === null) loop.next();
 else {
   render();
