@@ -1,51 +1,4 @@
-export const SPA_TONES = {
-  travertine: "#e8dfcf",
-  travertineDeep: "#cdbfa8",
-  slate: "#3b434b",
-  slateDeep: "#272d33",
-  mosaic: "#2f8f9d",
-  mosaicDeep: "#1d6c79",
-  mosaicLight: "#63c3cc",
-  lane: "#17444f",
-  water: "#5fcad8",
-  waterDeep: "#0f6f84",
-  caustic: "#bff6ff",
-  cedar: "#b8794a",
-  cedarDeep: "#8b5331",
-  cedarLight: "#d69b63",
-  stone: "#4b4b50",
-  stoneWarm: "#6b5b53",
-  ember: "#ff7a2e",
-  amber: "#ffb45a",
-  teal: "#5fe8f0",
-  bronzeGlass: "#d9b98b",
-  steamGlass: "#d6ecef",
-  steam: "#f4fbfc",
-  frame: "#2a2e34",
-  brass: "#c99b5b",
-  steel: "#b9c1c9",
-  tileWhite: "#eef1f0",
-  tileSea: "#9fd3d6",
-  towel: "#f4f1eb",
-  towelSand: "#e3d4bb",
-  towelSea: "#8fc8c8",
-  cushion: "#ebe4d7",
-  cushionDeep: "#cfc4b2",
-  leather: "#6c4b3b",
-  leatherDeep: "#4c3327",
-  shell: "#2d3139",
-  pad: "#8b6b59",
-  roller: "#ffcf8a",
-  bamboo: "#6f9e4f",
-  bambooDeep: "#4c7934",
-  leaf: "#5f9b53",
-  pebble: "#dad3c5",
-  pebbleDark: "#8f8a80",
-  lantern: "#ffe3a8",
-  oil: "#d9a441",
-  candle: "#fff1d6",
-  star: "#e6fbff",
-};
+export { SPA_TONES } from "../../scene/theme-venues";
 
 export const SPA_ROOM = "spa";
 
@@ -117,8 +70,10 @@ export const STEAM = {
   bench: { top: 0.46, back: { z: [-1.17, -0.67] as [number, number], x: [-1.52, 1.52] as [number, number] }, side: { x: [-1.52, -1.02] as [number, number], z: [-0.67, 0.55] as [number, number] } },
   outlet: { x: 1.18, z: -0.62 },
   seat: { x: -0.05, z: -0.9 },
-  puffs: 44,
-  opacity: 0.08,
+  // Wisps at the house's overlay floor (30%, tests/overlay-contrast.test.ts), few and small enough that at least
+  // half the light reaches the sitter's head through them (tests/spa-sight.test.ts).
+  puffs: 18,
+  opacity: 0.3,
   layers: 5,
 };
 
@@ -128,9 +83,10 @@ export const TABLE = { item: "massage_table", top: 0.74, pad: 0.08, leg: 0.07, c
 
 export const CHAIR = { item: "massage_chair", sit: 0.2, seat: 0.48, back: { tilt: 0.5, len: 0.72 }, rest: 0.2, foot: 0.35, pivot: -0.2, front: 0.3 };
 
-export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.28, top: 2.05, low: 0.35 };
+export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.19, top: 2.05, low: 0.35 };
 
-export const SAUNA_FX = { puffs: 12, life: 2.6, size: 0.2, opacity: 0.16 };
+// The löyly puff at the house's overlay floor, its puffs smaller so the burst over the stones covers what it did at 16%.
+export const SAUNA_FX = { puffs: 12, life: 2.6, size: 0.15, opacity: 0.3 };
 
 export const BUBBLES = { count: 64, size: 0.035, rise: 0.55, depth: 0.45, opacity: 0.55 };
 

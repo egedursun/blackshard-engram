@@ -5,35 +5,36 @@ import type { Size } from "../spec";
 import { FRIDGE_STUDIO as F, FRYER_UNIT as FU, OVEN, PANTRY, SINK, STUDIO_TABLE_SIZE as TS, TOP, basketHandleBase } from "./dims";
 import { P } from "./models";
 import { produce, produceBed, type ProduceKind } from "./produce";
+import { STUDIO_TONES as V } from "../../scene/theme-venues";
 
 const Q = {
-  enamel: () => mat("#f4f6f8", { rough: 0.3 }),
-  liner: () => mat("#e6ebef", { rough: 0.45 }),
-  linerDeep: () => mat("#cfd6dc", { rough: 0.5 }),
-  shelfWhite: () => mat("#f8fafb", { rough: 0.35 }),
-  seal: () => mat("#9aa3ad", { rough: 0.7 }),
-  light: () => mat("#fff4dc", { rough: 0.4, glow: 1.2 }),
-  oak: () => mat("#b98a5c", { rough: 0.6 }),
-  oakDeep: () => mat("#946a43", { rough: 0.65 }),
-  oakEdge: () => mat("#7d5636", { rough: 0.6 }),
-  stone: () => mat("#e4e1da", { rough: 0.35 }),
-  basin: () => mat("#b8bec6", { rough: 0.25, metal: 0.7 }),
-  basinDeep: () => mat("#8f969f", { rough: 0.3, metal: 0.6 }),
-  water: () => mat("#9fd6ef", { rough: 0.1 }),
-  waterDeep: () => mat("#7cc3e3", { rough: 0.1 }),
-  oilWell: () => mat("#c9962f", { rough: 0.12, metal: 0.25 }),
-  wire: () => mat("#c4c9d0", { rough: 0.3, metal: 0.8 }),
-  enamelDark: () => mat("#2b2e35", { rough: 0.45 }),
-  enamelBack: () => mat("#23262c", { rough: 0.5 }),
-  ceramic: () => mat("#f6f2ea", { rough: 0.3 }),
-  ceramicRim: () => mat("#5f7f8f", { rough: 0.35 }),
-  linen: () => mat("#e9e1d0", { rough: 0.9 }),
-  linenDeep: () => mat("#b7a98d", { rough: 0.9 }),
-  glassware: () => mat("#d7e6ee", { rough: 0.1, metal: 0.1 }),
-  jarLid: () => mat("#a7835a", { rough: 0.6 }),
-  label: () => mat("#f1e6d0", { rough: 0.85 }),
-  amberLamp: () => mat("#ff8a3d", { rough: 0.4, glow: 1.4 }),
-  greenLamp: () => mat("#6fdc7a", { rough: 0.4, glow: 1.2 }),
+  enamel: () => mat(V.enamel, { rough: 0.3 }),
+  liner: () => mat(V.liner, { rough: 0.45 }),
+  linerDeep: () => mat(V.linerDeep, { rough: 0.5 }),
+  shelfWhite: () => mat(V.shelfWhite, { rough: 0.35 }),
+  seal: () => mat(V.seal, { rough: 0.7 }),
+  light: () => mat(V.light, { rough: 0.4, glow: 1.2 }),
+  oak: () => mat(V.oak, { rough: 0.6 }),
+  oakDeep: () => mat(V.oakDeep, { rough: 0.65 }),
+  oakEdge: () => mat(V.oakEdge, { rough: 0.6 }),
+  stone: () => mat(V.stone, { rough: 0.35 }),
+  basin: () => mat(V.basin, { rough: 0.25, metal: 0.7 }),
+  basinDeep: () => mat(V.basinDeep, { rough: 0.3, metal: 0.6 }),
+  water: () => mat(V.water, { rough: 0.1 }),
+  waterDeep: () => mat(V.waterDeep, { rough: 0.1 }),
+  oilWell: () => mat(V.oilWell, { rough: 0.12, metal: 0.25 }),
+  wire: () => mat(V.wire, { rough: 0.3, metal: 0.8 }),
+  enamelDark: () => mat(V.enamelDark, { rough: 0.45 }),
+  enamelBack: () => mat(V.enamelBack, { rough: 0.5 }),
+  ceramic: () => mat(V.ceramic, { rough: 0.3 }),
+  ceramicRim: () => mat(V.ceramicRim, { rough: 0.35 }),
+  linen: () => mat(V.linen, { rough: 0.9 }),
+  linenDeep: () => mat(V.linenDeep, { rough: 0.9 }),
+  glassware: () => mat(V.glassware, { rough: 0.1, metal: 0.1 }),
+  jarLid: () => mat(V.jarLid, { rough: 0.6 }),
+  label: () => mat(V.label, { rough: 0.85 }),
+  amberLamp: () => mat(V.amberLamp, { rough: 0.4, glow: 1.4 }),
+  greenLamp: () => mat(V.greenLamp, { rough: 0.4, glow: 1.2 }),
 };
 
 function handleBar(parent: THREE.Object3D, x: number, y0: number, y1: number, z: number, name: string): void {
@@ -92,7 +93,7 @@ export function fridgeModel(s: Size): THREE.Group {
       block(door, half - 0.06, 0.05, 0.006, Q.liner(), [cx, y, -0.08], { name: "studio_fridge.bin.lip", sharp: true });
       for (let i = 0; i < 3; i++) {
         const bx = cx + (i - 1) * ((half - 0.1) / 3);
-        const tone = ["#7cc7e8", "#f2d443", "#d8432f", "#f6f2ea"][(i + b + (side > 0 ? 1 : 0)) % 4];
+        const tone = V.bottles[(i + b + (side > 0 ? 1 : 0)) % 4];
         put(door, G.facet(0.022, 0.022, 0.12 - b * 0.02, 8), mat(tone, { rough: 0.3 }), [bx, y + 0.072 - b * 0.01, -0.042], { name: "studio_fridge.bottle" });
       }
     }
@@ -119,7 +120,7 @@ export function pantryModel(s: Size): THREE.Group {
   block(g, w + 0.04, 0.05, d + 0.03, Q.oakEdge(), [0, T.h + 0.002, 0.005], { name: "studio_pantry.crown" });
   const bay = (w - 2 * T.wall) / 3;
   for (const k of [1, 2]) block(g, 0.02, T.h - T.plinth - 2 * T.wall - 0.004, d - T.door - 0.016, wood, [-w / 2 + T.wall + k * bay, T.plinth + T.wall + 0.002, -T.door / 2 + 0.002], { name: "studio_pantry.divider" });
-  const fills = ["#e9c46a", "#d9a05b", "#8fb36a", "#c2563a", "#f1e3c2", "#7a4b2a", "#e8d9a8", "#b7d38d"];
+  const fills = V.pantryFills;
   const inside = d - T.door - 0.03;
   const zc = back + 0.012 + inside / 2;
   for (let b = 0; b < 3; b++) {
@@ -132,8 +133,8 @@ export function pantryModel(s: Size): THREE.Group {
         for (const [i, kind] of (["potato", "onion", "garlic"] as ProduceKind[]).entries()) {
           const cx = bx + (i - 1) * (bw / 3);
           const basket = group(g, [cx, top + 0.002, zc + 0.02], 0, "studio_pantry.basket");
-          block(basket, bw / 3 - 0.02, 0.09, inside - 0.08, mat("#b88a52", { rough: 0.85 }), [0, 0, 0], { name: "studio_pantry.basket.body" });
-          block(basket, bw / 3 - 0.036, 0.004, inside - 0.096, mat("#8a6236", { rough: 0.9 }), [0, 0.088, 0], { name: "studio_pantry.basket.floor", sharp: true });
+          block(basket, bw / 3 - 0.02, 0.09, inside - 0.08, mat(V.basket, { rough: 0.85 }), [0, 0, 0], { name: "studio_pantry.basket.body" });
+          block(basket, bw / 3 - 0.036, 0.004, inside - 0.096, mat(V.basketFloor, { rough: 0.9 }), [0, 0.088, 0], { name: "studio_pantry.basket.floor", sharp: true });
           produceBed(basket, bw / 3 - 0.06, inside - 0.13, 0.093, [kind], i, 2);
         }
         return;
@@ -240,10 +241,10 @@ export function sinkModel(s: Size): THREE.Group {
   }
   put(water, G.facet(0.06, 0.06, 0.004, 8), Q.waterDeep(), [0, by + 0.0145, 0], { name: "studio_sink.water.pool" });
   water.visible = false;
-  put(g, G.rbox(0.06, 0.16, 0.06, 0.012), mat("#f6f2ea", { rough: 0.3 }), [w / 2 - 0.12, TOP + 0.084, -0.28], { name: "studio_sink.soap" });
+  put(g, G.rbox(0.06, 0.16, 0.06, 0.012), mat(V.soap, { rough: 0.3 }), [w / 2 - 0.12, TOP + 0.084, -0.28], { name: "studio_sink.soap" });
   put(g, G.facet(0.008, 0.008, 0.05, 8), chrome, [w / 2 - 0.12, TOP + 0.185, -0.28], { name: "studio_sink.soap.pump" });
-  block(g, 0.09, 0.03, 0.06, mat("#f2c14e", { rough: 0.95 }), [w / 2 - 0.12, TOP + 0.004, -0.17], { name: "studio_sink.sponge", r: 0.008 });
-  block(g, 0.09, 0.008, 0.06, mat("#3f7a33", { rough: 0.95 }), [w / 2 - 0.12, TOP + 0.034, -0.17], { name: "studio_sink.sponge.scrub", sharp: true });
+  block(g, 0.09, 0.03, 0.06, mat(V.sponge, { rough: 0.95 }), [w / 2 - 0.12, TOP + 0.004, -0.17], { name: "studio_sink.sponge", r: 0.008 });
+  block(g, 0.09, 0.008, 0.06, mat(V.spongeScrub, { rough: 0.95 }), [w / 2 - 0.12, TOP + 0.034, -0.17], { name: "studio_sink.sponge.scrub", sharp: true });
   return g;
 }
 
@@ -267,7 +268,7 @@ export function fryerModel(s: Size): THREE.Group {
   block(body, W.w - 0.002, 0.004, W.d - 0.004, Q.oilWell(), [0, U.oil - 0.004, W.z], { name: "fryer.oil", sharp: true });
   for (const sx of [-1, 1]) block(body, W.w - 0.002, U.oil - wy - 0.004, 0.006, deep, [0, wy, W.z + sx * (W.d / 2 - 0.005)], { name: "fryer.well", r: BEVEL.min });
   const bubbles = group(body, [0, U.oil + 0.0015, W.z], 0, "fryer.bubbles");
-  for (let k = 0; k < 9; k++) put(bubbles, G.facet(0.008 + (k % 3) * 0.003, 0.008 + (k % 3) * 0.003, 0.003, 6), mat("#f3d27a", { rough: 0.2 }), [((k * 37) % 9 - 4) * 0.03, 0, ((k * 53) % 7 - 3) * 0.035], { name: "fryer.bubble" });
+  for (let k = 0; k < 9; k++) put(bubbles, G.facet(0.008 + (k % 3) * 0.003, 0.008 + (k % 3) * 0.003, 0.003, 6), mat(V.fryerBubble, { rough: 0.2 }), [((k * 37) % 9 - 4) * 0.03, 0, ((k * 53) % 7 - 3) * 0.035], { name: "fryer.bubble" });
   bubbles.visible = false;
   for (const sz of [-1, 1]) block(body, W.w + 0.026, 0.01, 0.014, deep, [0, U.h + 0.001, W.z + sz * (W.d / 2 + 0.006)], { name: "fryer.rim", r: BEVEL.min });
   for (const sx of [-1, 1]) block(body, 0.014, 0.01, W.d - 0.002, deep, [sx * (W.w / 2 + 0.006), U.h + 0.001, W.z], { name: "fryer.rim", r: BEVEL.min });
@@ -277,8 +278,8 @@ export function fryerModel(s: Size): THREE.Group {
     put(panel, G.facet(0.02, 0.022, 0.026, 8), P.knob(), [dx, 0.01 + 0.013, 0], { name: "fryer.knob" });
     block(panel, 0.016, 0.004, 0.004, P.handle(), [dx, 0.036, 0.008], { name: "fryer.knob.mark", sharp: true });
   }
-  block(panel, 0.03, 0.004, 0.014, mat("#5a2a1c", { rough: 0.4 }), [-0.03, 0.01, 0.01], { name: "fryer.lamp.heat", sharp: true });
-  block(panel, 0.03, 0.004, 0.014, mat("#24452a", { rough: 0.4 }), [0.03, 0.01, 0.01], { name: "fryer.lamp.ready", sharp: true });
+  block(panel, 0.03, 0.004, 0.014, mat(V.fryerHeat, { rough: 0.4 }), [-0.03, 0.01, 0.01], { name: "fryer.lamp.heat", sharp: true });
+  block(panel, 0.03, 0.004, 0.014, mat(V.fryerReady, { rough: 0.4 }), [0.03, 0.01, 0.01], { name: "fryer.lamp.ready", sharp: true });
   block(panel, 0.033, 0.005, 0.017, Q.amberLamp(), [-0.03, 0.0095, 0.01], { name: "glow.fryer.heat", sharp: true }).visible = false;
   block(panel, 0.033, 0.005, 0.017, Q.greenLamp(), [0.03, 0.0095, 0.01], { name: "glow.fryer.ready", sharp: true }).visible = false;
   const basket = group(body, [0, U.hook.y, U.hook.z], 0, "fryer.basket");
@@ -291,7 +292,7 @@ export function basketMesh(o: THREE.Object3D, name: string): void {
   const wire = Q.wire();
   const y0 = -B.h - 0.04;
   block(o, B.w, 0.004, B.d, wire, [0, y0, 0], { name: `${name}.floor`, sharp: true });
-  const bar = mat("#8d939c", { rough: 0.3, metal: 0.7 });
+  const bar = mat(V.basketBar, { rough: 0.3, metal: 0.7 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(o, 0.006, B.h, 0.006, wire, [sx * (B.w / 2 - 0.003), y0, sz * (B.d / 2 - 0.003)], { name: `${name}.post`, sharp: true });
   for (const y of [y0 + B.h * 0.5, y0 + B.h - 0.006]) {
     for (const sz of [-1, 1]) block(o, B.w - 0.012, 0.006, 0.006, wire, [0, y, sz * (B.d / 2 - 0.003)], { name: `${name}.rail`, sharp: true });
@@ -359,7 +360,7 @@ export function ovenModel(s: Size): THREE.Group {
   block(door, w - 0.16, 0.022, 0.022, P.handle(), [0, O.door.h - 0.05, O.door.t + 0.014], { name: "studio_oven.door.handle", r: 0.008 });
   for (const sx of [-1, 1]) block(door, 0.02, 0.02, 0.022, P.handle(), [sx * ((w - 0.16) / 2 - 0.03), O.door.h - 0.05, O.door.t + 0.002], { name: "studio_oven.door.mount" });
   block(g, w - 0.06, O.panel.h, 0.014, M.dark(), [0, O.panel.y, front + 0.004], { name: "studio_oven.panel" });
-  block(g, 0.14, 0.04, 0.004, M.glow("#ffb35c", 1.1), [0.12, O.panel.y + 0.05, front + 0.0195], { name: "glow.studio_oven.clock", sharp: true });
+  block(g, 0.14, 0.04, 0.004, M.glow(V.ovenClock, 1.1), [0.12, O.panel.y + 0.05, front + 0.0195], { name: "glow.studio_oven.clock", sharp: true });
   for (const dx of [-0.2, -0.1]) put(g, G.facet(0.02, 0.02, 0.02, 8), P.knob(), [dx, O.panel.y + 0.07, front + 0.028], { rot: [Math.PI / 2, 0, 0], name: "studio_oven.knob" });
   block(g, w - 0.06, O.top - O.panel.y - O.panel.h - 0.06, 0.014, cdeep, [0, O.panel.y + O.panel.h + 0.03, front + 0.004], { name: "studio_oven.upper" });
   block(g, 0.016, 0.16, 0.02, P.handle(), [w / 2 - 0.08, O.panel.y + O.panel.h + 0.2, front + 0.02], { name: "studio_oven.upper.pull", r: 0.005 });

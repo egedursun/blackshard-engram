@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, mat as kitMat, put } from "../../items/kit";
 import { KAMP_TONES as T } from "./theme";
-import { BANDS, SQUARE, bandPieces, clearLid, insideOf, lidOrder, piecesGeometry, squareFill, squareVessel } from "../../fx/props/vessels";
+import { BANDS, SQUARE, bandPieces, housePane, insideOf, lidOrder, piecesGeometry, squareFill, squareVessel } from "../../fx/props/vessels";
 
 // The camp's stock: everything the engram takes into its hand at the camp (the cooler's drinks, the camp cups, the
 // tin plates, the raw food, the marshmallow sticks), built once here and used twice: as a part of the piece it rests
@@ -85,14 +85,15 @@ export function container(c: Container, o: { cap?: boolean; open?: boolean; drin
     put(g, G.bev(K.w * 0.7, K.cap, K.w * 0.7, 0.006), mat(T.frame), [0, K.h + K.cap / 2 - 0.002, 0], { name: "kamp.cap" });
   } else if (c === "lidcup") {
     // A square clear cup with a printed band low on it, its drink seen through the clear walls and the clear domed
-    // lid (both truly see-through, drawn after the drink), and a straw standing in it through the lid.
+    // lid (both truly see-through, drawn after the drink, in the house's clear pane so the cooler adds no draw call),
+    // and a straw standing in it through the lid.
     const K = S.lidcup;
-    squareVessel(g, K, clearLid(T.cupFrost), { name: "prop.body" });
+    squareVessel(g, K, housePane(), { name: "prop.body" });
     // The printed band: a sleeve round the outside (the library's band of four bars), never a block through the drink.
     put(g, piecesGeometry(bandPieces({ ...K, h: K.h * 0.31 }, { h: K.h * 0.22, out: 0.001, drop: 0 })), mat(T.cupBand), [0, 0, 0], { name: "kamp.label" });
     // The lid's rim sits a millimetre over the cup's walls, so the two never share a face.
-    lidOrder(put(g, G.box(K.w + 0.006, K.lid * 0.4, K.w + 0.006), clearLid(T.cupLid), [0, K.h + K.lid * 0.2 + 0.001, 0], { name: "kamp.lid" }));
-    lidOrder(put(g, G.box(K.w * 0.7, K.lid * 0.7, K.w * 0.7), clearLid(T.cupLid), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" }));
+    lidOrder(put(g, G.box(K.w + 0.006, K.lid * 0.4, K.w + 0.006), housePane(), [0, K.h + K.lid * 0.2 + 0.001, 0], { name: "kamp.lid" }));
+    lidOrder(put(g, G.box(K.w * 0.7, K.lid * 0.7, K.w * 0.7), housePane(), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" }));
     put(g, G.box(0.009, K.straw + K.h * 0.7, 0.009), mat(T.straw), [0.008, K.h * 0.3 + (K.straw + K.h * 0.7) / 2 + K.lid - 0.015, 0], { name: "prop.straw" });
     if (o.drink) squareFill(g, K, liquidDepth("lidcup"), mat(o.drink), { gap: LIQUID_GAP });
   } else {
