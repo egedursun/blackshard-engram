@@ -9,6 +9,9 @@ export type EkbLine = { id: string; group: Group; item: string | null; section: 
 
 export const IN_PLACE = "in_place";
 
+// The station seats a board game is played at on the tablet (the server's body/tablet.rs GAME_SEATS).
+export const TABLET_SEATS = ["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench", "kamp_chair", "cafe_table", "restoran_table", "bar_stool"];
+
 const general: [string, string | null][] = [
   ...["idle", "walk", "stretch", "think", "talk", "queue", "approval", "answer_wait", "error", "denied", "stopped", "engram_reply"].map((id): [string, null] => [id, null]),
   ["yawn", null],
@@ -295,6 +298,9 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "galeri_view_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
   { id: "galeri_sit_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
   { id: "galeri_sit_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
+  // The tablet outside the house (kits/tablet.ts): held over what the body does, and a board game at a station seat.
+  { id: "tablet", group: "tool", item: IN_PLACE, section: "B.2" },
+  ...TABLET_SEATS.map((item): EkbLine => ({ id: `tablet_seat.${item}`, group: "idle_time", item, section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];

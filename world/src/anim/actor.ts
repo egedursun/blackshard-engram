@@ -24,6 +24,13 @@ import { floorAt, nearestOf, spot } from "./spots";
 import { findPath, lineClear } from "./planner";
 import { houseGrid, snapToFree } from "../nav";
 import { standBody } from "./stance";
+import type { TabletCtx } from "./kits/types";
+
+export const TABLET_MOVE = "tablet";
+
+function tabletCtx(e: Extract<ActorEvent, { type: "animation_start" }>): Omit<TabletCtx, "held"> {
+  return { tool: e.tablet?.tool ?? null, waiting: e.tablet?.waiting ?? null, since: e.tablet?.since ?? e.start };
+}
 
 export const SEGMENT_BLEND = 0.3;
 export const TURN_PER_RAD = 0.18;
@@ -33,10 +40,20 @@ export const AFTER_LIVE = 1.2;
 export const MIN_WALK = 0.2;
 export const TURN_MIN = 0.02;
 
+// The tablet's state on its play (the server's TabletView, in the screen's seconds): the play it is held over, as it
+// was sent, and the moment it is drawn still at.
+export type TabletEvent = {
+  tool: string | null;
+  waiting: "approval" | "answer" | null;
+  since: number;
+  base: { animation: string; start: number; item: string | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null } | null;
+  holdFrom: number | null;
+};
+
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null; tablet?: TabletEvent | null; resumed?: boolean }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -586,8 +603,18 @@ export class Actor {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, board } } };
           continue;
         }
+        // The tablet's screen changed (its tool, its wait, the game's board): the same play, updated in place.
+        if (e.animation === TABLET_MOVE && prev.kind === "play" && prev.play.move.id === TABLET_MOVE && prev.play.stop === null && Math.abs((prev.play.ctx.tablet?.start ?? -1) - e.start) < 1e-6) {
+          const tablet = { ...tabletCtx(e), held: prev.play.ctx.tablet?.held ?? null, start: e.start };
+          const board = e.board ?? null;
+          segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, board, ctx: { ...prev.play.ctx, tablet, board } } };
+          continue;
+        }
         const base = move(e.animation);
         const m = e.walk && base.paced ? base.paced(e.walk) : base;
+        // The tablet held over the play now running (a paused activity): no exit, no enter, drawn still underneath.
+        const under = e.animation === TABLET_MOVE && e.tablet?.base ? e.tablet.base : null;
+        const holds = !!under && prev.kind === "play" && prev.play.stop === null && prev.play.move.id === under.animation;
         const same = prev.kind === "play" && (prev.play.stop === null || prev.play.stop >= e.start - COALESCE) && prev.play.move.group === "tool" && m.group === "tool" && prev.spot !== null && e.item !== null && prev.spot.id === e.item && prev.play.move.item === m.item && m.item !== IN_PLACE && m.item !== null && samePosture(prev.play.move, m, prev.play.ctx);
         const hand = handoffOf(m.id);
         const handoff = !!hand && prev.kind === "play" && prev.play.move.id === hand.from && (prev.play.stop === null || prev.play.stop >= e.start - HANDOFF_SLACK);
@@ -595,7 +622,8 @@ export class Actor {
         // new move starts at its `seated` offset the moment the last one ended (the server's life_finish does the same).
         const seated = !same && !handoff && m.seated !== undefined && prev.kind === "play" && prev.play.move.seated !== undefined && prev.spot !== null && prev.spot.id === e.item && (prev.play.stop === null || (!prev.play.cut && Math.abs(prev.play.stop - e.start) <= COALESCE));
         let t0 = e.start;
-        if ((handoff || seated) && prev.kind === "play") {
+        const heldPlay = holds && prev.kind === "play" ? prev.play : null;
+        if ((handoff || seated || holds) && prev.kind === "play") {
           segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: false } };
         } else if (prev.kind === "play" && !same) {
           if (prev.play.stop === null) segs[segs.length - 1].seg = { ...prev, play: { ...prev.play, stop: e.start, cut: true, fresh: e.start - prev.play.start < prev.play.move.enter } };
@@ -608,14 +636,22 @@ export class Actor {
           this.memo.set(i, from);
         }
         let ctx = { ...buildCtx(m, e.item, (same || seated) && prev.kind === "play" ? prev.play.ctx.origin : { x: from.x, y: from.y, heading: from.heading }, lastSpot, this.robot, this.back), book: e.book ?? null, board: e.board ?? null, dress: e.dress ?? null, track: e.track ?? null, dish: e.dish ?? null, walk: e.walk ?? null, started: t0, ...(this.robot ? {} : { body: this.fitBody, build: this.build }) };
+        if (e.animation === TABLET_MOVE) {
+          // The play the tablet is over: the one running (handed over in place), or, for a screen that connects while
+          // the tablet is out, the play the server held, made from what it sent.
+          const held = heldPlay ? { play: { ...heldPlay, stop: null }, at: e.tablet?.holdFrom ?? e.start } : under ? { play: this.heldFrom(under, from), at: e.tablet?.holdFrom ?? e.start } : null;
+          ctx = { ...ctx, tablet: { ...tabletCtx(e), held, start: e.start } };
+        }
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
-        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        // A play held under the tablet going on (resumed): from its own clock, where it was drawn still, no enter.
+        const resumed = !!e.resumed && !same && !handoff && !seated;
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? Math.max(0, t0 - e.start) : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
         // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
         // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on
         // arrival, instead of blending or planting the root across in a few frames.
-        if (!fresh && !same && !handoff && !seated && from.opacity >= 1) {
+        if (!fresh && !same && !handoff && !seated && !holds && !resumed && from.opacity >= 1) {
           let b = this.bridges.get(i);
           if (b === undefined) {
             const first = playAt(play, t0).frame;
@@ -743,6 +779,13 @@ export class Actor {
     return seg.kind === "play" && from ? settle(from, f, f, t - seg.t0) : f;
   }
 
+  // A play the server held under the tablet, made from what it sent (a screen that connects while the tablet is out).
+  private heldFrom(b: NonNullable<TabletEvent["base"]>, from: Frame): Play {
+    const m = move(b.animation);
+    const ctx = { ...buildCtx(m, b.item, { x: from.x, y: from.y, heading: from.heading }, null, this.robot, this.back), book: b.book ?? null, board: b.board ?? null, dress: b.dress ?? null, track: b.track ?? null, dish: b.dish ?? null, walk: b.walk ?? null, started: b.start, ...(this.robot ? {} : { body: this.fitBody, build: this.build }) };
+    return { move: b.walk && m.paced ? m.paced(b.walk) : m, ctx, start: b.start, stop: null, cut: false, seats: null, tv: null, board: b.board ?? null };
+  }
+
   frameAt(t: number): Frame {
     const { segs } = this.segments(t);
     return this.frameOf(segs[segs.length - 1], t);
@@ -793,6 +836,14 @@ export class Actor {
       const end = playEnd(seg.play);
       const stillLit = i === segs.length - 1 || (end !== null && t < end + AFTER_LIVE);
       if (!stillLit || items.some((x) => x.id === seg.spot!.id)) continue;
+      // The tablet over a paused activity: the activity's item (the hammock's bed, the tent's bag, the café table's
+      // order) sees that activity, still where it was held, so it keeps its state under the tablet.
+      const under = seg.play.move.id === TABLET_MOVE ? seg.play.ctx.tablet?.held : null;
+      if (under) {
+        const hp = playAt(under.play, under.at);
+        items.push({ ...restFx(t, this.robot), id: seg.spot.id, move: under.play.move.id, phase: hp.phase === "done" ? "idle" : hp.phase, t: hp.t, cycle: hp.cycle, k: hp.k, cut: false, stopped: null, after: 0, lit: hp.lit, seats: under.play.seats ?? null, tv: under.play.tv ?? null, board: under.play.board ?? null, dress: under.play.ctx.dress ?? null, walk: under.play.ctx.walk ?? null, dish: under.play.ctx.dish ?? null, started: under.play.start, origin: under.play.start - (under.play.offset ?? 0), actor: i === segs.length - 1 ? s : null, body: under.play.ctx.body, build: under.play.ctx.build });
+        continue;
+      }
       const pf = playAt(seg.play, t);
       const m = seg.play.move;
       const general = m.group === "general";

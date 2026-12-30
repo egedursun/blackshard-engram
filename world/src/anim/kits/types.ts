@@ -34,6 +34,17 @@ export type Origin = { x: number; y: number; heading: number };
 
 export type Staged = { view: BoardView; at: number | null; shift?: number };
 
+/// The tablet's state as its play carries it (body/tablet.rs on the server): the tool on its screen, what the screen
+/// waits for, and the play it is held over, drawn still at `at` (seconds).
+export type TabletCtx = {
+  tool: string | null;
+  waiting: "approval" | "answer" | null;
+  since: number;
+  held: { play: import("../play").Play; at: number } | null;
+  /// The tablet play's own start as the server sent it (its screen updates carry the same).
+  start?: number;
+};
+
 export type Ctx = {
   move: string;
   copy: number;
@@ -53,6 +64,7 @@ export type Ctx = {
   // grass) reads its proportions.
   body?: BodyType;
   build?: Build;
+  tablet?: TabletCtx | null;
 };
 
 export type Stopped = { phase: Phase; t: number };

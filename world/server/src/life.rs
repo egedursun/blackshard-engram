@@ -877,6 +877,9 @@ pub fn copies(item: &str) -> Vec<&'static Item> {
 }
 
 pub fn act_anim(name: &str, variant: Option<&str>, copy: Option<&Item>) -> String {
+    if let Some(m) = crate::body::tablet::seat_move(name, copy) {
+        return m;
+    }
     if let Some(m) = crate::kamp::move_of(name, variant, copy) {
         return m;
     }

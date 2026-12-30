@@ -64,6 +64,9 @@ pub struct Anim {
     pub beats: Vec<Beat>,
     #[serde(default, rename = "walkOut")]
     pub walk_out: bool,
+    /// The prop the move holds (its kind), if any.
+    #[serde(default)]
+    pub held: Option<String>,
     #[serde(default)]
     pub seated: Option<f64>,
     #[serde(default)]

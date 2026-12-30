@@ -351,6 +351,46 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub walk_mms: Option<u32>,
+    /// The tablet the engram uses its tools on outside the house (body/tablet.rs): set on the `tablet` play only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tablet: Option<TabletView>,
+    /// A play held under the tablet going on from where it stopped: the screen draws it from its own clock (`start`)
+    /// with no enter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub resumed: Option<bool>,
+}
+
+/// What the tablet shows and what it is held over. The screen is representational: it names the tool (and through it
+/// the tool group's screen), never the tool's input or result.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct TabletView {
+    /// The tool on the screen (its move id, as the station's play would name it); none between tools.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tool: Option<String>,
+    /// The play the tablet is held over (a paused activity's, as it was sent), drawn still at `hold_from`; none when
+    /// the engram stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub base: Option<Box<AnimationStart>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hold_from: Option<i64>,
+    /// What the screen waits for: an approval or the person's answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub waiting: Option<TabletWait>,
+    /// When the tool on the screen started (its taps and swipes run from here).
+    pub since: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum TabletWait {
+    Approval,
+    Answer,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

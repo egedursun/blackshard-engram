@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { setNight } from "./fx/night";
 import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
@@ -152,6 +153,7 @@ function sky(dt: number): boolean {
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
+  setNight(l.pools);
   poolLevel = l.pools;
   latePools?.set(l.pools);
   outdoor?.setNight(l.pools);

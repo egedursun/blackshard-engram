@@ -2,7 +2,7 @@ import type { BodyType } from "../character/outfit";
 import type { Vec3 } from "../character/pose";
 import { flightSeconds, type Flight } from "../fx/capsule";
 import type { ActorMove, ActorTeleport, AnimationStart, AnimationStop, Capsule, DockLight, DockMove, RobotState, ServerEvent, Snapshot } from "../protocol";
-import { Actor, SEGMENT_BLEND, type ActorEvent } from "./actor";
+import { Actor, SEGMENT_BLEND, type ActorEvent, type TabletEvent } from "./actor";
 import { dockedAt } from "./bays";
 import { IN_PLACE } from "./ekb";
 import { hasMove, move } from "./moves";
@@ -301,7 +301,19 @@ export class Feed {
       if (halt) return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: 0, path: [q.e.at] };
       return { type: "actor_move", start: this.sec(q.e.start) + lag, duration: q.e.duration_ms / 1000, path: [q.e.from, q.e.at], teleport: true, hold: (q.e.hold_ms ?? 0) / 1000 };
     }
-    if (q.type === "animation_start") return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, dish: q.e.dish ?? null, walk: q.e.walk_mms ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null };
+    if (q.type === "animation_start") {
+      const tb = q.e.tablet;
+      const tablet: TabletEvent | null = tb
+        ? {
+            tool: tb.tool ?? null,
+            waiting: tb.waiting ?? null,
+            since: this.sec(tb.since) + lag,
+            base: tb.base ? { animation: tb.base.animation, start: this.sec(tb.base.start) + lag, item: tb.base.item, book: tb.base.book ?? null, board: null, dress: tb.base.dress ?? null, track: tb.base.track ?? null, dish: tb.base.dish ?? null, walk: tb.base.walk_mms ?? null } : null,
+            holdFrom: tb.hold_from === undefined ? null : this.sec(tb.hold_from) + lag,
+          }
+        : null;
+      return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, dish: q.e.dish ?? null, walk: q.e.walk_mms ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null, tablet, resumed: !!q.e.resumed };
+    }
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }
 
