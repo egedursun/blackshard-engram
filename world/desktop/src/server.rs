@@ -142,6 +142,7 @@ impl Server {
         let path = place.data.join(DB_FILE);
         let conn = startup::span(startup::Span::DbOpen, || db::open(&path)).map_err(|e| storage(&e, &place.data))?;
         let app = App::new(conn, vault, place.rules(addr.port()), Arc::clone(&log)).map_err(Failure::Keychain)?;
+        startup::mark(startup::Mark::App);
         let kept = Arc::clone(&app);
         let (stop, stopped) = oneshot::channel::<()>();
         let screen = screen(addr);

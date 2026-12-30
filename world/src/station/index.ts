@@ -6,7 +6,7 @@ import type { Piece } from "../scene/instancer";
 import { station } from "./layout";
 import { GROUPS } from "./models";
 import { parkFloors } from "./park/floors";
-import { onStationFloor, registerStation, type StationBrief } from "./registry";
+import { announceStation, onStationFloor, registerStation, type StationBrief } from "./registry";
 import type { Box } from "../house";
 import { buildStationScene, type StationScene } from "./scene";
 import { VENUE_SCENES, type VenueLayer } from "./venues";
@@ -83,17 +83,42 @@ export function stationBrief(placements: Placement[] = stationPlacements()): Sta
 }
 
 export function loadStation(options: { reducedMotion?: boolean } = {}): StationLayer {
+  const steps = stationSteps(options);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) {
+      announceStation();
+      return step.value;
+    }
+  }
+}
+
+/// The station built a step at a time: its layout, its floor and hull, then each venue. The screen yields to the
+/// browser between steps (main.ts), so the panel's sign-in and the house's frames go on while it loads. The layout is
+/// registered from the first step on, since the venues read it, but announced (stationLoaded) only by the caller once
+/// the station is in the scene, so no actor walks out onto a station not yet drawn.
+export function* stationSteps(options: { reducedMotion?: boolean } = {}): Generator<void, StationLayer> {
   const placements = stationPlacements();
-  registerStation(stationBrief(placements));
+  registerStation(stationBrief(placements), false);
+  yield;
   const scene = buildStationScene(options);
-  const venues = station.venues.flatMap((v) => (VENUE_SCENES[v.id] ? [VENUE_SCENES[v.id](v)] : []));
+  const venues: VenueLayer[] = [];
+  for (const v of station.venues) {
+    const make = VENUE_SCENES[v.id];
+    if (!make) continue;
+    yield;
+    venues.push(make(v));
+  }
+  yield;
   for (const v of venues) scene.group.add(v.group);
   // Every venue's door leaves, drawn together: a draw per material for all the station's doors.
   const doors = doorLeaves(venues.flatMap((v) => (v.sliding ? [v.sliding] : [])));
   scene.group.add(doors.group);
   // Every wall, partition, frame and kerb of the station and of every venue's scene ghosts like house furniture when it
   // stands between the camera and the engram (ghostwalls.ts).
-  const walls = new StationWalls(scene.group);
+  yield;
+  const walls = new StationWalls(scene.group, true);
+  yield* walls.registering(scene.group);
   let heard = false;
   return {
     ...scene,

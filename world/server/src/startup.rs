@@ -33,6 +33,7 @@ static TOLD: AtomicBool = AtomicBool::new(false);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
     Bind,
+    App,
     Window,
     Shown,
 }
@@ -47,6 +48,7 @@ pub enum Span {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
     pub bind: Option<i64>,
+    pub app: Option<i64>,
     pub window: Option<i64>,
     pub shown: Option<i64>,
     pub vault: Option<i64>,
@@ -58,6 +60,7 @@ impl Marks {
     const fn new() -> Marks {
         Marks {
             bind: None,
+            app: None,
             window: None,
             shown: None,
             vault: None,
@@ -103,6 +106,7 @@ pub fn mark(m: Mark) {
     let mut all = marks();
     let slot = match m {
         Mark::Bind => &mut all.bind,
+        Mark::App => &mut all.app,
         Mark::Window => &mut all.window,
         Mark::Shown => &mut all.shown,
     };
@@ -129,7 +133,9 @@ pub fn process_marks() -> Marks {
 }
 
 /// The page's own startup phases, in milliseconds since its navigation began (`-1`: did not happen).
+/// A field the page did not send (a page older or newer than this server) reads as `-1`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(default)]
 pub struct StartupReport {
     /// Unix milliseconds of the page's navigation start (performance.timeOrigin).
     pub origin_ms: f64,
@@ -146,6 +152,7 @@ pub struct StartupReport {
     pub station_ms: f64,
     pub moves_ms: f64,
     pub interactive_ms: f64,
+    pub prime_ms: f64,
     pub warm_ms: f64,
     pub stage_ms: f64,
     pub building_ms: f64,
@@ -153,11 +160,49 @@ pub struct StartupReport {
     pub first_draw_ms: f64,
     pub late_build_ms: f64,
     pub station_build_ms: f64,
+    pub station_wait_ms: f64,
+    pub station_draw_ms: f64,
     pub longest_ms: f64,
     pub blocked_ms: f64,
     pub programs: f64,
     pub geometries: f64,
     pub draws: f64,
+}
+
+impl Default for StartupReport {
+    fn default() -> StartupReport {
+        StartupReport {
+            origin_ms: -1.0,
+            html_ms: -1.0,
+            bundle_ms: -1.0,
+            script_ms: -1.0,
+            scene_ms: -1.0,
+            first_frame_ms: -1.0,
+            panel_ms: -1.0,
+            key_ms: -1.0,
+            signed_in_ms: -1.0,
+            login_ms: -1.0,
+            late_ms: -1.0,
+            station_ms: -1.0,
+            moves_ms: -1.0,
+            interactive_ms: -1.0,
+            prime_ms: -1.0,
+            warm_ms: -1.0,
+            stage_ms: -1.0,
+            building_ms: -1.0,
+            items_ms: -1.0,
+            first_draw_ms: -1.0,
+            late_build_ms: -1.0,
+            station_build_ms: -1.0,
+            station_wait_ms: -1.0,
+            station_draw_ms: -1.0,
+            longest_ms: -1.0,
+            blocked_ms: -1.0,
+            programs: -1.0,
+            geometries: -1.0,
+            draws: -1.0,
+        }
+    }
 }
 
 fn clamp(v: f64) -> i64 {
@@ -176,7 +221,11 @@ fn opt(v: Option<i64>) -> i64 {
 /// `page` is where the page's navigation began on that clock; a page opened long after the process (a browser
 /// viewer, a reload) reports `first` 0 and its phases still read from the process start.
 pub fn fields(r: &StartupReport, process: Marks, began_epoch: i64, first: bool) -> Vec<(&'static str, i64)> {
-    let page = if r.origin_ms.is_finite() { (r.origin_ms.round() as i64 - began_epoch).max(0) } else { 0 };
+    let page = if r.origin_ms.is_finite() {
+        (r.origin_ms.round() as i64 - began_epoch).max(0)
+    } else {
+        0
+    };
     let at = |v: f64| {
         let v = clamp(v);
         if v < 0 {
@@ -189,6 +238,7 @@ pub fn fields(r: &StartupReport, process: Marks, began_epoch: i64, first: bool) 
     vec![
         ("first", i64::from(first)),
         ("bind_ms", opt(process.bind)),
+        ("app_ms", opt(process.app)),
         ("vault_ms", opt(process.vault)),
         ("db_open_ms", opt(process.db_open)),
         ("db_check_ms", opt(process.db_check)),
@@ -208,6 +258,7 @@ pub fn fields(r: &StartupReport, process: Marks, began_epoch: i64, first: bool) 
         ("station_ms", at(r.station_ms)),
         ("moves_ms", at(r.moves_ms)),
         ("interactive_ms", at(r.interactive_ms)),
+        ("prime_ms", at(r.prime_ms)),
         ("warm_ms", at(r.warm_ms)),
         ("stage_ms", span(r.stage_ms)),
         ("building_ms", span(r.building_ms)),
@@ -215,6 +266,8 @@ pub fn fields(r: &StartupReport, process: Marks, began_epoch: i64, first: bool) 
         ("first_draw_ms", span(r.first_draw_ms)),
         ("late_build_ms", span(r.late_build_ms)),
         ("station_build_ms", span(r.station_build_ms)),
+        ("station_wait_ms", span(r.station_wait_ms)),
+        ("station_draw_ms", span(r.station_draw_ms)),
         ("longest_ms", span(r.longest_ms)),
         ("blocked_ms", span(r.blocked_ms)),
         ("programs", span(r.programs)),
@@ -250,6 +303,7 @@ mod tests {
             station_ms: 2500.0,
             moves_ms: 1800.0,
             interactive_ms: 3000.0,
+            prime_ms: 6000.0,
             warm_ms: 9000.0,
             stage_ms: 30.0,
             building_ms: 60.0,
@@ -257,6 +311,8 @@ mod tests {
             first_draw_ms: 150.0,
             late_build_ms: 200.0,
             station_build_ms: 600.0,
+            station_wait_ms: 300.0,
+            station_draw_ms: 90.0,
             longest_ms: 640.0,
             blocked_ms: 1200.0,
             programs: 41.0,
@@ -273,6 +329,7 @@ mod tests {
     fn page_phases_move_onto_the_process_clock_and_spans_stay_spans() {
         let process = Marks {
             bind: Some(40),
+            app: Some(90),
             window: Some(120),
             shown: Some(1800),
             vault: Some(5),
@@ -289,6 +346,14 @@ mod tests {
         assert_eq!(get(&all, "login_ms"), -1);
         assert_eq!(get(&all, "first_draw_ms"), 150);
         assert_eq!(get(&all, "station_build_ms"), 600);
+    }
+
+    #[test]
+    fn a_report_missing_fields_still_reads() {
+        let r: StartupReport = serde_json::from_str(r#"{ "origin_ms": 10500, "first_frame_ms": 900 }"#).unwrap();
+        assert_eq!(r.first_frame_ms, 900.0);
+        assert_eq!(r.interactive_ms, -1.0);
+        assert_eq!(get(&fields(&r, Marks::default(), 10_000, true), "interactive_ms"), -1);
     }
 
     #[test]

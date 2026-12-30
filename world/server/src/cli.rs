@@ -253,5 +253,6 @@ pub async fn open_server(
     crate::startup::mark(crate::startup::Mark::Bind);
     let conn = crate::startup::span(crate::startup::Span::DbOpen, || crate::db::open(&data_dir.join(DB_FILE))).map_err(|e| (Code::Storage, e.to_string()))?;
     let app = crate::app::App::new(conn, vault, rules, log).map_err(|e| (Code::Keychain, e))?;
+    crate::startup::mark(crate::startup::Mark::App);
     Ok((listener, app))
 }

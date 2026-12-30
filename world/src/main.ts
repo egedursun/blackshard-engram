@@ -5,7 +5,7 @@ import { buildRig } from "./character/rig";
 import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
-import { STATION_VIEW_TOP, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
+import { STATION_VIEW_TOP, announceStation, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
 import { CAMP, noteCamp } from "./live/camp";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
@@ -79,6 +79,7 @@ import { SPECK, cullSpecks, speckled, specksDue, unitsToPx } from "./scene/speck
 import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import { byVariants, nextTask } from "./scene/stepwise";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -210,20 +211,69 @@ let cinema: import("./cinema/stage").CinemaStage | null = null;
 // The station around the house loads after the house is on screen; until then the house is the whole map.
 let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
+// The live screen builds it a step at a time (scene/stepwise.ts) with its pieces hidden, compiles its shaders off the
+// frame, and shows it whole in one frame; a still or a demo builds it at once.
+type Outdoor = { layer: import("./station").StationLayer; bounds: ReturnType<typeof ownerBounds>; parts: ReturnType<typeof ownerParts> };
+async function buildOutdoor(m: typeof import("./station")): Promise<Outdoor> {
+  if (!live) {
+    const layer = m.loadStation({ reducedMotion: opts.reducedMotion });
+    items.extend(layer.pieces);
+    return { layer, bounds: ownerBounds(layer.pieces, items.prototype), parts: ownerParts(layer.pieces, items.prototype) };
+  }
+  const began = performance.now();
+  let busy = 0;
+  const timed = (step: () => void) => {
+    const t = performance.now();
+    step();
+    busy += performance.now() - t;
+  };
+  const steps = m.stationSteps({ reducedMotion: opts.reducedMotion });
+  let layer: import("./station").StationLayer | null = null;
+  for (;;) {
+    let done = false;
+    timed(() => {
+      const step = steps.next();
+      if (step.done) {
+        layer = step.value;
+        done = true;
+      }
+    });
+    if (done) break;
+    await nextTask();
+  }
+  const built = layer!;
+  const owners = new Set(built.pieces.map((p) => p.owner));
+  for (const part of byVariants(built.pieces)) {
+    await nextTask();
+    timed(() => {
+      items.extend(part);
+      for (const p of part) items.setHidden(p.owner, true);
+    });
+  }
+  let found: Omit<Outdoor, "layer"> | null = null;
+  await nextTask();
+  timed(() => void (found = { bounds: ownerBounds(built.pieces, items.prototype), parts: new Map() }));
+  await nextTask();
+  timed(() => void (found!.parts = ownerParts(built.pieces, items.prototype)));
+  await Promise.all([stage.renderer.compileAsync(built.group, stage.camera, stage.scene), stage.renderer.compileAsync(items.group, stage.camera, stage.scene)]).catch(() => {});
+  timed(() => {
+    for (const o of owners) items.setHidden(o, false);
+  });
+  boot0.spans.station_build = busy;
+  boot0.spans.station_wait = performance.now() - began - busy;
+  return { layer: built, ...found! };
+}
 const stationDone = lateItems
   .then(() => import("./station"))
-  .then(({ loadStation }) => {
-    const layer = boot0.span("station_build", () => {
-      const layer = loadStation({ reducedMotion: opts.reducedMotion });
-      items.extend(layer.pieces);
-      return layer;
-    });
+  .then(async (m) => {
+    const { layer, bounds: found, parts } = await buildOutdoor(m);
     stage.scene.add(layer.group);
+    announceStation();
     // The house's own walls ghost the same way for an engram outside, behind them.
     layer.walls.register(building.group);
     if (seasonSeen) items.setSeason(seasonSeen);
-    for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
-    for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
+    for (const [k, v] of found) bounds.set(k, v);
+    for (const [k, v] of parts) ghostParts.set(k, v);
     layer.setNight(poolLevel);
     layer.sky(daylight.input);
     outdoor = layer;
@@ -318,6 +368,7 @@ function warmUp(robots: () => void): Warm {
     .then((targets) => {
       under.settle();
       primer.load(targets);
+      boot0.mark("prime");
       loop.wake();
     });
   return {
@@ -873,6 +924,7 @@ function stepScreen(time: number): void {
 // Draws the frame.
 function draw(_dt: number): void {
   if (frames === 0) boot0.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  else if (outdoor && boot0.spans.station_draw === undefined) boot0.span("station_draw", () => stage.renderer.render(stage.scene, stage.camera));
   else stage.renderer.render(stage.scene, stage.camera);
 }
 

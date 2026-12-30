@@ -7,12 +7,12 @@ import type { StartupReport } from "./protocol/StartupReport";
 // Interactive is the first moment, once the first frame is drawn, the house's late rooms and the station are in the
 // scene and the panel has signed in (or shown its sign-in form), from which the main thread stays answerable: a timer
 // due every `tickMs` runs within `quietMs` of its time `quietTicks` times in a row.
-export const STARTUP = { route: "/api/startup", tickMs: 50, quietMs: 50, quietTicks: 10, warmWaitMs: 60_000, giveUpMs: 300_000 } as const;
+export const STARTUP = { route: "/api/startup", tickMs: 50, quietMs: 50, quietTicks: 10, warmWaitMs: 120_000, giveUpMs: 300_000 } as const;
 
-export const MARKS = ["script", "scene", "first_frame", "panel", "key", "signed_in", "login", "late", "station", "moves", "interactive", "warm"] as const;
+export const MARKS = ["script", "scene", "first_frame", "panel", "key", "signed_in", "login", "late", "station", "moves", "interactive", "prime", "warm"] as const;
 export type Mark = (typeof MARKS)[number];
 
-export const SPANS = ["stage", "building", "items", "first_draw", "late_build", "station_build"] as const;
+export const SPANS = ["stage", "building", "items", "first_draw", "late_build", "station_build", "station_wait", "station_draw"] as const;
 export type Span = (typeof SPANS)[number];
 
 type Now = () => number;
@@ -24,7 +24,7 @@ export type StartupOptions = {
   wait?: Wait;
   origin?: number;
   resources?: () => readonly { name: string; initiatorType: string; responseEnd: number }[];
-  document?: () => number;
+  document?: () => number | undefined;
 };
 
 export class Startup {
@@ -118,40 +118,13 @@ export class Startup {
   }
 
   report(): StartupReport {
-    const m = (k: Mark) => round(this.marks[k]);
-    const s = (k: Span) => round(this.spans[k]);
-    const scripts = (this.opts.resources?.() ?? []).filter((r) => r.initiatorType === "script" || r.initiatorType === "link" || r.initiatorType === "other").filter((r) => /\.js(\?|$)/.test(r.name));
+    const scripts = (this.opts.resources?.() ?? []).filter((r) => /\.js(\?|$)/.test(r.name));
     const script = this.marks.script ?? Infinity;
     const bundle = scripts.filter((r) => r.responseEnd <= script).reduce((a, r) => Math.max(a, r.responseEnd), -1);
-    const x = this.extra();
-    return {
-      origin_ms: Math.round(this.opts.origin ?? performance.timeOrigin),
-      html_ms: round(this.opts.document?.()),
-      bundle_ms: Math.round(bundle),
-      script_ms: m("script"),
-      scene_ms: m("scene"),
-      first_frame_ms: m("first_frame"),
-      panel_ms: m("panel"),
-      key_ms: m("key"),
-      signed_in_ms: m("signed_in"),
-      login_ms: m("login"),
-      late_ms: m("late"),
-      station_ms: m("station"),
-      moves_ms: m("moves"),
-      interactive_ms: m("interactive"),
-      warm_ms: m("warm"),
-      stage_ms: s("stage"),
-      building_ms: s("building"),
-      items_ms: s("items"),
-      first_draw_ms: s("first_draw"),
-      late_build_ms: s("late_build"),
-      station_build_ms: s("station_build"),
-      longest_ms: Math.round(this.longest),
-      blocked_ms: Math.round(this.blocked),
-      programs: x.programs,
-      geometries: x.geometries,
-      draws: x.draws,
-    };
+    const out: Record<string, number> = { origin_ms: Math.round(this.opts.origin ?? performance.timeOrigin), html_ms: round(this.opts.document?.()), bundle_ms: Math.round(bundle) };
+    for (const k of MARKS) out[`${k}_ms`] = round(this.marks[k]);
+    for (const k of SPANS) out[`${k}_ms`] = round(this.spans[k]);
+    return { ...out, longest_ms: Math.round(this.longest), blocked_ms: Math.round(this.blocked), ...this.extra() } as StartupReport;
   }
 }
 

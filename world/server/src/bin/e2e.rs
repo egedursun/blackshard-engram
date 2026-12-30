@@ -656,6 +656,7 @@ async fn main() {
     let conn = startup::span(startup::Span::DbOpen, || db::open(&data.join(DB_FILE))).expect("database");
     let sink: Arc<dyn Sink> = lines.clone();
     let app = App::new(conn, &FileVault(data.join("vault.key")), rules(), sink).expect("app");
+    startup::mark(startup::Mark::App);
     let fake = Fake::start().await;
     fake.set_photo(Some(Fake::portrait()), 1);
     let (connection_id, token) = app.add_connection("E2E", &fake.base_url).expect("connection");
