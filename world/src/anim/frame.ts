@@ -420,7 +420,7 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const w = Math.min(1, Math.max(0, h.arm ?? h.w));
       const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
-      if (own) armFrom(pose, side, own, armShare(w), w);
+      if (own) armFrom(pose, side, own, w, w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
