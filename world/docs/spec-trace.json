@@ -7226,7 +7226,7 @@
    "text": "A held object (plate, glass, book, cup) is attached to the character.",
    "impl": [
     {
-     "at": "src/fx/held.ts:148",
+     "at": "src/fx/held.ts:143",
      "has": "export function heldLayer"
     },
     {
