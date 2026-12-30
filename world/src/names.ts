@@ -3,7 +3,12 @@ import { drink as barDrink } from "./items/drinks";
 import { SERVED } from "./items/meals";
 import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
+import { BEACH_MEAL_IDS, BEACH_SNACKS } from "./items/plaj-menu";
 import { THERMOS_DRINKS } from "./items/park-menu";
+
+// The camp's grill dishes (server kamp.rs GRILL_MEALS).
+export const KAMP_GRILL = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"];
+
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
@@ -27,6 +32,26 @@ export const ITEMS: Record<string, Name> = {
   bar_stool: { tr: "Bar taburesi", en: "Bar stool" },
   bar_high_table: { tr: "Bar masası", en: "High bar table" },
   bar_station: { tr: "Barmen istasyonu", en: "Bartender's station" },
+  plaj_lane: { tr: "Yüzme kulvarı", en: "Swimming lane" },
+  plaj_lounger: { tr: "Şezlong", en: "Sun lounger" },
+  plaj_towel: { tr: "Havlu yeri", en: "Towel place" },
+  plaj_sandcastle: { tr: "Kumdan kale yeri", en: "Sandcastle place" },
+  plaj_sunset_bench: { tr: "Gün batımı bankı", en: "Sunset bench" },
+  plaj_skip: { tr: "Taş sektirme yeri", en: "Stone-skipping spot" },
+  plaj_towel_shelf: { tr: "Havlu rafı", en: "Towel shelf" },
+  plaj_toy_rack: { tr: "Kova ve kürek rafı", en: "Bucket-and-spade rack" },
+  plaj_buffet: { tr: "Plaj büfesi", en: "Beach buffet" },
+  plaj_book_shelf: { tr: "Plaj kitap rafı", en: "Beach book shelf" },
+  kamp_chair: { tr: "Kamp sandalyesi", en: "Camp chair" },
+  kamp_fire: { tr: "Kamp ateşi", en: "Campfire" },
+  kamp_chest: { tr: "Erzak sandığı", en: "Supply chest" },
+  kamp_guitar_chest: { tr: "Gitar sandığı", en: "Guitar chest" },
+  kamp_cooler: { tr: "Kamp soğutucusu", en: "Camp cooler" },
+  kamp_grill: { tr: "Mangal", en: "Grill" },
+  kamp_stove: { tr: "Kamp ocağı ve cezve", en: "Camp stove and cezve" },
+  kamp_fishing: { tr: "Balık tutma iskelesi", en: "Fishing deck" },
+  kamp_tent: { tr: "Çadır", en: "Tent" },
+  kamp_hammock: { tr: "Hamak", en: "Hammock" },
   chess_table: { tr: "Satranç masası", en: "Chess table" },
   coffee_machine: { tr: "Kahve makinesi", en: "Coffee machine" },
   coffee_table: { tr: "Sehpa", en: "Coffee table" },
@@ -253,6 +278,7 @@ export const ACTIVITIES: Record<string, Name> = {
   "exercise.park_pull_up": { tr: "Spor · Parkta barfiks", en: "Exercise · Pull-ups in the park" },
   "exercise.park_dips": { tr: "Spor · Paralel bar", en: "Exercise · Parallel bars" },
   "exercise.park_stretch": { tr: "Spor · Parkta esneme", en: "Exercise · Stretching in the park" },
+  "exercise.plaj_swim": { tr: "Spor · Plajda kulvarda yüzme", en: "Exercise · Lane swimming at the beach" },
   cryo_in: { tr: "Kriyo kapsülüne giriş", en: "Into the cryo pod" },
   cryo_out: { tr: "Kriyo kapsülünden çıkış", en: "Out of the cryo pod" },
   coffee: { tr: "Kahve", en: "Coffee" },
@@ -327,6 +353,12 @@ export const ACTIVITIES: Record<string, Name> = {
   "park_music.park_bench": { tr: "Kulaklıkla müzik · Park bankı", en: "Music on headphones · Park bench" },
   "park_music.park_lawn": { tr: "Kulaklıkla müzik · Ağaç altında çimen", en: "Music on headphones · Lawn under a tree" },
   park_pond: { tr: "Gölet iskelesi", en: "Pond jetty" },
+  "read.plaj_lounger": { tr: "Kitap okuma · Şezlong", en: "Reading · Sun lounger" },
+  plaj_sunbathe: { tr: "Şezlongda güneşlenme", en: "Sunbathing on a lounger" },
+  plaj_towel: { tr: "Havluda uzanma", en: "Lying on a towel" },
+  plaj_sandcastle: { tr: "Kumdan kale", en: "Sandcastle" },
+  plaj_sunset: { tr: "Gün batımını izleme", en: "Watching the sunset" },
+  plaj_skip: { tr: "Taş sektirme", en: "Skipping stones" },
   "music.record_shelf": { tr: "Müzik · Plak rafı", en: "Music · Record shelf" },
   "music.jukebox": { tr: "Müzik · Müzik kutusu", en: "Music · Jukebox" },
   "cook.pan": { tr: "Yemek · Tavada pişirme", en: "Meal · Cooking in the pan" },
@@ -446,6 +478,21 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("restoran_drink", { tr: "Restoranda içecek", en: "Drink at the restaurant" }, [...COLD, ...HOT]),
   ...variantNames("barsokak_drink", { tr: "Barda, tezgâhta", en: "At the bar counter" }, DRINKS),
   ...variantNames("barsokak_table", { tr: "Barda, yüksek masada", en: "At a high bar table" }, DRINKS),
+  ...variantNames("plaj_eat", { tr: "Plajda yemek", en: "Meal at the beach" }, SERVED.filter((m) => BEACH_MEAL_IDS.includes(m.id))),
+  ...variantNames("plaj_drink", { tr: "Plajda içecek", en: "Drink at the beach" }, COLD),
+  ...variantNames("plaj_snack", { tr: "Plajda atıştırma", en: "Snack at the beach" }, BEACH_SNACKS),
+  plaj_ice_cream: { tr: "Plajda dondurma", en: "Ice cream at the beach" },
+  // The camp (DISARI.md "Kamp"): its pastimes and what it serves from its cooler, grill and stove.
+  kamp_marshmallow: { tr: "Ateş başında marshmallow", en: "Marshmallows by the fire" },
+  "kamp_marshmallow.light": { tr: "Ateşi yakıp marshmallow", en: "Lighting the fire for marshmallows" },
+  kamp_guitar: { tr: "Ateş başında gitar", en: "Guitar by the fire" },
+  "kamp_guitar.light": { tr: "Ateşi yakıp gitar", en: "Lighting the fire for the guitar" },
+  kamp_hammock: { tr: "Hamakta uzanma", en: "Lying in the hammock" },
+  kamp_coffee: { tr: "Kamp ocağında cezve kahvesi", en: "Cezve coffee on the camp stove" },
+  kamp_fish: { tr: "Balık tutup mangalda pişirme", en: "Catching a trout and grilling it" },
+  kamp_sleep: { tr: "Çadırda uyku", en: "Sleeping in a tent" },
+  ...variantNames("kamp_grill", { tr: "Mangalda", en: "On the grill" }, SERVED.filter((m) => KAMP_GRILL.includes(m.id))),
+  ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD),
 };
 
 export const TOOLS: Record<string, Name> = {

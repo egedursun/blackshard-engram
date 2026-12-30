@@ -3,6 +3,7 @@ import type { ActivityView } from "./ActivityView";
 import type { ActorView } from "./ActorView";
 import type { ApprovalView } from "./ApprovalView";
 import type { CalendarView } from "./CalendarView";
+import type { CampView } from "./CampView";
 import type { ChatState } from "./ChatState";
 import type { ChoresView } from "./ChoresView";
 import type { ConnectionView } from "./ConnectionView";
@@ -14,8 +15,9 @@ import type { JobView } from "./JobView";
 import type { Limits } from "./Limits";
 import type { MopsView } from "./MopsView";
 import type { NeedsView } from "./NeedsView";
+import type { PlajView } from "./PlajView";
 import type { QuestionView } from "./QuestionView";
 import type { RobotState } from "./RobotState";
 import type { WorldView } from "./WorldView";
 
-export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, questions?: Array<QuestionView>, docks: Array<RobotState>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, calendar: CalendarView, chores: ChoresView, greenhouse?: GreenhouseView, hobby?: HobbyView, mops?: MopsView, drones?: DronesView, };
+export type Snapshot = { world: WorldView, connection: ConnectionView, jobs: Array<JobView>, actors: Array<ActorView>, items: Array<ItemState>, approvals: Array<ApprovalView>, questions?: Array<QuestionView>, docks: Array<RobotState>, needs: NeedsView | null, activity: ActivityView | null, chat: ChatState, limits: Limits, calendar: CalendarView, chores: ChoresView, greenhouse?: GreenhouseView, hobby?: HobbyView, mops?: MopsView, drones?: DronesView, plaj?: PlajView, camp?: CampView, };

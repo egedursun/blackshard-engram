@@ -861,6 +861,12 @@ pub struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub drones: Option<DronesView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub plaj: Option<PlajView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub camp: Option<CampView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -871,6 +877,34 @@ pub struct WorkView {
     pub work: String,
     pub colour: String,
     pub made_at: i64,
+}
+
+/// The camp's fire (server ms): when the engram lit it, when it starts to die down after the engram left the camp
+/// and when it is out. None while it has never been lit or once it is out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CampView {
+    pub lit_at: Option<i64>,
+    pub dim_at: Option<i64>,
+    pub out_at: Option<i64>,
+}
+
+/// The beach's lasting state: the sandcastle on the sand, while it stands.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct PlajView {
+    pub castle: Option<CastleView>,
+}
+
+/// A built sandcastle: the place it stands on, when its build ended, until when it stands (two hours later; after
+/// that the screen drops it the next time its place is out of view), how long the build's play ran, and how long of
+/// that was spent building past the move's enter at the act's walking speed, so the screen shows the castle as far
+/// as it was built.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CastleView {
+    pub item: String,
+    pub built_at: i64,
+    pub until: i64,
+    pub ran_ms: i64,
+    pub loop_ms: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1237,9 +1271,11 @@ pub enum ServerEvent {
     Greenhouse(GreenhouseView),
     Drones(DronesView),
     Hobby(HobbyView),
+    Plaj(PlajView),
     Sent(SentView),
     Chores(ChoresView),
     Mops(MopsView),
+    Camp(CampView),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]

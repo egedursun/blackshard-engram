@@ -13,6 +13,7 @@ import * as greenhouse from "./greenhouse";
 import * as hobby from "./hobby";
 import * as kafe from "./kafe";
 import * as barsokak from "./barsokak";
+import * as kamp from "./kamp";
 import * as karaoke from "./karaoke";
 import * as cooking from "./cooking";
 import * as library from "./library";
@@ -22,6 +23,7 @@ import * as galeri from "./galeri";
 import * as nap from "./nap";
 import * as park from "./park";
 import * as plant from "./plant";
+import * as plaj from "./plaj";
 import * as priv from "./private";
 import { CRYO } from "./private/cryo";
 import * as review from "./review";
@@ -54,7 +56,7 @@ import "../../fx/props/workshop";
 
 useBake(fitBake as Table);
 
-export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, greenhouse, bowling, archery, plant, dance, karaoke, spa, cooking, kafe, barsokak, park, galeri].flatMap((g) => g.KITS).concat(BAR_KITS);
+export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, greenhouse, bowling, archery, plant, dance, karaoke, spa, cooking, kafe, barsokak, park, galeri, plaj, kamp].flatMap((g) => g.KITS).concat(BAR_KITS);
 
 export const MOVES: MoveDef[] = KITS.flatMap((k) => (k.face ? k.moves.map((m) => Object.assign(m, { face: k.face, open: k.open, upright: k.upright })) : k.moves));
 

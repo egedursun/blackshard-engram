@@ -17,7 +17,7 @@ import { BOUNDARY } from "./boundary";
 import { roundCorners } from "./corners";
 import { CATCH_UP } from "../live/catchup";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
-import { EXIT_BLEND, playAt, playEnd, type Play } from "./play";
+import { EXIT_BLEND, keepsHeld, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { beatsPut } from "./dress";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
@@ -52,7 +52,7 @@ type Segment =
 
 type Entry = { seg: Segment; from: Frame | null };
 
-export type SegmentInfo = { kind: Segment["kind"]; move: string | null; phase: "enter" | "loop" | "exit" | "cut" | "done" | "walk" | "turn" | "idle"; t0: number };
+export type SegmentInfo = { kind: Segment["kind"]; move: string | null; phase: "enter" | "loop" | "exit" | "cut" | "done" | "walk" | "turn" | "idle"; t0: number; speed?: number };
 
 export type Seam = { t0: number; kind: "play" | "walk"; move: string | null; prev: SegmentInfo; gap: number; speed: number; length: number; bridged: boolean };
 
@@ -61,7 +61,8 @@ function infoOf(seg: Segment, t: number): SegmentInfo {
     const pf = playAt(seg.play, t);
     return { kind: "play", move: seg.play.move.id, phase: pf.phase === "exit" && pf.cut ? "cut" : pf.phase, t0: seg.t0 };
   }
-  return { kind: seg.kind, move: null, phase: seg.kind === "walk" ? "walk" : seg.kind, t0: seg.t0 };
+  if (seg.kind === "walk") return { kind: "walk", move: null, phase: "walk", t0: seg.t0, speed: pathOf(seg.points).length / Math.max(seg.t1 - seg.t0, 1e-6) };
+  return { kind: seg.kind, move: null, phase: seg.kind, t0: seg.t0 };
 }
 
 type Fold = { count: number; time: number; segs: Entry[]; lastSpot: Spot | null };
@@ -829,9 +830,17 @@ export class Actor {
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
+        body: seg.play.ctx.body,
+        build: seg.play.ctx.build,
         time: t,
         robot: this.robot,
       });
+      // A trip between places (a walkOut move with stops, such as the camp's cooler drinks) works at each of its
+      // stops in turn: every stop's item sees the same play, so the cooler's lid and stock follow the hand there.
+      if (keepsHeld(m)) {
+        const own = items[items.length - 1];
+        for (const stop of seg.play.ctx.stops) if (stop && !items.some((x) => x.id === stop.id)) items.push({ ...own, id: stop.id, lit: 0 });
+      }
     }
     for (const [key, b] of borrowed) {
       const own = items.findIndex((x) => x.id === key);

@@ -299,7 +299,10 @@ export function park(v, at) {
   deco(BORDER("kar"), [P0 + K, 15.85, MID - H - K, A0 - K], "north");
 
   // ---- the fitness corner (north-east) ---------------------------------------------------------------------------
-  hedge([A1 + K, P0 + K, P1 - K, P0 + K + HEDGE], "south");
+  // The hedge along the loop opens between the pull-up bar and the parallel bars: a runner who stops on the lane
+  // steps straight in to the bars, not round by the north path.
+  hedge([A1 + K, P0 + K, 22.0, P0 + K + HEDGE], "south");
+  hedge([23.4, P0 + K, P1 - K, P0 + K + HEDGE], "south");
   hedge([P1 - K - HEDGE, P0 + K + HEDGE, P1 - K, 13.3], "west");
   deco(LAMP, [A1 + K, 6.7, A1 + K + 0.9, 7.6], "east");
   light(A1 + K + 0.45, 7.15, 3.4, "lamp");
@@ -310,8 +313,10 @@ export function park(v, at) {
   deco(MEADOW("kar"), [A1 + K, 10.6, 19.9, 13.3], "east");
   deco(MEADOW("gul"), [A1 + K, 13.4, 22.8, A0 - K], "north");
   // A low gravel garden, not a tree, south of the mats: from the camera a canopy here hid the mat places.
-  deco("istasyon cakil bahcesi", [23.1, 13.4, 25.0, A0 - K], "north");
-  deco(MEADOW("kar"), [25.3, 13.4, P1 - K, A0 - K], "north");
+  deco("istasyon cakil bahcesi", [23.1, 13.4, 25.8, A0 - K], "north");
+  // A second walk in from the east path, between the second mat and the rack and on through the middle row's east
+  // walk, so the bars and mats are a straight walk from the east half of the park too (not round by the plaza).
+  deco(MEADOW("kar"), [27.0, 13.4, P1 - K, A0 - K], "north");
 
   // ---- the picnic lawn (south-west) ------------------------------------------------------------------------------
   deco(BORDER("gul"), [P0 + K, A1 + K, MID - H - K, 19.6], "south");
@@ -328,8 +333,10 @@ export function park(v, at) {
   deco(MEADOW("kar"), [15.0, 25.6, A0 - K, 28.2], "west");
 
   // ---- the buffet garden (south-east) ----------------------------------------------------------------------------
-  deco(BORDER("gul"), [A1 + K, A1 + K, 24.9, 19.6], "south");
-  deco(BORDER("kar"), [25.0, A1 + K, 27.9, 19.6], "south");
+  // The border along the east path leaves a walk beside the bench, so the bench is a step from the path (and the
+  // fitness corner's east walk just across it), not a walk round by the plaza.
+  deco(BORDER("gul"), [A1 + K, A1 + K, 24.4, 19.6], "south");
+  deco(BORDER("kar"), [25.6, A1 + K, 27.9, 19.6], "south");
   deco(ISLAND("kar"), [20.4, 20.5, 23.6, 21.3], "south");
   deco(TREE("sakura"), [28.0, A1 + K, P1 - K, 21.0], "west");
   hedge([P1 - K - HEDGE, 21.3, P1 - K, P1 - K], "west");

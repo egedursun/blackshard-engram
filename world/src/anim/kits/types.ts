@@ -83,6 +83,9 @@ export type MoveDef = {
   grips?: string[];
   exitBlend?: number;
   walkOut?: boolean;
+  // Where the body rests after a stop at each `step` seconds of the move's enter and first loop (the park's laps,
+  // which halt where they were stopped): written into animations.json for the server, computed only when asked.
+  halts?: () => { step: number; points: [number, number][] };
   // A served move (the café's): how far into its enter the guest is seated. An order chained at the same seat
   // starts its move here, so the guest never stands up between two orders (actor.ts, server life_finish).
   seated?: number;
@@ -119,6 +122,9 @@ export type FxState = {
   flash: number;
   lock: number;
   actor: Solved | null;
+  // The body that plays it (its build), for an item that shapes itself to that body (the camp's hammock bed).
+  body?: BodyType;
+  build?: Build;
   time: number;
   robot: boolean;
 };
@@ -136,6 +142,9 @@ export type Live = {
   parts(prefix: string): THREE.Object3D[];
   update(s: FxState): void;
   veil?: number;
+  // A copy drawn off the scene (the GPU warm-up's lit copies): its effects draw it, but never publish to the state
+  // the venues' robots and layers read (TABLE_STATES, PARK_STATES and their clocks), which belongs to the placed items.
+  detached?: boolean;
 };
 
 export type FxUpdate = (s: FxState) => void;

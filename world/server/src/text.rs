@@ -15,11 +15,13 @@ pub mod greenhouse;
 pub mod here;
 pub mod hobby;
 pub mod kafe;
+pub mod kamp;
 pub mod karaoke;
 pub mod meals;
 pub mod minigames;
 pub mod mops;
 pub mod park;
+pub mod plaj;
 pub mod pool;
 pub mod snacks;
 pub mod spa;
@@ -374,8 +376,8 @@ fn words(code: Code) -> (&'static str, &'static str) {
             "The order could not be given at the robot station; the chore went to no robot.",
         ),
         Code::LiveBadInput => (
-            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips ya da park_stretch olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir. robot yalnızca ev işlerinde geçerlidir. Yalnızca stop da verilebilir.",
-            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips or park_stretch, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. shave and beard_trim only apply when your look has a beard, moustache or stubble. robot only applies to chores. stop may also be given alone.",
+            "live girdisi geçersiz. activities 1 ile 7 öğedir, type listedeki adlardan biridir, minutes yalnızca uykuda (1-60), sporda (1-5) ve kestirmede (5-30) geçerlidir, exercise yalnızca sporda pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips, park_stretch ya da plaj_swim olur, channel yalnızca tv'de geçerlidir ve listedeki kanallardan biridir, book yalnızca read'de geçerlidir: title en fazla 120, author en fazla 80 karakterdir, genre listedeki türlerden biridir. shave ve beard_trim yalnızca görünüşünde sakal, bıyık ya da kirli sakal varken geçerlidir. robot yalnızca ev işlerinde geçerlidir. Yalnızca stop da verilebilir.",
+            "The live input is not valid. activities has 1 to 7 items, type is one of the listed names, minutes only applies to sleep (1-60), exercise (1-5) and nap (5-30), exercise only applies to exercise and is pull_up, weights, jump_rope, punch_bag, treadmill, park_run, park_pull_up, park_dips, park_stretch or plaj_swim, channel only applies to tv and is one of the listed channels, book only applies to read: title has at most 120 characters, author at most 80, and genre is one of the listed genres. shave and beard_trim only apply when your look has a beard, moustache or stubble. robot only applies to chores. stop may also be given alone.",
         ),
         Code::LiveWear => (
             "Bunu giyemezsin. Her parça kendi yerine giyilir, elbise, tulum, bornoz ve mayo üst ve altla birlikte giyilmez, üstünde bir üst ya da ceket ve bir alt ya da tek parça olur, renk ve desen yalnızca alan parçalara verilir.",
@@ -522,7 +524,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 116] = [
+pub const PHRASES: [Phrase; 124] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -865,6 +867,24 @@ pub const PHRASES: [Phrase; 116] = [
         ("masajım", "my massage"),
     ),
     phrase(
+        "kamp_marshmallow",
+        (
+            "kamp alanında ateşi yakıp marshmallow kızarttım",
+            "lit the campfire at the camp and toasted marshmallows",
+        ),
+        ("ateş başında marshmallow keyfim", "my marshmallows by the fire"),
+    ),
+    phrase(
+        "kamp_guitar",
+        ("kamp alanında ateşin başında gitar çaldım", "played the guitar by the campfire at the camp"),
+        ("ateş başında gitarım", "my guitar by the fire"),
+    ),
+    phrase(
+        "kamp_hammock",
+        ("kamp alanında hamakta uzandım", "lay in the hammock at the camp"),
+        ("hamaktaki molam", "my rest in the hammock"),
+    ),
+    phrase(
         "park_walk",
         ("parkta yürüyüş yolunda bir tur attım", "walked a lap of the park's walking lane"),
         ("parkta yürüyüş", "my walk in the park"),
@@ -916,18 +936,61 @@ pub const PHRASES: [Phrase; 116] = [
     ),
     phrase(
         "galeri_sculpture",
-        ("heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım", "walked slowly round a sculpture in the sculpture garden"),
+        (
+            "heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım",
+            "walked slowly round a sculpture in the sculpture garden",
+        ),
         ("heykel gezintim", "my walk round a sculpture"),
     ),
     phrase(
         "galeri_bench",
-        ("galeri salonunda bir bankta oturup duvarlara baktım", "sat on a bench in the gallery hall, looking at the walls"),
+        (
+            "galeri salonunda bir bankta oturup duvarlara baktım",
+            "sat on a bench in the gallery hall, looking at the walls",
+        ),
         ("galeri bankında oturma", "a sit in the gallery"),
     ),
     phrase(
         "galeri_pool",
-        ("yansıma havuzunun kenarında oturup heykel bahçesini izledim", "sat at the edge of the reflection pool, watching the sculpture garden"),
+        (
+            "yansıma havuzunun kenarında oturup heykel bahçesini izledim",
+            "sat at the edge of the reflection pool, watching the sculpture garden",
+        ),
         ("havuz kenarında oturma", "a sit by the pool"),
+    ),
+    phrase(
+        "plaj_sunbathe",
+        ("plajda şezlongda güneşlendim", "sunbathed on a lounger at the beach"),
+        ("plajda güneşlenme", "my sunbathing at the beach"),
+    ),
+    phrase(
+        "plaj_towel",
+        ("plajda kuma havlu serip uzandım", "spread a towel on the sand at the beach and lay on it"),
+        ("havluda uzanış", "my rest on a towel at the beach"),
+    ),
+    phrase(
+        "plaj_sandcastle",
+        (
+            "plajda kova ve kürekle kumdan kale yaptım",
+            "built a sandcastle at the beach with a bucket and spade",
+        ),
+        ("kumdan kalem", "my sandcastle"),
+    ),
+    phrase(
+        "plaj_sunset",
+        (
+            "plajda bankta oturup yapay ufukta gün batımını izledim",
+            "sat on a bench at the beach and watched the sunset on the artificial horizon",
+        ),
+        ("gün batımı izleme", "my sunset at the beach"),
+    ),
+    phrase(
+        "plaj_skip",
+        (
+            "plajda iskeleden lagüne taş sektirdim",
+            "skipped stones on the lagoon from the jetty at the beach",
+        ),
+        ("taş sektirme", "my stone skipping"),
     ),
 ];
 

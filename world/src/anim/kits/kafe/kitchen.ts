@@ -117,14 +117,14 @@ addProps(
   ),
 );
 
-function emptyHeld(o: Order, base: Vec3, yaw: number, heading: number, opacity = 1): Held[] {
+export function emptyHeld(o: Order, base: Vec3, yaw: number, heading: number, opacity = 1): Held[] {
   if (o.kind === "drink") return itemHeld(o, base, yaw, heading, 0, opacity);
   return [{ kind: emptyKind(o.meal), hand: null, opacity, at: base, rot: [0, yaw - heading, 0] }];
 }
 
 // Hands on the order: a drink held round its body on the side facing the robot (its handle, if it has one, faces
 // the service robot that takes it from the pass), a dish by both sides of its rim.
-function gripOrder(f: Frame, o: Order, base: Vec3, _yaw: number, w = 1): void {
+export function gripOrder(f: Frame, o: Order, base: Vec3, _yaw: number, w = 1): void {
   if (o.kind === "drink") {
     const v = VESSEL[o.drink.vessel];
     const r = Math.max(v.rim, v.base);
@@ -140,7 +140,7 @@ function gripOrder(f: Frame, o: Order, base: Vec3, _yaw: number, w = 1): void {
 
 // Set the order down on the pass and let go: over the ledge, down onto it, then the hands come up and back to
 // in front of the chest (behind the ledge) before they let go, so they never sweep through it.
-function putOn(f: Frame, o: Order, pass: Vec3, yaw: number, u: number, carry: Vec3): Held[] {
+export function putOn(f: Frame, o: Order, pass: Vec3, yaw: number, u: number, carry: Vec3): Held[] {
   const D = PREP.put;
   const over = add3(pass, [0, KIT.over, 0]);
   const k = sm(u, 0, D * 0.55);
@@ -161,7 +161,7 @@ function putOn(f: Frame, o: Order, pass: Vec3, yaw: number, u: number, carry: Ve
 
 // Carried in front of the robot at waist height; near the pass, as the robot turns to face it, the order rises
 // above the ledge before it swings over it.
-function carryOf(o: Order, f: Pick<Frame, "x" | "y" | "heading">, K?: Kitchen): Vec3 {
+export function carryOf(o: Order, f: Pick<Frame, "x" | "y" | "heading">, K?: Kitchen): Vec3 {
   const C = KIT.carry;
   const local: Vec3 = o.kind === "meal" ? [...C.meal] : [...C.drink];
   if (K) {
@@ -246,7 +246,7 @@ function handlesOf(how: "pan" | "pot", base: Vec3, tilt: number): { L: Vec3; R: 
 }
 
 // Up off the hob, across and down: lifted clear of everything standing on the counter on the way.
-function path3(a: Vec3, b: Vec3, k: number): Vec3 {
+export function path3(a: Vec3, b: Vec3, k: number): Vec3 {
   const top = Math.max(a[1], b[1]) + 0.1;
   const up: Vec3 = [a[0], top, a[2]];
   const down: Vec3 = [b[0], top, b[2]];
@@ -257,9 +257,9 @@ function path3(a: Vec3, b: Vec3, k: number): Vec3 {
 
 // --- steps ------------------------------------------------------------------------------------------------------
 
-type Step = { dur: number; frame: (s: number) => Frame };
+export type Step = { dur: number; frame: (s: number) => Frame };
 
-function play(steps: Step[], s: number): { frame: Frame; done: boolean } {
+export function play(steps: Step[], s: number): { frame: Frame; done: boolean } {
   let t = s;
   for (const st of steps) {
     if (t < st.dur) return { frame: st.frame(t), done: false };
@@ -278,7 +278,7 @@ export function turnTime(from: number, to: number): number {
   return gap < 1e-3 ? 0 : 0.3 + (0.5 * gap) / Math.PI;
 }
 
-function moveSteps(points: Point[], start: number, end: number, budget: number, t: number, hold?: (f: Frame) => void): Step[] {
+export function moveSteps(points: Point[], start: number, end: number, budget: number, t: number, hold?: (f: Frame) => void): Step[] {
   const a = points[0];
   const z = points[points.length - 1];
   const len = pathLength(points);
@@ -341,7 +341,7 @@ function approach(walk: Point[], t: number, hold: (f: Frame) => void): Step {
   };
 }
 
-function pathLength(p: Point[]): number {
+export function pathLength(p: Point[]): number {
   let n = 0;
   for (let i = 1; i < p.length; i++) n += Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
   return n;
@@ -461,7 +461,7 @@ export function baristaFrame(K: Kitchen, o: Extract<Order, { kind: "drink" }>, s
 
 // Working the drinks equipment: the vessel stands under the spout (machine, fountain) or beside the kettle or the
 // blender, and fills as the stream runs.
-function operate(K: Kitchen, o: Extract<Order, { kind: "drink" }>, st: Station, stand: Point, base: Vec3, u: number, t: number, filled: (f: Frame, level: number) => void, toolOut: Held[]): Frame {
+export function operate(K: Kitchen, o: Extract<Order, { kind: "drink" }>, st: Station, stand: Point, base: Vec3, u: number, t: number, filled: (f: Frame, level: number) => void, toolOut: Held[]): Frame {
   const D = K.drinks;
   const dur = PREP.operate[st];
   const f = crouch(eyes(standing(stand.x, stand.y, NORTH, t + u)), KIT.lean);

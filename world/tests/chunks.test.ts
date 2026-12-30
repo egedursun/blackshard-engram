@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import config, { ANIMATION_KEYS, ANIMATIONS_FILE, CHUNK_MAX, highlightProblems, LAYOUT_FILE, shippedAnimations, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 import { hasProp } from "../src/fx/props";
+import { expandAnimations, type ShippedTable } from "../src/anim/animations";
 import { SNACKS, kindOf } from "../src/items/snacks";
 import { THEME } from "../src/ui/chat/highlight/protocol";
 
@@ -123,7 +124,9 @@ describe("the shipped timing table", () => {
     const path = join(__dirname, "..", "assets", "animations.json");
     expect(ANIMATIONS_FILE.test(path)).toBe(true);
     const full = JSON.parse(readFileSync(path, "utf8")) as { animations: Record<string, unknown>[] };
-    const shipped = JSON.parse(shippedAnimations(readFileSync(path, "utf8"))) as { animations: Record<string, unknown>[] };
+    const rows = JSON.parse(shippedAnimations(readFileSync(path, "utf8"))) as ShippedTable;
+    expect(rows.keys).toEqual([...ANIMATION_KEYS]);
+    const shipped = { animations: expandAnimations(rows) as unknown as Record<string, unknown>[] };
     expect(shipped.animations.map((a) => a.id)).toEqual(full.animations.map((a) => a.id));
     shipped.animations.forEach((a, k) => {
       for (const key of Object.keys(a)) expect(ANIMATION_KEYS as readonly string[], `${a.id} ships ${key}`).toContain(key);
@@ -157,3 +160,4 @@ describe("the shipped house layout", () => {
     expect(reads).toEqual([]);
   });
 });
+

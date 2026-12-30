@@ -13,7 +13,9 @@ import { notePark } from "./states";
 // (station/park/calm.ts), which reads every destination's state from PARK_STATES.
 export const MOVES: MoveDef[] = [...REST_MOVES, ...READ_MOVES, parkSketch, ...MAT_MOVES, ...MUSIC_MOVES];
 
-const note = (live: Live) => (st: FxState) => notePark(live.id, st);
+const note = (live: Live) => (st: FxState) => {
+  if (!live.detached) notePark(live.id, st);
+};
 
 export const FX: Record<string, (live: Live) => FxUpdate> = {
   park_bench: note,
