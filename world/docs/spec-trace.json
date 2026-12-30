@@ -2576,7 +2576,7 @@
      "has": "\"room\": \"koridor\","
     },
     {
-     "at": "server/src/life.rs:846",
+     "at": "server/src/life.rs:852",
      "has": "pub fn copies"
     }
    ],
@@ -4512,7 +4512,7 @@
      "has": "sleep_full_ms:"
     },
     {
-     "at": "server/src/life.rs:521",
+     "at": "server/src/life.rs:527",
      "has": "pub fn gain_ms"
     },
     {
@@ -4684,7 +4684,7 @@
    "text": "A pastime changes no need.",
    "impl": [
     {
-     "at": "server/src/life.rs:410",
+     "at": "server/src/life.rs:416",
      "has": "pub fn affects"
     },
     {
@@ -4761,7 +4761,7 @@
      "has": "fn stop_at"
     },
     {
-     "at": "server/src/life.rs:965",
+     "at": "server/src/life.rs:971",
      "has": "pub fn stops"
     }
    ],
@@ -4805,7 +4805,7 @@
      "has": "let (tr, en) ="
     },
     {
-     "at": "server/src/life.rs:1581",
+     "at": "server/src/life.rs:1587",
      "has": "pub fn note_lines"
     },
     {
@@ -5177,7 +5177,7 @@
    "text": "The next job's note tells the forced act as the agent's own: 'Dayanamadım, gidip duş aldım.'",
    "impl": [
     {
-     "at": "server/src/life.rs:1211",
+     "at": "server/src/life.rs:1217",
      "has": "fn told_line"
     },
     {
@@ -5623,7 +5623,7 @@
      "has": "fn meet_need"
     },
     {
-     "at": "server/src/life.rs:513",
+     "at": "server/src/life.rs:519",
      "has": "pub fn cut_gain"
     },
     {
@@ -5705,7 +5705,7 @@
    "text": "The agent decides whether to resume leftovers: the note lists them as facts and says nothing more.",
    "impl": [
     {
-     "at": "server/src/life.rs:1610",
+     "at": "server/src/life.rs:1616",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -5762,7 +5762,7 @@
    "text": "Pastimes affect no need (coffee/wine not thirst, snack/fruit not hunger, dance not movement).",
    "impl": [
     {
-     "at": "server/src/life.rs:410",
+     "at": "server/src/life.rs:416",
      "has": "pub fn affects"
     },
     {
@@ -6835,7 +6835,7 @@
    "text": "The engine never picks the same pastime twice in a row.",
    "impl": [
     {
-     "at": "server/src/life.rs:753",
+     "at": "server/src/life.rs:759",
      "has": "pub fn pick_leisure"
     }
    ],
@@ -6882,7 +6882,7 @@
      "has": "Some(_) => self.idle_beat(now, hold,"
     },
     {
-     "at": "server/src/life.rs:687",
+     "at": "server/src/life.rs:693",
      "has": "pub fn pick_pastime"
     }
    ],
@@ -7377,7 +7377,7 @@
    "text": "All other moves have a single stop.",
    "impl": [
     {
-     "at": "server/src/life.rs:965",
+     "at": "server/src/life.rs:971",
      "has": "pub fn stops"
     }
    ],
@@ -9012,7 +9012,7 @@
    "text": "First come the seven needs' sentences, only when the world is open.",
    "impl": [
     {
-     "at": "server/src/life.rs:1581",
+     "at": "server/src/life.rs:1587",
      "has": "pub fn note_lines"
     },
     {
@@ -9034,7 +9034,7 @@
    "text": "Then activities since the last job, forced ones and agent-requested pastimes included, with only the last engine pastime.",
    "impl": [
     {
-     "at": "server/src/life.rs:1595",
+     "at": "server/src/life.rs:1601",
      "has": "for t in told_since(&facts.since) {"
     },
     {
@@ -9056,7 +9056,7 @@
    "text": "Then the activity this job interrupted (or is waiting for).",
    "impl": [
     {
-     "at": "server/src/life.rs:1223",
+     "at": "server/src/life.rs:1229",
      "has": "let Some"
     }
    ],
@@ -9078,7 +9078,7 @@
      "has": "activity::tell_leftovers(&db, world, &told.leftovers)"
     },
     {
-     "at": "server/src/life.rs:1610",
+     "at": "server/src/life.rs:1616",
      "has": "for t in &facts.leftovers {"
     }
    ],
@@ -10124,11 +10124,11 @@
    "text": "Times in and out of the world tools are ISO 8601.",
    "impl": [
     {
-     "at": "server/src/life.rs:1019",
+     "at": "server/src/life.rs:1025",
      "has": "pub fn iso"
     },
     {
-     "at": "server/src/life.rs:1027",
+     "at": "server/src/life.rs:1033",
      "has": "pub fn parse_iso"
     }
    ],
@@ -10232,7 +10232,7 @@
      "has": "let minutes"
     },
     {
-     "at": "server/src/life.rs:529",
+     "at": "server/src/life.rs:535",
      "has": "pub fn minutes_range"
     }
    ],
@@ -10363,7 +10363,7 @@
      "has": "\"affects\": life::affects(o.kind.name),"
     },
     {
-     "at": "server/src/life.rs:410",
+     "at": "server/src/life.rs:416",
      "has": "pub fn affects"
     }
    ],
@@ -13442,7 +13442,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:292",
+     "at": "vite.config.ts:314",
      "has": "plugins:"
     },
     {
@@ -13534,7 +13534,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:292",
+     "at": "vite.config.ts:314",
      "has": "plugins:"
     },
     {
@@ -17727,7 +17727,7 @@
    "text": "Only the last engine pastime is mentioned in the job note.",
    "impl": [
     {
-     "at": "server/src/life.rs:1581",
+     "at": "server/src/life.rs:1587",
      "has": "pub fn note_lines"
     }
    ],
@@ -17745,7 +17745,7 @@
    "text": "Leftover (unfinished) activities are told only once.",
    "impl": [
     {
-     "at": "server/src/life.rs:1581",
+     "at": "server/src/life.rs:1587",
      "has": "pub fn note_lines"
     }
    ],
