@@ -372,19 +372,18 @@ export function posture(f: Frame): Pose {
 // wrist outright at any weight, and a reach that begins at weight 0 popped the wrist by up to 75° in one frame.
 const ARM = ["upperArm", "forearm", "hand"] as const;
 
-// How much of the solved arm a reach of weight `w` uses: all of it from `ARM_IN` up, so a reach under way follows the
-// path it always did (the palm lerped from its rest towards its target), easing into the pose's own arm only as the
-// weight nears zero, where the palm is at rest anyway.
+// A reach whose palm must keep its straight path to the rest palm until its weight is nearly gone (a venue robot
+// letting go of a plate beside a guest's hand) sets its hand at full weight on the lerped target and its `arm` to
+// armShare(w): the solved arm all the way down to `ARM_IN`, easing into the pose's own arm only near zero.
 export const ARM_IN = 0.3;
 
-function armShare(w: number): number {
+export function armShare(w: number): number {
   const k = Math.min(1, Math.max(0, w / ARM_IN));
   return k * k * (3 - 2 * k);
 }
 const armQ = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), e: new THREE.Euler() };
 
-// `share` (armShare of the weight) for the arm's reach, the upper arm and the elbow bend, so the palm keeps its path;
-// the plain weight `w` for the forearm's twist and the wrist, which turn in place and are eased over the whole reach.
+// `share` for the arm's reach, the upper arm and the elbow bend, `w` for the forearm's twist and the wrist.
 function armFrom(pose: Pose, side: Side, own: Vec3[], share: number, w: number): void {
   ARM.forEach((j, k) => {
     const name = `${j}.${side}` as const;
@@ -421,7 +420,7 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const w = Math.min(1, Math.max(0, h.arm ?? h.w));
       const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
-      if (own) armFrom(pose, side, own, armShare(w), w);
+      if (own) armFrom(pose, side, own, w, w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });
