@@ -117,7 +117,7 @@ Uçtan uca sunucu boş portlar ve geçici bir veri klasörü seçer; çalışan 
 
 ### Render smoke
 
-`node scripts/render-smoke.mjs [dist]`, derlenmiş bir ekranın masaüstü uygulamasının web görünümündeki motorla, başsız WebKit'te çizdiğini doğrular. `dist` klasörünü (varsayılanı `world/dist`, `npx vite build` çıktısı) boş bir porttaki statik bir sunucudan, arkasında World sunucusu olmadan sunar. Ev görünümünü ve bütün istasyon görünümünü yükler. Herhangi bir sayfa hatasında, konsol hatasında, WebGL hatasında ya da `render_error` bildiriminde, veya bir görünüm 10 saniyede 60 kareden az çizerse başarısız olur. `render-smoke: ok fps=<ev>/<istasyon>` ya da `render-smoke: FAIL <neden>` yazar, başarısızlıkta sıfırdan farklı bir çıkış koduyla biter, tarayıcısını kapatır ve bir dakikadan kısa sürer. Paylaşılan bir makinede yakalama kilidi altında çalıştır; böylece aynı anda yalnızca bir tarayıcı çalışır.
+`node scripts/render-smoke.mjs [dist]`, derlenmiş bir ekranın masaüstü uygulamasının web görünümündeki motorla, başsız WebKit'te çizdiğini doğrular. `dist` klasörünü (varsayılanı `world/dist`, `npx vite build` çıktısı) boş bir porttaki statik bir sunucudan, arkasında World sunucusu olmadan sunar. Ev görünümünü ve bütün istasyon görünümünü yükler. Herhangi bir sayfa hatasında, konsol hatasında, WebGL hatasında ya da `render_error` bildiriminde, veya bir görünüm kendi 5 saniyesinde 30 kareden az çizerse (toplam 10 saniyelik çizim) başarısız olur. `render-smoke: ok fps=<ev>/<istasyon>` ya da `render-smoke: FAIL <neden>` yazar, başarısızlıkta sıfırdan farklı bir çıkış koduyla biter, tarayıcısını kapatır ve bir dakikadan kısa sürer. Paylaşılan bir makinede yakalama kilidi altında çalıştır; böylece aynı anda yalnızca bir tarayıcı çalışır.
 
 ## Kurallar
 

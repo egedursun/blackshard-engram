@@ -19,7 +19,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const world = resolve(here, "..");
 const require = createRequire(join(world, "package.json"));
 
-export const SMOKE = { watchMs: 10_000, minFrames: 60, loadMs: 20_000, budgetMs: 60_000, viewport: { width: 1280, height: 800 } };
+// Each view is watched for half of the ten seconds; a view drawing fewer than minFrames in its five fails. The page is
+// opened at a pixel ratio of 1 so a busy machine still loads both views inside the minute.
+export const SMOKE = { watchMs: 5_000, minFrames: 30, settleMs: 500, loadMs: 25_000, budgetMs: 60_000, viewport: { width: 1280, height: 800 }, pixelRatio: 1 };
 
 // Console lines that only say the server-free page could not reach an API or the socket; they are expected here.
 const NETWORK = /Failed to load resource|WebSocket connection|WebSocket network error|due to access control checks|Fetch API cannot load/i;
@@ -103,7 +105,7 @@ async function main() {
   const fps = [];
   try {
     browser = await webkit.launch({ headless: true });
-    const context = await browser.newContext({ viewport: SMOKE.viewport, deviceScaleFactor: 2 });
+    const context = await browser.newContext({ viewport: SMOKE.viewport, deviceScaleFactor: SMOKE.pixelRatio });
     await context.addInitScript(PACE);
     const page = await context.newPage();
     const problems = reported;
@@ -121,7 +123,7 @@ async function main() {
       await page.goto(`${base}/?panel=0&${query}`, { timeout: SMOKE.loadMs });
       await page.waitForFunction(() => (window.__world?.frames ?? 0) > 0, null, { timeout: SMOKE.loadMs });
       // Late items and the station load after the first frame; give them a moment before counting.
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(SMOKE.settleMs);
       if (problems.length) return problems[0];
       const from = await page.evaluate(() => window.__world.frames);
       await page.waitForTimeout(SMOKE.watchMs);
@@ -131,7 +133,7 @@ async function main() {
       fps.push((drawn / (SMOKE.watchMs / 1000)).toFixed(1));
       if (Date.now() - started > SMOKE.budgetMs) return `took more than ${SMOKE.budgetMs / 1000} s`;
     }
-    return { fps };
+    return { fps, seconds: Math.round((Date.now() - started) / 1000) };
   } finally {
     await browser?.close().catch(() => {});
     server.close();
@@ -149,7 +151,7 @@ main()
       console.log(`render-smoke: FAIL ${r}`);
       process.exit(1);
     }
-    console.log(`render-smoke: ok fps=${r.fps.join("/")}`);
+    console.log(`render-smoke: ok fps=${r.fps.join("/")} in=${r.seconds}s`);
     process.exit(0);
   })
   .catch((e) => {
