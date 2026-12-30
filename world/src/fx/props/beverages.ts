@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BEVERAGES, CORNER_WINES, VESSELS, type Poured, type Vessel } from "../../items/beverages";
+import { VESSEL, clearLid, fillShape, glassMat, lidOrder, radiusAt, roundBody, surfaceY, type VesselDims } from "../../items/vessels";
 import { drink as barDrink } from "../../items/drinks";
 import { wineGlassProp } from "./core";
 import { tallGlass } from "./salon";
@@ -14,45 +15,8 @@ const T = DRINK_TONES;
 
 export const FILL_STEPS = 10;
 
-export type Straw = { r: number; len: number; x: number; tone: number };
-
-export type VesselDims = {
-  rim: number;
-  base: number;
-  h: number;
-  foot: number;
-  floor?: number;
-  grip: number;
-  fill: number;
-  glass: boolean;
-  tone: string;
-  handle?: number;
-  straw?: Straw;
-  waist?: [number, number][];
-};
-
-export const VESSEL: Record<Vessel, VesselDims> = {
-  tumbler: { rim: 0.036, base: 0.032, h: 0.1, foot: 0.008, grip: 0.045, fill: 0.78, glass: true, tone: C.glass },
-  highball: { rim: 0.033, base: 0.03, h: 0.15, foot: 0.01, grip: 0.055, fill: 0.8, glass: true, tone: C.glass },
-  juice: { rim: 0.035, base: 0.026, h: 0.11, foot: 0.008, grip: 0.05, fill: 0.8, glass: true, tone: C.glass },
-  milk: { rim: 0.035, base: 0.033, h: 0.13, foot: 0.012, grip: 0.06, fill: 0.84, glass: true, tone: C.glass },
-  smoothie: { rim: 0.039, base: 0.03, h: 0.15, foot: 0.012, grip: 0.06, fill: 0.84, glass: true, tone: C.glass, waist: [[0.03, 0], [0.027, 0.05], [0.04, 0.12], [0.039, 0.15]], straw: { r: 0.0045, len: 0.21, x: 0.012, tone: 0 } },
-  shake: { rim: 0.046, base: 0.024, h: 0.15, foot: 0.014, grip: 0.05, fill: 0.86, glass: true, tone: C.glass, waist: [[0.024, 0], [0.026, 0.035], [0.034, 0.08], [0.046, 0.15]], straw: { r: 0.0045, len: 0.24, x: 0.014, tone: 0 } },
-  shaker: { rim: 0.008, base: 0.037, h: 0.2, foot: 0.006, grip: 0.06, fill: 0.62, glass: false, tone: T.shaker },
-  kulhad: { rim: 0.036, base: 0.026, h: 0.08, foot: 0.008, grip: 0.035, fill: 0.82, glass: false, tone: T.clay },
-  bubble: { rim: 0.045, base: 0.034, h: 0.14, foot: 0.004, grip: 0.06, fill: 0.86, glass: true, tone: T.plastic, straw: { r: 0.0065, len: 0.2, x: 0.01, tone: 2 } },
-  coconut: { rim: 0.03, base: 0.05, h: 0.11, foot: 0, grip: 0.05, fill: 0.7, glass: false, tone: T.husk, straw: { r: 0.0045, len: 0.16, x: 0.008, tone: 1 } },
-  can: { rim: 0.024, base: 0.024, h: 0.15, foot: 0.004, floor: 0.012, grip: 0.055, fill: 0.9, glass: false, tone: T.tab },
-  sport: { rim: 0.007, base: 0.034, h: 0.215, foot: 0.004, grip: 0.06, fill: 0.7, glass: false, tone: T.plastic },
-  demitasse: { rim: 0.032, base: 0.022, h: 0.055, foot: 0.006, grip: 0.03, fill: 0.62, glass: false, tone: T.porcelain, handle: 0.014 },
-  cup: { rim: 0.045, base: 0.028, h: 0.07, foot: 0.007, grip: 0.035, fill: 0.8, glass: false, tone: T.porcelain, handle: 0.017 },
-  latte: { rim: 0.037, base: 0.031, h: 0.13, foot: 0.012, grip: 0.06, fill: 0.86, glass: true, tone: C.glass },
-  mug: { rim: 0.042, base: 0.04, h: 0.098, foot: 0.008, grip: 0.05, fill: 0.84, glass: false, tone: T.stoneware, handle: 0.021 },
-  teacup: { rim: 0.046, base: 0.024, h: 0.056, foot: 0.006, grip: 0.03, fill: 0.78, glass: false, tone: T.porcelain, handle: 0.015, waist: [[0.024, 0], [0.032, 0.012], [0.042, 0.032], [0.046, 0.056]] },
-  chai: { rim: 0.031, base: 0.026, h: 0.078, foot: 0.008, grip: 0.035, fill: 0.84, glass: true, tone: C.glass },
-  iced: { rim: 0.036, base: 0.031, h: 0.16, foot: 0.012, grip: 0.055, fill: 0.84, glass: true, tone: C.glass, straw: { r: 0.0045, len: 0.23, x: 0.012, tone: 1 } },
-  gourd: { rim: 0.022, base: 0.042, h: 0.09, foot: 0, grip: 0.045, fill: 0.86, glass: false, tone: T.gourd, straw: { r: 0.0035, len: 0.17, x: 0.008, tone: -1 } },
-};
+// The house's round vessels live in the shared vessel library (items/vessels.ts); the drinks are dressed here.
+export { ROUND, VESSEL, radiusAt0, surfaceY, type Straw, type VesselDims } from "../../items/vessels";
 
 export function vesselTop(v: Vessel): number {
   const d = VESSEL[v];
@@ -71,71 +35,6 @@ function g(name: string): THREE.Group {
   const out = new THREE.Group();
   out.name = `prop.${name}`;
   return out;
-}
-
-const glassMat = () => mat(C.glass, { rough: 0.05, opacity: 0.4, side: THREE.DoubleSide });
-
-export const ROUND: Partial<Record<Vessel, { y: number; sy: number; from: number }>> = { coconut: { y: 1, sy: 1.05, from: 0.15 }, gourd: { y: 0.95, sy: 0.95, from: 0.25 } };
-
-function wall(v: Vessel): [number, number][] {
-  const d = VESSEL[v];
-  if (d.waist) return d.waist;
-  const ball = ROUND[v];
-  if (ball) {
-    const c = d.base * ball.y;
-    const lo = c - d.base * ball.sy * (1 - ball.from);
-    return Array.from({ length: 9 }, (_, i) => {
-      const y = lo + ((d.h - lo) * i) / 8;
-      const u = (y - c) / (d.base * ball.sy);
-      return [d.base * Math.cos(Math.PI / 8) * Math.sqrt(Math.max(0, 1 - u * u)), y];
-    });
-  }
-  if (v === "kulhad") return [[d.base, 0], [d.base + 0.004, 0.02], [d.rim, d.h]];
-  return [[d.base, 0], [d.rim, d.h]];
-}
-
-function radiusAt(v: Vessel, y: number): number {
-  const pts = wall(v);
-  for (let i = 1; i < pts.length; i++) {
-    const [r0, y0] = pts[i - 1];
-    const [r1, y1] = pts[i];
-    if (y <= y1) return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0);
-  }
-  return pts[pts.length - 1][0];
-}
-
-function floorOf(v: Vessel): number {
-  return Math.max(VESSEL[v].floor ?? VESSEL[v].foot, wall(v)[0][1]);
-}
-
-function fillShape(v: Vessel, level: number): [number, number][] {
-  const floor = floorOf(v);
-  const top = surfaceY(v, level);
-  const inner = (y: number) => Math.max(0.004, radiusAt(v, y) - 0.003);
-  const out: [number, number][] = [[0, floor]];
-  const steps = 6;
-  for (let i = 0; i <= steps; i++) {
-    const y = floor + ((top - floor) * i) / steps;
-    out.push([inner(y), y]);
-  }
-  out.push([0, top]);
-  return out;
-}
-
-export function surfaceY(v: Vessel, level: number): number {
-  const d = VESSEL[v];
-  const floor = floorOf(v);
-  return floor + (d.h - floor) * level;
-}
-
-function handle(o: THREE.Group, d: VesselDims, m: THREE.Material): void {
-  if (!d.handle) return;
-  const r = d.handle;
-  put(o, G.torus(r, Math.max(0.0045, r * 0.27), 16, Math.PI * 1.25), m, [-(radiusAt0(d) + r * 0.55), d.h * 0.55, 0], { rot: [0, Math.PI, -Math.PI * 0.62], name: "prop.handle.cup" });
-}
-
-export function radiusAt0(d: VesselDims): number {
-  return (d.rim + d.base) / 2;
 }
 
 function straw(o: THREE.Group, d: VesselDims, vessel: boolean): void {
@@ -176,11 +75,10 @@ function body(o: THREE.Group, v: Vessel, b: Poured | null, named: boolean): void
     return;
   }
   const m = d.glass ? (v === "bubble" ? mat(T.plastic, { rough: 0.2, opacity: 0.45, side: THREE.DoubleSide }) : glassMat()) : mat(d.tone, { rough: v === "kulhad" ? 0.85 : 0.35, side: THREE.DoubleSide });
-  put(o, G.cyl(d.base, d.base, d.foot, 20), m, [0, d.foot / 2, 0]);
-  put(o, G.lathe(`bev.vessel.${v}`, wall(v), 24), m, [0, 0, 0], { name: d.straw ? "prop.body" : name });
-  if (v === "bubble") put(o, G.sphere(d.rim, 20, 8), mat(T.plastic, { rough: 0.2, opacity: 0.35, side: THREE.DoubleSide }), [0, d.h, 0], { scale: [1, 0.22, 1] });
+  roundBody(o, v, m, d.straw ? "prop.body" : name);
+  // The bubble tea's sealed dome: clear, drawn after the drink, so the tea and its pearls show through it.
+  if (v === "bubble") lidOrder(put(o, G.sphere(d.rim, 20, 8), clearLid(T.plastic), [0, d.h, 0], { scale: [1, 0.22, 1], name: "prop.lid" }));
   if (v === "kulhad") put(o, G.torus(d.rim - 0.002, 0.003, 24), mat(T.clayDeep, { rough: 0.85 }), [0, d.h, 0], { rot: [Math.PI / 2, 0, 0] });
-  handle(o, d, m);
 }
 
 function ice(o: THREE.Group, v: Vessel, level: number): void {
@@ -430,7 +328,8 @@ function jugOf(tone: string, name: string): THREE.Group {
   const steel = mat(T.steel, { rough: 0.22, metal: 0.85, side: THREE.DoubleSide });
   put(o, G.cyl(K.r * 0.82, K.r, K.h, 20, true), steel, [0, K.h / 2, 0]);
   put(o, G.cyl(K.r, K.r, 0.004, 20), steel, [0, 0.002, 0]);
-  put(o, G.cyl(K.r * 0.78, K.r * 0.9, K.h * 0.6, 20), mat(tone, { rough: 0.6 }), [0, K.h * 0.31, 0], { name: "prop.fill" });
+  // Filled to near three quarters, so the milk shows over the steel rim and the spout from the default camera.
+  put(o, G.cyl(K.r * 0.8, K.r * 0.9, K.h * 0.72, 20), mat(tone, { rough: 0.6 }), [0, 0.004 + K.h * 0.36, 0], { name: "prop.fill" });
   put(o, G.box(0.008, 0.06, 0.012), steel, [-K.r - 0.008, K.h * 0.55, 0]);
   put(o, G.cone(0.01, 0.02, 8), steel, [K.r * 0.85, K.h - 0.004, 0], { rot: [0, 0, -Math.PI / 2] });
   return o;

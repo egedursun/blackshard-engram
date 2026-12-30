@@ -51,11 +51,26 @@ export function vesselTop(kind: GlassKind): number {
   return d.stem + d.h;
 }
 
+// A glass's floor inside its bowl: a stemmed glass's bowl bottom, or the top of a stemless glass's solid base
+// (stem()), so a drink however low always stands on it and shows, never sunk in the base.
+export const BASE_H = 0.008;
+
+function floorIn(d: GlassDims): number {
+  return d.stem ? 0.003 : BASE_H + 0.0005;
+}
+
+// The drink's surface over the bowl's bottom at a level (0..1 of the bowl's height), from the floor up.
+export function surfaceIn(kind: GlassKind, level: number): number {
+  const d = GLASS[kind];
+  return d.stem ? d.h * level : floorIn(d) + (d.h - floorIn(d)) * level;
+}
+
 function fillShape(kind: GlassKind, level: number): [number, number][] {
   const pts = profile(kind);
   const d = GLASS[kind];
-  const top = d.h * level;
-  const out: [number, number][] = [[0, 0.003]];
+  const top = surfaceIn(kind, level);
+  const floor = floorIn(d);
+  const out: [number, number][] = [[0, floor]];
   for (let i = 0; i < pts.length; i++) {
     const [r, y] = pts[i];
     if (y >= top) {
@@ -64,7 +79,7 @@ function fillShape(kind: GlassKind, level: number): [number, number][] {
       out.push([(r0 + (r - r0) * k) * 0.92, top]);
       break;
     }
-    out.push([r * 0.92, Math.max(0.003, y)]);
+    out.push([r * 0.92, Math.max(floor, y)]);
   }
   out.push([0, top]);
   return out;
@@ -72,7 +87,7 @@ function fillShape(kind: GlassKind, level: number): [number, number][] {
 
 function stem(o: THREE.Group, d: GlassDims, glass: THREE.Material): void {
   if (!d.stem) {
-    put(o, G.cyl(d.base, d.base, 0.008, 18), glass, [0, 0.004, 0]);
+    put(o, G.cyl(d.base, d.base, BASE_H, 18), glass, [0, BASE_H / 2, 0]);
     return;
   }
   put(o, G.cyl(0.032, 0.032, 0.004, 18), glass, [0, 0.002, 0]);
@@ -81,7 +96,7 @@ function stem(o: THREE.Group, d: GlassDims, glass: THREE.Material): void {
 
 function ice(o: THREE.Group, kind: GlassKind, level: number): void {
   const d = GLASS[kind];
-  const top = d.stem + d.h * level;
+  const top = d.stem + surfaceIn(kind, level);
   const s = Math.min(0.028, d.rim * 0.7);
   const m = mat(BAR_TONES.ice, { rough: 0.1, opacity: 0.62 });
   const spots: [number, number, number][] = [[-0.3, -0.5, 0.2], [0.35, -0.7, -0.25], [0, -1.6, 0.3]];
@@ -148,7 +163,7 @@ export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? 
   if (drink && level > 0) {
     put(o, G.lathe(`bar.fill.${kind}.${level.toFixed(2)}`, fillShape(kind, level), 22), mat(drink.colour, { rough: 0.18 }), [0, d.stem, 0], { name: "prop.fill" });
     const wall = (y: number) => d.base + ((d.rim - d.base) * Math.min(d.h, y)) / d.h;
-    if (drink.glass === "pint" && drink.ritual === "beer") put(o, G.cyl(wall(d.h * level + 0.014) * 0.96, wall(d.h * level - 0.002) * 0.94, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + d.h * level + 0.006, 0], { name: "prop.fill" });
+    if (drink.glass === "pint" && drink.ritual === "beer") put(o, G.cyl(wall(surfaceIn(kind, level) + 0.014) * 0.96, wall(surfaceIn(kind, level) - 0.002) * 0.94, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + surfaceIn(kind, level) + 0.006, 0], { name: "prop.fill" });
     if (drink.ice) ice(o, kind, level);
     if (level >= GLASS[kind].fill - 1e-6) garnish(o, drink);
   }

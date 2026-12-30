@@ -1,13 +1,16 @@
 import * as THREE from "three";
 import { G, mat as kitMat, put } from "../../items/kit";
 import { KAMP_TONES as T } from "./theme";
+import { BANDS, SQUARE, bandPieces, clearLid, insideOf, lidOrder, piecesGeometry, squareFill, squareVessel } from "../../items/vessels";
 
 // The camp's stock: everything the engram takes into its hand at the camp (the cooler's drinks, the camp cups, the
 // tin plates, the raw food, the marshmallow sticks), built once here and used twice: as a part of the piece it rests
 // in (the cooler, the hooks, the grill shelf, the chest; drawn with the house's batches) and as the prop in the hand
 // (fx/props/kamp.ts). The two are the same geometry in the same surfaces, so the hand-over at the take and the put is
 // a crossfade between two identical copies: nothing changes look, nothing appears from nowhere. Boxes and chamfered
-// blocks only; the drinks are the camp's own plain containers, the drink is seen in the cup.
+// blocks only; the drinks are the camp's own plain containers, the drink is seen in the cup. The open vessels (the
+// cup, the jug, the ready-made cup) are the shared vessel library's square vessels (items/vessels.ts): open at the
+// mouth, the rim a band of four bars round it, never a slab across it.
 // Every piece stands on its own base at y 0, centred on x and z, its front to +z.
 
 function mat(color: string, o: { glow?: boolean; metal?: boolean } = {}) {
@@ -21,12 +24,12 @@ export const STOCK = {
   bottle: { w: 0.06, h: 0.2, neck: 0.025, neckH: 0.05, cap: 0.018, grip: 0.08 },
   can: { w: 0.062, h: 0.12, grip: 0.06 },
   carton: { w: 0.07, d: 0.07, h: 0.19, cap: 0.02, grip: 0.1 },
-  jug: { w: 0.1, d: 0.09, h: 0.18, grip: 0.1, spout: 0.03 },
+  jug: { ...SQUARE.jug, d: 0.09, grip: 0.1, spout: 0.03, fill: 0.8 },
   sport: { w: 0.066, h: 0.2, cap: 0.03, grip: 0.08 },
   coconut: { w: 0.11, h: 0.11, straw: 0.15, grip: 0.055 },
-  lidcup: { w: 0.08, h: 0.14, lid: 0.018, straw: 0.07, grip: 0.07 },
+  lidcup: { ...SQUARE.lidcup, lid: 0.018, straw: 0.07, grip: 0.07, fill: 0.86 },
   // The camp cup: a square enamel mug with a dark rim band and a square handle on its -x side.
-  cup: { w: 0.08, h: 0.088, wall: 0.006, floor: 0.008, handle: 0.035, fill: 0.82, grip: 0.044 },
+  cup: { ...SQUARE.enamelCup, handle: 0.035, fill: 0.82, grip: 0.044 },
 };
 
 // Where a container's mouth is, from its base centre (the pour leaves it there).
@@ -46,8 +49,10 @@ export function topOf(c: Container): number {
 }
 
 // A drink container. `cap`: the bottle's or carton's cap on it (off while the engram pours); `open`: a can's tab
-// pulled.
-export function container(c: Container, o: { cap?: boolean; open?: boolean } = {}): THREE.Group {
+// pulled; `drink`: the open vessels (the jug, the ready-made cup) full of their drink in this colour, as they stand
+// in the cooler (in the hand the drink is its own liquid, the level falling as it is poured or drunk:
+// fx/props/kamp.ts JUG_LIQUID_KIND, LIDCUP_LIQUID_KIND).
+export function container(c: Container, o: { cap?: boolean; open?: boolean; drink?: string } = {}): THREE.Group {
   const g = new THREE.Group();
   const S = STOCK;
   if (c === "bottle") {
@@ -68,23 +73,27 @@ export function container(c: Container, o: { cap?: boolean; open?: boolean } = {
     put(g, G.box(K.w + 0.002, K.h * 0.3, K.d + 0.002), mat(T.cartonBand), [0, K.h * 0.4, 0], { name: "kamp.label" });
     if (o.cap !== false) put(g, G.box(K.cap, 0.014, K.cap), mat(T.capTin), [-K.w * 0.25, K.h + 0.006, 0], { name: "kamp.cap" });
   } else if (c === "jug") {
+    // An open enamel jug: the shell and its rim band (the band's hole the inside), the spout and the handle.
     const K = S.jug;
-    put(g, G.bev(K.w, K.h, K.d, 0.008), mat(T.enamel), [0, K.h / 2, 0], { name: "prop.body" });
-    put(g, G.box(K.w + 0.002, 0.012, K.d + 0.002), mat(T.enamelRim), [0, K.h - 0.01, 0], { name: "kamp.rim" });
-    put(g, G.bev(K.spout, 0.03, 0.04, 0.004), mat(T.enamel), [-(K.w / 2 + K.spout / 2 - 0.004), K.h - 0.015, 0], { name: "prop.body" });
+    squareVessel(g, K, mat(T.enamel), { name: "prop.body", band: BANDS.jug, bandMaterial: mat(T.enamelRim) });
+    put(g, G.bev(K.spout, 0.03, 0.04, 0.004), mat(T.enamel), [-(K.w / 2 + K.spout / 2 - 0.004), K.h - 0.015, 0], { name: "kamp.spout" });
     put(g, G.box(0.02, K.h * 0.6, 0.02), mat(T.enamelRim), [K.w / 2 + 0.012, K.h * 0.55, 0], { name: "kamp.handle" });
+    if (o.drink) squareFill(g, K, liquidDepth("jug"), mat(o.drink), { gap: LIQUID_GAP });
   } else if (c === "sport") {
     const K = S.sport;
     put(g, G.bev(K.w, K.h, K.w, 0.012), mat(T.sportBottle), [0, K.h / 2, 0], { name: "prop.body" });
     put(g, G.bev(K.w * 0.7, K.cap, K.w * 0.7, 0.006), mat(T.frame), [0, K.h + K.cap / 2 - 0.002, 0], { name: "kamp.cap" });
   } else if (c === "lidcup") {
-    // A square clear cup, its drink a frosted cream behind a printed band, a domed lid and a straw standing in it.
+    // A square clear cup with a printed band low on it, its drink seen through the clear walls and the clear domed
+    // lid (both truly see-through, drawn after the drink), and a straw standing in it through the lid.
     const K = S.lidcup;
-    put(g, G.bev(K.w, K.h, K.w, 0.006), mat(T.cupFrost), [0, K.h / 2, 0], { name: "prop.body" });
-    put(g, G.box(K.w + 0.002, K.h * 0.34, K.w + 0.002), mat(T.cupBand), [0, K.h * 0.46, 0], { name: "kamp.label" });
-    put(g, G.bev(K.w + 0.006, K.lid * 0.4, K.w + 0.006, 0.003), mat(T.cupLid), [0, K.h + K.lid * 0.2, 0], { name: "kamp.lid" });
-    put(g, G.bev(K.w * 0.7, K.lid * 0.7, K.w * 0.7, 0.008), mat(T.cupLid), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" });
-    put(g, G.box(0.009, K.straw + 0.03, 0.009), mat(T.straw), [0.008, K.h + K.lid + K.straw / 2 - 0.015, 0], { name: "prop.straw" });
+    squareVessel(g, K, clearLid(T.cupFrost), { name: "prop.body" });
+    // The printed band: a sleeve round the outside (the library's band of four bars), never a block through the drink.
+    put(g, piecesGeometry(bandPieces({ ...K, h: K.h * 0.31 }, { h: K.h * 0.22, out: 0.001, drop: 0 })), mat(T.cupBand), [0, 0, 0], { name: "kamp.label" });
+    lidOrder(put(g, G.box(K.w + 0.006, K.lid * 0.4, K.w + 0.006), clearLid(T.cupLid), [0, K.h + K.lid * 0.2, 0], { name: "kamp.lid" }));
+    lidOrder(put(g, G.box(K.w * 0.7, K.lid * 0.7, K.w * 0.7), clearLid(T.cupLid), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" }));
+    put(g, G.box(0.009, K.straw + K.h * 0.7, 0.009), mat(T.straw), [0.008, K.h * 0.3 + (K.straw + K.h * 0.7) / 2 + K.lid - 0.015, 0], { name: "prop.straw" });
+    if (o.drink) squareFill(g, K, liquidDepth("lidcup"), mat(o.drink), { gap: LIQUID_GAP });
   } else {
     const K = S.coconut;
     put(g, G.bev(K.w, K.h, K.w, 0.025), mat(T.husk), [0, K.h / 2, 0], { name: "prop.body" });
@@ -94,27 +103,36 @@ export function container(c: Container, o: { cap?: boolean; open?: boolean } = {
   return g;
 }
 
-// The camp cup, empty or with a drink in it to `level` (0..1 of its fill line) in the drink's colour.
+// The camp cup, empty or with a drink in it to `level` (0..1 of its fill line) in the drink's colour: the library's
+// enamel cup, open at the mouth with its dark rim band round it, a square handle on its -x side.
 export function cup(colour: string | null, level: number): THREE.Group {
   const g = new THREE.Group();
   const C = STOCK.cup;
-  const shell = mat(T.enamel);
-  put(g, G.box(C.w, C.floor, C.w), shell, [0, C.floor / 2, 0], { name: "prop.body" });
-  for (const z of [-1, 1]) put(g, G.box(C.w, C.h - C.floor, C.wall), shell, [0, C.floor + (C.h - C.floor) / 2, z * (C.w / 2 - C.wall / 2)], { name: "prop.body" });
-  for (const x of [-1, 1]) put(g, G.box(C.wall, C.h - C.floor, C.w - C.wall * 2), shell, [x * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0], { name: "prop.body" });
-  // The rim band stops a millimetre under the walls' top, so the two never share a face.
-  put(g, G.box(C.w + 0.003, 0.008, C.w + 0.003), mat(T.enamelRim), [0, C.h - 0.005, 0], { name: "kamp.rim" });
+  squareVessel(g, C, mat(T.enamel), { name: "prop.body", band: BANDS.enamel, bandMaterial: mat(T.enamelRim) });
   // The handle: a square loop of three bars on its -x side (the holder's right, as the house cups carry theirs).
   const hx = -(C.w / 2 + C.handle / 2);
   put(g, G.box(C.handle, 0.008, 0.012), mat(T.enamelRim), [hx + 0.003, C.h * 0.78, 0], { name: "kamp.handle" });
   put(g, G.box(C.handle, 0.008, 0.012), mat(T.enamelRim), [hx + 0.003, C.h * 0.28, 0], { name: "kamp.handle" });
   put(g, G.box(0.008, C.h * 0.5 + 0.008, 0.012), mat(T.enamelRim), [-(C.w / 2 + C.handle - 0.004), C.h * 0.53, 0], { name: "kamp.handle" });
-  if (colour && level > 0.01) {
-    const top = C.floor + (C.h * C.fill - C.floor) * Math.min(1, level);
-    const inner = C.w - C.wall * 2 - 0.002;
-    put(g, G.box(inner, top - C.floor - 0.001, inner), mat(colour), [0, C.floor + 0.0005 + (top - C.floor - 0.001) / 2, 0], { name: "prop.fill" });
-  }
+  if (colour && level > 0.01) squareFill(g, C, liquidDepth("cup") * Math.min(1, level), mat(colour), { gap: LIQUID_GAP });
   return g;
+}
+
+// The name of an open vessel's drink as it stands in the cooler (anim/kits/kamp.ts tints it and sets its depth).
+export const COOLER_DRINK = "kamp_cooler.drink";
+
+// The drink in an open camp vessel stands this far clear of its walls.
+export const LIQUID_GAP = 0.001;
+
+// A camp vessel's drink at its fill line, over its floor.
+export function liquidDepth(c: "cup" | "jug" | "lidcup"): number {
+  const V = STOCK[c];
+  return V.h * V.fill - V.floor;
+}
+
+// The inside of a camp vessel the drink fills (its liquid prop's footprint).
+export function liquidInside(c: "cup" | "jug" | "lidcup"): { w: number; d: number } {
+  return insideOf(STOCK[c], LIQUID_GAP);
 }
 
 // Where the hand closes on a held piece, from its base centre (+z its front, toward the holder's palm side).
