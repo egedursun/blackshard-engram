@@ -34,6 +34,17 @@ type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: 
 
 type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number };
 
+const slotOf = (m: Part, batch: number, geometry: number): Slot => ({ batch, geometry, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+
+// An empty batch for one material, sized for `instances` copies of `vertices` vertices in all.
+function batchOf(material: THREE.Material, instances: number, vertices: number): THREE.BatchedMesh {
+  const b = new THREE.BatchedMesh(instances, vertices, 0, material);
+  b.name = `batch.${(material as THREE.MeshStandardMaterial).name || material.type}`;
+  b.receiveShadow = true;
+  b.sortObjects = material.transparent;
+  return b;
+}
+
 export type Batches = {
   group: THREE.Group;
   stats: { pieces: number; variants: number; geometries: number; batches: number; instances: number; copiesByKey: Record<string, number>; geometriesByKey: Record<string, number> };
@@ -303,7 +314,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       pb.vertices += m.geometry.attributes.position.count;
       pb.instances += list.length;
       pb.shadow ||= m.shadow;
-      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+      slots.push(slotOf(m, b, pb.geometries.length - 1));
     }
     variantSlots.set(key, slots);
     stats.copiesByKey[key] = list.length;
@@ -312,11 +323,8 @@ export function buildBatches(pieces: Piece[]): Batches {
   }
 
   const batches = pending.map((p) => {
-    const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, p.material);
-    b.name = `batch.${(p.material as THREE.MeshStandardMaterial).name || p.material.type}`;
+    const b = batchOf(p.material, p.instances, p.vertices);
     b.castShadow = p.shadow && !p.material.transparent;
-    b.receiveShadow = true;
-    b.sortObjects = p.material.transparent;
     const ids = p.geometries.map((g) => b.addGeometry(g));
     group.add(b);
     return { mesh: b, ids };
@@ -581,10 +589,7 @@ export function buildBatches(pieces: Piece[]): Batches {
         const b = batchIndex.get(uuid);
         if (b === undefined) {
           batchIndex.set(uuid, batches.length);
-          const mesh = new THREE.BatchedMesh(Math.max(1, g.instances), Math.max(1, g.vertices), 0, g.material);
-          mesh.name = `batch.${(g.material as THREE.MeshStandardMaterial).name || g.material.type}`;
-          mesh.receiveShadow = true;
-          mesh.sortObjects = g.material.transparent;
+          const mesh = batchOf(g.material, Math.max(1, g.instances), Math.max(1, g.vertices));
           group.add(mesh);
           batches.push({ mesh, ids: [] });
           stats.batches++;
@@ -603,7 +608,7 @@ export function buildBatches(pieces: Piece[]): Batches {
             const bm = batches[b];
             bm.mesh.castShadow ||= m.shadow && !m.material.transparent;
             bm.ids.push(bm.mesh.addGeometry(m.geometry));
-            slots.push({ batch: b, geometry: bm.ids.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+            slots.push(slotOf(m, b, bm.ids.length - 1));
           }
           variantSlots.set(key, slots);
           stats.variants++;

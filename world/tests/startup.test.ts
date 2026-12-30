@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { STARTUP_BUDGET, startupLines, startupProblems } from "../scripts/startup.mjs";
+import { Launch } from "../src/launch";
 import { STARTUP, Startup } from "../src/startup";
 import type { StartupReport } from "../src/protocol/StartupReport";
 
@@ -28,25 +29,26 @@ describe("the startup timeline", () => {
   it("is interactive only once the scene, the late rooms, the station and the sign-in are in and the main thread stays quiet", () => {
     const c = clock();
     const sent: StartupReport[] = [];
-    const s = new Startup({ panel: true, now: c.now, wait: c.wait, origin: 1000 });
-    s.mark("script");
+    const s = new Startup(new Launch(c.now), { wait: c.wait, origin: 1000 });
+    const l = s.launch;
+    l.mark("script");
     s.watch((r) => sent.push(r));
     c.run();
-    s.mark("first_frame");
-    s.mark("late");
+    l.mark("first_frame");
+    l.mark("late");
     // The station's build holds the main thread for 2 s.
     c.run(2000);
-    s.mark("station");
+    l.mark("station");
     for (let i = 0; i < STARTUP.quietTicks + 2; i++) c.run();
     expect(s.marks.interactive).toBeUndefined();
-    s.mark("signed_in");
+    l.mark("signed_in");
     const signed = s.marks.signed_in!;
     for (let i = 0; i < STARTUP.quietTicks; i++) c.run();
     expect(s.marks.interactive).toBeGreaterThanOrEqual(signed);
     expect(s.longest).toBe(2000);
     expect(s.blocked).toBe(2000);
     expect(sent).toEqual([]);
-    s.mark("warm");
+    l.mark("warm");
     c.run();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ origin_ms: 1000, longest_ms: 2000, login_ms: -1 });
@@ -57,15 +59,17 @@ describe("the startup timeline", () => {
   it("sends without the warm-up once it waited long enough, and keeps only the first time of a mark", () => {
     const c = clock();
     const sent: StartupReport[] = [];
-    const s = new Startup({ panel: false, now: c.now, wait: c.wait });
+    const l = new Launch(c.now);
+    l.panel = false;
+    const s = new Startup(l, { wait: c.wait });
     s.watch((r) => sent.push(r));
-    s.mark("first_frame");
+    l.mark("first_frame");
     const first = s.marks.first_frame;
     c.set(500);
-    s.mark("first_frame");
+    l.mark("first_frame");
     expect(s.marks.first_frame).toBe(first);
-    s.mark("late");
-    s.mark("station");
+    l.mark("late");
+    l.mark("station");
     while (!sent.length && c.run());
     expect(sent[0].warm_ms).toBe(-1);
     expect(sent[0].interactive_ms).toBeGreaterThanOrEqual(0);
@@ -74,10 +78,18 @@ describe("the startup timeline", () => {
 
   it("keeps the first run of a span", () => {
     const c = clock();
-    const s = new Startup({ panel: false, now: c.now, wait: c.wait });
-    expect(s.span("first_draw", () => (c.set(40), 7))).toBe(7);
-    s.span("first_draw", () => c.set(400));
-    expect(s.spans.first_draw).toBe(40);
+    const l = new Launch(c.now);
+    expect(l.span("first_draw", () => (c.set(40), 7))).toBe(7);
+    l.span("first_draw", () => c.set(400));
+    expect(l.spans.first_draw).toBe(40);
+  });
+
+  it("reports exactly the fields of the server's StartupReport, every mark and span included", () => {
+    const ts = readFileSync(join(__dirname, "..", "src", "protocol", "StartupReport.ts"), "utf8");
+    const fields = [...ts.matchAll(/(\w+): number/g)].map((m) => m[1]).sort();
+    const c = clock();
+    const r = new Startup(new Launch(c.now), { wait: c.wait, origin: 1 }).report();
+    expect(Object.keys(r).sort()).toEqual(fields);
   });
 });
 

@@ -17,6 +17,7 @@ import "./plaj";
 import "./galeri";
 import { StationWalls } from "./ghostwalls";
 import "./park";
+export { byVariants, stationFor, stationStepwise } from "./stepwise";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 import type { SkyInput } from "../scene/daylight";

@@ -80,7 +80,6 @@ import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scen
 import { RenderGuard, postRenderError } from "./scene/render-guard";
 import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
-import { byVariants, nextTask } from "./scene/stepwise";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { passedBetween, sceneOf } from "./live/scene";
@@ -92,11 +91,11 @@ import { postReport, reportAudio, tellShell } from "./audio/report";
 import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
-import { postStartup, startup, type Startup } from "./startup";
+import { launch as recorder, type Launch } from "./launch";
 
 declare global {
   interface Window {
-    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null; startup: Startup };
+    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null; startup: Launch };
   }
 }
 
@@ -113,7 +112,7 @@ const WARM = { under: -40 };
 const REST_LATE = 16;
 const DRONE_STILL_MS = 1000;
 
-const launch = startup();
+const launch = recorder();
 launch.mark("script");
 const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
@@ -212,56 +211,13 @@ let cinema: import("./cinema/stage").CinemaStage | null = null;
 // The station around the house loads after the house is on screen; until then the house is the whole map.
 let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
-// The live screen builds it a step at a time (scene/stepwise.ts) with its pieces hidden, compiles its shaders off the
-// frame, and shows it whole in one frame; a still or a demo builds it at once.
-type Outdoor = { layer: import("./station").StationLayer; bounds: ReturnType<typeof ownerBounds>; parts: ReturnType<typeof ownerParts> };
-async function buildOutdoor(m: typeof import("./station")): Promise<Outdoor> {
-  if (!live) {
-    const layer = m.loadStation({ reducedMotion: opts.reducedMotion });
-    items.extend(layer.pieces);
-    return { layer, bounds: ownerBounds(layer.pieces, items.prototype), parts: ownerParts(layer.pieces, items.prototype) };
-  }
-  const began = performance.now();
-  let busy = 0;
-  const timed = <T>(step: () => T): T => {
-    const t = performance.now();
-    try {
-      return step();
-    } finally {
-      busy += performance.now() - t;
-    }
-  };
-  const steps = m.stationSteps({ reducedMotion: opts.reducedMotion });
-  let step = timed(() => steps.next());
-  while (!step.done) {
-    await nextTask();
-    step = timed(() => steps.next());
-  }
-  const layer = step.value;
-  const owners = new Set(layer.pieces.map((p) => p.owner));
-  for (const part of byVariants(layer.pieces)) {
-    await nextTask();
-    timed(() => {
-      items.extend(part);
-      for (const p of part) items.setHidden(p.owner, true);
-    });
-  }
-  await nextTask();
-  const found = timed(() => ownerBounds(layer.pieces, items.prototype));
-  await nextTask();
-  const parts = timed(() => ownerParts(layer.pieces, items.prototype));
-  await Promise.all([stage.renderer.compileAsync(layer.group, stage.camera, stage.scene), stage.renderer.compileAsync(items.group, stage.camera, stage.scene)]).catch(() => {});
-  timed(() => {
-    for (const o of owners) items.setHidden(o, false);
-  });
-  launch.spans.station_build = busy;
-  launch.spans.station_wait = performance.now() - began - busy;
-  return { layer, bounds: found, parts };
-}
 const stationDone = lateItems
   .then(() => import("./station"))
   .then(async (m) => {
-    const { layer, bounds: found, parts } = await buildOutdoor(m);
+    // The live screen builds it a step at a time with its pieces hidden and shows it whole (station/stepwise.ts).
+    const { layer, bounds: found, parts, busy, waited } = await m.stationFor(items, (o) => stage.renderer.compileAsync(o, stage.camera, stage.scene), !!live, opts.reducedMotion);
+    launch.spans.station_build = busy;
+    launch.spans.station_wait = waited;
     stage.scene.add(layer.group);
     announceStation();
     // The house's own walls ghost the same way for an engram outside, behind them.
@@ -1171,9 +1127,9 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
 watchVisibility(document, (v) => loop.setShown(v));
 watchFocus(document, (f) => loop.setFocused(f));
 void moves.then(() => launch.mark("moves")).catch(() => {});
-launch.extra = () => ({ programs: stage.renderer.info.programs?.length ?? 0, geometries: stage.renderer.info.memory.geometries, draws: stage.renderer.info.render.calls });
+launch.info = stage.renderer.info;
 launch.mark("scene");
-if (live) launch.watch(postStartup());
+if (live) void import("./startup").then((m) => m.watchStartup(launch));
 if (opts.frozenAt === null) loop.next();
 else {
   render();

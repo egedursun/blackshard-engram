@@ -68,7 +68,8 @@ export function planOnlyIcons(): RegExp | null {
 }
 const PLAN_ICONS = planOnlyIcons();
 
-export const STARTUP_JS_MAX = 2.765 * 1024 * 1024;
+// 2.767 MiB: the launch marks behind the `startup` log line (src/launch.ts and its calls) must load with the first script.
+export const STARTUP_JS_MAX = 2.767 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 

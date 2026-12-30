@@ -41,7 +41,7 @@ test("a fresh launch draws, signs in and is interactive within the startup budge
   expect(errors, "page errors").toEqual([]);
 
   // The line the owner's log gets (sent now instead of after the shader warm-up).
-  await page.evaluate(() => window.__engram!.startup.finish());
+  await page.evaluate(() => window.__engram!.startup.finish?.());
   let line: StartupLine | undefined;
   await expect
     .poll(

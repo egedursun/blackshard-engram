@@ -1,5 +1,6 @@
 import type { StartupReport } from "./protocol/StartupReport";
 import { poster } from "./scene/frame-stats";
+import { launch, type Launch, type Mark, type Span } from "./launch";
 
 // The page's startup timeline, told once to the server as one `startup` log line (server/src/startup.rs), so every real
 // launch in the owner's log shows where its time went. Marks are milliseconds since the page's navigation began
@@ -10,17 +11,13 @@ import { poster } from "./scene/frame-stats";
 // due every `tickMs` runs within `quietMs` of its time `quietTicks` times in a row.
 export const STARTUP = { route: "/api/startup", tickMs: 50, quietMs: 50, quietTicks: 10, warmWaitMs: 120_000, giveUpMs: 300_000 } as const;
 
-export const MARKS = ["script", "scene", "first_frame", "panel", "key", "signed_in", "login", "late", "station", "moves", "interactive", "prime", "warm"] as const;
-export type Mark = (typeof MARKS)[number];
-
-export const SPANS = ["stage", "building", "items", "first_draw", "late_build", "station_build", "station_wait", "station_draw"] as const;
-export type Span = (typeof SPANS)[number];
+export const MARKS: readonly Mark[] = ["script", "scene", "first_frame", "panel", "key", "signed_in", "login", "late", "station", "moves", "interactive", "prime", "warm"];
+export const SPANS: readonly Span[] = ["stage", "building", "items", "first_draw", "late_build", "station_build", "station_wait", "station_draw"];
 
 type Now = () => number;
 type Wait = (f: () => void, ms: number) => unknown;
 
 export type StartupOptions = {
-  panel: boolean;
   now?: Now;
   wait?: Wait;
   origin?: number;
@@ -28,9 +25,8 @@ export type StartupOptions = {
   document?: () => number | undefined;
 };
 
+// Watches the main thread for one page's launch (its marks in `launch`) and sends the report once.
 export class Startup {
-  readonly marks: Partial<Record<Mark, number>> = {};
-  readonly spans: Partial<Record<Span, number>> = {};
   longest = 0;
   blocked = 0;
   private quiet = 0;
@@ -42,37 +38,28 @@ export class Startup {
   private interactiveAt = 0;
   private readonly now: Now;
   private readonly wait: Wait;
-  private readonly opts: StartupOptions;
-  // Whether this page waits for the panel to sign in before it counts as interactive.
-  panel: boolean;
-  extra: () => { programs: number; geometries: number; draws: number } = () => ({ programs: 0, geometries: 0, draws: 0 });
 
-  constructor(opts: StartupOptions) {
-    this.opts = opts;
-    this.panel = opts.panel;
-    this.now = opts.now ?? (() => performance.now());
+  constructor(
+    readonly launch: Launch,
+    private readonly opts: StartupOptions = {},
+  ) {
+    this.now = opts.now ?? launch.now;
     this.wait = opts.wait ?? ((f, ms) => setTimeout(f, ms));
+    launch.finish = () => this.finish();
   }
 
-  mark(name: Mark): void {
-    if (this.marks[name] === undefined) this.marks[name] = this.now();
+  get marks(): Partial<Record<Mark, number>> {
+    return this.launch.marks;
   }
 
-  // Runs `fn` and keeps how long its first run took.
-  span<T>(name: Span, fn: () => T): T {
-    if (this.spans[name] !== undefined) return fn();
-    const t = this.now();
-    try {
-      return fn();
-    } finally {
-      this.spans[name] = this.now() - t;
-    }
+  get spans(): Partial<Record<Span, number>> {
+    return this.launch.spans;
   }
 
   // The scene, the house's late rooms, the station and the panel are all there.
   ready(): boolean {
     const m = this.marks;
-    const panel = !this.panel || m.signed_in !== undefined || m.login !== undefined;
+    const panel = !this.launch.panel || m.signed_in !== undefined || m.login !== undefined;
     return m.first_frame !== undefined && m.late !== undefined && m.station !== undefined && panel;
   }
 
@@ -108,7 +95,7 @@ export class Startup {
 
   private latestReady(): number {
     const m = this.marks;
-    const panel = this.panel ? Math.min(m.signed_in ?? Infinity, m.login ?? Infinity) : 0;
+    const panel = this.launch.panel ? Math.min(m.signed_in ?? Infinity, m.login ?? Infinity) : 0;
     return Math.max(m.first_frame ?? 0, m.late ?? 0, m.station ?? 0, panel);
   }
 
@@ -122,10 +109,11 @@ export class Startup {
     const scripts = (this.opts.resources?.() ?? []).filter((r) => /\.js(\?|$)/.test(r.name));
     const script = this.marks.script ?? Infinity;
     const bundle = scripts.filter((r) => r.responseEnd <= script).reduce((a, r) => Math.max(a, r.responseEnd), -1);
+    const i = this.launch.info;
     const out: Record<string, number> = { origin_ms: Math.round(this.opts.origin ?? performance.timeOrigin), html_ms: round(this.opts.document?.()), bundle_ms: Math.round(bundle) };
     for (const k of MARKS) out[`${k}_ms`] = round(this.marks[k]);
     for (const k of SPANS) out[`${k}_ms`] = round(this.spans[k]);
-    return { ...out, longest_ms: Math.round(this.longest), blocked_ms: Math.round(this.blocked), ...this.extra() } as StartupReport;
+    return { ...out, longest_ms: Math.round(this.longest), blocked_ms: Math.round(this.blocked), programs: i?.programs?.length ?? -1, geometries: i?.memory.geometries ?? -1, draws: i?.render.calls ?? -1 } as StartupReport;
   }
 }
 
@@ -154,11 +142,9 @@ function documentEnd(): number | undefined {
   }
 }
 
-let shared: Startup | null = null;
-
-// The one startup clock of this page, shared by the scene (main.ts) and the panel (panel/controller.ts).
-export function startup(): Startup {
-  shared ??= new Startup({ panel: true, resources: pageResources, document: documentEnd });
-  return shared;
+// Starts watching this page's launch and posts its report to the server once.
+export function watchStartup(l: Launch = launch()): Startup {
+  const s = new Startup(l, { resources: pageResources, document: documentEnd });
+  s.watch(postStartup());
+  return s;
 }
-
