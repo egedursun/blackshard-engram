@@ -212,8 +212,9 @@ function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, ph
     loop: TABLET_TIMES.loop,
     exit,
     facing: "free",
-    // A chair's or a stool's whole getting up, also when it is cut: never a hurried stand. A bench gets up as the
-    // bench's own move does.
+    // The camp chair's getting up is a real walk out of the seat (a cut's second fails the snaps gate), so it plays
+    // in full also when cut; the café's and the restaurant's chairs and the bar's stool hold a cut (cinema.test.ts).
+    // A bench gets up as the bench's own move does.
     walkOut: full,
     frame(ctx, phase, t, info) {
       const at = local(phase, t, info, m);
@@ -223,7 +224,8 @@ function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, ph
       const f = base(ctx, phase, t, { ...info, from });
       const out = (into: number) => smooth(Math.min(1, into / SEAT_HOLD));
       // Put away from as far out as it was when the play stopped (not out at all, stopped while sitting down), over
-      // the whole exit when it is cut.
+      // the whole exit when it is cut (a cut plays the exit's frames over its own shorter span, so the screen is away
+      // by its end).
       const st = info.stopped;
       const was = !st || st.phase === "enter" ? (st ? 0 : 1) : out(info.cycle * m.loop + st.t);
       const k = phase === "enter" ? 0 : phase === "exit" ? was * (1 - smooth(Math.min(1, t / (info.cut ? m.exit : SEAT_HOLD)))) : out(info.cycle * m.loop + t);
@@ -255,7 +257,10 @@ export function benchMoves(byId: (id: string) => MoveDef): MoveDef[] {
   return benches;
 }
 
-export const SEAT_MOVES: MoveDef[] = SEATS.map((s) => seatMove(s.item, s.enter, s.exit, (ctx, phase, t, info) => s.frame(ctx.spot!, phase, t, info), true));
+// The seats whose getting up a cut's second cannot hold (measured: the camp chair's cut fails the snaps gate).
+const FULL_EXIT = new Set(["kamp_chair"]);
+
+export const SEAT_MOVES: MoveDef[] = SEATS.map((s) => seatMove(s.item, s.enter, s.exit, (ctx, phase, t, info) => s.frame(ctx.spot!, phase, t, info), FULL_EXIT.has(s.item)));
 
 export const KITS: Kit[] = [{ kind: "tablet", moves: [TABLET, ...SEAT_MOVES] }];
 

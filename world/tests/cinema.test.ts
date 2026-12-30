@@ -175,12 +175,8 @@ describe("the cinema", () => {
       plaj_skip:
         "At the jetty's end the stone in hand is set back in the basket and one in flight finishes its skips before the engram stands up from the throw and turns back to the stand, a 2.4 s exit; cut to a second it fails the snaps gate (0.12 m head, forearm and hand jumps).",
       // The tablet's seats (anim/kits/tablet.ts): the screen is put away over the whole exit and the body gets up as the seat's own move does.
-      ...Object.fromEntries(
-        ["tablet_seat.cafe_table", "tablet_seat.restoran_table", "tablet_seat.bar_stool", "tablet_seat.kamp_chair"].map((id) => [
-          id,
-          "The tablet is put away over the whole exit (3 to 3.2 s) before the body gets up from the chair or stool and steps up to 1.4 m to its stand point: never a hurried stand; cut to a second the camp chair's fails the snaps gate, and the screen's put-away, timed to the whole exit, would be cut short.",
-        ]),
-      ),
+      "tablet_seat.kamp_chair":
+        "The tablet is put away before the body gets up from the low camp chair and steps about 1.4 m to its stand point, a 3.2 s exit; cut to a second it fails the snaps gate (19 problems per body).",
       "tablet_seat.plaj_sunset_bench":
         "The tablet is put away and the sitter gets up from the sunset bench as plaj_sunset does, about 0.7 m to the stand point over 3.4 s; cut to a second it fails the snaps gate (an 18 to 19 degree heading snap).",
     };
