@@ -90,6 +90,9 @@ fn the_wilson_interval_is_the_z_three_score_interval() {
     let (low, high) = interval(50, 100);
     assert!((low - 0.3563).abs() < 1e-3 && (high - 0.6437).abs() < 1e-3, "{low} {high}");
     assert!((half_width(50, 100) - 0.1437).abs() < 1e-3);
+    let (low, high) = interval(46, 895);
+    assert!(low < 0.07475 && 0.07475 < high, "{low} {high}");
+    assert!(0.07475 - 46.0 / 895.0 > half_width(46, 895), "the interval leans toward one half, so a rate inside it can lie further above the sample's own rate than the half width");
     let (low, high) = interval(0, 300);
     assert!(low.abs() < 1e-12 && high > 0.0 && high < 0.03, "{low} {high}");
     assert_eq!(interval(0, 0), (0.0, 1.0));
@@ -280,7 +283,7 @@ mod integration {
         let mut rng = seeded(seed);
         let paragraphs: Vec<String> = (from..from + count).map(|i| marked(i, &draw(rates, &mut rng))).collect();
         for chunk in paragraphs.chunks(200) {
-            let id = crate::commands::common::new_id();
+            let id = format!("{:032x}", rng.random::<u128>());
             let when = crate::memory::resolve("2015", Some("1980-01-01")).unwrap();
             crate::memory::set_manual_text(conn, crate::memory::Book::Memories, &id, &when, &chunk.join("\n\n"), 3, 1).unwrap();
         }
@@ -483,10 +486,13 @@ mod integration {
         until_done(&sample, 8, &mut Vec::new());
         let n = store::counts(&sample).unwrap()[FORM] as i64;
         assert!(n < 1_000, "{n}");
-        let rate = |c: &Connection, id: &str| store::profile(c, FORM).unwrap().into_iter().find(|(o, _, _)| o == id).map(|(_, k, n)| k as f64 / n as f64).unwrap_or(0.0);
+        let count = |c: &Connection, id: &str| store::profile(c, FORM).unwrap().into_iter().find(|(o, _, _)| o == id).map(|(_, k, n)| (k, n));
+        let rate = |c: &Connection, id: &str| count(c, id).map(|(k, n)| k as f64 / n as f64).unwrap_or(0.0);
         for (id, _) in rates {
-            let gap = (rate(&conn, id) - rate(&sample, id)).abs();
-            assert!(gap <= half_width((rate(&sample, id) * n as f64) as i64, n), "{id}: full {} sample {}", rate(&conn, id), rate(&sample, id));
+            let (k, labelled) = count(&sample, id).unwrap_or((0, n));
+            let (low, high) = interval(k, labelled);
+            let full = rate(&conn, id);
+            assert!(low <= full && full <= high, "{id}: full {full} outside the sample's interval [{low}, {high}] from {k} of {labelled}");
         }
         let habits = |c: &Connection| store::profile(c, FORM).unwrap().into_iter().filter(|(_, k, _)| *k >= HABIT).map(|(o, _, _)| o).collect::<BTreeSet<_>>();
         assert_eq!(habits(&conn), habits(&sample), "the same options reach the block");
