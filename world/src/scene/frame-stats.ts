@@ -31,6 +31,7 @@ export class FrameStats {
   drawsMax = 0;
   triangles = 0;
   trianglesMax = 0;
+  errors = 0;
   since: number;
 
   constructor(now: number) {
@@ -62,6 +63,7 @@ export class FrameStats {
     this.workMax = 0;
     this.drawsMax = 0;
     this.trianglesMax = 0;
+    this.errors = 0;
     this.since = now;
   }
 }
@@ -114,6 +116,7 @@ export function frameReport(s: FrameStats, now: number, scene: FrameScene): Fram
     follow: scene.follow,
     warming: scene.warming,
     restores: scene.restores,
+    errors: s.errors,
     panels: scene.panels,
   };
 }
@@ -143,14 +146,19 @@ export function heapMb(perf: Performance): number {
 
 export type Send = (report: FrameReport) => void;
 
-export function postFrames(fetcher: typeof fetch = fetch): Send {
+/// Posts a report to a screen diagnostics route and forgets it: a failed post is never the screen's problem.
+export function poster<T>(route: string, fetcher: typeof fetch = fetch): (report: T) => void {
   return (report) => {
     try {
-      void fetcher(FRAME_STATS.route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
+      void fetcher(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
     } catch {
       void 0;
     }
   };
+}
+
+export function postFrames(fetcher: typeof fetch = fetch): Send {
+  return poster<FrameReport>(FRAME_STATS.route, fetcher);
 }
 
 export function reportFrames(
@@ -163,7 +171,7 @@ export function reportFrames(
 ): void {
   every(() => {
     const t = now();
-    if (visible() && stats.frames > 0) send(frameReport(stats, t, scene()));
+    if (visible() && (stats.frames > 0 || stats.errors > 0)) send(frameReport(stats, t, scene()));
     stats.reset(t);
   }, FRAME_STATS.everyMs);
 }

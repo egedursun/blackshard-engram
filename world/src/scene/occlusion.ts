@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ISO, SCREEN_RIGHT } from "./camera";
 import type { Piece } from "./instancer";
 import { worldJoint, type Solved } from "../anim/frame";
+import { geoBox } from "./geometry";
 
 export const BODY_HEIGHTS = [0.3, 0.9, 1.5];
 export const BODY_SIDE = 0.2;
@@ -28,9 +29,9 @@ export function solidBox(root: THREE.Object3D): THREE.Box3 {
     if (inst.isInstancedMesh) {
       for (let i = 0; i < inst.count; i++) {
         inst.getMatrixAt(i, mi);
-        out.union(tmp.copy(mesh.geometry.boundingBox!).applyMatrix4(rel.clone().multiply(mi)));
+        out.union(tmp.copy(geoBox(mesh.geometry)).applyMatrix4(rel.clone().multiply(mi)));
       }
-    } else out.union(tmp.copy(mesh.geometry.boundingBox!).applyMatrix4(rel));
+    } else out.union(tmp.copy(geoBox(mesh.geometry)).applyMatrix4(rel));
   });
   return out;
 }
@@ -107,9 +108,9 @@ export function partSolids(root: THREE.Object3D): { aabb: THREE.Box3; local: THR
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const rel = inv.clone().multiply(mesh.matrixWorld);
     const add = (mat: THREE.Matrix4) => {
-      const b = mesh.geometry.boundingBox!.clone().applyMatrix4(mat);
+      const b = geoBox(mesh.geometry).clone().applyMatrix4(mat);
       const s = b.getSize(new THREE.Vector3());
-      if (Math.max(s.x, s.y, s.z) >= GHOSTING.minPart) out.push({ aabb: b, local: mesh.geometry.boundingBox!.clone(), at: mat.clone() });
+      if (Math.max(s.x, s.y, s.z) >= GHOSTING.minPart) out.push({ aabb: b, local: geoBox(mesh.geometry).clone(), at: mat.clone() });
     };
     const inst = mesh as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {

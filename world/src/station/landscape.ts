@@ -3,6 +3,7 @@ import { G, hash, mat as kitMat, put } from "../items/kit";
 import type { ModelSpec, Size } from "../items/spec";
 import { BED, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
+import { geoBox } from "../scene/geometry";
 
 // The station's streetscape planting. Trees are few and chosen: five species, each a specimen in its own bed at a focal
 // point. Between them the verges are layered beds: tall grasses, clipped shrubs and flower spikes at the back, perennials
@@ -236,7 +237,7 @@ function sakura(g: THREE.Group, k: number, seed: number): void {
   blocks.forEach((b, i) => {
     const geo = b.geometry as THREE.BufferGeometry;
     geo.computeBoundingBox();
-    const top = b.position.y + geo.boundingBox!.max.y;
+    const top = b.position.y + geoBox(geo).max.y;
     for (let j = 0; j < 2; j++)
       bloom(
         put(g, G.box(0.13, 0.07, 0.13), petals[(i + j) % 2], [b.position.x + (rnd(seed, i * 3 + j) - 0.5) * 0.22, top + 0.02 - 0.03 * j, b.position.z + (rnd(seed, i * 5 + j) - 0.5) * 0.22], {
