@@ -66,6 +66,31 @@ export function isHideable(material: THREE.Material): boolean {
   return !!material.userData[PATCHED];
 }
 
+// A split mesh hides its pieces through its own copy of its material, never the material itself: the station's meshes
+// share class materials with the house's item batches, and a batch drawn with the piece-id shader but without the
+// pieceId attribute makes WebKit feed the attribute on every draw, which brought the whole-station view to about one
+// frame a second. The copy shares the original's colour objects, so the day and night glow (instancer.setGlow) and any
+// colour change still reach it, and keeps the original's own shader patch and program key.
+const OWN = "ghostWallsOwn";
+const CLAIMED = "ghostWallsIds";
+const owned = new WeakMap<THREE.Material, THREE.Material>();
+
+export function ownMaterial(material: THREE.Material): THREE.Material {
+  if (material.userData[OWN]) return material;
+  let copy = owned.get(material);
+  if (copy) return copy;
+  copy = material.clone();
+  const from = material as THREE.MeshStandardMaterial;
+  const to = copy as THREE.MeshStandardMaterial;
+  if (from.color) to.color = from.color;
+  if (from.emissive) to.emissive = from.emissive;
+  copy.onBeforeCompile = material.onBeforeCompile;
+  copy.customProgramCacheKey = material.customProgramCacheKey;
+  copy.userData[OWN] = true;
+  owned.set(material, copy);
+  return copy;
+}
+
 // The connected parts of a geometry: triangles that share a vertex position belong together.
 function parts(geometry: THREE.BufferGeometry, quantum: number): { tris: number[]; box: THREE.Box3 }[] {
   const pos = geometry.attributes.position;
@@ -149,6 +174,10 @@ export class StationWalls {
       meshes.push(mesh);
     });
     for (const mesh of meshes) {
+      // Piece ids live on the geometry, so a mesh whose geometry another split mesh already claimed, or any instanced
+      // mesh (its ids are per instance, sized for its own count), takes its own copy of it.
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh || mesh.geometry.userData[CLAIMED]) mesh.geometry = mesh.geometry.clone();
+      mesh.geometry.userData[CLAIMED] = true;
       const inst = mesh as THREE.InstancedMesh;
       const count = inst.isInstancedMesh ? inst.count : 1;
       const found = parts(mesh.geometry, WALL_GHOST.quantum);
@@ -161,7 +190,8 @@ export class StationWalls {
         if (host) owner.set(p, host);
       }
       const ids = new Float32Array(mesh.geometry.attributes.position.count);
-      const perInstance = inst.isInstancedMesh ? new Float32Array(count) : null;
+      // Sized for every instance the mesh can hold, not only those shown now (a sandcastle starts with none).
+      const perInstance = inst.isInstancedMesh ? new Float32Array(Math.max(count, inst.instanceMatrix.count)) : null;
       const mi = new THREE.Matrix4();
       for (let k = 0; k < count; k++) {
         const world = mesh.matrixWorld.clone();
@@ -195,6 +225,7 @@ export class StationWalls {
       }
       if (perInstance) mesh.geometry.setAttribute("pieceId", new THREE.InstancedBufferAttribute(perInstance, 1));
       else mesh.geometry.setAttribute("pieceId", new THREE.BufferAttribute(ids, 1));
+      mesh.material = ownMaterial(mesh.material as THREE.Material);
       hideable(mesh.material as THREE.Material);
     }
   }

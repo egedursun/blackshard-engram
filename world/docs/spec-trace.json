@@ -13574,7 +13574,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:267",
+     "at": "src/scene/instancer.ts:272",
      "has": "export function buildBatches"
     }
    ],
@@ -14551,7 +14551,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:267",
+     "at": "src/scene/instancer.ts:272",
      "has": "export function buildBatches"
     }
    ],

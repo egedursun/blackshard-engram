@@ -78,3 +78,40 @@ test("the scene draws no frames while the desktop window is minimized", async ({
   await expect.poll(frames).toBeGreaterThan(parked + 10);
   await context.close();
 });
+
+test("the whole-station view keeps drawing while it pans, with no frame gap of a second", async ({ browser }) => {
+  const context = await browser.newContext();
+  await context.addInitScript(NOTIFY_SHIM);
+  const page = await context.newPage();
+  await page.goto(`${world.world}/?probe=1`);
+  await expect(page.locator("form[data-login]")).toBeVisible({ timeout: 180_000 });
+  await page.locator("#login-key").fill(world.key);
+  await page.locator("form[data-login] button[type=submit]").click();
+  await expect(page.locator("[data-composer] textarea")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__world?.memory?.programs ?? 0), { timeout: 180_000 }).toBeGreaterThan(40);
+  await page.mouse.move(400, 450);
+  for (let k = 0; k < 14; k++) await page.mouse.wheel(0, 400);
+  await page.evaluate(() => {
+    const w = window as unknown as { __gap: { last: number; seen: number; worst: number } };
+    w.__gap = { last: performance.now(), seen: window.__world?.frames ?? 0, worst: 0 };
+    const tick = () => {
+      const f = window.__world?.frames ?? 0;
+      const now = performance.now();
+      if (f !== w.__gap.seen) {
+        w.__gap.worst = Math.max(w.__gap.worst, now - w.__gap.last);
+        w.__gap.last = now;
+        w.__gap.seen = f;
+      }
+      setTimeout(tick, 20);
+    };
+    tick();
+  });
+  const from = await page.evaluate(() => window.__world?.frames ?? 0);
+  await page.mouse.down();
+  for (let i = 0; i < 160; i++) await page.mouse.move(400 + Math.sin(i / 10) * 220, 450 + Math.cos(i / 14) * 120);
+  await page.mouse.up();
+  const r = await page.evaluate(() => ({ frames: window.__world?.frames ?? 0, worst: (window as unknown as { __gap: { worst: number } }).__gap.worst }));
+  expect(r.frames - from).toBeGreaterThan(30);
+  expect(r.worst).toBeLessThan(1000);
+  await context.close();
+});
