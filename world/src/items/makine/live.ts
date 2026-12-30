@@ -5,7 +5,7 @@ import type { Placement } from "../spec";
 import type { ChoreView } from "../../protocol/ChoreView";
 import type { StationView } from "../../protocol/StationView";
 import { NEUTRAL } from "../../scene/theme";
-import { BATTERY, CONSOLE, DIAL, GAUGE_RANGE, LAMP_STAGES, LIVE_MOTION, MAINTENANCE, PANEL, PLANT_ROOM, PLANT_TONES as T, RECYCLER, SCRUBBER, SLOT } from "./dims";
+import { BATTERY, CONSOLE, DIAL, GAUGE_RANGE, LAMP_BLINK, LAMP_EASE, LAMP_STAGES, LIVE_MOTION, MAINTENANCE, PANEL, PLANT_ROOM, PLANT_TONES as T, RECYCLER, SCRUBBER, SLOT } from "./dims";
 import { dialFront } from "./models";
 
 export type StationLayer = {
@@ -18,7 +18,7 @@ export type StationLayer = {
 };
 
 type Needle = { place: Placement; at: [number, number, number]; scale: number; value: (v: StationView) => number; range: [number, number]; seed: number };
-type Light = { place: Placement; at: [number, number, number]; size: [number, number]; color: (v: StationView, time: number, stage: (chore: string) => number) => string };
+type Light = { place: Placement; at: [number, number, number]; size: [number, number]; color: (v: StationView, time: number, stage: (chore: string) => number) => string; lamp?: boolean };
 type Fill = { place: Placement; at: [number, number, number]; w: number; h: number; level: (v: StationView) => number };
 
 
@@ -77,7 +77,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
       lights.push({ place: desk, at: [x, F.y, face + 0.0145], size: [0.1, 0.05], color: (v, t) => (flowLit(k, F.chevrons, t, v.solar_kw > v.draw_kw * 0.1, reduced) ? (v.solar_kw > v.draw_kw * 0.1 ? T.solar : T.screenGlow) : T.ledOff) });
     }
     const chores = Object.keys(MAINTENANCE);
-    CONSOLE.lamps.xs.forEach((x, k) => lights.push({ place: desk, at: [x, CONSOLE.lamps.y, face + 0.023], size: [CONSOLE.lamps.size, CONSOLE.lamps.size], color: lamp(chores[k]) }));
+    CONSOLE.lamps.xs.forEach((x, k) => lights.push({ place: desk, at: [x, CONSOLE.lamps.y, face + 0.023], size: [CONSOLE.lamps.size, CONSOLE.lamps.size], color: lamp(chores[k]), lamp: true }));
   }
   const recycler = get("water_recycler");
   if (recycler) {
@@ -86,7 +86,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
     const f0 = K.z + K.d / 2;
     for (const x of RECYCLER.tanks) fills.push({ place: recycler, at: [x + L.x, RECYCLER.skid.h + L.y0 + 0.02, f0 + 0.019], w: L.fill - 0.012, h: L.h - 0.04, level: (v) => v.water / 100 });
     const C = RECYCLER.control;
-    lights.push({ place: recycler, at: [C.x + 0.1, C.y - 0.05, f0 + C.d + 0.024], size: [RECYCLER.lamp, RECYCLER.lamp], color: lamp("tank_check") });
+    lights.push({ place: recycler, at: [C.x + 0.1, C.y - 0.05, f0 + C.d + 0.024], size: [RECYCLER.lamp, RECYCLER.lamp], color: lamp("tank_check"), lamp: true });
   }
   const scrubber = get("oxygen_scrubber");
   if (scrubber) {
@@ -94,7 +94,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
     needles.push({ place: scrubber, at: [SCRUBBER.dial.x, SCRUBBER.dial.y, mf + front * 0.7], scale: 0.7, value: (v) => v.oxygen, range: range("oxygen"), seed: 5.3 });
     const E = SCRUBBER.leds;
     for (let k = 0; k < E.n; k++) lights.push({ place: scrubber, at: [E.x + k * E.pitch, E.y, mf + 0.009], size: [E.size, E.size], color: (_v, t) => (reduced || Math.floor(t * LIVE_MOTION.ledHz * 3) % E.n === k ? T.oxygen : T.ledOff) });
-    lights.push({ place: scrubber, at: [SCRUBBER.lamp.x, SCRUBBER.lamp.y, mf + 0.023], size: [0.06, 0.06], color: lamp("scrubber_filter") });
+    lights.push({ place: scrubber, at: [SCRUBBER.lamp.x, SCRUBBER.lamp.y, mf + 0.023], size: [0.06, 0.06], color: lamp("scrubber_filter"), lamp: true });
   }
   const panel = get("power_panel");
   if (panel) {
@@ -102,7 +102,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
     const H = PANEL.header;
     needles.push({ place: panel, at: [H.meters[0], H.y - 0.02, pf + front * 0.72], scale: 0.72, value: (v) => v.solar_kw, range: range("solar"), seed: 6.1 });
     needles.push({ place: panel, at: [H.meters[1], H.y - 0.02, pf + front * 0.72], scale: 0.72, value: (v) => v.draw_kw, range: range("draw"), seed: 7.7 });
-    lights.push({ place: panel, at: [H.lamp[0], H.lamp[1], pf + 0.023], size: [0.06, 0.06], color: lamp("power_check") });
+    lights.push({ place: panel, at: [H.lamp[0], H.lamp[1], pf + 0.023], size: [0.06, 0.06], color: lamp("power_check"), lamp: true });
   }
   const battery = get("battery_bank");
   if (battery) {
@@ -173,6 +173,9 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
   let view: StationView | null = null;
   let chores: ChoreView[] = [];
   const shown = needles.map(() => 0);
+  // Each maintenance lamp's colour on screen, the colour it eases toward and when it started to.
+  const eased = lights.map(() => ({ from: new THREE.Color(), to: "", at: 0, now: new THREE.Color() }));
+  const off = new THREE.Color(T.ledOff);
   let last = -1;
   let changed = true;
   let key = "";
@@ -208,8 +211,22 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
       needleMesh.instanceMatrix.needsUpdate = true;
       lights.forEach((l, k) => {
         const c = l.color(view!, time, stageOf);
-        next += c;
-        lightMesh.setColorAt(k, color.set(c));
+        if (!l.lamp) {
+          next += c;
+          lightMesh.setColorAt(k, color.set(c));
+          return;
+        }
+        const e = eased[k];
+        if (e.to !== c) {
+          e.from.copy(e.to ? e.now : color.set(c));
+          e.to = c;
+          e.at = time;
+        }
+        const f = reduced || dt > 10 ? 1 : Math.min(1, Math.max(0, (time - e.at) / LAMP_EASE));
+        e.now.copy(e.from).lerp(color.set(c), f * f * (3 - 2 * f));
+        if (!reduced && c === T.lampRed) e.now.lerp(off, LAMP_BLINK.dim * (0.5 + 0.5 * Math.cos(time * Math.PI * 2 * LAMP_BLINK.hz)));
+        next += e.now.getHexString();
+        lightMesh.setColorAt(k, e.now);
       });
       if (lightMesh.instanceColor) lightMesh.instanceColor.needsUpdate = true;
       fills.forEach((f, k) => {

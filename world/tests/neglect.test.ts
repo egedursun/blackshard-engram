@@ -1,7 +1,13 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { choresIn, choresParam } from "../src/live/chores";
-import { NEGLECT, NeglectLayer, neglectGeometry, sameStages, stagesAt } from "../src/scene/neglect";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CHORE_MS } from "../src/live/chores";
+import { NEGLECT, NEGLECT_CHORES, NEGLECT_ENTER, NEGLECT_PLANT, NeglectLayer, choreMess, levelOf, neglectGeometry, neglectPieces, sameStages, stagesAt } from "../src/scene/neglect";
+import { LAUNDRY } from "../src/anim/kits/chores/linen/laundry";
+import { TRASH_BAG_OUT } from "../src/anim/kits/chores/kitchen/trash";
+import { RECYCLER, SCRUBBER } from "../src/items/makine/dims";
 import type { ChoreView, ServerEnvelope } from "../src/protocol";
 
 const ALL = ["dishes", "wipe_table", "make_bed", "laundry", "fold", "iron", "trash", "sweep", "dust", "mop", "clean_bathroom", "windows"];
@@ -48,115 +54,54 @@ describe("the neglect in the house", () => {
     const layer = new NeglectLayer();
     const due = (stage: number): ChoreView[] => ALL.map((chore) => ({ chore, since: 0, stages: [0, stage >= 2 ? 0 : 1e15, stage >= 3 ? 0 : 1e15] }));
     expect(layer.set(due(3), 1)).toBe(true);
+    layer.step(1 / 60, true);
     const meshes = layer.group.children.filter((c) => (c as THREE.Mesh).isMesh && c.visible);
     expect(meshes.length).toBeLessThanOrEqual(3);
     expect(layer.set(due(3), 2)).toBe(false);
     expect(layer.set([], 3)).toBe(true);
-    expect(layer.step(NEGLECT.fade)).toBe(true);
+    for (let k = 0; k < 4 * 60; k++) layer.step(1 / 60);
     expect(layer.group.children.filter((c) => c.visible)).toHaveLength(0);
-  });
-
-  const due = (stages: Record<string, number>): ChoreView[] => Object.entries(stages).map(([chore, s]) => ({ chore, since: 0, stages: [0, s >= 2 ? 0 : 1e15, s >= 3 ? 0 : 1e15] }));
-  const mesh = (layer: NeglectLayer, name: string) => layer.group.getObjectByName(name) as THREE.Mesh;
-  const opacity = (layer: NeglectLayer, name: string) => (mesh(layer, name).material as THREE.MeshStandardMaterial).opacity;
-  const drawn = (layer: NeglectLayer) => layer.group.children.filter((c) => c.visible && verts((c as THREE.Mesh).geometry) > 0).length;
-
-  it("fades a done chore's pieces out over the fade, leaves the others standing, then disposes them", () => {
-    const layer = new NeglectLayer();
-    layer.set(due({ dishes: 3, sweep: 2 }), 1, true);
-    expect(verts(mesh(layer, "neglect.solid").geometry)).toBe(verts(neglectGeometry({ dishes: 3, sweep: 2 }).solid));
-    expect(layer.set(due({ sweep: 2 }), 2)).toBe(true);
-    const out = mesh(layer, "neglect.fade.out");
-    const going = out.geometry;
-    let disposed = false;
-    going.addEventListener("dispose", () => (disposed = true));
-    expect(out.visible).toBe(true);
-    expect(verts(going)).toBe(verts(neglectGeometry({ dishes: 3 }).solid));
-    expect(verts(mesh(layer, "neglect.solid").geometry)).toBe(verts(neglectGeometry({ sweep: 2 }).solid));
-    expect(opacity(layer, "neglect.fade.out")).toBe(1);
-    let last = 1;
-    for (let k = 0; k < 9; k++) {
-      expect(layer.step(NEGLECT.fade / 10)).toBe(true);
-      expect(out.visible).toBe(true);
-      expect(disposed).toBe(false);
-      expect(opacity(layer, "neglect.fade.out")).toBeLessThan(last);
-      last = opacity(layer, "neglect.fade.out");
-    }
-    expect(last).toBeGreaterThan(0);
-    expect(layer.step(NEGLECT.fade / 10 + 1e-6)).toBe(true);
-    expect(disposed).toBe(true);
-    expect(out.visible).toBe(false);
-    expect(verts(out.geometry)).toBe(0);
-    expect(verts(mesh(layer, "neglect.solid").geometry)).toBe(verts(neglectGeometry({ sweep: 2 }).solid));
-    expect(layer.step(1)).toBe(false);
     expect(layer.fading).toBe(false);
   });
 
-  it("fades a grown stage's new pieces in, and the film and the mist between their levels", () => {
-    const layer = new NeglectLayer();
-    layer.set(due({ dishes: 1, windows: 1 }), 1, true);
-    expect(layer.set(due({ dishes: 3, windows: 3, dust: 2 }), 2)).toBe(true);
-    const into = mesh(layer, "neglect.fade.in");
-    expect(into.visible).toBe(true);
-    expect(opacity(layer, "neglect.fade.in")).toBe(0);
-    expect(mesh(layer, "neglect.fade.glass").visible).toBe(true);
-    expect(opacity(layer, "neglect.fade.glass")).toBe(0);
-    expect(opacity(layer, "neglect.glass")).toBeCloseTo(NEGLECT.mist[0]);
-    expect(opacity(layer, "neglect.film")).toBe(0);
-    layer.step(NEGLECT.fade / 2);
-    expect(opacity(layer, "neglect.fade.in")).toBeGreaterThan(0.2);
-    expect(opacity(layer, "neglect.fade.in")).toBeLessThan(0.8);
-    expect(opacity(layer, "neglect.glass")).toBeGreaterThan(NEGLECT.mist[0]);
-    expect(opacity(layer, "neglect.glass")).toBeLessThan(NEGLECT.mist[2]);
-    expect(opacity(layer, "neglect.film")).toBeGreaterThan(0);
-    expect(opacity(layer, "neglect.film")).toBeLessThan(NEGLECT.dust[1]);
-    layer.step(NEGLECT.fade / 2);
-    expect(into.visible).toBe(false);
-    expect(mesh(layer, "neglect.fade.glass").visible).toBe(false);
-    const full = neglectGeometry({ dishes: 3, windows: 3, dust: 2 });
-    expect(verts(mesh(layer, "neglect.solid").geometry)).toBe(verts(full.solid));
-    expect(verts(mesh(layer, "neglect.glass").geometry)).toBe(verts(full.glass));
-    expect([opacity(layer, "neglect.glass"), opacity(layer, "neglect.film")]).toEqual([NEGLECT.mist[2], NEGLECT.dust[1]]);
+  it("reads the level between two stage times, and reaches a stage the piles brought forward at once", () => {
+    const c: ChoreView = { chore: "sweep", since: 0, stages: [0, 10 * H, 30 * H] };
+    expect([-1, 0, 5 * H, 10 * H, 20 * H, 30 * H, 99 * H].map((t) => levelOf(c, t))).toEqual([0, 1, 1.5, 2, 2.5, 3, 3]);
+    expect(levelOf({ chore: "dishes", since: 0, stages: [0, 0, 24 * H] }, 6 * H)).toBe(2.25);
+    expect(choresParam("?chores=" + encodeURIComponent(JSON.stringify({ make_bed: 1.5, trash: 2.5 })))!.map((v) => levelOf(v, 0))).toEqual([1.5, 2.5]);
   });
 
-  it("keeps every chore's fade within three draw calls over the still layer, and back to it after", () => {
-    const rest = Object.fromEntries(ALL.map((c) => [c, 2]));
-    for (const chore of ALL)
-      for (const [from, to] of [
-        [3, 0],
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [3, 1],
-      ]) {
-        const before = { ...rest, [chore]: from };
-        const after = { ...rest, [chore]: to };
-        const layer = new NeglectLayer();
-        layer.set(due(before), 1, true);
-        const still = drawn(layer);
-        expect(still, chore).toBeLessThanOrEqual(3);
-        layer.set(due(after), 2);
-        for (let k = 0; k < 4; k++) {
-          expect(drawn(layer), `${chore} ${from}->${to}`).toBeLessThanOrEqual(still + 3);
-          layer.step(NEGLECT.fade / 3);
+  it("only adds to a chore's mess as it builds: every piece of a stage lies in the next one, where it was", () => {
+    for (const chore of ALL) {
+      const mess = choreMess(chore);
+      expect(mess.length, chore).toBeGreaterThan(0);
+      expect(mess.every((p) => p.at > 0 && p.at <= 3 + 1e-9), chore).toBe(true);
+      for (const s of [1, 2]) {
+        const here = neglectPieces({ [chore]: s });
+        const next = neglectPieces({ [chore]: s + 1 });
+        for (const layer of ["solid", "film", "glass"] as const) {
+          const ids = new Set(next[layer].map((p) => p.pose ? `${p.geo.id}:${p.key}:${p.at}` : `${p.geo.id}:${p.m.elements.map((e) => e.toFixed(5)).join(",")}`));
+          for (const p of here[layer]) expect(ids.has(p.pose ? `${p.geo.id}:${p.key}:${p.at}` : `${p.geo.id}:${p.m.elements.map((e) => e.toFixed(5)).join(",")}`), `${chore} ${s} ${layer}`).toBe(true);
         }
-        const settled = new NeglectLayer();
-        settled.set(due(after), 1, true);
-        expect(drawn(layer), `${chore} ${from}->${to}`).toBe(drawn(settled));
-        for (const name of ["neglect.solid", "neglect.film", "neglect.glass"]) expect(verts(mesh(layer, name).geometry), `${chore} ${name}`).toBe(verts(mesh(settled, name).geometry));
       }
+    }
+    expect(Object.keys(NEGLECT_CHORES).sort()).toEqual([...ALL, "scrubber_filter", "tank_check"].sort());
   });
 
-  it("shows a snapshot at once, and fades faster with reduced motion", () => {
-    const layer = new NeglectLayer({ reducedMotion: true });
-    layer.set(due({ trash: 2 }), 1, true);
-    expect(layer.fading).toBe(false);
-    expect(mesh(layer, "neglect.fade.in").visible).toBe(false);
-    layer.set([], 2);
-    expect(layer.fading).toBe(true);
-    expect(NEGLECT.fadeReduced).toBeLessThan(NEGLECT.fade);
-    layer.step(NEGLECT.fadeReduced);
-    expect(layer.fading).toBe(false);
-    expect(drawn(layer)).toBe(0);
+  it("keeps the chore lengths the server plays and the marks the moves clear at", () => {
+    const rust = readFileSync(join(__dirname, "../server/src/rules/chores.rs"), "utf8");
+    const table = rust.slice(rust.indexOf("pub const CHORE_MS"), rust.indexOf("];", rust.indexOf("pub const CHORE_MS")));
+    const server = Object.fromEntries([...table.matchAll(/\("(\w+)",\s*(\d+)\s*\*\s*1000\)/g)].map((m) => [m[1], Number(m[2]) * 1000]));
+    expect(server).toEqual(CHORE_MS);
+    expect(NEGLECT_ENTER.trash[1]).toBe(TRASH_BAG_OUT);
+    const H = SCRUBBER.hatch;
+    expect(NEGLECT_PLANT).toEqual({
+      scrubber: { hatch: { x0: H.x0, w: H.w, y0: H.y0, depth: H.depth }, bodyD: SCRUBBER.body.d },
+      recycler: { tank: { z: RECYCLER.tank.z, d: RECYCLER.tank.d }, valve: { x: RECYCLER.valve.x, y: RECYCLER.valve.y }, skid: { h: RECYCLER.skid.h, d: RECYCLER.skid.d } },
+    });
+    const m = LAUNDRY.marks;
+    expect(NEGLECT_ENTER.laundry).toEqual([m.step + m.dip, m.step + m.dip + m.lift]);
+    expect(choreMess("trash").filter((p) => p.phase === "enter").length).toBeGreaterThan(0);
+    expect(choreMess("laundry").every((p) => p.phase === "enter")).toBe(true);
   });
 });
