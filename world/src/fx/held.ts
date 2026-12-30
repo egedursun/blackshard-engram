@@ -81,7 +81,7 @@ function vesselOf(o: THREE.Object3D): Vessel {
     if (mesh.name === DRINK) {
       // Its own copy of the (shared) geometry, to morph.
       mesh.geometry = mesh.geometry.clone();
-      const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
       const m = toRoot(o, mesh);
       let top = -Infinity;
       for (let i = 0; i < pos.count; i++) top = Math.max(top, p.fromBufferAttribute(pos, i).applyMatrix4(m).y);
@@ -97,7 +97,7 @@ function settle(o: THREE.Object3D): void {
   const v = o.userData.vessel as Vessel | undefined;
   if (!v?.touched) return;
   for (const d of v.drinks) {
-    const pos = d.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const pos = d.mesh.geometry.attributes.position as THREE.BufferAttribute;
     (pos.array as Float32Array).set(d.base);
     pos.needsUpdate = true;
     d.mesh.geometry.computeBoundingSphere();
@@ -111,34 +111,29 @@ function settle(o: THREE.Object3D): void {
 function morph(o: THREE.Object3D, to: THREE.Object3D, w: number): number | null {
   const a = vesselOf(o);
   const b = vesselOf(to);
-  if (a.drinks.length === 0 || a.drinks.length !== b.drinks.length) return null;
-  if (a.drinks.some((d, i) => d.base.length !== b.drinks[i].base.length)) return null;
+  if (!a.drinks.length || a.drinks.length !== b.drinks.length || a.drinks.some((d, i) => d.base.length !== b.drinks[i].base.length)) return null;
   a.touched = true;
   const pa = new THREE.Vector3();
   const pb = new THREE.Vector3();
   a.drinks.forEach((d, i) => {
     const e = b.drinks[i];
     const back = d.toRoot.clone().invert();
-    const pos = d.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
-    const out = pos.array as Float32Array;
-    for (let k = 0; k < d.base.length; k += 3) {
-      pa.set(d.base[k], d.base[k + 1], d.base[k + 2]).applyMatrix4(d.toRoot);
-      pb.set(e.base[k], e.base[k + 1], e.base[k + 2]).applyMatrix4(e.toRoot);
-      pa.lerp(pb, w).applyMatrix4(back);
-      out[k] = pa.x;
-      out[k + 1] = pa.y;
-      out[k + 2] = pa.z;
-    }
+    const pos = d.mesh.geometry.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < d.base.length; k += 3)
+      pa.fromArray(d.base, k)
+        .applyMatrix4(d.toRoot)
+        .lerp(pb.fromArray(e.base, k).applyMatrix4(e.toRoot), w)
+        .applyMatrix4(back)
+        .toArray(pos.array as Float32Array, k);
     pos.needsUpdate = true;
     d.mesh.geometry.computeBoundingSphere();
   });
   return a.drinks[0].top + (b.drinks[0].top - a.drinks[0].top) * w;
 }
 
-// What rides on the drink of `o` moved to the surface at `top` (in the prop).
+// What rides on the drink of `o` (a vessel `morph` found a drink in) moved to the surface at `top` (in the prop).
 function ride(o: THREE.Object3D, top: number): void {
   const v = vesselOf(o);
-  if (v.drinks.length === 0) return;
   v.touched = true;
   for (const r of v.rides) r.mesh.position.y = r.y + top - v.drinks[0].top;
 }
@@ -197,15 +192,12 @@ export function heldLayer(): HeldLayer {
           const whole = h.opacity > other.opacity || (h.opacity === other.opacity && h.kind < other.kind);
           const top = whole ? morph(o, objects[j], h.blend!.w) : morph(objects[j], o, other.blend!.w);
           if (top === null) fade(o, opacity);
-          else if (whole) {
+          else {
             ride(o, top);
-            fade(o, Math.min(1, h.opacity + other.opacity) * k);
-            o.traverse((c) => FULL_ONLY.test(c.name) && fade(c, opacity));
-          } else {
-            ride(o, top);
-            fade(o, opacity);
+            fade(o, whole ? Math.min(1, h.opacity + other.opacity) * k : opacity);
             o.traverse((c) => {
-              if ((c as THREE.Mesh).isMesh && !FULL_ONLY.test(c.name)) c.visible = false;
+              if (whole) FULL_ONLY.test(c.name) && fade(c, opacity);
+              else if ((c as THREE.Mesh).isMesh && !FULL_ONLY.test(c.name)) c.visible = false;
             });
           }
         }
