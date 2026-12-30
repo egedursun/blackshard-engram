@@ -607,13 +607,24 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     }
 }
 
+/// Whether an activity's item stands outside the house (past the airlock's outer door), where tools go on the tablet.
+fn outside_item(item: &Value) -> bool {
+    let stand = item.as_str().and_then(|id| crate::layout::house().item(id)).map(|i| i.stand);
+    stand.is_some_and(|s| crate::here::outside(crate::protocol::Point { x: s[0], y: s[1] }))
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished() {
     let mut sc = scene(lively(150, 10)).await;
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
+    // At home a message cuts an engine pastime at once; outside the house it goes on and the tools go on the tablet
+    // (TABLET.md, checked in body::life::tablet_outside), so the message is sent during one at home.
     let running =
-        sc.s.until("an engine pastime", |v| {
-            v["event"]["type"] == "activity_state" && v["event"]["engine"] == true && v["event"]["status"] == "running"
+        sc.s.until("an engine pastime at home", |v| {
+            v["event"]["type"] == "activity_state"
+                && v["event"]["engine"] == true
+                && v["event"]["status"] == "running"
+                && !outside_item(&v["event"]["item"])
         })
         .await;
     let name = running["event"]["activity"].as_str().unwrap().to_string();
@@ -696,13 +707,26 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
     wake["metadata"] = json!({ "world_job": world_job, "world_kind": "wake" });
     let woke = now_ms();
     sc.fake.job_start(&wake).await.unwrap();
-    let cut =
-        sc.s.until("the wake cuts it", |v| {
-            v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
-        })
-        .await;
-    let cut_at = cut["event"]["at"].as_i64().unwrap();
-    assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
+    // Outside the house a job never cuts the activity: its tools go on the tablet, so the engine's outing goes on to its
+    // own end (TABLET.md). At home the wake cuts it at once.
+    if outside_item(&next["event"]["item"]) {
+        let end =
+            sc.s.until("the outing ends on its own", |v| {
+                v["event"]["type"] == "activity_state"
+                    && v["event"]["activity"] == second.as_str()
+                    && (v["event"]["status"] == "cut" || v["event"]["status"] == "done")
+            })
+            .await;
+        assert_eq!(end["event"]["status"], "done", "a job outside does not cut the engine's outing");
+    } else {
+        let cut =
+            sc.s.until("the wake cuts it", |v| {
+                v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
+            })
+            .await;
+        let cut_at = cut["event"]["at"].as_i64().unwrap();
+        assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
+    }
     assert!(leftovers(&sc).is_empty(), "engine pastimes are never left unfinished");
     let rows = sc.w.activity(sc.world);
     assert!(rows.iter().filter(|r| r.kind_is_leisure()).all(|r| r.source == "self"));

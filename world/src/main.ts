@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { setNight } from "./fx/night";
 import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
@@ -152,6 +153,7 @@ function sky(dt: number): boolean {
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
+  setNight(l.pools);
   poolLevel = l.pools;
   latePools?.set(l.pools);
   outdoor?.setNight(l.pools);
@@ -678,10 +680,12 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?
     if (f.kind === "top" && n.length >= 4) return { target: new THREE.Vector3((n[0] + n[2]) / 2, 0, (n[1] + n[3]) / 2), width: Math.max(n[2] - n[0], (n[3] - n[1]) * aspect) * 1.04, direction: new THREE.Vector3(0, 1, 1e-3).normalize() };
     if (f.kind === "eye" && n.length >= 3) {
       const a = (n[2] * Math.PI) / 180;
-      const e = (EYE_TILT * Math.PI) / 180;
+      // An optional tilt (degrees down) and eye height (metres) look down onto something, such as a screen in a hand.
+      const e = ((n[4] ?? EYE_TILT) * Math.PI) / 180;
       const back = new THREE.Vector3(-Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
       const width = n[3] ?? EYE_WIDTH;
-      const target = new THREE.Vector3(n[0], Math.max(EYE_HEIGHT, width / aspect / 2), n[1]).addScaledVector(back, -EYE_AHEAD);
+      const height = n[5] ?? Math.max(EYE_HEIGHT, width / aspect / 2);
+      const target = new THREE.Vector3(n[0], height, n[1]).addScaledVector(back, -EYE_AHEAD);
       return { target, width, direction: back, distance: EYE_AHEAD };
     }
     return null;
@@ -714,7 +718,8 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?
   return null;
 }
 let focused = opts.focus ? focusView(opts.focus) : null;
-// A still from straight above (`view=top:x0,y0,x1,y1`) or at eye height looking along a heading (`view=eye:x,y,deg[,width]`).
+// A still from straight above (`view=top:x0,y0,x1,y1`) or at eye height looking along a heading
+// (`view=eye:x,y,deg[,width[,tilt[,height]]]`: tilt in degrees down, height in metres).
 function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE.Vector3; distance?: number }): void {
   if (f.direction) stage.frame(f.target, f.width / stage.aspect(), f.direction, f.distance);
   else stage.frameWidth(f.target, f.width);
@@ -1012,7 +1017,9 @@ function render(): void {
     spa?.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
-    stage.frameWidth(v.target, v.width);
+    // A still's own camera direction (`view=top:` or `view=eye:`) holds in a demo too.
+    if (focused?.direction) frameFocus(focused);
+    else stage.frameWidth(v.target, v.width);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);

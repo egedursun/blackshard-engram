@@ -220,6 +220,13 @@ const papers = every("paper", [4, 7], 0.3, 1.2);
 const holo = bed("hologram-hum", 0.18, ["enter", "loop", "exit"], 1.2);
 const tapPhone = every("button", [1.6, 3.4], 0.14, 0.6);
 const deskSit = once("chair-sit", "enter", 1.9, 0.3);
+// The tablet outside (anim/kits/tablet.ts): a soft rustle as it comes out and goes away, light taps on its screen and
+// now and then a swipe, all quiet and at the engram, fading with the distance as every cue does.
+const tabletOut = once("cloth", "enter", 0.15, 0.12);
+const tabletTaps = every("button", [1.4, 3.2], 0.11, 1.0);
+const tabletSwipe = every("cloth-wipe", [5, 9], 0.05, 3.4);
+const tabletAway = once("cloth", "exit", 0.2, 0.12);
+const TABLET: Cue[] = [tabletOut, tabletTaps, tabletSwipe, tabletAway];
 const toolOut = once("cup-set", "enter", 1.3, 0.16);
 const toolBack = once("cup-set", "exit", 2.7, 0.16);
 
@@ -237,6 +244,10 @@ export const BUFFET_CUES: Record<string, Cue[]> = Object.fromEntries(BUFFET_LINE
 
 export const MOVE_CUES: Record<string, Cue[]> = {
   ...BUFFET_CUES,
+  tablet: TABLET,
+  // A board game on the tablet at a station seat: the seat's own sitting down and getting up, and the tablet's taps.
+  ...Object.fromEntries(["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench"].map((s) => [`tablet_seat.${s}`, [sitHard, tabletTaps, tabletSwipe, rise]])),
+  ...Object.fromEntries(["kamp_chair", "cafe_table", "restoran_table", "bar_stool"].map((s) => [`tablet_seat.${s}`, [deskSit, tabletTaps, tabletSwipe]])),
   // The gallery (station/galeri/sound.ts has its pool water, its hall's hush and its doors): the hall bench's leather
   // cushion taking the weight and the rise; the pool's teak seat on stone as a hard seat.
   galeri_sit_bench: [sitSoft, rise],

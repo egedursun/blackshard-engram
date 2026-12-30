@@ -93,8 +93,9 @@ describe("where and when", () => {
     expect(placeOf("hacker_station", "tr")).toBe("Hacker konsolu · Komuta");
     expect(placeOf("coffee_machine", "en")).toBe("Coffee machine · Living room");
     expect(placeOf("phone", "en")).toBe("Phone");
+    expect(placeOf("tablet", "en")).toBe("Tablet");
     expect(placeOf(null, "en")).toBe("");
-    const placed = Object.keys(ITEMS).filter((k) => !["in_place", "phone"].includes(k));
+    const placed = Object.keys(ITEMS).filter((k) => !["in_place", "phone", "tablet"].includes(k));
     expect(placed.filter((k) => !roomOf(k))).toEqual([]);
   });
 

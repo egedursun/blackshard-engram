@@ -35,6 +35,8 @@ const PLACED: Record<string, Name> = Object.fromEntries(
 export const ITEMS: Record<string, Name> = {
   in_place: { tr: "Olduğu yer", en: "Where it stands" },
   phone: { tr: "Cep telefonu", en: "Phone" },
+  // The tablet the engram uses its tools on outside the house (the record names it for a tool used there).
+  tablet: { tr: "Tablet", en: "Tablet" },
   ...PLACED,
 };
 

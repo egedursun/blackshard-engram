@@ -34,7 +34,16 @@ pub fn description(lang: Lang) -> String {
             format!("{} ({}; {})", lang.pick(game_words(k.words())), k.as_str(), crate::places::value_name(item, lang))
         })
         .collect();
-    lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", "))
+    let boards: Vec<String> = GameKind::ALL
+        .iter()
+        .filter(|k| !k.skill())
+        .map(|k| format!("{} ({})", lang.pick(game_words(k.words())), k.as_str()))
+        .collect();
+    let outside = lang
+        .pick(crate::text::minigames::OUTSIDE)
+        .replace("{station}", lang.pick(crate::places::STATION))
+        .replace("{boards}", &boards.join(", "));
+    format!("{} {outside}", lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", ")))
 }
 
 pub fn tool(lang: Lang) -> Tool {

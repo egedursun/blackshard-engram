@@ -155,6 +155,13 @@ pub fn outdoors(place: &str) -> bool {
     OUTDOOR.contains(&place)
 }
 
+/// Whether a point is outside the house for its tools: past the airlock's outer door, on a station road or in a venue.
+/// The airlock itself (its bridge and both doors) counts as home (TABLET.md).
+pub fn outside(p: Point) -> bool {
+    let h = house();
+    (h.venue_at(p).is_some() || h.on_station(p)) && !h.in_airlock(p)
+}
+
 /// The walk from a point in the station back to the house, through the airlock, in metres.
 pub fn way_home(p: Point) -> Option<f64> {
     let h = house();
@@ -207,6 +214,11 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 out.push(fill(w(lang, HereWords::InPart), &[("part", &part)]));
             }
         }
+    }
+    // Outside (past the airlock's outer door) the tools are used on the tablet: named with the place's whole location.
+    if outside(seen.at) {
+        let place = crate::places::of_point(seen.at).map(|p| p.qualified(lang)).unwrap_or_default();
+        out.push(fill(w(lang, HereWords::Tablet), &[("place", &place)]));
     }
     if let Some(metres) = way_home(seen.at) {
         out.push(fill(w(lang, HereWords::WayHome), &[("metres", &format!("{}", metres.round() as i64))]));
@@ -1357,7 +1369,7 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 42] = [
+    const TR_OPENERS: [&str; 43] = [
         "Buradaki eşyalar:",
         "Öteki bölümler:",
         "Bulunduğum bölüm:",
@@ -1400,8 +1412,9 @@ pub(crate) mod tests {
         "İstasyonda robot yok",
         "Mekân:",
         "Eve uzaklık:",
+        "Araçlarım:",
     ];
-    const EN_OPENERS: [&str; 41] = [
+    const EN_OPENERS: [&str; 42] = [
         "Items here:",
         "The other parts:",
         "The part I am in:",
@@ -1443,6 +1456,7 @@ pub(crate) mod tests {
         "The rooms of the house:",
         "The venue:",
         "The way home:",
+        "My tools:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -1569,9 +1583,9 @@ pub(crate) mod tests {
         has(&l.tr, w(Lang::Tr, HereWords::Helpers));
         assert!(w(Lang::Tr, HereWords::Helpers).contains("alt ajanlar") && w(Lang::En, HereWords::Helpers).contains("subagents"));
         assert!(
-            w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm.")
+            w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm; istasyondayken emri tabletten uzaktan veririm")
         );
-        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console."));
+        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console; in the station I give it remotely on my tablet"));
         has(&l.tr, "Rakibim: “Robot 3”, langırt başında benimle oynuyor.");
         has(&l.en, "My opponent: “Robot 3”, playing with me at the foosball table.");
         seen.fleet = duel(false);

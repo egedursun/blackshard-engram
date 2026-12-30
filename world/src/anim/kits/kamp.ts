@@ -4,7 +4,7 @@ import { COOLER_DRINK } from "../../station/kamp/stock";
 import { DRINK_MOVES } from "./kamp/drink";
 import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
 import { TENT_MOVES, tentFx } from "./kamp/tent";
-import type { FxState, Kit, Live } from "./types";
+import type { Allow, FxState, Kit, Live } from "./types";
 import { KAMP_DIMS as D } from "../../station/kamp/dims";
 import { FISH_MOVE, FISH_MOVES } from "./kamp/fish";
 import "../../fx/props/kamp";
@@ -109,5 +109,10 @@ export const KAMP_KITS: Kit[] = [
   { kind: "kamp_tent", moves: [...TENT_MOVES], fx: tentFx },
   ...FIRE_KITS,
 ];
+
+// The camp chair's seat is a canvas sling: a sitting body sinks a little into it, as a café chair's cushion yields,
+// so hips and thighs resting on the sling are its contact, not a clip (every move seated on a camp chair).
+export const SLING: Allow = { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(seat|seam)$/ };
+for (const m of KAMP_KITS.flatMap((k) => k.moves)) if (m.item === "kamp_chair" && !m.allow?.includes(SLING)) m.allow = [...(m.allow ?? []), SLING];
 
 export const KITS: Kit[] = KAMP_KITS;

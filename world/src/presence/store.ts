@@ -21,7 +21,15 @@ export type Presence = {
   calendar: CalendarView | null;
   chores: ChoreView[] | null;
   mops: MopsView | null;
+  /// The tablet outside: the tool on its screen ("typing" while the answer is written) and what it waits for.
+  tablet?: { tool: string | null; waiting: string | null } | null;
 };
+
+const TABLET_MOVES = /^tablet(_seat\.|$)/;
+
+function tabletOf(a: { animation: string; tablet?: { tool?: string; waiting?: string } } | null | undefined): Presence["tablet"] {
+  return a && TABLET_MOVES.test(a.animation) ? { tool: a.tablet?.tool ?? null, waiting: a.tablet?.waiting ?? null } : null;
+}
 
 export const EMPTY: Presence = { ready: false, open: false, name: "", animation: null, dressing: false, restyle: false, answering: false, approval: false, waiting: [], needs: null, robots: [], calendar: null, chores: null, mops: null };
 
@@ -41,7 +49,8 @@ function same(a: Presence, b: Presence): boolean {
     a.robots.every((r, i) => r.id === b.robots[i].id && r.title === b.robots[i].title) &&
     JSON.stringify(a.calendar) === JSON.stringify(b.calendar) &&
     JSON.stringify(a.chores) === JSON.stringify(b.chores) &&
-    JSON.stringify(a.mops) === JSON.stringify(b.mops)
+    JSON.stringify(a.mops) === JSON.stringify(b.mops) &&
+    JSON.stringify(a.tablet ?? null) === JSON.stringify(b.tablet ?? null)
   );
 }
 
@@ -74,6 +83,7 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
         calendar: e.calendar ?? null,
         chores: e.chores?.chores ?? null,
         mops: e.mops ?? null,
+        tablet: tabletOf(agent?.animation),
       };
     }
     case "chores":
@@ -103,13 +113,13 @@ export function reduce(p: Presence, env: ServerEnvelope): Presence {
     case "needs":
       return { ...p, needs: e.needs.map((n) => ({ need: n.need, value: n.value, tr: n.tr, en: n.en })) };
     case "animation_start": {
-      if (e.actor === AGENT) return { ...p, animation: e.animation, dressing: !!e.dress?.beats.length, restyle: !!e.dress && restyled(e.dress) };
+      if (e.actor === AGENT) return { ...p, animation: e.animation, dressing: !!e.dress?.beats.length, restyle: !!e.dress && restyled(e.dress), tablet: tabletOf(e) };
       if (!e.actor.startsWith("robot")) return p;
       if (LEAVING.has(e.animation)) return { ...p, robots: p.robots.filter((r) => r.id !== e.actor) };
       return p.robots.some((r) => r.id === e.actor) ? p : { ...p, robots: [...p.robots, { id: e.actor, title: null }] };
     }
     case "animation_stop":
-      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null, dressing: false, restyle: false } : p;
+      return e.actor === AGENT && p.animation === e.animation ? { ...p, animation: null, dressing: false, restyle: false, tablet: null } : p;
     case "robot_state": {
       let robots = p.robots;
       for (const m of e.moves) {

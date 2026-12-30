@@ -90,7 +90,7 @@ export function settledCut(k: number, span: number): number {
   return CUT.side + (1 - CUT.side) * ((k - b) / (1 - b));
 }
 
-function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
+export function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
   const front = standing(s.pose.x, s.pose.y, plan.work.heading, t);
   const side = standing(plan.side.x, plan.side.y, plan.side.heading, t);
   const stand = atStand(s, t);
@@ -122,6 +122,16 @@ function waiting(T: Times, f: Frame, s: Spot, plan: ChairPlan, t: number): Frame
   const toward = sm(t, T.arrive - WAIT.glance, T.arrive - WAIT.glance + 0.8) * (1 - sm(t, T.handed, T.handed + 0.6));
   const p: Vec3 = toward > 0 ? [idle[0] + (robot.x - idle[0]) * toward, L.up + (plate[1] + 0.3 - L.up) * toward * 0.5, idle[2] + (robot.y - idle[2]) * toward] : idle;
   f.look = { p, w: 0.55 };
+  return f;
+}
+
+/// Seated at a café or restaurant table with nothing served: the forearms rest on the table's edge (the tablet's
+/// seat move sits so, kits/tablet.ts).
+export function tableRest(f: Frame, s: Spot, plan: ChairPlan): Frame {
+  const plate = platePoint(s);
+  const h = plan.work.heading;
+  f.hands.L = { p: add3(plate, dirToWorld(h, WAIT.hands.L)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
+  f.hands.R = { p: add3(plate, dirToWorld(h, WAIT.hands.R)), w: 1, elbow: [-0.8, -1, -0.3], wrist: [-0.4, 0, 0.3] };
   return f;
 }
 

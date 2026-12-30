@@ -53,6 +53,23 @@ macOS'ta uygulama, sunucu çalıştığı sürece bir etkinlik belirteci tutar; 
 
 Hiçbir ekran görünmüyorsa araçlar hiç beklemez: beden doğrudan eşyaya konur. Ev işini robotlara vermek bunun istisnasıdır, çünkü emir robot emir konsolunda verilir: engram oraya yürüyüşün gerçek süresinde yürür ve emri varınca verir; bir ekranın izleyip izlemediği fark etmez. Öne getirilen bir pencere, odağı aldığı anda, hiçbir tıklama beklemeden görünür sayılır. Evren kapalıysa araçlar BlackShard'da her zamanki gibi çalışır ve yalnızca etkinlik günlüğü onları kaydeder.
 
+**Evin dışında: tablet** (`server/src/body/tablet.rs`, `src/anim/kits/tablet.ts`). Beden hava kilidinin dış kapısından sonrayken (`here::outside`: bir mekân ya da yol, hava kilidi hiçbir zaman), `Stage::tool_step` engramın her istasyon, codex, dış hizmet ve telefon adımını bir `Target::Tablet` adımına çevirir: yürüyüş ve kopya yoktur. Adımın cevabı tablet ellerdeyken gelir. Bedeni iş başına tek bir tablet oturumu tutar:
+- işin ilk tablet adımıyla, ya da kişinin sohbeti başlarken açılır (`body_took`'tan gelen bir yazma adımı);
+- her araçta aynı `tablet` oyununu günceller (`AnimationStart.tablet`: araç, bekleyiş, üstünde tutulduğu oyun ve zamanı);
+- iş bitince kapanır (`drop_job`).
+
+Bedenin yaptığı şey kesilmez, bekletilir:
+- Süren etkinlik duraklatılır (`Act::held`): saati durur; sürünce `Running` aralığı tabletin süresi kadar ilerler.
+- Masada servis edilmiş sipariş döngüsünün dikişini bekler, böylece fincan ya da çatal bıçak masadadır.
+- Ellerdeki şey bedenin yanına bırakılır ve yeniden alınır (`set_down`).
+- Koşu turu durur (`standing`).
+- Bardaki egzersiz bardan iner, kalan süresiyle geri çıkar.
+- Yüzme, yüzme hareketinin `animations.json` içindeki `edges` tablosundan okunan en yakın kenardan çıkar.
+- Çadırdaki uyku evdeki gibi uyanır ve sayılır (`life_cut_kept`); beden tulumda kalır, iş bitince çıkar.
+- Yürüyüş durur, sonra yürümeye devam eder.
+
+Sunucunun kullandığı süreler tablet hareketinin kendi `spans` değerlerinden gelir (bırakma, alma, tırmanma). `agent_run` ve `live`'daki ev işi devri uzaktan emre dönüşür: robot emrin dokunuşunda çıkar (`lever_at`); yuvadan çıkışı, yürüyüşü ve işi konsoldakiyle aynıdır (`can_hand` tabletteki emri kabul eder). Dışarıdaki masa oyunu (`board_sync`) engram oturuyor ya da uzanıyorsa yerinde tablette, ayaktaysa en yakın istasyon oturağında bir `tablet_seat.*` etkinliği olarak oynanır. Ayaktaki etkinlik kalan süresiyle oyunun arkasında bekler. Etkinlik kaydı eşya olarak `tablet` yazar. Olgular, `live` metni ve oyun aracının metni bunları yer kaydından alınan yerlerle anlatır.
+
 BlackShard'ın `agent_run` ile başlattığı yardımcılar engramın bedeni yerine bir robot bedeni alır. Robot, robot odasındaki on bölmeden birinden çıkar ya da onu da doluysa alttaki depodan asansörle gelir; raporu yeşil bir kapsülle engrama uçar.
 
 ## Evren sunucusu
@@ -156,8 +173,9 @@ Her aktörün hareketi bir parça zinciridir: yürüyüşler, dönüşler ve oyn
 2. **Bir yürüyüş, öncekinin bedeni bıraktığı yerden başlar.** Sunucunun `Stage::walk` işlevi her yolu, aktörün son planlanmış yürüyüşünün onu yürüyüşün başında bıraktığı yerle karşılaştırır; aradaki fark `REJOIN_M` değerinden büyükse eksik parçayı öne yönlendirir (henüz yoldayken geri çevrilen bir robot, gidiş bitmeden planlanan bir dönüş). Ekran her yürüyüşü bedeni gerçekte çizdiği yere bağlar; çıkış ya da kesme sırasında başlayan bir yürüyüş duvarın içinden ya da odanın karşısına düz çizgi çizmez.
 3. **Ekran asla kopmaz.** Bir oynanışın ilk karesi çizilen kökten uzaktaysa ekran kısa bir mesafeyi yürüyüşün kendi hızıyla yürür (köprü yürüyüşü, en çok `BOUNDARY.walk`), uzun bir mesafeyi ışınlanma kipindeki gibi sönüp belirerek geçer ve oynanışı varınca başlatır; kökü karşıya karıştırmaz ya da dikmez.
 4. **Yeniden bağlanma aynı son parçaları oynatır.** Anlık görüntü her aktörün son durdurulmuş oynanışını (`ended`) ve son yürüyüşleriyle duruşlarını (`replanned`: yeni bir yürüyüşün sürerken devraldığı yürüyüşler ve bir duruşla durdurduğu yürüyüş; bunlar bedeni ekranın duruşu çizdiği yerde tutar) şimdiki yürüyüş ve oynanışla birlikte ekrana verir ve bir robotun yerleşmesini yuvasına girişi çizilene kadar tutar; böylece bağlanan ya da öne gelen bir ekran her bedeni izleyen bir ekranın çizdiği yerde çizer.
-5. **Tek sıçrama ışınlanma kipidir.** O, sönüp yeniden belirerek olur; başka hiçbir şey bir kökü en hızlı yasal yürüyüşten hızlı taşımaz.
-6. **Hiçbir şey hızlanarak yetişmez** (`src/live/catchup.ts`). Ekran sunucunun gerisinde kaldığında (pencere gizli ya da arka planda, takılan bir kare, geç gelen olaylar) aradaki fark kimsenin görmediği yerde kapanır:
+5. **Tabletin altında tutulan oynanış yerinde devredilir.** Tabletin oynanışı altında tuttuğu oynanışı adlandırır, ekran o oynanışı altında durağan çizer; çıkış da giriş de olmaz. Oynanış sürdüğünde, sürdüğü anda kendi saatinin ne kadar ilerisinde olduğuyla gönderilir (`AnimationStart.resumed`); böylece olayları tabletinkilerden önce gelmez ve tabletin kaldırılışının bedeni bıraktığı yerden başlar.
+6. **Tek sıçrama ışınlanma kipidir.** O, sönüp yeniden belirerek olur; başka hiçbir şey bir kökü en hızlı yasal yürüyüşten hızlı taşımaz.
+7. **Hiçbir şey hızlanarak yetişmez** (`src/live/catchup.ts`). Ekran sunucunun gerisinde kaldığında (pencere gizli ya da arka planda, takılan bir kare, geç gelen olaylar) aradaki fark kimsenin görmediği yerde kapanır:
    - Ekranın hiç göstermediği bir ana ait olay (pencere gizliyken gelen ya da pencere geri gelmeden başlamış ve o zamandan beri kare çizilmemişken gelen) sunucu zamanlarını korur; geri dönüşteki ilk kare her aktörü şimdi olduğu yerde gösterir.
    - Ekranın gösterdiği sırada geç gelen bir yürüyüş, bir çıkış ne kadar geç biterse bitsin planlanan hızının en çok `CATCH_UP.squeeze` katıyla ve hiçbir zaman en hızlı yürüyüşten hızlı oynamaz; bunun yerine geç biter, farkı bir sonraki parçanın köprüsü kapatır.
    - Mekânların robotları ve katmanları yalnızca yerleştirilmiş eşyaların durumunu (`TABLE_STATES`, `PARK_STATES` ve saatleri) okur. Isınmanın aydınlatılmış kopyaları gibi sahne dışında çizilen bir kopya `detached` olur ve oraya hiç yazmaz (`tests/live/prime-venues.test.ts`).

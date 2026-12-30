@@ -382,3 +382,9 @@ pub fn game_words(words: GameWords) -> (&'static str, &'static str) {
         GoAcceptedYou => ("Bu işareti kabul ettin.", "You accepted this marking."),
     }
 }
+
+/// The game tool's line for outside the house (TABLET.md "Oyunlar"): the board games go on the tablet there.
+pub const OUTSIDE: (&str, &str) = (
+    "Evin dışındayken ({station}) masa oyunları ({boards}) tablette oynanır: oturuyor ya da uzanıyorsan olduğun yerde, ayaktaysan en yakın bankta ya da sandalyede; beceri oyunları için eve, oynandıkları yere yürürsün.",
+    "Outside the house ({station}) the board games ({boards}) are played on the tablet: where you are if you sit or lie, or at the nearest bench or chair if you stand; for a skill game you walk home to where it is played.",
+);

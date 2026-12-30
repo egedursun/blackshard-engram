@@ -657,9 +657,10 @@ pub enum HereWords {
     PartSoon,
     InPart,
     WayHome,
+    Tablet,
 }
 
-pub const ALL: [HereWords; 51] = [
+pub const ALL: [HereWords; 52] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -711,6 +712,7 @@ pub const ALL: [HereWords; 51] = [
     HereWords::PartSoon,
     HereWords::InPart,
     HereWords::WayHome,
+    HereWords::Tablet,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -757,8 +759,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::OnJobMore => ("{count} robot daha", "{count} more"),
         HereWords::OnJobList => ("Görevdeki robotlar: {robots}.", "Robots on a job: {robots}."),
         HereWords::Helpers => (
-            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur, yuvalar boşken yenileri depodan asansörle çıkar ve hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm.",
-            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, when the bays are empty new ones come up the lift from storage, and no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console.",
+            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur, yuvalar boşken yenileri depodan asansörle çıkar ve hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm; istasyondayken emri tabletten uzaktan veririm ve robot, konsolda verilen emirdeki gibi yuvasından çıkar.",
+            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, when the bays are empty new ones come up the lift from storage, and no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console; in the station I give it remotely on my tablet, and the robot leaves its bay as for an order at the console.",
         ),
         HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
         HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),
@@ -780,6 +782,10 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: {venue}; its parts: {parts}."),
         HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
         HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: {part}."),
+        HereWords::Tablet => (
+            "Araçlarım: evin dışındayım ({place}); araçlarımı yanımdaki tablette, olduğum yerde kullanırım ve bir araç için eve dönmem.",
+            "My tools: I am outside the house ({place}); my tools run on the tablet I carry, where I am, and I never walk home for one.",
+        ),
         HereWords::WayHome => (
             "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",
             "The way home: a {metres} m walk through the airlock.",

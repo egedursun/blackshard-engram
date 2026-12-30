@@ -86,6 +86,7 @@ import {
   Boxes,
   Waypoints,
   Wrench,
+  Tablet,
 } from "lucide-react";
 
 import type { ActivityPage, ActivityRecord } from "../protocol";
@@ -129,6 +130,7 @@ const TONE: Record<string, string> = {
 };
 
 const ITEM_ICON: Record<string, LucideIcon> = {
+  tablet: Tablet,
   orb_cabinet: Brain,
   orb_bench: Brain,
   hologram: Users,

@@ -2,6 +2,16 @@
 import type { BoardView } from "./BoardView";
 import type { BookView } from "./BookView";
 import type { DressView } from "./DressView";
+import type { TabletView } from "./TabletView";
 import type { TvView } from "./TvView";
 
-export type AnimationStart = { actor: string, animation: string, item: string | null, start: number, first_cycle_ms: number, people?: number, lit?: Array<number>, tv?: TvView, book?: BookView, board?: BoardView, dress?: DressView, track?: string, dish?: string, walk_mms?: number, };
+export type AnimationStart = { actor: string, animation: string, item: string | null, start: number, first_cycle_ms: number, people?: number, lit?: Array<number>, tv?: TvView, book?: BookView, board?: BoardView, dress?: DressView, track?: string, dish?: string, walk_mms?: number, 
+/**
+ * The tablet the engram uses its tools on outside the house (body/tablet.rs): set on the `tablet` play only.
+ */
+tablet?: TabletView, 
+/**
+ * A play held under the tablet going on from where it stopped, at `start`: how far into its own clock it is
+ * then (ms), so the screen draws it from there with no enter.
+ */
+resumed?: number, };

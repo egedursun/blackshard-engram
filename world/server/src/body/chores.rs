@@ -263,7 +263,8 @@ impl Stage {
         if kinds.is_empty() {
             return Ok(());
         }
-        if !self.at_station(crate::rules::AGENT) {
+        // The order is given face to face at the robot order console, or outside by remote order on the tablet.
+        if !self.at_station(crate::rules::AGENT) && !self.tablet_ordering() {
             return Err(Code::LiveStation);
         }
         let fresh = kinds.iter().filter(|k| !self.chore_taken(k.name) && !mine.contains(&k.name)).count();
@@ -387,6 +388,7 @@ impl Stage {
                 dress: None,
                 track: None,
                 dish: None,
+                tablet: None,
             });
         }
         out.events.push(ServerEvent::AnimationStart(Box::new(AnimationStart {
@@ -404,6 +406,8 @@ impl Stage {
             track: None,
             dish: None,
             walk_mms: None,
+            tablet: None,
+            resumed: None,
         })));
         end
     }
