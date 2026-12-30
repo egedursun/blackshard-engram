@@ -80,7 +80,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "server/src/app.rs:1465",
+     "at": "server/src/app.rs:1470",
      "has": "pub fn embody"
     }
    ],
@@ -272,11 +272,11 @@
    "text": "A world may have several open screens and all of them get the same state (every event is broadcast to every screen of the world).",
    "impl": [
     {
-     "at": "server/src/app.rs:983",
+     "at": "server/src/app.rs:988",
      "has": "pub fn emit"
     },
     {
-     "at": "server/src/app.rs:1044",
+     "at": "server/src/app.rs:1049",
      "has": "pub fn attach"
     }
    ],
@@ -294,7 +294,7 @@
    "text": "At most one job holds the agent's body in a world at any time.",
    "impl": [
     {
-     "at": "server/src/app.rs:1465",
+     "at": "server/src/app.rs:1470",
      "has": "pub fn embody"
     }
    ],
@@ -477,7 +477,7 @@
    "text": "The server owns all state and time: positions and timings are computed on the server and carried with server time.",
    "impl": [
     {
-     "at": "server/src/app.rs:974",
+     "at": "server/src/app.rs:979",
      "has": "fn envelope"
     },
     {
@@ -498,7 +498,7 @@
    "text": "The server keeps one connection per BlackShard profile, with its address and secret header.",
    "impl": [
     {
-     "at": "server/src/app.rs:461",
+     "at": "server/src/app.rs:466",
      "has": "pub fn add_connection"
     },
     {
@@ -523,7 +523,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:504",
+     "at": "server/src/app.rs:509",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -739,7 +739,7 @@
      "has": "let plan"
     },
     {
-     "at": "server/src/app.rs:779",
+     "at": "server/src/app.rs:784",
      "has": "pub fn pending_kind"
     }
    ],
@@ -948,7 +948,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1465",
+     "at": "server/src/app.rs:1470",
      "has": "pub fn embody"
     }
    ],
@@ -1141,7 +1141,7 @@
      "has": "JobKind:"
     },
     {
-     "at": "server/src/app.rs:1472",
+     "at": "server/src/app.rs:1477",
      "has": "Body::Robot => {"
     }
    ],
@@ -1207,7 +1207,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1477",
+     "at": "server/src/app.rs:1482",
      "has": "Body::Agent => {"
     }
    ],
@@ -1229,7 +1229,7 @@
      "has": "pub fn takes_body"
     },
     {
-     "at": "server/src/app.rs:1477",
+     "at": "server/src/app.rs:1482",
      "has": "Body::Agent => {"
     }
    ],
@@ -1251,7 +1251,7 @@
      "has": "Some(holder) => priority(rules,"
     },
     {
-     "at": "server/src/app.rs:1481",
+     "at": "server/src/app.rs:1486",
      "has": "if !crate::mapping::takes_body(&self.rul"
     }
    ],
@@ -1306,7 +1306,7 @@
    "text": "The displaced job goes on bodiless.",
    "impl": [
     {
-     "at": "server/src/app.rs:1037",
+     "at": "server/src/app.rs:1042",
      "has": "let Some"
     }
    ],
@@ -1323,7 +1323,7 @@
    "text": "When the bodied job ends, the highest-priority running job takes the body.",
    "impl": [
     {
-     "at": "server/src/app.rs:1525",
+     "at": "server/src/app.rs:1530",
      "has": "pub fn pass_body"
     },
     {
@@ -2489,11 +2489,11 @@
      "has": "this.doc.addEventListener("
     },
     {
-     "at": "server/src/screen.rs:110",
+     "at": "server/src/screen.rs:120",
      "has": "ScreenMessage:"
     },
     {
-     "at": "server/src/app.rs:1139",
+     "at": "server/src/app.rs:1144",
      "has": "pub fn set_visible"
     }
    ],
@@ -7394,11 +7394,11 @@
    "text": "A world is open while at least one screen is connected.",
    "impl": [
     {
-     "at": "server/src/app.rs:865",
+     "at": "server/src/app.rs:870",
      "has": "fn world_view"
     },
     {
-     "at": "server/src/app.rs:906",
+     "at": "server/src/app.rs:911",
      "has": "pub fn is_open"
     }
    ],
@@ -7415,7 +7415,7 @@
    "text": "The world closes 30 s after the last screen disconnects.",
    "impl": [
     {
-     "at": "server/src/app.rs:876",
+     "at": "server/src/app.rs:881",
      "has": "let grace"
     },
     {
@@ -7504,11 +7504,11 @@
    "text": "After 30 s without an answer that connection's worlds count as closed even with a screen open.",
    "impl": [
     {
-     "at": "server/src/app.rs:1448",
+     "at": "server/src/app.rs:1453",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:877",
+     "at": "server/src/app.rs:882",
      "has": "let screened"
     },
     {
@@ -7531,7 +7531,7 @@
    "text": "The panel shows why the world is closed.",
    "impl": [
     {
-     "at": "server/src/app.rs:877",
+     "at": "server/src/app.rs:882",
      "has": "let screened"
     },
     {
@@ -7621,7 +7621,7 @@
      "has": "self.leave_queue("
     },
     {
-     "at": "server/src/app.rs:1448",
+     "at": "server/src/app.rs:1453",
      "has": "pub fn check_alive"
     }
    ],
@@ -11329,7 +11329,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1590",
+     "at": "server/src/app.rs:1595",
      "has": "pub fn prune_events"
     },
     {
@@ -11391,7 +11391,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:315",
+     "at": "server/src/app.rs:318",
      "has": "store:"
     },
     {
@@ -11418,7 +11418,7 @@
      "has": "pub fn prune_events"
     },
     {
-     "at": "server/src/app.rs:1590",
+     "at": "server/src/app.rs:1595",
      "has": "pub fn prune_events"
     }
    ],
@@ -11489,7 +11489,7 @@
      "has": "pub fn secret"
     },
     {
-     "at": "server/src/app.rs:461",
+     "at": "server/src/app.rs:466",
      "has": "pub fn add_connection"
     }
    ],
@@ -11759,7 +11759,7 @@
      "has": "fn moved"
     },
     {
-     "at": "server/src/app.rs:1167",
+     "at": "server/src/app.rs:1172",
      "has": "pub fn rebind_key"
     }
    ],
@@ -11797,7 +11797,7 @@
    "text": "A key answered with 401 is marked invalid.",
    "impl": [
     {
-     "at": "server/src/app.rs:1273",
+     "at": "server/src/app.rs:1278",
      "has": "pub fn invalidate_key"
     },
     {
@@ -11820,7 +11820,7 @@
    "text": "When the person has no valid key left, the world closes.",
    "impl": [
     {
-     "at": "server/src/app.rs:865",
+     "at": "server/src/app.rs:870",
      "has": "fn world_view"
     }
    ],
@@ -11951,7 +11951,7 @@
      "has": "async fn origin_gate"
     },
     {
-     "at": "server/src/app.rs:640",
+     "at": "server/src/app.rs:645",
      "has": "pub fn origin_allowed"
     }
    ],
@@ -11969,7 +11969,7 @@
    "text": "Failed key attempts are limited to 5 per minute per address.",
    "impl": [
     {
-     "at": "server/src/app.rs:647",
+     "at": "server/src/app.rs:652",
      "has": "pub fn limited"
     },
     {
@@ -12097,11 +12097,11 @@
    "text": "Every event carries a rising seq.",
    "impl": [
     {
-     "at": "server/src/app.rs:974",
+     "at": "server/src/app.rs:979",
      "has": "fn envelope"
     },
     {
-     "at": "server/src/app.rs:983",
+     "at": "server/src/app.rs:988",
      "has": "pub fn emit"
     }
    ],
@@ -12118,7 +12118,7 @@
    "text": "On connect the screen gets the full state (snapshot) first, then events.",
    "impl": [
     {
-     "at": "server/src/app.rs:1044",
+     "at": "server/src/app.rs:1049",
      "has": "pub fn attach"
     }
    ],
@@ -12143,7 +12143,7 @@
      "has": "if (fx.snapshot) this.say({ type:"
     },
     {
-     "at": "server/src/app.rs:1078",
+     "at": "server/src/app.rs:1083",
      "has": "pub fn resend_snapshot"
     }
    ],
@@ -12166,7 +12166,7 @@
      "has": "pub struct Snapshot"
     },
     {
-     "at": "server/src/app.rs:910",
+     "at": "server/src/app.rs:915",
      "has": "fn snapshot"
     }
    ],
@@ -12550,7 +12550,7 @@
      "has": "pub struct ConnectionView"
     },
     {
-     "at": "server/src/app.rs:1018",
+     "at": "server/src/app.rs:1023",
      "has": "pub fn broadcast_connection"
     },
     {
@@ -12577,7 +12577,7 @@
      "has": "pub struct WorldView"
     },
     {
-     "at": "server/src/app.rs:1000",
+     "at": "server/src/app.rs:1005",
      "has": "pub fn emit_state"
     },
     {
@@ -12606,7 +12606,7 @@
      "has": "Visibility {"
     },
     {
-     "at": "server/src/screen.rs:110",
+     "at": "server/src/screen.rs:120",
      "has": "ScreenMessage:"
     },
     {
@@ -12634,7 +12634,7 @@
      "has": "Send {"
     },
     {
-     "at": "server/src/screen.rs:110",
+     "at": "server/src/screen.rs:120",
      "has": "ScreenMessage:"
     },
     {
@@ -12661,7 +12661,7 @@
      "has": "SendNow {"
     },
     {
-     "at": "server/src/screen.rs:110",
+     "at": "server/src/screen.rs:120",
      "has": "ScreenMessage:"
     },
     {
@@ -12688,7 +12688,7 @@
      "has": "Stop {"
     },
     {
-     "at": "server/src/screen.rs:110",
+     "at": "server/src/screen.rs:120",
      "has": "ScreenMessage:"
     },
     {
@@ -12742,7 +12742,7 @@
      "has": "pub struct ServerEnvelope"
     },
     {
-     "at": "server/src/app.rs:974",
+     "at": "server/src/app.rs:979",
      "has": "fn envelope"
     }
    ],
@@ -12822,7 +12822,7 @@
    "text": "The key is not carried in later requests; the cookie is a random session token.",
    "impl": [
     {
-     "at": "server/src/app.rs:667",
+     "at": "server/src/app.rs:672",
      "has": "pub fn new_session"
     },
     {
@@ -12847,7 +12847,7 @@
      "has": "None ="
     },
     {
-     "at": "server/src/app.rs:1221",
+     "at": "server/src/app.rs:1226",
      "has": "pub fn end_key_sessions"
     },
     {
@@ -15440,7 +15440,7 @@
    "text": "Without hooks (or with permission off) the panel shows the setup warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1368",
+     "at": "server/src/app.rs:1373",
      "has": "pub fn missed_hooks"
     },
     {
@@ -15541,7 +15541,7 @@
    "text": "A hook version mismatch shows the same warning with both versions.",
    "impl": [
     {
-     "at": "server/src/app.rs:1345",
+     "at": "server/src/app.rs:1350",
      "has": "pub fn hook_version"
     },
     {
@@ -15553,7 +15553,7 @@
      "has": "pub fn version_warning"
     },
     {
-     "at": "server/src/app.rs:340",
+     "at": "server/src/app.rs:343",
      "has": "warning: version_warning(c.their_protocol, rules.hook_protocol)"
     },
     {
@@ -15579,7 +15579,7 @@
      "has": "pub(crate) fn check_hooks"
     },
     {
-     "at": "server/src/app.rs:1368",
+     "at": "server/src/app.rs:1373",
      "has": "pub fn missed_hooks"
     }
    ],
@@ -15613,7 +15613,7 @@
    "text": "The first hook event clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1290",
+     "at": "server/src/app.rs:1295",
      "has": "pub fn hook_contact"
     }
    ],
@@ -15714,7 +15714,7 @@
      "has": "pub fn event_answer"
     },
     {
-     "at": "server/src/app.rs:809",
+     "at": "server/src/app.rs:814",
      "has": "if all.get(event_id).is_some_and(|gate| Arc::strong_count(gate) == 1)"
     }
    ],
@@ -15732,7 +15732,7 @@
    "text": "When a job ends with tools still open, they close as cancelled and their copies are released.",
    "impl": [
     {
-     "at": "server/src/app.rs:1493",
+     "at": "server/src/app.rs:1498",
      "has": "pub fn finish_job"
     }
    ],
@@ -15771,11 +15771,11 @@
    "text": "Otherwise the job closes when BlackShard has not answered for 30 seconds.",
    "impl": [
     {
-     "at": "server/src/app.rs:1448",
+     "at": "server/src/app.rs:1453",
      "has": "pub fn check_alive"
     },
     {
-     "at": "server/src/app.rs:1517",
+     "at": "server/src/app.rs:1522",
      "has": "pub fn close_orphans"
     },
     {
@@ -15800,7 +15800,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:315",
+     "at": "server/src/app.rs:318",
      "has": "store:"
     }
    ],
@@ -15850,7 +15850,7 @@
      "has": "async fn hook"
     },
     {
-     "at": "server/src/screen.rs:222",
+     "at": "server/src/screen.rs:232",
      "has": "self.tell("
     }
    ],
@@ -15948,7 +15948,7 @@
      "has": ".map(|l| json!({ \"connection_id\": l.id,"
     },
     {
-     "at": "server/src/app.rs:818",
+     "at": "server/src/app.rs:823",
      "has": "pub fn hook_state"
     },
     {
@@ -16172,7 +16172,7 @@
    "text": "The world is added as an external MCP server with the 'report job and tool steps' permission; the world shows a warning while hooks are missing.",
    "impl": [
     {
-     "at": "server/src/app.rs:1290",
+     "at": "server/src/app.rs:1295",
      "has": "pub fn hook_contact"
     },
     {
@@ -16194,11 +16194,11 @@
    "text": "If the address changes, BlackShard turns the permission off and it must be turned on again; the world then asks to reconnect.",
    "impl": [
     {
-     "at": "server/src/app.rs:1368",
+     "at": "server/src/app.rs:1373",
      "has": "pub fn missed_hooks"
     },
     {
-     "at": "server/src/app.rs:1611",
+     "at": "server/src/app.rs:1616",
      "has": "pub fn retoken_link"
     },
     {
@@ -16230,7 +16230,7 @@
      "has": "async fn mcp_gate"
     },
     {
-     "at": "server/src/app.rs:504",
+     "at": "server/src/app.rs:509",
      "has": "pub fn connection_for_token"
     }
    ],
@@ -16323,7 +16323,7 @@
      "has": "HookState::Linked if link.their_protocol.is_none() => CheckState::Waiting"
     },
     {
-     "at": "server/src/app.rs:1350",
+     "at": "server/src/app.rs:1355",
      "has": "link.their_protocol = theirs;"
     }
    ],
@@ -16661,7 +16661,7 @@
      "has": "pub fn unbody_running"
     },
     {
-     "at": "server/src/app.rs:305",
+     "at": "server/src/app.rs:308",
      "has": "pub fn new"
     }
    ],
@@ -16875,11 +16875,11 @@
    "text": "BlackShard without hooks: a warning appears and chat still works.",
    "impl": [
     {
-     "at": "server/src/app.rs:1375",
+     "at": "server/src/app.rs:1380",
      "has": "let next"
     },
     {
-     "at": "server/src/app.rs:820",
+     "at": "server/src/app.rs:825",
      "has": "Some(Code::HooksSetup |"
     }
    ],
@@ -17268,7 +17268,7 @@
    "text": "An answer streamed without hooks appears, a reconnect warning shows, nothing is stuck, and the next hooked job clears the warning.",
    "impl": [
     {
-     "at": "server/src/app.rs:1375",
+     "at": "server/src/app.rs:1380",
      "has": "let next"
     }
    ],
@@ -17355,7 +17355,7 @@
      "has": "screen_grace_ms:"
     },
     {
-     "at": "server/src/app.rs:876",
+     "at": "server/src/app.rs:881",
      "has": "let grace"
     }
    ],
@@ -18023,7 +18023,7 @@
      "has": "login_window_ms:"
     },
     {
-     "at": "server/src/app.rs:648",
+     "at": "server/src/app.rs:653",
      "has": "let window"
     }
    ],
@@ -18077,7 +18077,7 @@
      "has": "let every"
     },
     {
-     "at": "server/src/app.rs:1449",
+     "at": "server/src/app.rs:1454",
      "has": "let dead"
     }
    ],
@@ -24431,11 +24431,11 @@
      "has": "pub async fn mirror_chat(self: &Arc<Self>"
     },
     {
-     "at": "server/src/screen.rs:167",
+     "at": "server/src/screen.rs:177",
      "has": "self.mirror_conversation(conversation_id);"
     },
     {
-     "at": "server/src/app.rs:1048",
+     "at": "server/src/app.rs:1053",
      "has": "self.mirror_world(world_id);"
     }
    ],

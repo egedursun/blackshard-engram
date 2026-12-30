@@ -24,7 +24,17 @@ pub async fn run(app: Arc<App>, token: String, socket: WebSocket, screen: u64, m
         loop {
             let sent = tokio::select! {
                 line = rx.recv() => match line {
-                    Some(line) => sink.send(Message::Text(line.into())).await,
+                    Some(line) => {
+                        #[cfg(test)]
+                        loop {
+                            let until = *lock(&catcher.screen_gap);
+                            match until {
+                                Some(until) if Instant::now() < until => tokio::time::sleep(Duration::from_millis(5)).await,
+                                _ => break,
+                            }
+                        }
+                        sink.send(Message::Text(line.into())).await
+                    }
                     None => break,
                 },
                 _ = ping.tick() => sink.send(Message::Ping(Vec::new().into())).await,
