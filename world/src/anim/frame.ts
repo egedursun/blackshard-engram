@@ -32,6 +32,10 @@ export type Held = {
   opacity: number;
   pose?: number;
   tint?: string;
+  // One vessel at a level between two of its stepped level props (anim/kits/drinks/level.ts levelProps): this entry
+  // and the entry of `kind` (at the same place) are drawn as that one vessel (fx/held.ts), its drink morphed `w` of
+  // the way to `kind`'s. Each entry's opacity is its weight in the cross-fade.
+  blend?: { kind: string; w: number };
 };
 
 export type MarkKind = "think" | "talk" | "queue" | "lock" | "zzz" | "doze" | "question" | "idea" | "orb_red" | "wave";

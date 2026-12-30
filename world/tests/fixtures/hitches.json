@@ -14339,7 +14339,7 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar.light moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar.light moves without snaps, prop pops or sliding feet",
-   "count": 10,
+   "count": 9,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (forearm.L, forearm.R, hand.L, hand.R, …); corner (root); speed (root)"
   },
@@ -19218,7 +19218,7 @@
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar.light at 4.8 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar.light at 4.8 m/s moves without snaps, prop pops or sliding feet",
-   "count": 9,
+   "count": 8,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (forearm.L, forearm.R, hand.L, hand.R, …); corner (root)"
   },

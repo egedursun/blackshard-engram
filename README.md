@@ -499,9 +499,9 @@ Engram World is an isometric world where your digital clone lives and works: whe
   <img src="world/docs/screenshots/overview.jpg" alt="Engram World: the house on the left and the chat panel on the right, for a fictional sample engram" width="100%" />
 </p>
 
-- **Work you can watch.** Before a tool runs, the character walks to the nearest free copy of its item in a house of 17 rooms, and the tool runs when it gets there.
-- **A day of its own.** Between jobs it looks after its seven needs by itself (hunger, thirst, sleep, hygiene, oral hygiene, toilet and movement) and fills its free time with dozens of pastimes, from a book and the telescope to the piano and a nap.
-- **Talk and play.** You chat with it in the panel on the right, answer its approvals on the card, and play chess, backgammon, darts and more against it.
+- **Work you can watch.** Before a tool runs, the character walks to the nearest free copy of its item in a house of 25 rooms, and the tool runs when it gets there. Out on the station around the house, with its café street, park, camp, artificial beach and gallery, it uses its tools on a tablet instead.
+- **A day of its own.** Between jobs it looks after its seven needs by itself (hunger, thirst, sleep, hygiene, oral hygiene, toilet and movement) and fills its free time with more than a hundred pastimes, from a book and the telescope to the piano and a nap.
+- **Talk and play.** You chat with it in the panel on the right, answer its approvals on the card, and play chess, Turkish draughts, backgammon, Go, darts, pool, bowling or archery against it.
 - **The mind stays in BlackShard.** World runs no model and keeps no persona; every answer is a request to BlackShard's API under your key. It runs on your computer and its records stay there.
 
 **More:** [Engram World README](world/README.md) · [User guide](world/docs/en/user-guide.md) ([Türkçe](world/docs/tr/user-guide.md)) · [Changelog](world/CHANGELOG.md)
