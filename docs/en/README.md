@@ -19,3 +19,5 @@ This is the technical documentation for BlackShard. To install and use the app, 
 | [Internationalization](internationalization.md) | How translation works in the interface and the core, and how to add a language. |
 | [Development](development.md) | Setup, the browser preview, conventions, checks, test data and releases. |
 | [Contributing](contributing.md) | How to report issues and send pull requests. |
+
+Engram World, the home where the digital clone lives and works, is a separate app in [`world/`](../../world/README.md) with its own [documentation](../../world/docs/en/README.md).

@@ -19,7 +19,7 @@
 
 </div>
 
-Engram World gives your BlackShard engram a body and a house. When the engram uses a tool in BlackShard, its character walks through an isometric space station to that tool's item, and the tool runs when it gets there. With no work to do, it eats, sleeps, washes, exercises and passes the time: it reads a book, watches TV, plays pool against a robot or makes a drink at the bar. You talk to it in the panel on the right, answer its approvals there, and play chess, backgammon or darts with it.
+Engram World gives your BlackShard engram a body and a house. When the engram uses a tool in BlackShard, its character walks through an isometric space station to that tool's item, and the tool runs when it gets there. With no work to do, it eats, sleeps, washes, exercises and passes the time: it reads a book, watches TV, plays pool against a robot or makes a drink at the bar. Past the airlock it goes out to the station around the house, with a café street, a park, a camp, an artificial beach and a gallery. You talk to it in the panel on the right, answer its approvals there, and play eight games with it, from chess and Go to darts and archery.
 
 The engram's mind stays in BlackShard. World runs no model and keeps no persona or real memory: every answer, wake and summary is an ordinary request to BlackShard's API, on the engine you chose there. World runs on your computer, beside BlackShard, and its records stay there.
 
@@ -121,15 +121,37 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     <td valign="top"><img src="docs/screenshots/greenhouse.jpg" alt="The glass greenhouse with its raised beds, potted plants, potting bench, pond and bistro corner, the engram watering the strawberries" /></td>
     <td valign="top"><img src="docs/screenshots/greenhouse-work.jpg" alt="The engram picking roses at a potted plant in the greenhouse, facing the camera" /></td>
   </tr>
+  <tr>
+    <td valign="top">
+      <h3>The station around the house</h3>
+      <p>The house is docked inside a larger station that wraps it on the north and west; together they make one square, 108.75 m on each side. A glazed airlock bridge leads from the corridor to paved roads with lamps, benches, trees and planted verges, and to five venues, all open: Café street, the park, the camp, the artificial beach and the gallery. The walking grid and the camera run on from the house with no separate scene, and the floor plan in About draws the whole station.</p>
+    </td>
+    <td valign="top">
+      <h3>Café street</h3>
+      <p>Straight across the road from the airlock. At the café the engram sits at one of 18 tables while a barista robot and a cook robot make its order in the open kitchen, and one of three service robots brings it. The restaurant has 40 tables in a parquet hall and a pergola garden, served by three waiter robots, and the cocktail bar makes any of the house bar's 28 drinks in view for its eight stools and six high tables. The menus are the house menus, nothing is paid for and no dishes come home.</p>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>The beach, the park, the camp and the gallery</h3>
+      <p>The artificial beach has a 25 m pool with four lanes, a lagoon under a painted horizon that follows the clock, loungers, towels, a sandcastle patch and a buffet. The park has a running and walking loop, a pond with a jetty, a fitness corner, a picnic lawn and a buffet kiosk. At the camp the engram lights the fire, toasts marshmallows, plays the guitar, grills, catches trout and, when it asks to, sleeps in a tent. The gallery hangs its five newest BlackShard drawings beside nine works of World's own, with a reflection pool and a garden of eight sculptures.</p>
+    </td>
+    <td valign="top">
+      <h3>The tablet outside</h3>
+      <p>Past the airlock's outer door the engram never walks home for a tool: it holds a tablet in both hands and uses every tool on it, where it is. Each kind of tool has its own screen, which never shows what the tool reads or writes; a long activity pauses and goes on from the same moment afterwards; helper robots and chores are ordered remotely; and board games are played on the tablet. In the house and the airlock, the tools stay at their room stations.</p>
+    </td>
+  </tr>
 </table>
 
 **Also included**
 
 - **Books and TV.** 91 Turkish and world classics in 23 genres that keep their place, and 17 TV channels with named programmes; the news shows headlines from the engram's own world.
-- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player and the dance studio across 20 genres, each with its measured tempo, and 14 for a quiet background score that follows the day and the season. 202 freely licensed sound effects for footsteps, robots, water, machines, ambience and everyday life, timed to the moves, and the games pane's own for board-game moves, pool and bowling. Sound follows the camera and is muffled through walls, with a mix of nine sliders.
-- **Clothes.** The engram dresses itself at the wardrobe: one of six tops, alone or under a jacket, in 12 colours. Its body follows the profile's gender, or Male or Female in Settings.
+- **Music and sound.** 175 freely licensed tracks: 161 for the living room's music player and the dance studio across 20 genres, each with its measured tempo, and 14 for a quiet background score that follows the day and the season. 219 CC0 recordings: 204 sound effects for footsteps, robots, water, machines, ambience, everyday life and the games pane's board-game moves, timed to the moves, and 15 recorded notes for the music room's instruments; the 3D skill games add 11 of their own for pool, bowling and archery. Sound follows the camera and is muffled through walls, with an overall level and nine sliders.
+- **Clothes and looks.** The engram dresses itself at the wardrobe from 42 pieces in nine slots: one-pieces (a dress, a jumpsuit, a bathrobe and a swimsuit), eight tops, a jacket, eight bottoms, six kinds of shoes or bare feet, three kinds of socks or none, three hats, two kinds of glasses and seven accessories, in 12 colours, plain or in four prints. There it also chooses its hair (seven styles in six colours), its beard (seven styles, or none), its body type, its build (slim, medium or large), its skin tone and its eye colour. Until it chooses a body type, the body follows the profile's gender. The spa and the beach have changing cabins that work like the wardrobe.
 - **Seasons and the time of day.** One calendar for the local date, the season and the time of day. The light follows the hour, plants and the garden follow the season, and the planet outside shows its day or night side.
 - **Robots.** Helpers BlackShard starts leave the ten bays of the robot room, use the same items, and send their reports back in a green capsule.
+- **Chores.** Fifteen chores come from life in the house: the dishes and the table after a meal, the bed after sleep, the laundry, folding and ironing, the bin, sweeping, dusting, mopping, the bathroom, the windows and the three life support checks. The engram does them itself or hands them to a robot at the robot order console, and an idle robot takes over a chore that has waited six hours at build-up 3. See [Chores and robot hand-offs](docs/en/chores.md).
+- **Mop robots.** Six small lidar mop robots live in docks set into the corridor walls. Every 30 minutes, day and night, each spends about five minutes scanning and mopping the corridor and the rooms of its zone; it gives way to everyone and never starts a room the engram is in. The living room, the bedroom, the bathroom and the life support room are left to the chores.
 - **Maintenance drones.** Three small ducted-fan drones live in docks on the corridor ceiling, placed by the layout to cover the house evenly. They fly their rounds above head height: misting the plants in the greenhouse, the living room and the corridors, scanning the aquarium and the telescope, projecting an inspection hologram of the life support readings and now and then greeting an idle engram. Each drone flies a round of about three minutes every 20 minutes, day and night; misting never counts as watering, and the drones dock when the world closes.
 - **The chat, BlackShard's way.** Questions with choices, going back to an earlier message with its files, a background panel for commands, robots and tasks, dictation, photos of any size, live documents, and replies read aloud in the engram's cloned voice.
 - **The life support room.** Water recycling tanks, an oxygen scrubber, a power panel fed by the solar panels on deck and a battery bank run on their own, with live gauges that follow the day and night. The engram reads the gauges or walks the plant, knows the readings as facts, and does the filter swap, the tank check and the panel check itself or hands them to the robots; an overdue job pulls its gauge down a little until it is done.
@@ -251,7 +273,7 @@ world/
 │   └── protocol/           Types generated from the server
 ├── server/                 The world server (Rust): HTTP, WebSocket, hooks, simulation, SQLite
 ├── desktop/                The desktop app (Tauri 2), release scripts and third-party notices
-├── layout/                 The house layout both sides read
+├── layout/                 The house and station layouts both sides read
 ├── assets/                 Books, TV, games, animations and the music catalogue and tracks
 ├── tests/, e2e/            Screen tests and end-to-end scenarios
 └── docs/                   Documentation (en, tr), screenshots and the contributor documents
@@ -265,6 +287,7 @@ Documentation is available in English and Turkish in [`docs/`](docs).
 |---|---|---|
 | Overview | [Documentation index](docs/en/README.md) | [Belge dizini](docs/tr/README.md) |
 | Using World | [User guide](docs/en/user-guide.md) | [Kullanım rehberi](docs/tr/user-guide.md) |
+| Chore and hand-off states | [Chores and robot hand-offs](docs/en/chores.md) | [Ev işleri ve robota verilen işler](docs/tr/chores.md) |
 | How it is built | [Architecture](docs/en/architecture.md) | [Mimari](docs/tr/architecture.md) |
 | Endpoints, WebSocket and hooks | [HTTP API and protocol](docs/en/http-api.md) | [HTTP API ve protokol](docs/tr/http-api.md) |
 | Threat model and protections | [Security](docs/en/security.md) | [Güvenlik](docs/tr/security.md) |
