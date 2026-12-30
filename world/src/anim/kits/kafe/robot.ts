@@ -1,6 +1,6 @@
 import type { Vec3 } from "../../../character/pose";
 import type { Point } from "../../../layout";
-import { armShare, clonePose, dirToWorld, restHands, type Frame, type Held } from "../../frame";
+import { clonePose, dirToWorld, straightReach, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { nudge } from "../../stance";
 import { offsetBy, vesselGrip } from "../drinks/plan";
@@ -82,22 +82,12 @@ function carryPoint(o: AnyOrder, f: Pick<Frame, "x" | "y" | "heading">): Vec3 {
 }
 
 function handsOn(f: Frame, o: AnyOrder, rail: Rail, at: Vec3, w = 1): void {
-  holdOn(f, o, rail, at);
-  if (w >= 1) return;
-  // Taking hold or letting go, the palm moves straight between its rest and the hold (as a reach always did) and the
-  // arm eases into the robot's own arm only at the very end (frame.ts armShare), so a hand letting go of a plate
-  // beside the guest's hand never swings through it.
-  const rest = restHands(f);
-  for (const side of ["L", "R"] as const) {
-    const h = f.hands[side];
-    if (!h) continue;
-    const r = rest[side].p;
-    f.hands[side] = { ...h, p: [r[0] + (h.p[0] - r[0]) * w, r[1] + (h.p[1] - r[1]) * w, r[2] + (h.p[2] - r[2]) * w], w: 1, arm: armShare(Math.max(0, w)) };
-  }
+  holdOn(f, o, rail, at, w);
+  // Taking hold or letting go, the palm keeps its straight path (frame.ts straightReach).
+  if (w < 1) straightReach(f);
 }
 
-function holdOn(f: Frame, o: AnyOrder, rail: Rail, at: Vec3): void {
-  const w = 1;
+function holdOn(f: Frame, o: AnyOrder, rail: Rail, at: Vec3, w: number): void {
   const A = ROBOT.arms;
   if (o.kind === "meal") {
     const C = ROBOT.carry;

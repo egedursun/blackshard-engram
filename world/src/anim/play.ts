@@ -106,7 +106,9 @@ function exitChannels(play: Play, info: { cycle: number; cut: boolean; from: Fra
   const key = `${playKey(play)}|x${play.stop}|${play.cut ? 1 : 0}|${n}`;
   let c = sampled.get(key);
   if (!c) {
-    const f = play.move.frame(play.ctx, "exit", u, info);
+    // A copy of the stop frame, so a move whose exit writes into `info.from` never changes the real exit's frames.
+    const from = { ...info.from, held: info.from.held.map((h) => ({ ...h })), hands: { ...info.from.hands }, feet: { ...info.from.feet } };
+    const f = play.move.frame(play.ctx, "exit", u, { ...info, from });
     c = { look: f.look, hands: f.hands };
     if (sampled.size > 8192) sampled.clear();
     sampled.set(key, c);
@@ -132,7 +134,7 @@ function steady(play: Play, t: number, f: Frame): Frame {
 
 // `f` (the frame at time `u` of any pure frame function) with its gaze and arm hand-over channels averaged over the
 // moving box of grid samples `sample(n)` (the channels at time `n * STEADY.step`); see STEADY.
-export function steadied(f: Frame, u: number, sample: (n: number) => Channels): Frame {
+export function steadied(f: Frame, u: number, sample: (n: number) => Channels, gone = true): Frame {
   const S = STEADY;
   const g0 = Math.floor(u / S.step) * S.step;
   const a = (u - g0) / S.step;
@@ -175,7 +177,7 @@ export function steadied(f: Frame, u: number, sample: (n: number) => Channels): 
       tw += w * (h.twist ?? 0);
       last = h;
     }
-    if (held <= 0) continue;
+    if (held <= 0 || (!gone && !f.hands[side])) continue;
     const own = f.hands[side] ?? last!;
     out.hands[side] = { ...own, arm: arm / total, wrist: [wr[0] / held, wr[1] / held, wr[2] / held], elbow: [el[0] / held, el[1] / held, el[2] / held], twist: tw / held };
   }
@@ -214,7 +216,7 @@ export function playAt(play: Play, time: number): PlayFrame {
   const du = span > 0 ? (STEADY.step * m.exit) / span : STEADY.step;
   const exitAt = (u: number) => {
     const f = m.frame(play.ctx, "exit", u, info);
-    return du > 0 && m.exit > 0 ? steadied(f, (u / du) * STEADY.step, (n) => exitChannels(play, info, Math.min(m.exit, n * du), n)) : f;
+    return du > 0 && m.exit > 0 ? steadied(f, (u / du) * STEADY.step, (n) => exitChannels(play, info, Math.min(m.exit, n * du), n), false) : f;
   };
   if (span <= 0 || dt >= span) {
     const end = exitAt(m.exit);

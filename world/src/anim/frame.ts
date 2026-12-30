@@ -377,6 +377,19 @@ const ARM = ["upperArm", "forearm", "hand"] as const;
 // armShare(w): the solved arm all the way down to `ARM_IN`, easing into the pose's own arm only near zero.
 export const ARM_IN = 0.3;
 
+// A robot's reach as it always was: every hand under full weight moves its palm on the straight line from its rest to
+// its hold (solve's lerped target) and eases into the robot's own arm only near zero (armShare), so a hand
+// taking hold or letting go beside a counter, a ledge or a guest's hand never swings through it. The venue robots'
+// own hand code calls this on their frames.
+export function straightReach(f: Frame): Frame {
+  for (const side of ["L", "R"] as const) {
+    const h = f.hands[side];
+    // solve lerps the palm's target from its rest by `w`; `arm` keeps the solved arm on it down to ARM_IN.
+    if (h && h.w < 1 && h.arm === undefined) f.hands[side] = { ...h, arm: armShare(Math.max(0, h.w)) };
+  }
+  return f;
+}
+
 export function armShare(w: number): number {
   const k = Math.min(1, Math.max(0, w / ARM_IN));
   return k * k * (3 - 2 * k);
