@@ -218,6 +218,7 @@ export type { StartupReport } from "./StartupReport";
 export type { StationView } from "./StationView";
 export type { StepSummary } from "./StepSummary";
 export type { StrokeIn } from "./StrokeIn";
+export type { SwimOut } from "./SwimOut";
 export type { TabletView } from "./TabletView";
 export type { TabletWait } from "./TabletWait";
 export type { TavlaChain } from "./TavlaChain";

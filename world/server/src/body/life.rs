@@ -2089,11 +2089,8 @@ impl Stage {
                 return None;
             }
             if tablet && (act.engine || (!mine && !act.kind.short)) {
-                // Outside: a long activity is held in place for the tablet once its enter is over (its hands are free),
-                // or cut by its own exit (its hands are busy), and the tablet is used where that leaves the body.
-                if !self.tablet_holds(act) {
-                    self.tablet_cut(&job, now, out);
-                } else if let Some(at) = self.tablet_ready_at(now).filter(|_| hold) {
+                // Outside: a long activity is held for the tablet once its enter is over (body/tablet.rs).
+                if let Some(at) = self.tablet_ready_at(now).filter(|_| hold) {
                     return Some(Next::Sleep(at, wake));
                 } else {
                     return None;

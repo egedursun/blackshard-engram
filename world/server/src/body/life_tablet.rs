@@ -535,7 +535,7 @@ fn a_skill_game_outside_is_played_at_home_where_it_stands() {
 }
 
 #[test]
-fn the_tablet_holds_only_what_its_hands_are_free_for_and_cuts_the_rest() {
+fn every_long_activity_is_held_and_only_what_the_hands_hold_is_set_down_beside_the_body() {
     let mut st = stage();
     let act = |st: &mut Stage, kind: &str, variant: Option<&'static str>, item: &str| {
         let mut a = st.new_act(life::kind(kind).unwrap(), variant, None, 0);
@@ -543,19 +543,135 @@ fn the_tablet_holds_only_what_its_hands_are_free_for_and_cuts_the_rest() {
         a.stops = vec![Point { x: 0.0, y: 0.0 }; 3];
         a
     };
-    for (kind, variant, item, holds) in [
-        ("plaj_sunbathe", None, "plaj_lounger", true),
-        ("kamp_hammock", None, "kamp_hammock", true),
-        ("park_bench", None, "park_bench", true),
-        ("park_listen_music", Some("park_bench"), "park_bench", true),
-        ("read", Some("park_bench"), "park_bench", false),
-        ("plaj_sandcastle", None, "plaj_sandcastle", false),
-        ("plaj_skip", None, "plaj_skip", false),
-        ("kamp_guitar", None, "kamp_chair", false),
-        ("exercise", Some("plaj_swim"), "plaj_lane", false),
-        ("exercise", Some("park_run"), "park_track", false),
+    for (kind, variant, item, busy) in [
+        ("plaj_sunbathe", None, "plaj_lounger", false),
+        ("kamp_hammock", None, "kamp_hammock", false),
+        ("park_bench", None, "park_bench", false),
+        ("park_listen_music", Some("park_bench"), "park_bench", false),
+        ("read", Some("park_bench"), "park_bench", true),
+        ("plaj_sandcastle", None, "plaj_sandcastle", true),
+        ("plaj_skip", None, "plaj_skip", true),
+        ("kamp_guitar", None, "kamp_chair", true),
+        ("kamp_marshmallow", None, "kamp_chair", true),
     ] {
         let a = act(&mut st, kind, variant, item);
-        assert_eq!(st.tablet_holds(&a), holds, "{kind} {variant:?} at {item}");
+        assert!(st.tablet_holds(&a), "{kind}: held, never cut");
+        assert_eq!(crate::body::tablet::hands_busy(&a), busy, "{kind} {variant:?} at {item}: set down first");
     }
+}
+
+fn held_at(st: &mut Stage, spot: &str, kind: &str, variant: Option<&'static str>, place: &'static str, out: &mut Out) -> i64 {
+    place_at(st, stand_of(spot));
+    ask(st, "j1", kind, variant, Some(place), 0, out);
+    st.life_job_gone("j1", 0);
+    let at = until(st, 0, None, out, running_now);
+    let anim = st.actors[AGENT].playing.as_ref().unwrap().id.clone();
+    let enter = anims::paced(&anim, st.walk_of(st.life.running.as_ref().unwrap())).map_or((anims::get(&anim).unwrap().enter.unwrap() * 1000.0) as i64, |p| p.enter_ms);
+    drive(st, at, at + enter + 3_000, None, out)
+}
+
+#[test]
+fn a_picnic_sets_its_plate_down_beside_the_body_and_goes_on_from_the_same_plate() {
+    let mut st = stage();
+    let mut out = Out::default();
+    let t = held_at(&mut st, "park_picnic_1", "eat", None, "park_picnic", &mut out);
+    let anim = st.actors[AGENT].playing.as_ref().unwrap().id.clone();
+    assert!(anim.starts_with("park_picnic."), "{anim}");
+    st.life_job_came("j2", t, &mut out);
+    let _rx = tool(&mut st, "j2", "web_search", t, &mut out);
+    let ready = until(&mut st, t, Some("j2"), &mut out, |s| s.tablet.session.as_ref().is_some_and(|x| x.tool.is_some()));
+    let view = starts(&out, TABLET).pop().unwrap().tablet.unwrap();
+    assert!(view.set_down, "the plate goes down first");
+    assert_eq!(view.base.as_ref().unwrap().animation, anim, "the same picnic, paused");
+    assert!(ready - t >= st.tablet_beat_ms("set_down"), "the tool waits for the set-down and the take-out");
+    assert!(stops(&out, &anim).is_empty() && rows(&out, LifeStatus::Cut).is_empty(), "no exit, nothing cut");
+    tool_end(&mut st, "web_search", ready, &mut out);
+    job_gone(&mut st, "j2", ready, &mut out);
+    let back = ready + st.tablet_exit_ms() + st.tablet_beat_ms("pick_up");
+    drive(&mut st, ready, back + 500, None, &mut out);
+    let resumed = starts(&out, &anim).into_iter().find(|s| s.resumed == Some(true)).expect("picked up and goes on");
+    assert_eq!(resumed.dish, view.base.as_ref().unwrap().dish, "from the same plate");
+    until(&mut st, back, None, &mut out, |s| s.life.running.is_none());
+    assert!(rows(&out, LifeStatus::Done).iter().any(|r| r.activity == "eat"));
+}
+
+#[test]
+fn a_lap_halts_where_the_body_is_and_laps_on_from_the_exact_point() {
+    let mut st = stage();
+    let mut out = Out::default();
+    let t = held_at(&mut st, "park_track_1", "exercise", Some("park_run"), "park_track", &mut out);
+    let act = st.life.running.clone().unwrap();
+    let halt = st.halt_of(&act, t).expect("the lap's halt table");
+    st.life_job_came("j2", t, &mut out);
+    let _rx = tool(&mut st, "j2", "web_search", t, &mut out);
+    let t2 = drive(&mut st, t, t + 3_000, Some("j2"), &mut out);
+    assert!(distance(st.actors[AGENT].position(t2), halt) < 0.01, "it stands where the lap was held");
+    let view = starts(&out, TABLET).pop().unwrap().tablet.unwrap();
+    assert!(view.standing && view.base.is_some());
+    let hold = view.hold_from.unwrap();
+    assert!(stops(&out, "exercise.park_run").is_empty(), "no lap exit back to the start");
+    tool_end(&mut st, "web_search", t2, &mut out);
+    job_gone(&mut st, "j2", t2, &mut out);
+    let back = t2 + st.tablet_exit_ms();
+    drive(&mut st, t2, back + 500, None, &mut out);
+    let resumed = starts(&out, "exercise.park_run").into_iter().find(|s| s.resumed == Some(true)).expect("laps on");
+    let base = view.base.unwrap();
+    assert_eq!(resumed.start - base.start, back - hold, "from the exact point it was held");
+    assert!(rows(&out, LifeStatus::Cut).is_empty());
+}
+
+#[test]
+fn a_bar_exercise_steps_off_by_its_short_exit_and_gets_back_on_with_no_extra_time() {
+    for (spot, variant, place) in [("park_pull_up_bar_1", "park_pull_up", "park_pull_up_bar"), ("park_parallel_bars_1", "park_dips", "park_parallel_bars")] {
+        let mut st = stage();
+        let mut out = Out::default();
+        let t = held_at(&mut st, spot, "exercise", Some(variant), place, &mut out);
+        let anim = format!("exercise.{variant}");
+        let exit = anims::timing(&anim).exit_ms;
+        assert!(exit <= 4_000, "{anim}: a short step off the bar, not a walk ({exit} ms)");
+        let Some(Phase::Running { end, .. }) = st.life.running.as_ref().map(|a| a.phase) else { unreachable!() };
+        let left = end - t;
+        st.life_job_came("j2", t, &mut out);
+        let _rx = tool(&mut st, "j2", "web_search", t, &mut out);
+        let t2 = drive(&mut st, t, t + exit + 3_000, Some("j2"), &mut out);
+        assert_eq!(stops(&out, &anim).len(), 1, "{anim}: steps off with its own exit");
+        let first = starts(&out, TABLET)[0].start;
+        assert!(first >= t + exit, "{anim}: the tablet comes out once it stands at the bar's stand");
+        tool_end(&mut st, "web_search", t2, &mut out);
+        job_gone(&mut st, "j2", t2, &mut out);
+        let back = t2 + st.tablet_exit_ms();
+        drive(&mut st, t2, back + 500, None, &mut out);
+        let again = starts(&out, &anim).into_iter().rfind(|s| s.start >= back).expect("back on the bar");
+        let enter = (anims::get(&anim).unwrap().enter.unwrap() * 1000.0) as i64;
+        let Some(Phase::Running { start, end: e2 }) = st.life.running.as_ref().map(|a| a.phase) else { panic!("exercising again") };
+        assert_eq!((again.start, start), (back, back));
+        assert_eq!(e2 - start, enter + left, "{anim}: only its enter again, then the time it had left");
+    }
+}
+
+#[test]
+fn a_swim_climbs_out_at_the_nearest_edge_uses_the_tablet_on_the_deck_and_swims_on_from_where_it_was() {
+    let mut st = stage();
+    let mut out = Out::default();
+    let t = held_at(&mut st, "plaj_lane_2", "exercise", Some("plaj_swim"), "plaj_lane", &mut out);
+    let t = drive(&mut st, t, t + 20_000, None, &mut out);
+    st.life_job_came("j2", t, &mut out);
+    let _rx = tool(&mut st, "j2", "web_search", t, &mut out);
+    let view = {
+        drive(&mut st, t, t + 500, Some("j2"), &mut out);
+        starts(&out, TABLET).pop().unwrap().tablet.unwrap()
+    };
+    let swim = view.swim.clone().expect("climbs out at an edge");
+    assert!(distance(st.actors[AGENT].position(t + 500), swim.at) < 0.01, "on the deck at the edge");
+    assert!(swim.swim_ms < 6_000, "the nearest edge: a few strokes ({} ms)", swim.swim_ms);
+    assert!(stops(&out, "exercise.plaj_swim").is_empty(), "the step exit stays for the swim's own end and cut");
+    let ready = until(&mut st, t, Some("j2"), &mut out, |s| s.tablet.session.as_ref().is_some_and(|x| x.tool.is_some()));
+    assert!(ready - t >= swim.swim_ms + st.tablet_beat_ms("climb"), "the tool waits for the swim out and the climb");
+    tool_end(&mut st, "web_search", ready, &mut out);
+    job_gone(&mut st, "j2", ready, &mut out);
+    let back = ready + st.tablet_exit_ms() + st.tablet_beat_ms("climb") + swim.swim_ms;
+    drive(&mut st, ready, back + 500, None, &mut out);
+    let resumed = starts(&out, "exercise.plaj_swim").into_iter().find(|s| s.resumed == Some(true)).expect("swims on");
+    assert_eq!(resumed.start - view.base.unwrap().start, back - view.hold_from.unwrap(), "its laps go on from the same point");
+    assert_eq!(st.actors[AGENT].position(back + 500), st.life.running.as_ref().unwrap().stops[0], "the lane's own place again");
 }

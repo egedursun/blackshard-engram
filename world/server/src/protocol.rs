@@ -384,6 +384,24 @@ pub struct TabletView {
     pub waiting: Option<TabletWait>,
     /// When the tool on the screen started (its taps and swipes run from here).
     pub since: i64,
+    /// The held play's hands set what they hold down beside the body first, and pick it up again after (TABLET.md
+    /// "Eli doluysa", the owner's decision of 30 Dec 2026).
+    pub set_down: bool,
+    /// The held play is a lap: the body stands where the lap was held instead of keeping its stride.
+    pub standing: bool,
+    /// The held play is a swim: the engram swims to the lane's nearest edge, climbs out there and stands on the deck.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub swim: Option<SwimOut>,
+}
+
+/// Where a swim held for the tablet climbs out: the deck point at the lane's nearest edge, the heading it stands at,
+/// and how long the swim there takes (the swim move's `edges` table, animations.json).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SwimOut {
+    pub at: Point,
+    pub heading: f64,
+    pub swim_ms: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]

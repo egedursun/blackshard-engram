@@ -101,7 +101,20 @@ impl Stage {
                 }
                 return;
             }
+            // Standing (or busy with its body): it goes to the nearest seat to play, and the activity waits behind the
+            // game with the time it had left, to go on from where it was once the game is over.
+            let parked = self.life.running.clone();
             self.life_cut(now, None, Reason::Cut, out);
+            if let Some(mut act) = parked {
+                if let Phase::Running { end, .. } = act.phase {
+                    act.planned_ms = (end - now).max(0);
+                    act.phase = Phase::Planned;
+                    act.after = After::BodyFree;
+                    act.held = None;
+                    act.chain = None;
+                    self.life.queue.push_back(act);
+                }
+            }
         }
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
         let queued = self.life.queue.iter().position(|a| a.kind.name == kind.name);

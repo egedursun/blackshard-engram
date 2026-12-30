@@ -43,6 +43,12 @@ export type TabletCtx = {
   held: { play: import("../play").Play; at: number } | null;
   /// The tablet play's own start as the server sent it (its screen updates carry the same).
   start?: number;
+  /// What the held play's hands hold is set down first and picked up after (kits/tablet/setdown.ts).
+  setDown?: boolean;
+  /// The held play is a lap: the body stands where it was held.
+  standing?: boolean;
+  /// The held play is a swim: the swim to the nearest edge takes `seconds` (kits/tablet/swim.ts).
+  swim?: { seconds: number } | null;
 };
 
 export type Ctx = {
@@ -98,6 +104,11 @@ export type MoveDef = {
   // Where the body rests after a stop at each `step` seconds of the move's enter and first loop (the park's laps,
   // which halt where they were stopped): written into animations.json for the server, computed only when asked.
   halts?: () => { step: number; points: [number, number][] };
+  // Named spans of a move the server times by (the tablet's setting down, picking up and climbing out), in seconds.
+  spans?: Record<string, number>;
+  // Where a swim held for the tablet climbs out (kits/tablet/swim.ts): per `step` seconds of its enter and first
+  // loop, in each lane, the deck point at its nearest edge, its heading and the seconds the swim there takes.
+  edges?: () => { step: number; lanes: Record<string, [number, number, number, number][]> };
   // A served move (the café's): how far into its enter the guest is seated. An order chained at the same seat
   // starts its move here, so the guest never stands up between two orders (actor.ts, server life_finish).
   seated?: number;
@@ -106,6 +117,8 @@ export type MoveDef = {
   upright?: number;
   startAt?: (s: Spot) => Origin;
   paced?: (walkMms: number) => MoveDef;
+  // The same move timed for a variant its play names (the tablet's set-down, its swim to an edge): kits/tablet.ts.
+  vary?: (key: string) => MoveDef;
   frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame;
 };
 

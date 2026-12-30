@@ -8,17 +8,20 @@
 //!
 //! What the body was doing decides how the tablet is held:
 //! - a short activity (a drink, the toilet) finishes first, as at home;
-//! - a long activity with free hands (a bench, a lounger, a hammock, an order served on a table or a counter) is
+//! - a long activity (a bench, a lounger, a hammock, an order served on a table or a counter, a picnic, a book) is
 //!   paused: the body keeps its pose, the activity's clock stands still, and after the tablet it goes on from the same
-//!   moment, with nothing cut;
+//!   moment, with nothing cut; what its hands hold is set down beside the body first and picked up again after (the
+//!   owner's decision of 30 Dec 2026);
+//! - a lap halts where the body is, and a bar exercise steps off its bar; both go on from where they were;
+//! - a swim swims to the lane's nearest edge and climbs out there, and gets back in and swims on afterwards;
 //! - a walk halts where the body is and goes on to the same place afterwards;
 //! - the camp's tent sleep is woken and counted as at home, and the engram uses the tablet lying in its bag, crawling
 //!   out when the job ends;
 //! - otherwise the engram stands where it is.
 
-use super::life::{Phase as ActPhase, Reason};
+use super::life::Phase as ActPhase;
 use super::*;
-use crate::protocol::{TabletView, TabletWait};
+use crate::protocol::{SwimOut, TabletView, TabletWait};
 
 /// The tablet's move: drawn over the held play (or standing), its enter takes the tablet out, its exit puts it away.
 pub(crate) const TABLET: &str = "tablet";
@@ -41,6 +44,12 @@ pub(crate) enum Held {
     Walk,
     /// The tent sleep was woken: the engram lies in its bag and crawls out afterwards.
     Woken,
+    /// A lap halted where the body was: it stands there and laps on from the same point afterwards.
+    Lap,
+    /// A bar exercise stepped off its bar: it stands at the stand and gets back on afterwards, its time kept.
+    Bar,
+    /// A swim climbed out at the lane's nearest edge: it gets back in there and swims on afterwards.
+    Swim,
 }
 
 #[derive(Clone, Debug)]
@@ -56,6 +65,10 @@ pub(crate) struct Session {
     pub call: Option<String>,
     pub turn_end: i64,
     pub waiting: Option<TabletWait>,
+    pub set_down: bool,
+    pub swim: Option<SwimOut>,
+    /// A bar exercise's time left when it stepped off.
+    pub rest: Option<i64>,
 }
 
 /// What happens once the tablet is put away.
@@ -65,6 +78,7 @@ pub(crate) struct Due {
     pub held: Held,
     pub base: Option<AnimationStart>,
     pub hold_from: Option<i64>,
+    pub rest: Option<i64>,
 }
 
 #[derive(Default)]
@@ -93,6 +107,30 @@ impl Stage {
         self.scaled(anims::timing(TABLET).exit_ms)
     }
 
+    /// The tablet move's own beats: how long setting a held thing down takes (and picking it up), and the climb out
+    /// of the pool over its edge (and back in).
+    pub(crate) fn tablet_beat_ms(&self, beat: &str) -> i64 {
+        self.scaled(anims::span_ms(TABLET, beat).unwrap_or(0))
+    }
+
+    /// Where a held swim climbs out: its lane's nearest edge at the swim's moment `now` (the swim's `edges` table).
+    fn swim_out(&self, act: &super::life::Act, start: i64, now: i64) -> Option<SwimOut> {
+        let anim = super::life_anim(act);
+        let a = anims::get(&anim)?;
+        let edges = a.edges.as_ref()?;
+        let rows = edges.lanes.get(act.copy?.id.as_str())?;
+        let enter = anims::paced(&anim, self.walk_of(act)).map_or(ms(a.enter), |p| p.enter_ms);
+        let cycle = ms(a.cycle).max(1);
+        let t = ((now - start) as f64 * 1000.0 / self.scaled(1000).max(1) as f64) as i64;
+        let t = if t < enter { t } else { enter + (t - enter) % cycle };
+        let row = rows.get(((t as f64 / 1000.0) / edges.step) as usize).or(rows.last())?;
+        Some(SwimOut {
+            at: Point { x: row[0], y: row[1] },
+            heading: row[2],
+            swim_ms: self.scaled((row[3] * 1000.0).round() as i64),
+        })
+    }
+
     /// Whether the engram uses its tools on the tablet now: it is outside, or its tablet is already out.
     pub(crate) fn on_tablet(&self, now: i64) -> bool {
         self.tablet.session.is_some() || self.actors.get(AGENT).is_some_and(|a| outside(a.position(now)))
@@ -118,8 +156,8 @@ impl Stage {
     }
 
     /// Whether a running activity is held in place for the tablet (its pose kept, its clock stopped), rather than cut.
-    pub(crate) fn tablet_holds(&self, act: &super::life::Act) -> bool {
-        !hands_busy(act) && !body_busy(act)
+    pub(crate) fn tablet_holds(&self, _act: &super::life::Act) -> bool {
+        true
     }
 
     pub(crate) fn tablet_view(&self) -> Option<TabletView> {
@@ -130,6 +168,9 @@ impl Stage {
             hold_from: s.hold_from,
             waiting: s.waiting,
             since: s.tool_at,
+            set_down: s.set_down,
+            standing: s.held == Held::Lap,
+            swim: s.swim.clone(),
         })
     }
 
@@ -149,13 +190,38 @@ impl Stage {
             .filter(|p| running.as_ref().is_some_and(|r| r.id == p.animation && r.start == p.start))
             .or_else(|| running.as_ref().map(|r| self.start_event(AGENT, r)));
         let woken = self.tablet.woken.is_some();
+        let mut set_down = false;
+        let mut swim = None;
+        let mut rest = None;
+        let mut stepped = None;
         let (held, base) = match self.life.running.as_ref().map(|a| a.phase) {
             _ if woken => (Held::Woken, shown),
-            Some(ActPhase::Running { .. }) => {
+            Some(ActPhase::Running { start, end }) => {
+                let act = self.life.running.clone().expect("running");
+                let anim = super::life_anim(&act);
+                let class = if crate::plaj::in_water(act.kind.name, act.variant) {
+                    swim = self.swim_out(&act, start, now);
+                    if let (Some(s), Some(a)) = (swim.as_ref(), self.actors.get_mut(AGENT)) {
+                        a.at = s.at;
+                    }
+                    Held::Swim
+                } else if act.kind.name == crate::life::EXERCISE && anims::get(&anim).is_some_and(|a| a.halts.is_some()) {
+                    if let (Some(p), Some(a)) = (self.halt_of(&act, now), self.actors.get_mut(AGENT)) {
+                        a.at = p;
+                    }
+                    Held::Lap
+                } else if act.kind.name == crate::life::EXERCISE {
+                    rest = Some((end - now).max(0));
+                    stepped = Some(self.scaled(anims::timing(&anim).exit_ms));
+                    Held::Bar
+                } else {
+                    set_down = hands_busy(&act);
+                    Held::Act
+                };
                 if let Some(act) = self.life.running.as_mut() {
                     act.held = Some(now);
                 }
-                (Held::Act, shown)
+                (class, if class == Held::Bar { None } else { shown })
             }
             Some(ActPhase::Walking { .. }) => {
                 if let Some(act) = self.life.running.as_mut() {
@@ -169,8 +235,13 @@ impl Stage {
             self.place(AGENT, here, now, out);
         }
         let stopped = self.actors.get(AGENT).map_or(now, |a| a.stopped_until.max(now));
+        // A bar exercise steps off its bar by its own exit first, and the tablet comes out at the stand.
+        let stopped = stopped.max(now + stepped.unwrap_or(0));
         let since = if base.is_some() { now } else { stopped };
-        let ready = since + self.tablet_enter_ms();
+        let ready = since
+            + self.tablet_enter_ms()
+            + if set_down { self.tablet_beat_ms("set_down") } else { 0 }
+            + swim.as_ref().map_or(0, |s| s.swim_ms + self.tablet_beat_ms("climb"));
         self.tablet.session = Some(Session {
             owner,
             ready,
@@ -182,20 +253,36 @@ impl Stage {
             call: None,
             turn_end: ready,
             waiting: None,
+            set_down,
+            swim,
+            rest,
         });
         let item = self.tablet.session.as_ref().and_then(|s| s.base.as_ref()).and_then(|b| b.item.clone());
         let Some(actor) = self.actors.get_mut(AGENT) else { return };
         actor.pose = None;
         actor.approval = None;
         let old = actor.playing.take();
-        // A held play hands over to the tablet in place: no exit, the tablet's move draws it still underneath.
-        if let (Some(old), Held::Standing | Held::Walk) = (old, held) {
-            out.events.push(ServerEvent::AnimationStop(AnimationStop {
+        // A held play hands over to the tablet in place: no exit, the tablet's move draws it still underneath. A bar
+        // exercise plays its own exit off the bar now.
+        match (old, held) {
+            (Some(old), Held::Standing | Held::Walk) => out.events.push(ServerEvent::AnimationStop(AnimationStop {
                 actor: AGENT.to_string(),
                 animation: old.id,
                 at: since,
                 cut: false,
-            }));
+            })),
+            (Some(old), Held::Bar) => {
+                if let Some(a) = self.actors.get_mut(AGENT) {
+                    a.stopped_until = a.stopped_until.max(since);
+                }
+                out.events.push(ServerEvent::AnimationStop(AnimationStop {
+                    actor: AGENT.to_string(),
+                    animation: old.id,
+                    at: now,
+                    cut: false,
+                }));
+            }
+            _ => {}
         }
         let playing = Playing {
             id: TABLET.to_string(),
@@ -305,7 +392,10 @@ impl Stage {
             return;
         }
         let Some(s) = self.tablet.session.take() else { return };
-        let away = now.max(s.ready) + self.tablet_exit_ms();
+        let away = now.max(s.ready)
+            + self.tablet_exit_ms()
+            + if s.set_down { self.tablet_beat_ms("pick_up") } else { 0 }
+            + s.swim.as_ref().map_or(0, |w| w.swim_ms + self.tablet_beat_ms("climb"));
         if let Some(a) = self.actors.get_mut(AGENT) {
             if a.playing.as_ref().is_some_and(|p| p.id == TABLET) {
                 a.playing = None;
@@ -328,6 +418,7 @@ impl Stage {
             held: s.held,
             base: s.base,
             hold_from: s.hold_from,
+            rest: s.rest,
         });
         out.kicks.push(AGENT.to_string());
     }
@@ -343,7 +434,8 @@ impl Stage {
         let at = due.at;
         match due.held {
             Held::Standing => {}
-            Held::Act => self.tablet_resume(&due, at, out),
+            Held::Act | Held::Lap | Held::Swim => self.tablet_resume(&due, at, out),
+            Held::Bar => self.tablet_reenter(&due, at, out),
             Held::Walk => self.tablet_walk_on(at, out),
             Held::Woken => self.tablet_crawl_out(&due, at, out),
         }
@@ -360,6 +452,10 @@ impl Stage {
             act.phase = ActPhase::Running { start: start + shift, end: end + shift };
         }
         let act = act.clone();
+        // A lap or a swim stood elsewhere under the tablet: the act's own stand again, as it laps or swims on.
+        if let (true, Some(a)) = (matches!(due.held, Held::Lap | Held::Swim), self.actors.get_mut(AGENT)) {
+            a.at = act.stops[0];
+        }
         let mut shown = base;
         shown.start += shift;
         let exit_ms = self.rules.pace_permille as i64 * self.act_exit_ms(&act) / 1000;
@@ -391,6 +487,50 @@ impl Stage {
         }
         // The stored play keeps every field the screen was first sent (the show, the track, the dish), moved on.
         shown.resumed = Some(true);
+        out.events.push(ServerEvent::AnimationStart(Box::new(shown)));
+        self.life_resumed(at, out);
+    }
+
+    /// A bar exercise gets back on its bar with the time it had left: its move again from its enter.
+    fn tablet_reenter(&mut self, due: &Due, at: i64, out: &mut Out) {
+        let Some(anim) = self.life.running.as_ref().map(super::life_anim) else { return };
+        let enter = self.scaled(ms(anims::get(&anim).and_then(|a| a.enter)));
+        let end = at + enter + due.rest.unwrap_or(0);
+        let Some(act) = self.life.running.as_mut() else { return };
+        act.held = None;
+        act.phase = ActPhase::Running { start: at, end };
+        let act = act.clone();
+        let item = act.copy.map(|c| c.id.as_str());
+        let exit_ms = self.rules.pace_permille as i64 * self.act_exit_ms(&act) / 1000;
+        let playing = Playing {
+            id: anim.clone(),
+            call_id: None,
+            job: None,
+            copy: None,
+            seat: None,
+            item,
+            start: at,
+            first_end: end,
+            exit_ms,
+            ended: false,
+            ended_at: None,
+            failed: false,
+            tool: false,
+            told: false,
+            tv: None,
+            book: None,
+            board: None,
+            dress: None,
+            track: None,
+            dish: None,
+            tablet: None,
+        };
+        if let Some(a) = self.actors.get_mut(AGENT) {
+            a.at = act.stops[0];
+            a.playing = Some(playing.clone());
+        }
+        let mut shown = self.start_event(AGENT, &playing);
+        shown.walk_mms = act.walk_mms.map(|v| v as u32);
         out.events.push(ServerEvent::AnimationStart(Box::new(shown)));
         self.life_resumed(at, out);
     }
@@ -490,11 +630,6 @@ impl Stage {
         None
     }
 
-    /// The tablet's cut for an activity whose hands are busy (pending the owner's decision on its resume, TABLET.md
-    /// "Eli doluysa"): its tested cut exit puts its things back and the tablet is used where it leaves the body.
-    pub(crate) fn tablet_cut(&mut self, job: &str, now: i64, out: &mut Out) {
-        self.life_cut(now, Some(job), Reason::Cut, out);
-    }
 }
 
 /// Props a move wears rather than holds: the hands stay free for the tablet.
@@ -553,11 +688,6 @@ pub(crate) fn nearest_seat(here: Point) -> Option<&'static crate::layout::Item> 
     h.grid.nearest(here, &stands).and_then(|(k, _)| seats.get(k).copied())
 }
 
-/// Whether a running activity's body is busy with the activity itself (an exercise, a lap, the swim): it cannot hold
-/// a tablet in its pose, so it is cut like an activity whose hands are busy.
-pub(crate) fn body_busy(act: &super::life::Act) -> bool {
-    act.kind.name == crate::life::EXERCISE || crate::plaj::in_water(act.kind.name, act.variant)
-}
 
 /// Whether the engram sits or lies in this activity (a board game is then played in place).
 pub(crate) fn resting(act: &super::life::Act) -> bool {

@@ -13,6 +13,8 @@ import { BAR_SEAT_EXIT, seatGeo } from "./barsokak/guest";
 import { dismounted, mounted, onStool } from "./bar/moves";
 import { SEAT_BAR } from "./barsokak/plan";
 import { holdTablet } from "./tablet/hold";
+import { SET_DOWN, setDown } from "./tablet/setdown";
+import { addEdges, SWIM_OUT, swimBase, swimHold, type SwimHold } from "./tablet/swim";
 import { boardOnScreen, screenAt, TYPING } from "./tablet/screens";
 import type { Ctx, Info, Kit, MoveDef, Phase, Spot } from "./types";
 import "../../fx/props/tablet";
@@ -23,11 +25,50 @@ export const TABLET_TIMES = { enter: 0.7, loop: 3, exit: 0.7 };
 // How long the tablet takes to come out at a seat once the engram sits, and to go away before it stands.
 const SEAT_HOLD = 0.7;
 
-/// The play under the tablet, drawn still at the moment the server held it (or the engram standing where it is).
+/// The play under the tablet, drawn still at the moment the server held it (or the engram standing where it is; a
+/// lap stands where it was held).
 export function baseOf(ctx: Ctx, t: number): Frame {
   const held = ctx.tablet?.held;
-  if (held) return playAt({ ...held.play, stop: null }, held.at).frame;
+  if (held) {
+    const f = playAt({ ...held.play, stop: null }, held.at).frame;
+    return ctx.tablet?.standing ? standing(f.x, f.y, f.heading, t) : f;
+  }
   return standing(ctx.origin.x, ctx.origin.y, ctx.origin.heading, t);
+}
+
+/// The held swim's place, from the swim's own clock where it was held (on the edges table's half-second grid, as the
+/// server reads it).
+function swimOf(ctx: Ctx): SwimHold | null {
+  const held = ctx.tablet?.held;
+  if (!ctx.tablet?.swim || !held || !ctx.spot) return null;
+  const pf = playAt({ ...held.play, stop: null }, held.at);
+  const loopT = pf.phase === "loop" ? Math.floor(pf.t / SWIM_OUT.step) * SWIM_OUT.step : 0;
+  return swimHold(ctx.spot, loopT);
+}
+
+/// What comes before the tablet's take-out and after its put-away: the set-down (and pick-up), or the swim to the
+/// edge and the climb out (and back in).
+function preOf(ctx: Ctx): number {
+  if (ctx.tablet?.swim) return ctx.tablet.swim.seconds + SWIM_OUT.climb;
+  return ctx.tablet?.setDown ? SET_DOWN.span : 0;
+}
+
+/// The body the tablet is held over at `t` of the move: before the take-out (setting down, swimming out), while out,
+/// and after the put-away (picking up, getting back in).
+function underAt(ctx: Ctx, phase: Phase, t: number, local: number): Frame {
+  const swim = swimOf(ctx);
+  const pre = preOf(ctx);
+  const X = TABLET_TIMES.exit;
+  if (swim) {
+    if (phase === "enter" && t < pre) return swimBase(swim, "enter", t);
+    if (phase === "exit" && t > X) return swimBase(swim, "exit", t - X);
+    return swimBase(swim, "loop", local);
+  }
+  const base = baseOf(ctx, local);
+  if (!ctx.tablet?.setDown) return base;
+  if (phase === "enter" && t < pre) return setDown(base, t / SET_DOWN.span);
+  if (phase === "exit" && t > X) return setDown(base, 1 - (t - X) / SET_DOWN.span);
+  return setDown(base, 1);
 }
 
 function local(phase: Phase, t: number, info: Info, m: { enter: number; loop: number }): number {
@@ -42,6 +83,19 @@ function withScreen(ctx: Ctx, base: Frame, k: number, t: number): Frame {
   return f;
 }
 
+function tabletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
+  const pre = preOf(ctx);
+  const E = TABLET_TIMES.enter;
+  const X = TABLET_TIMES.exit;
+  const k = phase === "enter" ? (t - pre) / E : phase === "exit" ? 1 - t / X : 1;
+  const at = local(phase, t, info, { enter: pre + E, loop: TABLET_TIMES.loop });
+  const now = (ctx.started ?? 0) + at;
+  const under = underAt(ctx, phase, t, at);
+  return k > 0 ? withScreen(ctx, under, k, now) : under;
+}
+
+const varied = new Map<string, MoveDef>();
+
 export const TABLET: MoveDef = {
   id: TABLET_MOVE,
   group: "tool",
@@ -51,12 +105,19 @@ export const TABLET: MoveDef = {
   loop: TABLET_TIMES.loop,
   exit: TABLET_TIMES.exit,
   facing: "free",
-  frame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
-    const k = phase === "enter" ? t / TABLET_TIMES.enter : phase === "exit" ? 1 - t / TABLET_TIMES.exit : 1;
-    const at = local(phase, t, info, TABLET_TIMES);
-    const now = (ctx.started ?? 0) + at;
-    return withScreen(ctx, baseOf(ctx, at), k, now);
+  // The spans the server times the tablet by (body/tablet.rs): the set-down, the pick-up and the climb out of the pool.
+  spans: { set_down: SET_DOWN.span, pick_up: SET_DOWN.span, climb: SWIM_OUT.climb },
+  // The move timed for its variant: a set-down first and a pick-up after, or a swim to an edge and a climb.
+  vary(key: string): MoveDef {
+    let m = varied.get(key);
+    if (!m) {
+      const pre = key === "set_down" ? SET_DOWN.span : key.startsWith("swim:") ? Number(key.slice(5)) / 1000 + SWIM_OUT.climb : 0;
+      m = { ...TABLET, enter: TABLET_TIMES.enter + pre, exit: TABLET_TIMES.exit + pre };
+      varied.set(key, m);
+    }
+    return m;
   },
+  frame: tabletFrame,
 };
 
 type SeatBase = { item: string; enter: number; exit: number; frame(s: Spot, phase: Phase, t: number, info: Info): Frame };
@@ -139,6 +200,7 @@ export const KITS: Kit[] = [{ kind: "tablet", moves: [TABLET, ...SEAT_MOVES] }];
 /// Adds the bench moves to the tablet's kit, from the registry's other kits (kits/index.ts).
 export function addBenches(kits: Kit[]): void {
   const all = kits.flatMap((k) => k.moves);
+  addEdges(all);
   const own = kits.find((k) => k.kind === "tablet");
   if (!own || own.moves.some((m) => m.id.startsWith(`${SEAT_MOVE}.park_bench`))) return;
   own.moves.push(...benchMoves((id) => all.find((m) => m.id === id)!));

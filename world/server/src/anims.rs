@@ -77,6 +77,24 @@ pub struct Anim {
     pub paced: Vec<PacedRow>,
     #[serde(default)]
     pub halts: Option<Halts>,
+    #[serde(default)]
+    pub edges: Option<Edges>,
+    #[serde(default)]
+    pub spans: std::collections::HashMap<String, f64>,
+}
+
+/// Where a swim held for the tablet climbs out (src/anim/kits/plaj/swim-out.ts edgeTable): for every `step` seconds
+/// of the swim's enter and first loop, in each lane, the deck point at the lane's nearest edge, its heading and the
+/// seconds the swim there takes ([x, y, heading, seconds]).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Edges {
+    pub step: f64,
+    pub lanes: std::collections::HashMap<String, Vec<[f64; 4]>>,
+}
+
+/// A named span of a move (animations.json `spans`), in milliseconds.
+pub fn span_ms(id: &str, span: &str) -> Option<i64> {
+    get(id)?.spans.get(span).map(|s| (s * 1000.0).round() as i64)
 }
 
 /// Where a move that halts where it was stopped (the park's laps) leaves the body: one point per `step` seconds of its

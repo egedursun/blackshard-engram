@@ -29,7 +29,14 @@ import type { TabletCtx } from "./kits/types";
 export const TABLET_MOVE = "tablet";
 
 function tabletCtx(e: Extract<ActorEvent, { type: "animation_start" }>): Omit<TabletCtx, "held"> {
-  return { tool: e.tablet?.tool ?? null, waiting: e.tablet?.waiting ?? null, since: e.tablet?.since ?? e.start };
+  return { tool: e.tablet?.tool ?? null, waiting: e.tablet?.waiting ?? null, since: e.tablet?.since ?? e.start, setDown: !!e.tablet?.setDown, standing: !!e.tablet?.standing, swim: e.tablet?.swim ?? null };
+}
+
+// The tablet's timing variant for its play: a swim to an edge, or a set-down first (kits/tablet.ts `vary`).
+function varyOf(e: Extract<ActorEvent, { type: "animation_start" }>): string | null {
+  if (e.animation !== TABLET_MOVE || !e.tablet) return null;
+  if (e.tablet.swim) return `swim:${Math.round(e.tablet.swim.seconds * 1000)}`;
+  return e.tablet.setDown ? "set_down" : null;
 }
 
 export const SEGMENT_BLEND = 0.3;
@@ -48,6 +55,9 @@ export type TabletEvent = {
   since: number;
   base: { animation: string; start: number; item: string | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null } | null;
   holdFrom: number | null;
+  setDown?: boolean;
+  standing?: boolean;
+  swim?: { seconds: number } | null;
 };
 
 export type ActorEvent =
@@ -611,7 +621,8 @@ export class Actor {
           continue;
         }
         const base = move(e.animation);
-        const m = e.walk && base.paced ? base.paced(e.walk) : base;
+        const key = varyOf(e);
+        const m = key && base.vary ? base.vary(key) : e.walk && base.paced ? base.paced(e.walk) : base;
         // The tablet held over the play now running (a paused activity): no exit, no enter, drawn still underneath.
         const under = e.animation === TABLET_MOVE && e.tablet?.base ? e.tablet.base : null;
         const holds = !!under && prev.kind === "play" && prev.play.stop === null && prev.play.move.id === under.animation;
