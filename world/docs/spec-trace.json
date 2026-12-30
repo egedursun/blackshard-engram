@@ -7226,7 +7226,7 @@
    "text": "A held object (plate, glass, book, cup) is attached to the character.",
    "impl": [
     {
-     "at": "src/fx/held.ts:50",
+     "at": "src/fx/held.ts:143",
      "has": "export function heldLayer"
     },
     {
@@ -7247,7 +7247,7 @@
    "text": "If the move is cut the held object fades away.",
    "impl": [
     {
-     "at": "src/fx/held.ts:90",
+     "at": "src/fx/held.ts:194",
      "has": "fade(o, opacity);"
     }
    ],
