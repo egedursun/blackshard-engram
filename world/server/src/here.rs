@@ -114,6 +114,8 @@ pub struct Seen {
     pub showing: Option<Showing>,
     pub singing: Option<Singing>,
     pub chores: Vec<crate::chores::Due>,
+    /// The chores robots took over on their own lately (`chores::taken`).
+    pub taken: Vec<crate::chores::Taken>,
     pub fleet: Fleet,
     pub waiting: Waiting,
 }
@@ -809,6 +811,7 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
         });
     }
     out.extend(crate::chores::lines(&seen.chores, region(seen.at), lang));
+    out.extend(crate::chores::taken_line(&seen.taken, lang));
     out.push(crate::station::line(
         &when.station,
         region(seen.at) == crate::rules::station::STATION.room,
@@ -877,6 +880,7 @@ pub(crate) mod tests {
             showing: None,
             singing: None,
             chores: Vec::new(),
+            taken: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -950,6 +954,7 @@ pub(crate) mod tests {
             showing: None,
             singing: None,
             chores: Vec::new(),
+            taken: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -970,6 +975,7 @@ pub(crate) mod tests {
             showing: None,
             singing: None,
             chores: Vec::new(),
+            taken: Vec::new(),
             fleet: Fleet::default(),
             waiting: Waiting::default(),
         }
@@ -1278,12 +1284,16 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 36] = [
+    const TR_OPENERS: [&str; 40] = [
         "Bulunduğum bölüm:",
         "Paspas robotları:",
         "Göstergeler:",
         "İstasyon:",
         "Bekleyen ev işleri:",
+        "İhmal ettiğim ev işleri:",
+        "Evi derli toplu tutmak bana düşüyor:",
+        "Evin kuralı:",
+        "Robotların kendiliğinden devraldığı ev işleri",
         "Burada gördüklerim:",
         "Evdeki robotlar:",
         "Görevdeki robotlar:",
@@ -1316,12 +1326,16 @@ pub(crate) mod tests {
         "Mekân:",
         "Eve uzaklık:",
     ];
-    const EN_OPENERS: [&str; 35] = [
+    const EN_OPENERS: [&str; 39] = [
         "The part I am in:",
         "The mop robots:",
         "The gauges:",
         "The station:",
         "Chores waiting:",
+        "Chores I am neglecting:",
+        "Keeping the house tidy is up to me:",
+        "The house rule:",
+        "Chores the robots took over on their own",
         "What I see here:",
         "The robots of the house:",
         "Robots on a job:",
@@ -1638,6 +1652,7 @@ pub(crate) mod tests {
                     showing: None,
                     singing: None,
                     chores: Vec::new(),
+                    taken: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
                 });
@@ -1659,6 +1674,7 @@ pub(crate) mod tests {
                     showing: None,
                     singing: None,
                     chores: Vec::new(),
+                    taken: Vec::new(),
                     fleet: Fleet::default(),
                     waiting: Waiting::default(),
                 });
@@ -1679,6 +1695,7 @@ pub(crate) mod tests {
                 showing: None,
                 singing: None,
                 chores: Vec::new(),
+                taken: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1703,6 +1720,7 @@ pub(crate) mod tests {
                     singing: None,
                     fleet: Fleet::default(),
                     chores: Vec::new(),
+                    taken: Vec::new(),
                     waiting: Waiting::default(),
                 });
             }
@@ -1723,6 +1741,7 @@ pub(crate) mod tests {
                 singing: None,
                 fleet: Fleet::default(),
                 chores: Vec::new(),
+                taken: Vec::new(),
                 waiting: Waiting::default(),
             });
         }
@@ -1741,6 +1760,7 @@ pub(crate) mod tests {
                 showing: None,
                 singing: None,
                 chores: Vec::new(),
+                taken: Vec::new(),
                 fleet: Fleet::default(),
                 waiting: Waiting::default(),
             });
@@ -1779,6 +1799,17 @@ pub(crate) mod tests {
                     all.push(Seen { at, chores, ..bedroom() });
                 }
             }
+        }
+        for state in [
+            crate::chores::TakenState::Running,
+            crate::chores::TakenState::Done,
+            crate::chores::TakenState::Cut,
+        ] {
+            let taken = crate::rules::chores::CHORES
+                .iter()
+                .map(|c| crate::chores::Taken { chore: c.id, state })
+                .collect();
+            all.push(Seen { taken, ..bedroom() });
         }
         let kinds: Vec<(&'static str, Option<&'static str>)> = crate::life::kinds().map(|k| (k.name, None)).collect();
         for (n, ahead) in kinds.iter().enumerate() {

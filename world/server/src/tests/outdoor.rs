@@ -162,6 +162,7 @@ fn the_engram_reads_where_it_is_what_the_venue_holds_and_how_far_home_is() {
         showing: None,
         singing: None,
         chores: Vec::new(),
+        taken: Vec::new(),
         fleet: crate::here::Fleet::default(),
         waiting: crate::here::Waiting::default(),
     };
