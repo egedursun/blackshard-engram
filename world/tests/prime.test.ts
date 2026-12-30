@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { PRIME, Primer, StillGroup, drawn, only, sliced } from "../src/scene/prime";
+import { PRIME, StillGroup, drawn, only, sliced } from "../src/scene/prime";
+import { Primer } from "../src/scene/primer";
 
 function lights(root: THREE.Object3D): THREE.Light[] {
   const out: THREE.Light[] = [];
@@ -351,7 +352,7 @@ describe("a restored GPU context is primed before the house draws again", () => 
     const restore = main.slice(main.indexOf("stage.restored(() => {"));
     expect(restore).toMatch(/restoring = stage\.renderer\n\s+\.compileAsync\(stage\.scene, stage\.camera\)/);
     expect(restore).toMatch(/restoring = null;\n\s+warmed = false;/);
-    expect(main).toMatch(/if \(restoring\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(false\);\n\s+return;\n\s+\}\n\s+warm\?\.primer\.step\(\);/);
+    expect(main).toMatch(/if \(restoring\) \{\n\s+frameCount\(lead\?\.phase \?\? "idle", frames, false\);\n\s+loop\.next\(false\);\n\s+return;\n\s+\}\n\s+warm\?\.primer\?\.step\(\);/);
   });
 
   it("waits for the station before it lists the shapes to warm, so the station's shaders are primed too", () => {
