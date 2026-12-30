@@ -17,7 +17,7 @@ export type PlanCopy = {
   idleTitle: string;
   idleBody: string;
   open: string;
-  stats: Record<"rooms" | "venues" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
+  stats: Record<"rooms" | "venues" | "pastimes" | "needs", { label: string; caption: string }> & { items: { label: string; caption: string; split: string } };
   purposes: Record<"life" | "work" | "leisure" | "soon" | "street", { title: string; body: string }>;
   size: string;
   area: string;
@@ -342,10 +342,10 @@ const tr: InfoCopy = {
       open: "Kartına git",
       stats: {
         rooms: { label: "Oda", caption: "{n} m² oda alanı" },
-        venues: { label: "Mekân", caption: "istasyonda, {n} tanesi açık" },
-        items: { label: "Eşya", caption: "{n} çeşit" },
+        venues: { label: "Mekân", caption: "istasyonda, {n} açık" },
+        items: { label: "Eşya", caption: "{n} çeşit", split: "evde {v} · istasyonda {n}" },
         pastimes: { label: "Oyalanma", caption: "{n} yerde" },
-        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+        needs: { label: "İhtiyaç", caption: "{n} yerde karşılanır" },
       },
       purposes: {
         life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
@@ -726,9 +726,9 @@ const en: InfoCopy = {
       stats: {
         rooms: { label: "Rooms", caption: "{n} m² of rooms" },
         venues: { label: "Venues", caption: "on the station, {n} open" },
-        items: { label: "Items", caption: "{n} kinds" },
+        items: { label: "Items", caption: "{n} kinds", split: "{v} in the house · {n} on the station" },
         pastimes: { label: "Pastimes", caption: "in {n} places" },
-        needs: { label: "Needs", caption: "met in {n} rooms" },
+        needs: { label: "Needs", caption: "met in {n} places" },
       },
       purposes: {
         life: { title: "Living", body: "Rooms where needs are met" },

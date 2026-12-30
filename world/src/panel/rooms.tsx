@@ -113,7 +113,7 @@ import type { StationPlan } from "../station/plan";
 import { DECOR_NAMES } from "../station/decor-names";
 import { DECOR_ICON, PLACE_ICON, PLACE_ITEM_ICON } from "./place-icons";
 import type { Box as Rect, HouseSpace } from "../house";
-import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, spaceRects, stationFacts, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
+import { CORRIDOR, PLAN_DATA, bounds, byPurpose, corridorSpot, furnitureBoxes, innerWalls, outlineOf, ownedVenues, spaceRects, stationFacts, stationItems, trPossessive, windowsOf, type HouseData, type PlanData, type Purpose, type RoomFacts, type Segment } from "./rooms-data";
 
 type Glyph = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" }>;
 
@@ -969,6 +969,10 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
   const shown = facts.find((r) => r.key === active) ?? null;
   const groups = byPurpose(facts);
   const s = data.stats;
+  // The figures count the station with the house once it is shown: its venues as the owner names them, its items, and
+  // its places where pastimes happen and needs are met.
+  const venues = ownedVenues(station);
+  const outdoorItems = stationItems(places);
   return (
     <section ref={root} data-rooms-section className="space-y-8">
       <div className="space-y-7">
@@ -979,10 +983,10 @@ export function RoomsSection({ lang, p, title, body, kicker, roles, data = PLAN_
         </div>
         <dl data-rooms-stats className={cn("grid grid-cols-2 gap-x-6 gap-y-6", places.length > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
           <Stat label={p.stats.rooms.label} value={s.rooms} caption={fill(p.stats.rooms.caption, { n: number(lang, Math.round(roomArea(data.facts)), 0) })} />
-          {places.length > 0 && <Stat label={p.stats.venues.label} value={places.filter((r) => !r.place!.street).length} caption={fill(p.stats.venues.caption, { n: places.filter((r) => !r.place!.street && !r.place!.pending).length })} />}
-          <Stat label={p.stats.items.label} value={s.items} caption={fill(p.stats.items.caption, { n: s.kinds })} />
-          <Stat label={p.stats.pastimes.label} value={s.pastimes} caption={fill(p.stats.pastimes.caption, { n: s.pastimeRooms })} />
-          <Stat label={p.stats.needs.label} value={s.needs} caption={fill(p.stats.needs.caption, { n: s.needRooms })} />
+          {places.length > 0 && <Stat label={p.stats.venues.label} value={venues.length} caption={fill(p.stats.venues.caption, { n: lang === "tr" ? trPossessive(venues.filter((v) => v.open).length) : venues.filter((v) => v.open).length })} />}
+          <Stat label={p.stats.items.label} value={s.items + outdoorItems} caption={places.length > 0 ? fill(p.stats.items.split, { v: number(lang, s.items, 0), n: number(lang, outdoorItems, 0) }) : fill(p.stats.items.caption, { n: s.kinds })} />
+          <Stat label={p.stats.pastimes.label} value={s.pastimes} caption={fill(p.stats.pastimes.caption, { n: s.pastimeRooms + places.filter((r) => r.pastimes.length > 0).length })} />
+          <Stat label={p.stats.needs.label} value={s.needs} caption={fill(p.stats.needs.caption, { n: s.needRooms + places.filter((r) => r.needs.length > 0).length })} />
         </dl>
       </div>
 

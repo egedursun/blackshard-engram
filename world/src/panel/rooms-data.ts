@@ -295,6 +295,33 @@ export function stationFacts(plan: StationPlan | null): RoomFacts[] {
   return out;
 }
 
+// A number with the Turkish third-person possessive ("7'si", "6'sı", "3'ü"), read from how the number is said: the
+// suffix follows the last word's last vowel, with "s" after a vowel.
+const TR_LAST = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+const TR_TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+export function trPossessive(n: number): string {
+  const word = n === 0 ? "sıfır" : n % 10 ? TR_LAST[n % 10] : n % 100 ? TR_TENS[(n % 100) / 10] : n % 1000 ? "yüz" : "bin";
+  const vowel = [...word].reverse().find((c) => "aeıioöuü".includes(c)) ?? "e";
+  const v = ({ a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" } as Record<string, string>)[vowel];
+  return `${n}'${"aeıioöuü".includes(word[word.length - 1]) ? "s" : ""}${v}`;
+}
+
+// The station's venues as the owner names them: a section of a venue is a venue of its own when its id is its own name
+// (Kafe sokak's kafe, restoran and bar), and a part of its venue when its id carries the venue's (the gallery's
+// galeri_salon, galeri_havuz and galeri_bahce); a venue with no sections of its own is one venue.
+export function ownedVenues(plan: StationPlan | null): { id: string; open: boolean }[] {
+  if (!plan) return [];
+  return plan.venues.flatMap((v) => {
+    const own = v.sections.filter((x) => !x.id.startsWith(`${v.id}_`));
+    return own.length ? own.map((x) => ({ id: x.id, open: !v.pending && !x.pending })) : [{ id: v.id, open: !v.pending }];
+  });
+}
+
+// The station's items (furniture with an item kind, not decor), counted from the places that list them.
+export function stationItems(places: RoomFacts[]): number {
+  return places.reduce((a, r) => a + r.items.filter((i) => !i.kind.startsWith("decor:")).reduce((b, i) => b + i.count, 0), 0);
+}
+
 export function byPurpose(list: RoomFacts[] = ROOM_FACTS): { purpose: Purpose; rooms: RoomFacts[] }[] {
   return PURPOSES.map((purpose) => ({ purpose, rooms: list.filter((r) => r.purpose === purpose) })).filter((g) => g.rooms.length > 0);
 }

@@ -5,7 +5,7 @@ import kindsTable from "../../src/protocol/kinds.json";
 import { house } from "../../src/house";
 import { ACTIVITIES, ITEMS, NEEDS } from "../../src/names";
 import { itemIcon, placeRole } from "../../src/panel/rooms";
-import { LIFE_RULES } from "../../src/panel/rooms-data";
+import { LIFE_RULES, ownedVenues, stationItems, trPossessive } from "../../src/panel/rooms-data";
 import { DECOR_NAMES } from "../../src/station/decor-names";
 import { station } from "../../src/station/layout";
 import { VENUE_ITEMS } from "../../src/station/venue-items";
@@ -192,6 +192,8 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
     expect(kamp!.pastimes).toEqual(expect.arrayContaining(["kamp_marshmallow", "kamp_guitar", "kamp_hammock", "turkish_coffee"]));
     const sleep = LIFE_RULES.find(([act]) => act === "sleep")?.[1] ?? "sleep";
     expect(kamp!.needs).toEqual(expect.arrayContaining(["hunger", "thirst", sleep]));
+    // The camp stove brews both coffees in the cezve (server kamp::COFFEE_KINDS): coffee and Turkish coffee.
+    expect(kamp!.pastimes.filter((x) => x === "coffee" || x === "turkish_coffee").sort()).toEqual(["coffee", "turkish_coffee"]);
   });
 
   it("gives every venue one short role sentence, like a room's, and keeps the full list in the Here section", () => {
@@ -230,6 +232,25 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
     const order = [...station.querySelectorAll("[data-plan-room^='yol/']")].map((e) => e.getAttribute("data-plan-room")!);
     const lastRoad = Math.max(...places.filter((r) => r.place!.street?.kind === "road").map((r) => order.indexOf(r.key)));
     for (const r of places.filter((x) => x.place!.street && x.place!.street.kind !== "road")) expect(order.indexOf(r.key), r.key).toBeGreaterThan(lastRoad);
+  });
+
+  it("counts the station in the figures: the owner's seven venues, its items, and its places for pastimes and needs", () => {
+    const st = stationPlan();
+    const venues = ownedVenues(st);
+    expect(venues.map((v) => v.id).sort()).toEqual(["bar", "galeri", "kafe", "kamp", "park", "plaj", "restoran"]);
+    expect(["7'si", "6'sı", "3'ü", "1'i", "9'u", "10'u", "40'ı", "20'si"].map((x) => x)).toEqual([7, 6, 3, 1, 9, 10, 40, 20].map(trPossessive));
+    for (const lang of LANGS) {
+      const { container: c, unmount } = show(lang);
+      const stats = c.querySelector("[data-rooms-stats]")!.textContent!;
+      const p = INFO[lang].guide.plan;
+      expect(stats).toContain(p.stats.venues.label + String(venues.length));
+      const open = venues.filter((v) => v.open).length;
+      expect(stats).toContain(p.stats.venues.caption.replace("{n}", lang === "tr" ? trPossessive(open) : String(open)));
+      const outdoor = stationItems(places);
+      expect(outdoor).toBe(station.items.length);
+      expect(stats).toContain(String(PLAN_DATA.stats.items + outdoor));
+      unmount();
+    }
   });
 });
 
