@@ -101,6 +101,7 @@ export function buildKamp(data: KampData, options: { reducedMotion?: boolean } =
   // The tents' door flaps go into the same matte mesh (station/kamp/flaps.ts).
   const flaps = buildFlaps(data.tents ?? []);
   flaps.addTo(parts);
+  group.add(flaps.ghosts);
   for (const m of merged(parts, "kamp.floor")) {
     // Flat floors and two-centimetre door flaps cast no shadow worth a second pass of the whole mesh.
     m.castShadow = false;

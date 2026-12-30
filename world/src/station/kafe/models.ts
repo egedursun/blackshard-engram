@@ -4,6 +4,7 @@ import { G, M, block, blooms, foliage, mat as kitMat, planterPot, put, tree, typ
 import { TABLE_H } from "../../items/salon";
 import type { Extra, ModelSpec, Placement, Size } from "../../items/spec";
 import { KAFE_TONES as T } from "./theme";
+import { SQUARE, squareVessel, type Square } from "../../fx/props/vessels";
 
 // The café's furniture and street dressing. Everything is built from boxes and faceted blocks (no round
 // shapes), in walnut, cream plaster, forest green and brushed brass. Repeated pieces share one size per name so
@@ -194,10 +195,11 @@ function stationShelf(h: THREE.Group, from: number, to: number, dep: number): vo
   for (const x of [from + 0.03, to - 0.03]) block(h, 0.025, 0.2, 0.025, iron(), [x, STATION.shelf - 0.2, -dep / 2 + 0.025], { name: "kafe.station.bracket" });
 }
 
-// A row of the cups or glasses the barista takes from, two deep around the slot it reaches for.
-function vesselRow(h: THREE.Group, x: number, w: number, tall: number, material: () => THREE.Material, name: string): void {
+// A row of the cups or glasses the barista takes from, two deep around the slot it reaches for: the shared
+// library's open square vessels (fx/props/vessels.ts), never solid blocks.
+function vesselRow(h: THREE.Group, x: number, v: Square, material: () => THREE.Material, name: string): void {
   const y = STATION.shelf + 0.03;
-  for (const dz of [STATION.slot, STATION.slot - 0.13]) for (const dx of [-0.12, 0, 0.12]) block(h, w, tall, w, material(), [x + dx, y, dz], { name });
+  for (const dz of [STATION.slot, STATION.slot - 0.13]) for (const dx of [-0.12, 0, 0.12]) squareVessel(h, v, material(), { name, at: [x + dx, y, dz] });
 }
 
 function drinksStation(s: Size): THREE.Group {
@@ -227,8 +229,8 @@ function drinksStation(s: Size): THREE.Group {
   // Kettle base; the kettle itself is drawn by the barista's layer.
   block(h, 0.16, 0.03, 0.16, iron(), [1.25, y, 0.06], { name: "kafe.kettle.base" });
   stationShelf(h, -len / 2 + 0.05, len / 2 - 0.05, dep);
-  vesselRow(h, -0.6, 0.06, 0.11, glass, "kafe.shelf.glass");
-  vesselRow(h, 0.95, 0.08, 0.07, () => mat(T.ceramic), "kafe.shelf.cup");
+  vesselRow(h, -0.6, SQUARE.shelfGlass, glass, "kafe.shelf.glass");
+  vesselRow(h, 0.95, SQUARE.shelfCup, () => mat(T.ceramic), "kafe.shelf.cup");
   for (const x of [-1.4, -1.25, -0.1, 0.1, 0.3, 1.4]) block(h, 0.09, 0.12, 0.09, x > 0 ? mat(T.ceramic) : terracotta(), [x, STATION.shelf + 0.03, -0.1], { name: "kafe.shelf.tin" });
   return g;
 }

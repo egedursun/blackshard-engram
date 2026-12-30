@@ -47,6 +47,9 @@ const PLACED: Record<string, RegExp> = {
   "kamp.liquid": /^kamp\.cup$/,
   // The camp coffee's brew (water, coffee, its foam) in the cezve (anim/kits/kamp/coffee.ts brewIn).
   "kamp.brew": /^kamp\.cezve$/,
+  // The camp jug's and ready-made cup's drinks in their own open vessels (anim/kits/kamp/drink.ts ownLiquid).
+  "kamp.jug.liquid": /^kamp\.jug$/,
+  "kamp.lidcup.liquid": /^kamp\.lidcup$/,
 };
 
 const STREAM = { thin: 0.3, join: 0.03 };

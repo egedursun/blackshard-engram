@@ -4,8 +4,9 @@ import type { ModelSpec, Size } from "../../items/spec";
 import { STATION } from "../rules";
 import { KAMP_DIMS as D } from "./dims";
 import { KAMP_TONES as T } from "./theme";
-import { PLATE, STOCK, TIN, container, cup, cutleryTin, fork, plate, rawPlate, rod as rodPiece, float as floatPiece, line as linePiece, FLOAT, ROD, tongs, type Container } from "./stock";
+import { COOLER_DRINK, PLATE, STOCK, TIN, container, cup, cutleryTin, fork, plate, rawPlate, rod as rodPiece, float as floatPiece, line as linePiece, FLOAT, ROD, tongs, type Container } from "./stock";
 import { bag, cezve, fork as toastingFork, kindling, matchbox, spoon } from "./fire-stock";
+import { beverage } from "../../items/beverages";
 import { buildGuitar } from "../../items/music";
 
 // The camp's pieces. Everything is built from boxes and chamfered blocks, nothing round: a log is a bark block and the
@@ -365,6 +366,10 @@ export function coolerHinge(): V3 {
   return [(B.x0 + B.x1) / 2, D.cooler.stand.top - SINK + B.h + 0.001, -B.d / 2];
 }
 
+
+// The cooler's open vessels stand full of a drink of their kind until one is taken (the drink in play tints them).
+const SLOT_DRINK: Partial<Record<Container, string>> = { jug: beverage("lemonade")?.colour ?? "#f3e3a0", lidcup: beverage("smoothie")?.colour ?? "#e48aa0" };
+
 export function cooler(s: Size): THREE.Group {
   const g = new THREE.Group();
   const C = D.cooler;
@@ -395,7 +400,14 @@ export function cooler(s: Size): THREE.Group {
   // The stock in the ice: one plain container of each kind in its slot, the raw food on its plates.
   for (const [slot, [x, z]] of Object.entries(C.slots)) {
     const c = slot === "can2" ? "can" : (slot as Container);
-    const piece = container(c);
+    const piece = container(c, { drink: SLOT_DRINK[c] });
+    // The open vessels' drink is tinted the drink in play and drawn as deep as it is left (anim/kits/kamp.ts).
+    piece.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.name !== "prop.fill") return;
+      m.material = (m.material as THREE.Material).clone();
+      m.name = COOLER_DRINK;
+    });
     piece.name = `kamp_cooler.slot.${slot}`;
     piece.position.set(x, C.ice - C.sink, z);
     piece.rotation.y = STOCK_TURN;
@@ -696,15 +708,27 @@ function reeds(s: Size): THREE.Group {
 
 // ---- the tent ----------------------------------------------------------------------------------------------------
 
-// How wide the door is at wall layer k of `layers` (from the floor): a triangle inside the front A-frame's poles (its
-// width at the layer's top, so the opening stays inside the poles all the way up), wide enough to crawl through.
-export function doorAt(k: number, layers: number): number {
-  return Math.max(0, D.tent.door * (1 - (k + 1) / layers));
+// How wide the door is at height y over the floor: a triangle inside the front A-frame's poles, its base the door's
+// width on the floor and its apex at the ridge, wide enough to crawl through.
+export function doorWidth(y: number): number {
+  return Math.max(0, D.tent.door * (1 - y / D.tent.ridge));
 }
 
-// A ridge tent: groundsheet, two flysheet planes from the ridge to the pegs, a stepped back wall, a front wall with
-// the door flap (its own part, rolled up by the fx when the engram goes in), poles, guys and pegs; inside, the sleeping
-// pad, the sleeping bag (its top a separate part the fx folds open) and the pillow, and a small lantern on the ridge.
+// The gables' thickness.
+export const GABLE = 0.025;
+
+// A flat prism of the polygon `pts` (x, y), `depth` thick along z and centred on z 0: a gable, a door flap.
+export function prism(pts: [number, number][], depth: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -depth / 2);
+  geo.deleteAttribute("uv");
+  return geo;
+}
+
+// A ridge tent: groundsheet, two flysheet planes from the ridge to the pegs, a triangular gable at each end (the front
+// one with the door cut out of it as a triangle, the flap its own part, rolled up by the fx when the engram goes in),
+// poles, guys and pegs; inside, the sleeping pad, the sleeping bag (its top a separate part the fx folds open) and the
+// pillow, and a small lantern on the ridge.
 export function tent(s: Size): THREE.Group {
   const g = new THREE.Group();
   const P = D.tent;
@@ -718,23 +742,13 @@ export function tent(s: Size): THREE.Group {
   const slope = Math.hypot(hw, P.ridge);
   const a = Math.atan2(P.ridge, hw);
   for (const x of [-1, 1]) put(g, G.box(slope, 0.025, len + 0.12), fly, [x * (hw / 2), P.ridge / 2, -0.1], { name: "tent.fly", rot: [0, 0, -x * a] });
-  // The back wall: stepped layers that follow the roof line.
-  const layers = 7;
-  for (const zEnd of [-1, 1]) {
-    const z = -0.1 + zEnd * (len / 2 - 0.02);
-    for (let k = 0; k < layers; k++) {
-      const lh = P.ridge / layers;
-      const lw = hw * 2 * (1 - (k + 0.5) / layers);
-      const y = (k + 0.5) * lh;
-      if (zEnd < 0 || lw < doorAt(k, layers)) {
-        if (zEnd < 0) put(g, G.box(lw, lh + 0.002, 0.025), deep, [0, y, z], { name: "tent.wall" });
-        continue;
-      }
-      const open = doorAt(k, layers);
-      const pw = (lw - open) / 2;
-      for (const sx of [-1, 1]) if (pw > 0.01) put(g, G.box(pw, lh + 0.002, 0.025), deep, [sx * (open / 2 + pw / 2), y, z], { name: "tent.wall" });
-    }
-  }
+  // The gables: one triangle each under the roof line (its sloped edges inside the flysheets), the front one in two
+  // halves either side of the triangular door.
+  const back = -0.1 - (len / 2 - 0.02);
+  const front = -0.1 + (len / 2 - 0.02);
+  put(g, prism([[-hw, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, back], { name: "tent.wall" });
+  const door = doorWidth(0) / 2;
+  for (const sx of [-1, 1]) put(g, prism(sx < 0 ? [[-hw, 0], [-door, 0], [0, P.ridge]] : [[door, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, front], { name: "tent.wall" });
   // The door flap is the camp scene's (station/kamp/flaps.ts): it rolls up for whoever comes to the door.
   put(g, G.box(0.07, 0.07, 0.07), deep, [0, P.ridge + 0.035, -0.1], { name: "tent.ridge.cap" });
   put(g, G.box(0.05, 0.05, len + 0.16), deep, [0, P.ridge + 0.005, -0.1], { name: "tent.ridge" });

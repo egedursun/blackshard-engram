@@ -1,4 +1,6 @@
+import * as THREE from "three";
 import { coolerShown } from "./kamp/drink";
+import { COOLER_DRINK } from "../../station/kamp/stock";
 import { DRINK_MOVES } from "./kamp/drink";
 import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
 import { TENT_MOVES, tentFx } from "./kamp/tent";
@@ -41,9 +43,32 @@ function coolerFx(live: Live) {
     for (const s of slots) {
       const slot = s.name.slice("kamp_cooler.slot.".length);
       s.visible = !shown || shown.slot >= 0.5 || !slotTaken(slot, used);
+      // An open vessel's drink: the drink in play's colour, as deep as it is left.
+      const drink = s.getObjectByName(COOLER_DRINK) as THREE.Mesh | undefined;
+      if (drink) {
+        const d = slotTaken(slot, used) ? drinkOf(st.move ?? "") : null;
+        tintStock(drink, d?.b.colour ?? null, slot === "jug" ? (shown?.jug ?? 1) : 1);
+      }
     }
     for (const c of cups) c.visible = !shown || shown.cup >= 0.5 || !c.name.endsWith(".0");
   };
+}
+
+// The stock drink in an open vessel: its colour (null: the one it was built with) and its depth, `left` of full, on
+// the vessel's floor.
+function tintStock(m: THREE.Mesh, colour: string | null, left: number): void {
+  const mat = m.material as THREE.MeshStandardMaterial;
+  if (m.userData.colour === undefined) m.userData.colour = `#${mat.color.getHexString()}`;
+  if (m.userData.y === undefined) m.userData.y = m.position.y;
+  const want = colour ?? (m.userData.colour as string);
+  if (m.userData.tint !== want) {
+    mat.color.set(want);
+    m.userData.tint = want;
+  }
+  const h = (m.geometry as THREE.BoxGeometry).parameters.height;
+  const k = Math.max(0.01, left);
+  m.scale.y = k;
+  m.position.y = (m.userData.y as number) - (h * (1 - k)) / 2;
 }
 
 // Which slot a drink's container stands in (geo.containerOf on the drink's preparation).

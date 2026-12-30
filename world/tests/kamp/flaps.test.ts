@@ -24,7 +24,8 @@ describe("the tent door flaps", () => {
     for (let i = 0; i < tents.length; i++) expect(layer.flaps.hem(i)).toBeLessThan(0.15);
     const meshes: string[] = [];
     layer.group.traverse((o) => {
-      if ((o as { isMesh?: boolean }).isMesh && /flap/.test(o.name)) meshes.push(o.name);
+      // The ghost copies (drawn only while a tent's shell is ghosted: tests/kamp/tent-ghost.test.ts) are hidden.
+      if ((o as { isMesh?: boolean }).isMesh && /flap/.test(o.name) && o.visible) meshes.push(o.name);
     });
     expect(meshes, "no flap draws on its own").toEqual([]);
   });
