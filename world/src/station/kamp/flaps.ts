@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { toWorld } from "../../items/place";
 import type { Placement } from "../../items/spec";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeSafe } from "../../scene/geometry";
 import { add, cube, type Parts } from "../kafe/scene";
 import { GHOST_OPACITY } from "../../scene/instancer";
 import { KAMP_DIMS as D } from "./dims";
@@ -103,7 +103,7 @@ function piece(parts: Parts): { geos: THREE.BufferGeometry[]; base: Float32Array
 
 // A flap's (or roll's) own parts as one geometry, for its ghost copy.
 function oneGeometry(parts: Parts): THREE.BufferGeometry {
-  return mergeGeometries(parts.get("matte")?.geos ?? [], false)!;
+  return mergeSafe(parts.get("matte")?.geos ?? []);
 }
 
 export function buildFlaps(tents: Placement[]): Flaps {

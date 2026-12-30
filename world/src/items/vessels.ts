@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeSafe } from "../scene/geometry";
 import { C, G, mat, put } from "./kit";
 import type { Vessel } from "./beverages";
 import { TONES } from "../scene/theme";
@@ -214,7 +214,7 @@ export function piecesGeometry(pieces: Piece[]): THREE.BufferGeometry {
   const k = key(pieces);
   let g = merged.get(k);
   if (!g) {
-    g = mergeGeometries(pieces.map((p) => new THREE.BoxGeometry(...p.size).translate(...p.at)), false)!;
+    g = mergeSafe(pieces.map((p) => new THREE.BoxGeometry(...p.size).translate(...p.at)));
     merged.set(k, g);
   }
   return g;

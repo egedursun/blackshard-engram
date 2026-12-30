@@ -11,6 +11,7 @@ import type { FxState, MoveDef } from "../types";
 import { mouth, sm } from "./common";
 import { EAT, eat, eatFrameOf, tablePlate, type EatStyle } from "./multistop";
 import { SYNTH_MOVES } from "./synth";
+import { geoBox } from "../../../scene/geometry";
 
 export const MEAL = {
   fork: { tip: [0, MEAL_PROP.fork.bite.y, MEAL_PROP.fork.bite.z], axis: [0, 0, 1], up: [0, 1, 0], grip: [0, -0.02, 0] } as Grip,
@@ -47,7 +48,7 @@ export function pieceGrip(m: Meal): Grip {
   if (!tip) throw new Error(`meal ${m.id} piece has no tip`);
   const mesh = tip as THREE.Mesh;
   mesh.geometry.computeBoundingBox();
-  const box = mesh.geometry.boundingBox!;
+  const box = geoBox(mesh.geometry);
   const c = box.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
   const r = box.getSize(new THREE.Vector3()).x / 2;
   const g: Grip = { tip: [c.x, c.y, c.z - r], axis: [0, 0, -1], up: [0, 1, 0], grip: [0, 0, 0] };

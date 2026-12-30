@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G } from "../items/kit";
 import { TONES } from "../scene/theme";
 import { plantInfo, TOP } from "./catalog";
 import * as Facet from "../items/facet";
+import { mergeSafe } from "../scene/geometry";
 
 const T = TONES.greenhouse;
 
@@ -36,7 +36,7 @@ function prism(top: number, bottom: number, h: number): THREE.BufferGeometry {
 }
 
 function bars(list: [number, number, number, number, number, number][]): THREE.BufferGeometry {
-  return mergeGeometries(list.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed()), false)!;
+  return mergeSafe(list.map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed()));
 }
 
 function squareHoop(): THREE.BufferGeometry {

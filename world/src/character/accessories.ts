@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { boxOf, clothOf, face, meshes, one, put, type Tailor } from "./clothes";
 import type { Dress, Garment } from "./outfit";
 import { softBox } from "./rig";
 import { CUT } from "./wear-rules";
+import { geoBox, mergeSafe, setGeometry } from "../scene/geometry";
 
 type Slab = [number, number, number, number, number, number];
 
@@ -30,10 +30,7 @@ function rebuild(hair: THREE.Mesh, kept: Slab[]): void {
     hair.visible = false;
     return;
   }
-  hair.geometry = mergeGeometries(
-    parts.map(([x0, y0, z0, x1, y1, z1]) => softBox(x1 - x0, y1 - y0, z1 - z0, Math.min(0.012, (Math.min(x1 - x0, y1 - y0, z1 - z0) - 0.002) / 2)).clone().translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)),
-    false,
-  )!;
+  setGeometry(hair, mergeSafe(parts.map(([x0, y0, z0, x1, y1, z1]) => softBox(x1 - x0, y1 - y0, z1 - z0, Math.min(0.012, (Math.min(x1 - x0, y1 - y0, z1 - z0) - 0.002) / 2)).clone().translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))));
 }
 
 function isKnot(b: Slab, top: number): boolean {
@@ -276,7 +273,7 @@ function headphones(t: Tailor, g: Garment): void {
   const hats = meshes(parent, "body.hat").map((m) => {
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     m.updateMatrix();
-    return m.geometry.boundingBox!.clone().applyMatrix4(m.matrix);
+    return geoBox(m.geometry).clone().applyMatrix4(m.matrix);
   });
   const solid: Slab[] = [[H.x - H.w / 2, H.y - H.h / 2, H.z - H.d / 2, H.x + H.w / 2, top, H.z + H.d / 2], ...hair, ...hats.map((b) => [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z] as Slab)];
   const ey = ears[0].y;

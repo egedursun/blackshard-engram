@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { AudioEngine } from "../../audio/engine";
 import type { Box } from "../../house";
 import { mat } from "../../items/kit";
@@ -11,6 +10,7 @@ import { station, type Venue } from "../layout";
 import type { VenueLayer } from "../venues";
 import { PARK_DIMS as D } from "./dims";
 import { PARK_TONES as T } from "./theme";
+import { geoSphere, mergeSafe } from "../../scene/geometry";
 
 // The park's floors and the pond's water, from the features scripts/venues/park.mjs wrote for this venue:
 // - the loop's sand walking lane (soft tiles, a dashed centre line) and terracotta running lane (white edge lines, a
@@ -50,7 +50,7 @@ class Floors {
   }
   mesh(name: string): THREE.Mesh | null {
     if (!this.geos.length) return null;
-    const m = new THREE.Mesh(mergeGeometries(this.geos, false)!, materialClass(mat(T.paver, { rough: 0.6 }))!);
+    const m = new THREE.Mesh(mergeSafe(this.geos), materialClass(mat(T.paver, { rough: 0.6 }))!);
     m.name = name;
     m.castShadow = false;
     m.receiveShadow = true;
@@ -202,7 +202,7 @@ function waterGeometry(pond: Box): THREE.BufferGeometry {
   const top = P.cascade.h - 0.05;
   add(new THREE.PlaneGeometry(z1 - z0 - 0.3, top - P.water).rotateY(Math.PI / 2).translate(face + 0.03, (top + P.water) / 2, (z0 + z1) / 2), 1);
   add(new THREE.PlaneGeometry(0.28, z1 - z0 - 0.3).rotateX(-Math.PI / 2).translate(face + 0.14, P.water + 0.0015, (z0 + z1) / 2), 2);
-  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)), false)!;
+  const g = mergeSafe(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
   g.computeBoundingSphere();
   return g;
 }
@@ -317,7 +317,7 @@ export function buildParkScene(v: Venue, options: { reducedMotion?: boolean } = 
       time.value = still ? 0 : t;
       sound?.update(t);
     },
-    moving: (seen) => !still && !!water && seen(water.geometry.boundingSphere!),
+    moving: (seen) => !still && !!water && seen(geoSphere(water.geometry)),
     listen(audio, bank) {
       if (pond) sound ??= new CascadeSound(audio, bank, cascade);
     },

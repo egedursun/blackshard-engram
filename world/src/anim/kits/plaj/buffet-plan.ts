@@ -247,6 +247,8 @@ export const GUEST = {
   // The way back: the order back to the carrying hold, up, turn to the way; at the counter turn to it, step in to its
   // west end, set the empties down there, step back to the stand.
   unsettle: 1.2,
+  // A piece in the hand at a cut (a snack's bite) crossfades back into the pack over this, at the unsettle's start.
+  drop: 0.4,
   home: { turn: 0.6, in: 1.1, set: 1.2, back: 1.1 },
 };
 

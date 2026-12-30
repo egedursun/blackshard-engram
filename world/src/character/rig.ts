@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clothe, type Nearby } from "./clothes";
 import { guardOf, settle } from "./guard";
 import { OUTFITS, PROPORTIONS, armBulk, bellyOf, lookFor, proportionsFor, type Ahead, type BeardStyle, type HairStyle, type Look, type Outward, type Proportions } from "./outfit";
+import { geoBox, geoSphere, mergeSafe, setGeometry } from "../scene/geometry";
 
 export const JOINTS = [
   "hips",
@@ -434,10 +434,7 @@ function hairMesh(key: string, slabs: HairSlab[], mat: THREE.Material, name: str
   const local = slabs.map(([x0, y0, z0, x1, y1, z1]) => [x0 - at.x, y0 - at.y, z0 - at.z, x1 - at.x, y1 - at.y, z1 - at.z]);
   let g = hairCache.get(key);
   if (!g) {
-    g = mergeGeometries(
-      local.map(([x0, y0, z0, x1, y1, z1], i) => softBox(x1 - x0, y1 - y0, z1 - z0, slabs[i][6]).clone().translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)),
-      false,
-    )!;
+    g = mergeSafe(local.map(([x0, y0, z0, x1, y1, z1], i) => softBox(x1 - x0, y1 - y0, z1 - z0, slabs[i][6]).clone().translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)));
     hairCache.set(key, g);
   }
   const m = new THREE.Mesh(g, mat);
@@ -459,13 +456,13 @@ function fitBounds(skin: THREE.SkinnedMesh, blocks: { bone: THREE.Object3D; geom
   let reach = 0;
   for (const b of blocks) {
     if (!b.geometry.boundingBox) b.geometry.computeBoundingBox();
-    const box = b.geometry.boundingBox!.clone().applyMatrix4(b.matrix);
+    const box = geoBox(b.geometry).clone().applyMatrix4(b.matrix);
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) reach = Math.max(reach, Math.hypot(x, y, z));
   }
   const inv = new THREE.Matrix4();
   const at = new THREE.Vector3();
   const span = new THREE.Box3();
-  const sphere = skin.boundingSphere!;
+  const sphere = skin.boundingSphere ?? (skin.boundingSphere = new THREE.Sphere());
   skin.updateMatrixWorld = function (this: THREE.SkinnedMesh, force?: boolean) {
     THREE.SkinnedMesh.prototype.updateMatrixWorld.call(this, force);
     inv.copy(this.matrixWorld).invert();
@@ -517,7 +514,7 @@ function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>
         part.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeight, 4));
         return part;
       });
-      geometry = mergeGeometries(parts, false)!;
+      geometry = mergeSafe(parts);
       geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, RIG_BOUNDS.y, 0), RIG_BOUNDS.r);
       skins.set(cacheKey, geometry);
       for (const p of parts) p.dispose();
@@ -527,7 +524,7 @@ function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>
     skin.name = g.name;
     skin.castShadow = g.shadow;
     skin.receiveShadow = true;
-    skin.boundingSphere = geometry.boundingSphere!.clone();
+    skin.boundingSphere = geoSphere(geometry).clone();
     root.add(skin);
     skin.bind(skeleton, new THREE.Matrix4());
     fitBounds(skin, g.blocks);
@@ -535,7 +532,7 @@ function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>
     const blocks = g.blocks;
     skin.raycast = (ray, hits) => {
       for (const b of blocks) {
-        probe.geometry = b.geometry;
+        setGeometry(probe, b.geometry);
         probe.matrixWorld.multiplyMatrices(b.bone.matrixWorld, b.matrix);
         const found: THREE.Intersection[] = [];
         THREE.Mesh.prototype.raycast.call(probe, ray, found);

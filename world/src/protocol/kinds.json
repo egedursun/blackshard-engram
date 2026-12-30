@@ -704,7 +704,17 @@
         "kafe_drink.bubble_tea",
         "restoran_drink.bubble_tea",
         "kamp_drink.bubble_tea",
-        "plaj_drink.bubble_tea"
+        "plaj_drink.bubble_tea",
+        "park_thermos.americano",
+        "park_thermos.filter_coffee",
+        "park_thermos.green_tea",
+        "park_thermos.earl_grey",
+        "park_thermos.milk_tea",
+        "park_thermos.masala_chai",
+        "park_thermos.chamomile_tea",
+        "park_thermos.mint_tea",
+        "park_thermos.ginger_tea",
+        "park_thermos.hibiscus_tea"
       ]
     },
     {

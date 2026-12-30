@@ -12,6 +12,7 @@ import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../t
 import { FRIDGE_FIT, SNACK, cabinetEnter, chestHold, doorSlide, type Fit } from "./fridge";
 import { FRUIT, basketPoint, fruitEnter, fruitHold, fruitRestL, fruitSeatFrame } from "./seating";
 import { grip, posed, sm } from "./common";
+import { geoBox } from "../../../scene/geometry";
 
 export const SNACKING = {
   prep: { tear: 1.9, lid: 1.9, wrap: 1.7, peel: 2.4, citrus: 2.6, none: 0.8 },
@@ -137,13 +138,13 @@ function meshes(o: THREE.Object3D, name: string): THREE.Mesh[] {
 
 function centre(m: THREE.Mesh): THREE.Vector3 {
   m.geometry.computeBoundingBox();
-  return m.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
+  return geoBox(m.geometry).getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld);
 }
 
 function support(m: THREE.Mesh, dir: THREE.Vector3): THREE.Vector3 {
   const inv = new THREE.Matrix3().setFromMatrix4(m.matrixWorld).transpose();
   const d = dir.clone().applyMatrix3(inv);
-  const b = m.geometry.boundingBox!;
+  const b = geoBox(m.geometry);
   return new THREE.Vector3(d.x >= 0 ? b.max.x : b.min.x, d.y >= 0 ? b.max.y : b.min.y, d.z >= 0 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld);
 }
 
@@ -171,7 +172,7 @@ export function shapeOf(kind: string, palm?: Vec3): Shape {
     g = { tip: arr(end), axis: arr(axis), up: arr(up), grip: palm ?? data.grip };
   } else if (tip) {
     const c = centre(tip);
-    const r = tip.geometry.boundingBox!.getSize(new THREE.Vector3()).x / 2;
+    const r = geoBox(tip.geometry).getSize(new THREE.Vector3()).x / 2;
     g = { tip: [c.x, c.y, c.z - r], axis: [0, 0, -1], up: [0, 1, 0], grip: palm ?? data.grip };
   } else {
     g = { tip: data.open, axis: [0, 0, -1], up: [0, 1, 0], grip: palm ?? data.grip };

@@ -19,6 +19,7 @@ import type { Placement } from "./items/spec";
 import { bodyBounds, type Watched } from "./scene/motion";
 import { nonSolid } from "./scene/occlusion";
 import { GEM } from "./scene/theme";
+import { geoBox } from "./scene/geometry";
 
 export const LIVE_REACH = { pad: 1, top: 3.2 };
 
@@ -57,7 +58,7 @@ function solidsOf(live: Live): Solids {
     const m = mesh.material as THREE.Material & { isShaderMaterial?: boolean };
     if (Array.isArray(mesh.material) || m.isShaderMaterial || (m.transparent && m.opacity < 0.05)) return;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    const b = mesh.geometry.boundingBox!;
+    const b = geoBox(mesh.geometry);
     meshes.push(mesh);
     boxes.push((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2, (b.max.y - b.min.y) / 2, (b.max.z - b.min.z) / 2);
   });

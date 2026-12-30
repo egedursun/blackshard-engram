@@ -15,6 +15,7 @@ import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
 import { BASIN_MOVES, basinFx } from "../care/basin";
 import { fadeHeld, clamp01, even, lookTo, near, partsNamed, pt, reachTo, seg, smooth, stand, step, through, cruise } from "./util";
 import * as Facet from "../../../items/facet";
+import { geoBox } from "../../../scene/geometry";
 
 export const BRUSH = {
   enter: 3.4,
@@ -643,7 +644,7 @@ function toiletFx(live: Live) {
   glowMat.side = THREE.DoubleSide;
   const lamps = lights.map((l) => {
     if (!l.geometry.boundingBox) l.geometry.computeBoundingBox();
-    const size = l.geometry.boundingBox!.getSize(new THREE.Vector3());
+    const size = geoBox(l.geometry).getSize(new THREE.Vector3());
     const side = size.x < size.z;
     const g = new THREE.Group();
     g.name = "fx.wc.lamp";

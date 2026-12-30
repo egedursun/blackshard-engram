@@ -93,6 +93,14 @@ describe("the frame stats report", () => {
     expect(sent).toHaveLength(1);
     expect(s.frames).toBe(0);
     expect(s.since).toBe(90_000);
+    s.errors = 3;
+    visible = true;
+    now = 120_000;
+    tick();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].errors).toBe(3);
+    expect(sent[1].frames).toBe(0);
+    expect(s.errors).toBe(0);
   });
 
   it("names the open chat, the games pane and the game in it, and reports no heap where the engine hides it", () => {

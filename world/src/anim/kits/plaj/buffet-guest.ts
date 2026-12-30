@@ -520,8 +520,9 @@ function setDown(o: PlajOrder, g: Geo, way: Way, heading: number, at: Vec3): Hel
 }
 
 // Held props from one frame's to another's: each of `b`'s moves from the same kind's place in `a`; one only in `a`
-// fades out, one only in `b` fades in, so nothing pops.
-export function blendHeld(a: Held[], b: Held[], k: number): Held[] {
+// fades out, one only in `b` fades in, so nothing pops. `gone` (default `k`) is how far the ones only in `a` have
+// faded, for a blend whose dropped pieces go back sooner than the rest moves.
+export function blendHeld(a: Held[], b: Held[], k: number, gone = k): Held[] {
   const used = new Set<number>();
   const out: Held[] = [];
   for (const h of b) {
@@ -539,7 +540,7 @@ export function blendHeld(a: Held[], b: Held[], k: number): Held[] {
     out.push({ ...h, at, rot: [turn(ra[0], rb[0]), turn(ra[1], rb[1]), turn(ra[2], rb[2])] });
   }
   a.forEach((h, n) => {
-    if (!used.has(n) && h.opacity * (1 - k) > 0.001) out.push({ ...h, opacity: h.opacity * (1 - k) });
+    if (!used.has(n) && h.opacity * (1 - gone) > 0.001) out.push({ ...h, opacity: h.opacity * (1 - gone) });
   });
   return out;
 }
@@ -587,7 +588,9 @@ function exitPlay(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info: 
         const b = seatedCarry(o, g, t, way.fill, way.empty);
         const q = sm(u / G.unsettle, 0, 1);
         const f = blend(a, b, q);
-        f.held = blendHeld(a.held, b.held, q);
+        // What the hand held at the stop and the carry has not (a snack's piece on its way to the mouth) goes back
+        // into the pack in one short crossfade at the start, not over the whole settle back (PUT_BACK in the sweep).
+        f.held = blendHeld(a.held, b.held, q, sm(u, 0, G.drop));
         return f;
       }
       u -= G.unsettle;

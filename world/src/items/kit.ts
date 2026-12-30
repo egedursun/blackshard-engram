@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ITEM, MARK, NEUTRAL } from "../scene/theme";
 import { FACET } from "./blocky-rules";
 import * as Facet from "./facet";
+import { mergeSafe } from "../scene/geometry";
 
 export const C = ITEM;
 
@@ -105,7 +105,7 @@ function ring(r: number, t: number, h: number, n: number, arc: number): THREE.Bu
     const mid = r * Math.cos(step / 2);
     return new THREE.BoxGeometry(len, t, h).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * mid, Math.sin(a) * mid, 0).toNonIndexed();
   });
-  return mergeGeometries(parts, false)!;
+  return mergeSafe(parts);
 }
 
 function chamferBox(w: number, h: number, d: number, b: number): THREE.BufferGeometry {

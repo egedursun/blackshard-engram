@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../../house";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
@@ -14,6 +13,7 @@ import { KafeSound } from "../kafe/sound";
 import { BAR_TAGS } from "../../sfx/rules";
 import { buildBarService, type BarEntry, type BarService } from "./service";
 import { BARSOKAK_TONES as T } from "./theme";
+import { mergeSafe } from "../../scene/geometry";
 
 // The bar's building and terrace, drawn from scripts/venues/bar.mjs: navy plaster walls with a teal wainscot on the
 // street and back sides, glazed shopfronts with a copper fascia and the lit BAR letters on the main road side, a
@@ -285,7 +285,7 @@ function houseModel(p: Placement, kind: string, item: boolean): HouseModel {
     statics.set(target, list);
   });
   for (const [material, geos] of statics) {
-    const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, material);
+    const mesh = new THREE.Mesh(mergeSafe(geos), material);
     mesh.name = `${out.name}.static`;
     mesh.castShadow = !material.transparent;
     mesh.receiveShadow = true;

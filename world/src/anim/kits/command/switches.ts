@@ -12,6 +12,7 @@ import { body, bump, clamp01, hand, held, lerp3, ramp, spotOf, vec } from "../ki
 import type { Ctx, FxState, Info, Kit, Live, MoveDef, Phase } from "../types";
 import { instanceNear, noise, overlayMesh, placeInstance, resetInstance, stepIn, type InstRef } from "./common";
 import * as Facet from "../../../items/facet";
+import { setGeometry } from "../../../scene/geometry";
 
 export const PANEL = {
   enter: 0.9,
@@ -494,7 +495,7 @@ function panelFx(live: Live) {
       const mid = a.clone().lerp(b, 0.5);
       const curve = new THREE.CatmullRomCurve3([a, new THREE.Vector3(a.x + 0.02, a.y - 0.12, a.z + 0.05), new THREE.Vector3(mid.x, Math.min(a.y, b.y) - 0.16, mid.z + 0.08), new THREE.Vector3(b.x, b.y - 0.06, b.z + 0.04), b]);
       dynamic.geometry.dispose();
-      dynamic.geometry = Facet.tube(curve, 32, 0.008, 8, false);
+      setGeometry(dynamic, Facet.tube(curve, 32, 0.008, 8, false));
       dynamic.visible = true;
       plug.visible = true;
       plug.position.set(p.p[0], p.p[1], p.p[2] + 0.01);

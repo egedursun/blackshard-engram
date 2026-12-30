@@ -51,6 +51,14 @@ describe("a chore handed to a robot in the activity log", () => {
     expect(handedLine({ name: "coffee", status: "done" }, "tr", "Robot 1")).toBeNull();
   });
 
+  it("says a robot took a neglected chore over on its own instead of saying the engram handed it", () => {
+    const auto = { ...handed("dishes", "running"), source: "auto" };
+    expect(storyOf(auto, "tr")).toBe("Robot kendiliğinden devraldı: Bulaşık · “Robot 3” yıkıyor");
+    expect(storyOf(auto, "en")).toBe("A robot took it over on its own: Dishes · “Robot 3” is washing them");
+    expect(storyOf({ ...auto, status: "done" }, "tr")).toBe("Robot kendiliğinden devraldı: Bulaşık · “Robot 3” yıkadı");
+    expect(storyOf({ ...handed("dishes", "running"), source: "chat" }, "tr")).toBe("Bulaşığı robota verdi · “Robot 3” yıkıyor");
+  });
+
   it("tells the done words only for a row stored done, so a robot sent home is never shown as finished", () => {
     const owner = [
       handed("trash", "cut", { affects: "none", bay: 0, robot: true, status: "cut" }, 0),
