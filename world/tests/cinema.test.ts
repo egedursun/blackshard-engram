@@ -144,6 +144,61 @@ describe("the cinema", () => {
         ]),
       ),
       "park_listen_music.park_lawn": "Taking the headphones off, folding them into the pocket and getting up from sitting on the grass takes a few seconds; a cut's second would leave the pair hanging in the air and fold the legs through the turf.",
+      // The camp's errands (anim/kits/kamp/*.ts): each carries what it took back to where it came from.
+      ...Object.fromEntries(
+        MOVES.filter((m) => m.id.startsWith("kamp_drink.")).map((m) => [
+          m.id,
+          "The engram gets up from the camp chair, walks back to the cooler (up to 7.7 m), hangs the cup back on its hook or drops the empty into the crate and shuts the lid, a 17.8 s exit; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      ...Object.fromEntries(
+        MOVES.filter((m) => m.id.startsWith("kamp_grill.")).map((m) => [
+          m.id,
+          "The engram gets up from the camp chair with the plate, stands the fork back in the grill's cutlery tin and walks on to the cooler to put the plate in its slot under the lid (up to 9.9 m), a 31.7 s exit; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      kamp_fish:
+        "The engram gets up from the camp chair, walks back to the grill (up to 6.6 m), stands the fork in its tin and the plate back on the stack, a 25.6 s exit; the walk back alone cannot fit a cut's second.",
+      ...Object.fromEntries(
+        ["kamp_guitar", "kamp_guitar.light"].map((id) => [
+          id,
+          "The engram gets up from the camp chair with the guitar, walks back to its chest (up to 4.2 m), kneels, lays it in its felt bed and shuts the lid, a 17 s exit; a cut's second cannot hold the rise, the walk and the kneel.",
+        ]),
+      ),
+      ...Object.fromEntries(
+        ["kamp_marshmallow", "kamp_marshmallow.light"].map((id) => [
+          id,
+          "The engram takes up the bag, gets up from the fire, walks back to the supply chest (up to 5.7 m), kneels and puts the fork and the bag away and shuts the lid, a 17.9 s exit; a cut's second cannot hold the rise, the walk and the kneel.",
+        ]),
+      ),
+      kamp_hammock:
+        "Getting out of the hammock takes seconds: sitting up from lying, swinging the legs out over the edge and standing, then about 1.1 m to the stand point; cut to a second it fails the snaps gate (a 0.15 m shin jump and a 17° heading snap).",
+      kamp_sleep:
+        "The sleeper sits up out of the bag, goes onto its hands and knees facing the door, crawls out of the tent (1.6 m of crawl) and stands up, up to 3.7 m to the stand point, a 13.6 s exit; no cut's second can hold a crawl out of a tent.",
+      // The beach's buffet guests and fetching moves (anim/kits/plaj/buffet-guest.ts, trip.ts, castle.ts, towel.ts, lounge.ts).
+      ...Object.fromEntries(
+        MOVES.filter((m) => /^plaj_(drink|eat|snack)\./.test(m.id) || m.id === "plaj_ice_cream").map((m) => [
+          m.id,
+          "A buffet guest gets up from the lounger and strolls back with the empties to the buffet counter (up to 17.6 m), setting them on its middle for the robot, a 34.2 s exit; the walk back alone cannot fit a cut's second.",
+        ]),
+      ),
+      "read.plaj_lounger":
+        "The reader closes the book, gets up from the lounger and walks it back to the buffet's book shelf (up to 15.9 m) to stand it in its slot, a 29 s exit; the walk back alone cannot fit a cut's second.",
+      plaj_towel:
+        "The engram gets up off the towel, folds it in quarters, carries it back to the towel shelf (up to 28.6 m) and lays it in its place, a 47.4 s exit; the fold and the walk back cannot fit a cut's second.",
+      plaj_sandcastle:
+        "The builder finishes the piece in hand, gets up from kneeling and carries the pail and spade back to the toy rack (up to 17.8 m), a 33.6 s exit; the walk back alone cannot fit a cut's second.",
+      plaj_sunbathe:
+        "The beach lounger's sunbathing is the spa's poolside on the beach: swinging the legs off the lounger and rising from it takes over two seconds on its own, then about 1.1 m to the stand point; a cut's second cannot hold it without popping.",
+      plaj_sunset:
+        "The sitter gets up from the sunset bench and turns from the horizon to walk about 0.7 m to the stand point, a 3.4 s exit; cut to a second it fails the snaps gate (an 18 to 19 degree heading snap when cut during the sitting down).",
+      plaj_skip:
+        "At the jetty's end the stone in hand is set back in the basket and one in flight finishes its skips before the engram stands up from the throw and turns back to the stand, a 2.4 s exit; cut to a second it fails the snaps gate (0.12 m head, forearm and hand jumps).",
+      // The tablet's seats (anim/kits/tablet.ts): the screen is put away over the whole exit and the body gets up as the seat's own move does.
+      "tablet_seat.kamp_chair":
+        "The tablet is put away before the body gets up from the low camp chair and steps about 1.4 m to its stand point, a 3.2 s exit; cut to a second it fails the snaps gate (19 problems per body).",
+      "tablet_seat.plaj_sunset_bench":
+        "The tablet is put away and the sitter gets up from the sunset bench as plaj_sunset does, about 0.7 m to the stand point over 3.4 s; cut to a second it fails the snaps gate (an 18 to 19 degree heading snap).",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());
