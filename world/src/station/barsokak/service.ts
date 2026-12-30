@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { solve, type Frame, type Held, type Solved } from "../../anim/frame";
-import { drawnRoot, type DrawnRoot } from "../../live/hitch";
+import { drawnRoot, type DrawnRoot } from "../../live/drawn";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
 import { TABLE_STATES, readTableClock } from "../../anim/kits/kafe/plan";

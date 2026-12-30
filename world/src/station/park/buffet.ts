@@ -3,7 +3,7 @@ import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { Player } from "../../sfx/director";
 import { blend, solve, type Frame, type Held, type Solved } from "../../anim/frame";
-import { drawnRoot } from "../../live/hitch";
+import { drawnRoot } from "../../live/drawn";
 import { smooth } from "../../anim/sequence";
 import { spot } from "../../anim/spots";
 import { applyPose } from "../../character/pose";

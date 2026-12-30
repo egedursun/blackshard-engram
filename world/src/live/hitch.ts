@@ -4,6 +4,7 @@ import type { SegmentInfo } from "../anim/actor";
 import type { Skeleton } from "../anim/ik";
 import { JOINTS } from "../character/rig";
 import { SNAPS } from "./snaps";
+export { drawnRoot, type DrawnRoot } from "./drawn";
 
 // The screen's hitch detector: motion that is continuous in position (the snap detector, snaps.ts, sees none of
 // it) but badly shaped. It is the same code in the running screen (main.ts, logged as `hitch` lines through
@@ -62,14 +63,6 @@ export type Trail = { cur: SegmentInfo; prev: SegmentInfo | null };
 // root (soles are measured from it); `slides` names a foot a move lets slide (a bowling delivery); `trail` names the segments for the log and the
 // hand-over checks.
 export type HitchSeen = { x: number; y: number; heading?: number; opacity?: number; rootY?: number; floor?: number; skeleton?: Skeleton; planted?: boolean; slides?: { L?: boolean; R?: boolean }; trail?: () => Trail | null };
-
-// A venue robot as drawn this frame (VenueLayer.roots): its root, and its solved rig for the pose and sole checks.
-export type DrawnRoot = { id: string; x: number; y: number; heading?: number; rootY?: number; skeleton?: Skeleton; planted?: boolean };
-
-// The drawn root of a solved frame.
-export function drawnRoot(id: string, s: { x: number; y: number; heading: number; rootY: number; skeleton: Skeleton }, planted = false): DrawnRoot {
-  return { id, x: s.x, y: s.y, heading: s.heading, rootY: s.rootY, skeleton: s.skeleton, planted };
-}
 
 export type HitchFound = { kind: HitchKind; part: string; value: number; limit: number };
 

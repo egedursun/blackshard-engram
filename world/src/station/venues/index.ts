@@ -3,7 +3,7 @@ import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import type { Box } from "../../house";
 import type { Venue } from "../layout";
-import type { DrawnRoot } from "../../live/hitch";
+import type { DrawnRoot } from "../../live/drawn";
 import type { SkyInput } from "../../scene/daylight";
 import type { VenueDoors } from "./doors";
 

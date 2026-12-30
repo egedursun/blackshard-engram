@@ -48,7 +48,7 @@ import { DEMO_SONG } from "./karaoke/demo";
 import { setKaraoke } from "./karaoke/now";
 import { FEED } from "./anim/feed";
 import { postSnap, SnapWatch } from "./live/snaps";
-import { HitchWatch, postHitch } from "./live/hitch";
+import type { HitchWatch } from "./live/hitch";
 import { parseView, type Focus } from "./view";
 import { buildWorld } from "./world";
 import type { ActorFrame } from "./anim/actor";
@@ -612,7 +612,9 @@ const motionContext = () => {
 };
 const snaps = live ? new SnapWatch(postSnap(), motionContext) : null;
 // The hitch log: motion that is continuous but badly shaped (live/hitch.ts), on the same actors as the snap log.
-const hitches = live ? new HitchWatch(postHitch(), motionContext) : null;
+// Loaded after startup (it is only for the log); until it arrives no frame is watched.
+let hitches: HitchWatch | null = null;
+if (live) void import("./live/hitch").then((m) => (hitches = new m.HitchWatch(m.postHitch(), motionContext)));
 media.addEventListener?.("change", () => {
   if (bus.state === "open") motion();
 });
