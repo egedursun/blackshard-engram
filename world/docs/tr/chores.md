@@ -75,10 +75,10 @@ Bekleyen bir iş evde, evin bloklu üslubunda, ortada bırakılmış gerçek eş
 | Çamaşır | Çizgili bir havlu, kolu kenardan sarkan bir tişört | Önden iki paçası sarkan kot, çoraplar, ikinci bir tişört | Yığın sepetten taşar; kenardan sarkan bir tişört, yerde bir havlu ve çoraplar |
 | Katlama | Ütü masasında buruşuk bir tişört ve havlu | Yığına iki giysi daha | Temiz çamaşır yığını yediye çıkar |
 | Ütü | İki katlanmış gömlek | Dört | Yedi |
-| Süpürme | Duvar diplerinde toz yumakları, masanın yanında kırıntılar | Daha çok yumak, kanepenin yanında kırıntı, düşmüş bir ambalaj | Yatak odasında da yumaklar, buruşuk bir kâğıt, bir çorap |
+| Süpürme | Köşelerde, TV ünitesinin ve kanepenin yanında toz yumakları, masanın yanında kırıntı yığını, bir duvar dibinde gri toz çizgisi | Daha büyük yumaklar, kanepenin yanında kırıntı yığını, düşmüş bir ambalaj ve bir kutu, yürüme yollarında gri bir toz tabakası | Kanepenin, duvarların ve köşelerin çevresinde büyük yumaklar, masanın, kanepenin ve adanın çevresinde kırıntı yığınları, cips paketi, pizza kutusu, buruşuk kâğıt, çoraplar, daha çok toz tabakası ve çizgi |
 | Yer silme | Mutfak kapısından adım adım ayakkabı izleri | İzler adaya varır; kurumuş bir döküntü | Holden ikinci bir iz; ikinci bir döküntü |
-| Banyo | Lavaboda kir halkası, aynada diş macunu, yerde bir havlu | Daha çok sıçrama, duş teknesinin derzlerinde kir | Yerde ikinci bir havlu, daha çok kir |
-| Toz | Kitaplıkta, sehpada ve gardıropta gri bir toz tabakası | Raf kenarlarında toz topakları | Sehpada topaklar, kitaplığın köşesinde bir örümcek ağı |
+| Banyo | Yerde bir havlu, küvette koyu bir kir çizgisi, lavaboda kir halkası, tezgâhta sıkılmış bir diş macunu tüpü, aynada sıçramalar | Kirli bir banyo paspası, duş teknesinin kenarlarında kir ve derzlerinde pislik, bir çorap, boş bir tuvalet kâğıdı rulosu | Yerde bir gömlek ve kot, daha çok havlu, havluyla tıka basa dolu bir çamaşır torbası, tezgâhta sabun birikintisi |
+| Toz | Kitaplıkta, sehpada, TV konsolunda ve gardıropta gri bir toz tabakası | Raf kenarlarında ve TV konsolunda toz topakları | Daha kalın tabaka, sehpada topaklar, oda köşelerinin dibinde ve kitaplığın köşesinde örümcek ağları |
 | Camlar | Camda bir pus, iki el izi | Damla izleri, silme çizgileri, bir el izi daha | Daha çok damla, çizgi ve iz |
 | Arıtıcı filtresi | Kapak ızgarasında hav | Daha çok hav | Izgara tıkanır |
 | Tank kontrolü | Tanktan inen bir damla | Kızakta ıslak bir leke | Yerde bir su birikintisi |
@@ -90,7 +90,7 @@ Yaşam destek işleri makine dairesinin lambalarında da görünür: yeşil, keh
 **İş onu nasıl temizler.** Ekran işi aktör karelerinden okur (`choreWork`). Engram, işi verdiği bir robot ve işi kendiliğinden devralan bir robot aynı biçimde okunur. Her eşyanın, işin ona ulaştığı sırada bir yeri vardır:
 - bulaşık, son konan ilk kalkar;
 - masa, bir uçtan öbür uca;
-- yer, süpürgenin ya da paspasın çalıştığı yerden dışarı doğru;
+- yer, süpürgenin ya da paspasın çalıştığı yerden dışarı doğru (süpürmenin toz tabakası da onunla birlikte solar);
 - banyo, önce duş;
 - toz, önce kitaplık;
 - camlar, cam boyunca şerit şerit.

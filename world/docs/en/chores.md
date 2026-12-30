@@ -108,10 +108,10 @@ A waiting chore shows in the house as real things left out, in the house's block
 | Laundry | A striped towel, a T-shirt with a sleeve over the rim | Jeans draped over the front with both legs hanging, socks, a second T-shirt | The pile tops the basket; a T-shirt over the rim, a towel and socks on the floor |
 | Fold | A rumpled T-shirt and towel on the ironing board | Two more garments in the tangle | The heap of clean clothes grows to seven |
 | Iron | Two folded shirts | Four | Seven |
-| Sweep | Dust bunnies along the walls, crumbs by the table | More bunnies, crumbs by the sofa, a dropped wrapper | Bunnies in the bedroom too, a crumpled paper, a sock |
+| Sweep | Dust bunnies in the corners and by the TV unit and the sofa, a crumb drift by the table, a grey dust line along a wall base | Bigger bunnies, a crumb drift by the sofa, a dropped wrapper and a can, a grey haze of dust over the walkways | Big bunnies round the sofa, the walls and the corners, crumb drifts round the table, the sofa and the island, a crisp packet, a pizza box, crumpled paper, socks, more haze and dust lines |
 | Mop | Shoe prints in from the kitchen door, step by step | The prints reach the island; a dried spill | A second trail in from the hall; a second spill |
-| Bathroom | A grime ring in the basin, toothpaste on the mirror, a towel on the floor | More spatter, grime in the shower tray's joints | A second towel on the floor, more grime |
-| Dust | A grey film on the bookshelf, the coffee table and the wardrobe | Fluff on the shelf edges | Fluff on the coffee table, a cobweb in the bookshelf's corner |
+| Bathroom | A towel on the floor, a dark scum line round the tub, a grime ring in the basin, a squeezed toothpaste tube on the counter, spatter on the mirror | A dirty bath mat, scum round the shower tray and grime in its joints, a sock, a used toilet-roll tube | A shirt and jeans on the floor, more towels, a laundry sack stuffed with towels, a soap puddle on the counter |
+| Dust | A grey film on the bookshelf, the coffee table, the TV console and the wardrobe | Fluff on the shelf edges and the TV console | Thicker film, fluff on the coffee table, cobwebs low in the room corners and in the bookshelf's corner |
 | Windows | A haze on the glass, two hand prints | Drip trails, wiping streaks, another print | More drips, streaks and prints |
 | Scrubber filter | Lint on the hatch grille | More lint | The grille clogged |
 | Tank check | A drip down the tank | A wet patch on the skid | A puddle on the floor |
@@ -123,7 +123,7 @@ The life-support chores also show on the plant room's lamps: green, amber, orang
 **How the work clears it.** The screen reads the work from the actor frames (`choreWork`). The engram, a robot it handed the chore to and a robot that took it over on its own all read the same. Each thing has its place in the order the work reaches it:
 - the dishes, last on first off;
 - the table, from one end to the other;
-- the floor, out from where the broom or the mop works;
+- the floor, out from where the broom or the mop works (the sweep's dust haze fades with it);
 - the bathroom, the shower first;
 - the dust, the bookshelf first;
 - the windows, strip by strip along the glass.
