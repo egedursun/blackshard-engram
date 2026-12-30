@@ -20,6 +20,8 @@ import "./park";
 import type { AudioEngine } from "../audio/engine";
 import type { SoundBank } from "../sfx/bank";
 import type { SkyInput } from "../scene/daylight";
+// The house batches cull by floor cells once the station is in (station/cells.ts); it rides this chunk, off startup.
+export { cullByCells } from "./cells";
 
 // Placement indices for station pieces start past every house item and obstacle, so ids never collide.
 export const STATION_INDEX = 100_000;
