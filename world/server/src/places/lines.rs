@@ -2,7 +2,7 @@
 //! text lists every kind under each place it happens at with this line, so the line says what the body does there
 //! (looks at, sits on, plays, makes) and never where: the place it stands under says that.
 
-pub const KIND_LINES: [(&str, &str, &str); 136] = [
+pub const KIND_LINES: [(&str, &str, &str); 139] = [
     // The needs.
     ("eat", "bir yemek yersin; açlığı giderir", "you eat a meal; it ends hunger"),
     ("drink", "su içersin; susuzluğu giderir", "you drink water; it ends thirst"),
@@ -129,6 +129,10 @@ pub const KIND_LINES: [(&str, &str, &str); 136] = [
     ("plaj_sandcastle", "kova ve kürekle kumdan bir kale yaparsın", "you build a sandcastle with a bucket and spade"),
     ("plaj_sunset", "bir bankta oturup yapay ufukta gün batımını izlersin", "you sit on a bench and watch the sunset on the artificial horizon"),
     ("plaj_skip", "iskeleden lagüne taş sektirirsin", "you skip stones on the lagoon from the jetty"),
+    // Pastimes at the station's camp.
+    ("kamp_marshmallow", "ateşin başında bir sandalyede oturup marshmallow kızartırsın", "you sit in a chair by the campfire and toast marshmallows"),
+    ("kamp_guitar", "ateşin başında bir sandalyede oturup sandıktan aldığın gitarı çalarsın", "you sit in a chair by the campfire and play the guitar from the chest"),
+    ("kamp_hammock", "hamakta uzanırsın", "you lie in the hammock"),
     // The house's chores and the life support checks.
     ("dishes", "lavaboda bulaşıkları yıkarsın", "you wash the dishes at the sink"),
     ("wipe_table", "yemek masasını silersin", "you wipe the dining table"),

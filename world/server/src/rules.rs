@@ -485,7 +485,7 @@ pub const TITLE_MORE: &str = "…";
 
 pub const DAY_PARTS: [(u32, u32); 4] = [(0, 6), (6, 12), (12, 18), (18, 24)];
 
-pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 113] = [
+pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 116] = [
     ("coffee", [1, 9, 5, 2]),
     ("snack", [2, 3, 5, 4]),
     ("fruit", [1, 6, 5, 3]),
@@ -601,6 +601,10 @@ pub const LEISURE_WEIGHTS: [(&str, [u32; 4]); 113] = [
     ("plaj_sandcastle", plaj::WEIGHTS[2].1),
     ("plaj_sunset", plaj::WEIGHTS[3].1),
     ("plaj_skip", plaj::WEIGHTS[4].1),
+    // The camp: the fire in the evening and at night, the hammock in the afternoon.
+    ("kamp_marshmallow", [3, 0, 2, 8]),
+    ("kamp_guitar", [3, 0, 3, 7]),
+    ("kamp_hammock", [1, 2, 7, 4]),
 ];
 
 pub const BEAT_WEIGHTS: [(&str, u32); 9] = [
@@ -684,7 +688,7 @@ pub const LIFE_MS: [(&str, u64); 7] = [
     ("exercise", 5 * 60 * 1000),
 ];
 
-pub const LEISURE_MS: [(&str, u64); 113] = [
+pub const LEISURE_MS: [(&str, u64); 116] = [
     ("coffee", 45 * 1000),
     ("snack", 30 * 1000),
     ("fruit", 30 * 1000),
@@ -798,6 +802,10 @@ pub const LEISURE_MS: [(&str, u64); 113] = [
     ("plaj_sandcastle", plaj::base_min(2) * 60 * 1000),
     ("plaj_sunset", plaj::base_min(3) * 60 * 1000),
     ("plaj_skip", plaj::base_min(4) * 60 * 1000),
+    // The camp is a long walk from home: a stay there is the park's length, the fire's a little longer.
+    ("kamp_marshmallow", 2 * 60 * 1000),
+    ("kamp_guitar", 150 * 1000),
+    ("kamp_hammock", 3 * 60 * 1000),
 ];
 
 const TV_MS: u64 = 2 * 60 * 1000;

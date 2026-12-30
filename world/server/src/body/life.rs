@@ -192,6 +192,8 @@ pub struct Life {
     pub drones: super::drones::Fleet,
     /// The beach's last sandcastle, from the activity records (its time is a record: it is not moved on a close).
     pub castle: Option<crate::plaj::Castle>,
+    /// The camp's fire and whether the engram came to the camp of its own choice (kamp.rs).
+    pub camp: crate::kamp::Camp,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1143,9 +1145,12 @@ impl Stage {
             Some(m) => crate::cooking::exit_ms(m, self.walk_of(act)),
             None => {
                 let anim = life::act_anim(act.kind.name, act.variant, act.copy);
-                match anims::paced(&anim, self.walk_of(act))
-                    .filter(|_| crate::rules::spa::is_kind(act.kind.name) || crate::park::paced_move(&anim) || crate::plaj::paced_move(&anim))
-                {
+                match anims::paced(&anim, self.walk_of(act)).filter(|_| {
+                    crate::rules::spa::is_kind(act.kind.name)
+                        || crate::kamp::paced_move(&anim)
+                        || crate::park::paced_move(&anim)
+                        || crate::plaj::paced_move(&anim)
+                }) {
                     Some(p) => p.exit_ms,
                     None => anims::timing(&anim).exit_ms,
                 }
@@ -1312,6 +1317,10 @@ impl Stage {
             v.at = v.at.saturating_add(ms);
         }
         self.life.drones.shift(ms);
+        if self.life.camp != crate::kamp::Camp::default() {
+            self.life.camp = self.life.camp.shifted(ms);
+            out.events.push(ServerEvent::Camp(self.life.camp.view()));
+        }
         if !self.life.garden.plants.is_empty() {
             out.events.push(ServerEvent::Greenhouse(self.life.garden.view()));
         }
@@ -1370,6 +1379,18 @@ impl Stage {
     }
 
     pub(crate) fn meal_enter_delta(&self, kind: &str, variant: Option<&'static str>, copy: &Item, speed_mms: u64) -> i64 {
+        if let Some(kamp) = crate::kamp::move_of(kind, variant, Some(copy)).filter(|_| crate::kamp::served(kind, variant, Some(copy))) {
+            // The camp's own meal or drink: to the cooler, the grill or the stove, the cooking or the pour, and the
+            // walk to the chair, in place of the house's synthesizer and table.
+            let at_home = if crate::cooking::is_meal(kind) {
+                crate::cooking::eat_enter_ms(self.rules.walk_speed_mms)
+            } else {
+                anims::get(&life::anim_of(kind, variant))
+                    .and_then(|a| a.enter)
+                    .map_or(0, |e| (e * 1000.0).round() as i64)
+            };
+            return self.scaled(crate::kamp::enter_ms(&kamp, speed_mms)) - self.scaled(at_home);
+        }
         if let Some(park) = crate::park::move_of(kind, variant, Some(copy)) {
             // The buffet's order: walking to the kiosk, the packing, the walk to the place and setting out, in place
             // of the house's synthesizer and table.
@@ -1459,14 +1480,24 @@ impl Stage {
         let copies = if act.copy.is_some() {
             life::spots_of(act.kind.name, act.variant)
         } else {
-            crate::plaj::local_spots(
-                act.kind.name,
-                crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here),
+            let chosen = !act.engine || self.life.camp.chosen;
+            crate::kamp::local(
+                crate::plaj::local_spots(
+                    act.kind.name,
+                    crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), here), here),
+                    here,
+                ),
                 here,
+                act.kind.name,
+                act.variant,
+                chosen,
             )
         };
         // One of the engram's drawings is looked at only where one hangs; with none hung there is nothing to look at.
-        let copies: Vec<&'static Item> = copies.into_iter().filter(|c| self.life.hung.shows(c)).collect();
+        let copies: Vec<&'static Item> = copies
+            .into_iter()
+            .filter(|c| crate::kamp::usable(act.kind.name, c) && self.life.hung.shows(c))
+            .collect();
         if act.kind.name == crate::galeri::DRAWING && act.copy.is_none() && copies.is_empty() {
             return;
         }
@@ -1509,6 +1540,9 @@ impl Stage {
         if crate::kafe::table_copy(Some(copy)) && act.variant.is_none_or(|v| crate::choices::named(act.kind.name, v).is_none()) {
             act.variant = self.random_variant(act.kind, now);
         }
+        if crate::kamp::at_kamp(copy) {
+            self.kamp_variant(&mut act, copy, now);
+        }
         // A park place asked for by name: the order or exercise is one the park serves there.
         if crate::park::at_park(copy) && life::spots_of(act.kind.name, act.variant).iter().all(|c| c.id != copy.id) {
             act.variant = self.park_variant(act.kind, copy, now).or(act.variant);
@@ -1535,10 +1569,20 @@ impl Stage {
             crate::galeri::DRAWING => act.variant = crate::galeri::drawing_at(&self.life.hung, copy).map(crate::karaoke::intern),
             _ => {}
         }
-        act.stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
+        act.stops = crate::kamp::stops(act.kind.name, act.variant, copy)
+            .or_else(|| life::cook_stops(act.kind.name, act.variant, copy))
+            .unwrap_or_else(|| life::stops(act.kind.name, copy));
         let anim = life::act_anim(act.kind.name, act.variant, Some(copy));
         let served = crate::park::served(act.kind.name, act.variant, Some(copy)) || crate::plaj::served(act.kind.name, act.variant, Some(copy));
-        if (crate::park::paced_move(&anim) || crate::plaj::paced_move(&anim)) && !served {
+        if crate::kamp::served(act.kind.name, act.variant, Some(copy)) && act.kind.name != life::SLEEP {
+            let speed = self.speed_of(AGENT, now);
+            act.walk_mms = Some(speed);
+            act.planned_ms += self.meal_enter_delta(act.kind.name, act.variant, copy, speed);
+        } else if crate::kamp::paced_move(&anim) {
+            // A camp pastime or the tent: its walks between the chests, the chair, the tent door are timed at the
+            // act's walking speed.
+            act.walk_mms = Some(self.speed_of(AGENT, now));
+        } else if (crate::park::paced_move(&anim) || crate::plaj::paced_move(&anim)) && !served {
             // A park or beach pastime with walking legs (to the shelf or the rack and back, the lane's steps): timed at
             // the act's walking speed.
             act.walk_mms = Some(self.speed_of(AGENT, now));
@@ -1615,6 +1659,7 @@ impl Stage {
         };
         let end = at + self.duration_from(act.kind, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
+        self.kamp_started(&act, at, out);
         if act.kind.class == Class::Chore {
             out.life.push(LifeWrite::Began(act.kind.name));
         }
@@ -1738,8 +1783,10 @@ impl Stage {
 
     fn life_finish(&mut self, end: i64, out: &mut Out) {
         self.rebase(end);
-        let mut values = self.life_values(end);
         let Some(mut act) = self.life.running.take() else { return };
+        // A camp coffee meets thirst as well (the owner's decision), from its end like a drink.
+        self.kamp_quench(&act);
+        let mut values = self.life_values(end);
         self.drank(&act, end, out);
         if let Some(g) = act.game.as_mut() {
             games::meet(g, &mut self.life.rng);
@@ -1911,10 +1958,12 @@ impl Stage {
                     Class::Need(n) => Some(self.meet_need(&act, n, &values)),
                     Class::Leisure | Class::Chore => None,
                 };
+                // A started camp coffee meets thirst in full, as every started drink does when cut.
+                self.kamp_quench(&act);
                 self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
-                // A cut move that walks out with stops (the park's and the beach's trips to the shelf, the rack or the
-                // buffet) plays its whole exit back to its last stop, where the screen's body ends: the server puts it
-                // there too.
+                // A cut move that walks out with stops (the camp's trips to the cooler, the grill, the stove or the
+                // chests, the park's and the beach's to the shelf, the rack or the buffet) plays its whole exit back to
+                // its last stop, where the screen's body ends: the server puts it there too.
                 let walked_back =
                     (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
                 let at = walked_back.or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
@@ -2407,6 +2456,14 @@ impl Stage {
             return crate::greenhouse::choose(kind.name, &self.life.garden, at, &mut self.life.rng);
         }
         let mut offered = self.offered(kind, now);
+        // At the camp, what the camp has: the grill dishes, the cooler's drinks.
+        let here = self.actors.get(AGENT).map_or(Point { x: 0.0, y: 0.0 }, |a| a.position(now));
+        if crate::kamp::here(here) && matches!(kind.name, crate::choices::EAT | "drink") {
+            let mine: Vec<(&'static str, u64)> = offered.iter().copied().filter(|(v, _)| crate::kamp::serves(kind.name, Some(v))).collect();
+            if !mine.is_empty() {
+                offered = mine;
+            }
+        }
         if kind.name == life::EXERCISE || crate::park::serves(kind.name) {
             // Where the engram is decides what it is offered: in the park, what the park has (its equipment, the
             // buffet's picnic and thermos); anywhere else, never what only the park has.
@@ -2454,6 +2511,11 @@ impl Stage {
     /// venue's own (the park's thermos drinks and equipment), are all candidates, so a drink asked at a park bench is
     /// a thermos there, not a drink somewhere else. When the place offers no variant of its own, the usual pick.
     fn place_variant(&mut self, kind: Kind, place: &str, now: i64) -> Option<&'static str> {
+        // The camp asked for by name: what the camp serves there (a grill dish, the trout at the deck, a cooler drink;
+        // its coffee is the cezve's own, no variant).
+        if crate::kamp::is_place(place) && crate::kamp::serves(kind.name, None) {
+            return self.kamp_pick(kind.name, Some(place));
+        }
         let mut offered = self.offered(kind, now);
         if kind.name == life::EXERCISE || crate::park::serves(kind.name) {
             for v in self.park_offered(kind, now) {
@@ -2903,10 +2965,16 @@ impl Stage {
                 continue;
             }
             let Some(copy) = act.copy.or_else(|| {
-                crate::plaj::local_spots(
-                    act.kind.name,
-                    crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos),
+                crate::kamp::local(
+                    crate::plaj::local_spots(
+                        act.kind.name,
+                        crate::park::local(crate::kafe::local(life::default_spots(act.kind.name, act.variant), pos), pos),
+                        pos,
+                    ),
                     pos,
+                    act.kind.name,
+                    act.variant,
+                    !act.engine || self.life.camp.chosen,
                 )
                 .into_iter()
                 .min_by(|a, b| distance(pos, point(a.stand)).total_cmp(&distance(pos, point(b.stand))))
@@ -2914,7 +2982,9 @@ impl Stage {
                 found.push((act.id, None));
                 continue;
             };
-            let stops = life::cook_stops(act.kind.name, act.variant, copy).unwrap_or_else(|| life::stops(act.kind.name, copy));
+            let stops = crate::kamp::stops(act.kind.name, act.variant, copy)
+                .or_else(|| life::cook_stops(act.kind.name, act.variant, copy))
+                .unwrap_or_else(|| life::stops(act.kind.name, copy));
             t += walk_ms(pos, stops[0]);
             let v = match act.kind.class {
                 Class::Need(n) => values[n],
@@ -3054,6 +3124,7 @@ impl Stage {
                 }
             }
             self.life_next(t.now, t.holder, t.hold, out);
+            self.kamp_tick(t.now, out);
         }
         self.drones_tick(t.now, t.hold, out);
         if lnow - self.life.last_write >= self.rules.life_write_ms {
@@ -3138,6 +3209,10 @@ mod cooked;
 #[cfg(test)]
 #[path = "life_kafe.rs"]
 mod kafe_tests;
+
+#[cfg(test)]
+#[path = "life_kamp.rs"]
+mod kamp_tests;
 
 #[cfg(test)]
 #[path = "life_park.rs"]
@@ -4353,10 +4428,16 @@ mod tests {
 
     fn longest_still(events: &[ServerEvent]) -> i64 {
         let mut marks: Vec<(i64, i64)> = Vec::new();
+        let mut walk: std::collections::HashMap<&str, u64> = std::collections::HashMap::new();
         for e in events {
             match e {
                 ServerEvent::ActorMove(m) if m.actor == AGENT => marks.push((m.start, m.start + m.duration_ms)),
-                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE => marks.push((a.start, a.start + a.first_cycle_ms)),
+                ServerEvent::AnimationStart(a) if a.actor == AGENT && a.animation != IDLE => {
+                    marks.push((a.start, a.start + a.first_cycle_ms));
+                    if let Some(w) = a.walk_mms {
+                        walk.insert(a.animation.as_str(), u64::from(w));
+                    }
+                }
                 ServerEvent::ActivityState(a) if a.status == LifeStatus::Running => {
                     marks.push((a.started_at.unwrap_or(0), a.ends_at.unwrap_or(0)));
                 }
@@ -4679,9 +4760,10 @@ mod tests {
     // north wall facing the camera (#592), then the two fig pots and the flower pot by the corridor sculpture, moved off
     // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
-    // changing cabins), then the place registry: the gallery's and the park's kinds renamed to say what the body does,
+    // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
+    // the walking grid), then the place registry: the gallery's and the park's kinds renamed to say what the body does,
     // a gallery pastime fixing what it looks at when it starts.
-    const SEEDED_DAY: u64 = 0xc491_ccaa_8a34_bcf0;
+    const SEEDED_DAY: u64 = 0x25b5_804f_e273_3ea2;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

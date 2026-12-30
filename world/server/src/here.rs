@@ -26,6 +26,8 @@ pub enum Doing {
     /// A gallery pastime and what it looks at (galeri.rs `object_line`): a work's or sculpture's copy, or a drawing.
     Galeri(&'static str, Option<&'static str>),
     Plaj(&'static str, &'static str),
+    // A camp act the camp serves (kamp.rs served): the kind and its variant ("" for none).
+    Kamp(&'static str, &'static str),
     Sitting,
     Using,
     Cryo,
@@ -526,6 +528,10 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             },
         },
         Doing::Plaj(kind, id) => match crate::text::plaj::doing(kind, id) {
+            Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
+            None => w(lang, HereWords::Standing).to_string(),
+        },
+        Doing::Kamp(kind, id) => match crate::text::kamp::doing(kind, Some(*id).filter(|v| !v.is_empty())) {
             Some((tr, en)) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick((tr.as_str(), en.as_str())))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
@@ -1993,12 +1999,12 @@ pub(crate) mod tests {
         // The screen names items from the place registry's export (src/protocol/places.json), never from copies of its own.
         let names = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/names.ts")).unwrap();
         let exported: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/places.json")).unwrap()).unwrap();
-        assert!(names.contains("places.items"), "names.ts takes its item names from places.json");
+            serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/item-names.json")).unwrap()).unwrap();
+        assert!(names.contains("protocol/item-names.json"), "names.ts takes its item names from item-names.json");
         let items_block = names.split("export const ITEMS").nth(1).and_then(|r| r.split("\n};").next()).unwrap_or_default();
         for (kind, tr, en) in crate::text::here::ITEMS {
-            assert_eq!(exported["items"][kind]["tr"], *tr, "{kind}: places.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
-            assert_eq!(exported["items"][kind]["en"], *en, "{kind}");
+            assert_eq!(exported[kind][0], *tr, "{kind}: item-names.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
+            assert_eq!(exported[kind][1], *en, "{kind}");
             assert!(!items_block.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
         }
         for name in house().raw.rooms.keys() {

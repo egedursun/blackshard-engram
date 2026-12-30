@@ -355,6 +355,7 @@ const FEATURE_KINDS = {
   work: "a work hung on the gallery's wall; its panel is furniture and drawn",
   pool: "the reflection pool's water inside its coping, which is furniture and drawn",
   pad: "a floor finish under a sculpture; the section tone covers it",
+  trail: "the camp's packed-earth paths, a floor finish inside the camp; the venue tone covers it",
 };
 
 describe("the About plan leaves out nothing it has not decided to leave out", () => {

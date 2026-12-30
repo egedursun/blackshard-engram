@@ -155,6 +155,9 @@ pub enum Rule {
 /// Every word, in either language, that names places or items in more than one place, with how it is taken.
 pub const RESOLVE: &[(&str, Rule)] = &[
     ("book", Rule::HereFirst),
+    ("gitar", Rule::HereFirst),
+    ("guitar", Rule::HereFirst),
+    ("iskelesi", Rule::HereFirst),
     ("kitap", Rule::HereFirst),
     ("lounger", Rule::HereFirst),
     ("place", Rule::Generic),
@@ -307,6 +310,7 @@ pub const ID_JUSTIFIED: &[(&str, &str)] = &[
     ("sculpture", "names the corridor's sculpture, which is walked round and looked at; its line says no sculpture is made"),
     ("music", "names the music system: a track is put on and danced or listened to; its line says no music is made, and the instruments have their own kinds"),
     ("model_train", "a model train that is run, not built; its line says so"),
+    ("kamp_guitar", "the same act as guitar, playing the guitar, by the camp's fire"),
 ];
 
 /// A place value or word, resolved for an activity.
@@ -497,20 +501,22 @@ struct PlaceRow {
 #[derive(serde::Serialize)]
 struct PlaceTable {
     places: Vec<PlaceRow>,
-    items: std::collections::BTreeMap<&'static str, Named>,
 }
 
-/// Writes src/protocol/places.json: every place with its own and its whole-location names, and every item's name,
-/// which the screen's names (src/names.ts) take instead of keeping copies of their own.
+/// Writes src/protocol/places.json (every place with its own and its whole-location names) and
+/// src/protocol/item-names.json (every item's name as [tr, en]), which the screen's names (src/names.ts) take instead
+/// of keeping copies of their own; the item names alone load with the screen, the places when a panel asks.
 pub fn export(dir: &std::path::Path) -> Result<(), String> {
     let named = |p: (&str, &str)| Named { tr: p.0.to_string(), en: p.1.to_string() };
     let places = all()
         .iter()
         .map(|p| PlaceRow { key: p.key.clone(), region: p.region, section: p.section, house: p.house, name: named(p.name), qualified: Named { tr: p.qualified(Lang::Tr), en: p.qualified(Lang::En) } })
         .collect();
-    let items = here::ITEMS.iter().map(|(k, tr, en)| (*k, named((tr, en)))).collect();
-    let text = serde_json::to_string_pretty(&PlaceTable { places, items }).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("places.json"), format!("{text}\n")).map_err(|e| e.to_string())
+    let text = serde_json::to_string_pretty(&PlaceTable { places }).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("places.json"), format!("{text}\n")).map_err(|e| e.to_string())?;
+    let items: std::collections::BTreeMap<&str, [&str; 2]> = here::ITEMS.iter().map(|(k, tr, en)| (*k, [*tr, *en])).collect();
+    let text = serde_json::to_string(&items).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("item-names.json"), format!("{text}\n")).map_err(|e| e.to_string())
 }
 
 /// The live tool's description: its rules, with the two groups of activities filled in from the kinds table, then the

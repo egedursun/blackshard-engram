@@ -419,9 +419,10 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         seen,
         ways,
         drones,
+        camp,
         castle,
     } = st.life;
-    let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits, drones);
+    let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits, drones, camp);
     let set_again_on_open = (free_at, leisure_at, moved_at, spot_at, long_at);
     let ended_on_close = (running, queue, errands, beat_at, settle_at, awaited_by, credit_until, listeners);
     let the_clock_itself = (last_tick, last_write, skew, held, offset_ms, errands_at);

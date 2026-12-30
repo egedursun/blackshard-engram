@@ -5,7 +5,11 @@ import { DRINKS } from "./items/drinks";
 import { SNACKS } from "./items/snacks";
 import { BEACH_MEAL_IDS, BEACH_SNACKS } from "./items/plaj-menu";
 import { THERMOS_DRINKS } from "./items/park-menu";
-import places from "./protocol/places.json";
+import itemNames from "./protocol/item-names.json";
+
+// The camp's grill dishes (server kamp.rs GRILL_MEALS).
+export const KAMP_GRILL = ["kofte", "kebab", "grilled_chicken", "grilled_salmon", "grilled_vegetables"];
+
 
 export type Name = { tr: string; en: string };
 export type NameLang = "tr" | "en";
@@ -18,10 +22,10 @@ export function variantNames(kind: string, head: Name, list: readonly { id: stri
   return Object.fromEntries(list.map((v) => [`${kind}.${v.id}`, { tr: `${head.tr} · ${upper(v.tr, "tr")}`, en: `${head.en} · ${upper(v.en, "en")}` }]));
 }
 
-// Every item's name comes from the server's place registry (src/protocol/places.json, written from
+// Every item's name comes from the server's place registry (src/protocol/item-names.json, written from
 // server/src/places.rs), so the screen and the engram's facts name an item the same way; only what is not a placed item
 // (where a thing stands, the phone) is named here.
-const PLACED: Record<string, Name> = Object.fromEntries(Object.entries(places.items).map(([k, n]) => [k, { tr: upper(n.tr, "tr"), en: upper(n.en, "en") }]));
+const PLACED: Record<string, Name> = Object.fromEntries(Object.entries(itemNames as Record<string, string[]>).map(([k, [tr, en]]) => [k, { tr: upper(tr, "tr"), en: upper(en, "en") }]));
 
 export const ITEMS: Record<string, Name> = {
   in_place: { tr: "Olduğu yer", en: "Where it stands" },
@@ -306,6 +310,17 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("plaj_drink", { tr: "Plajda içecek", en: "Drink at the beach" }, COLD),
   ...variantNames("plaj_snack", { tr: "Plajda atıştırma", en: "Snack at the beach" }, BEACH_SNACKS),
   plaj_ice_cream: { tr: "Plajda dondurma", en: "Ice cream at the beach" },
+  // The camp (DISARI.md "Kamp"): its pastimes and what it serves from its cooler, grill and stove.
+  kamp_marshmallow: { tr: "Ateş başında marshmallow", en: "Marshmallows by the fire" },
+  "kamp_marshmallow.light": { tr: "Ateşi yakıp marshmallow", en: "Lighting the fire for marshmallows" },
+  kamp_guitar: { tr: "Ateş başında gitar", en: "Guitar by the fire" },
+  "kamp_guitar.light": { tr: "Ateşi yakıp gitar", en: "Lighting the fire for the guitar" },
+  kamp_hammock: { tr: "Hamakta uzanma", en: "Lying in the hammock" },
+  kamp_coffee: { tr: "Kamp ocağında cezve kahvesi", en: "Cezve coffee on the camp stove" },
+  kamp_fish: { tr: "Balık tutup mangalda pişirme", en: "Catching a trout and grilling it" },
+  kamp_sleep: { tr: "Çadırda uyku", en: "Sleeping in a tent" },
+  ...variantNames("kamp_grill", { tr: "Mangalda", en: "On the grill" }, SERVED.filter((m) => KAMP_GRILL.includes(m.id))),
+  ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD),
 };
 
 export const TOOLS: Record<string, Name> = {

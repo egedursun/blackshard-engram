@@ -40,14 +40,24 @@ async fn drained(sc: &mut Scene) {
     sc.s.seen.clear();
 }
 
-async fn done_at(sc: &mut Scene, job: &Value, kind: &str, place: &str) -> (String, Value) {
+async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (String, Value) {
     let ran = |a: &crate::store::ActivityRow| a.name == kind && (a.status == "done" || a.status == "cut");
     let before = sc.w.activity(sc.world).iter().filter(|a| ran(a)).count();
-    let (failed, answer) = sc
-        .fake
-        .world_tool("live", json!({ "activities": [{ "type": kind, PLACE_KEY: place }], "now": true }), job)
-        .await;
+    // A kind with a length of its own (sleep, now that it has places: the bed and the camp's tents) is asked for its
+    // shortest, so the call can be followed to its end.
+    let mut activity = json!({ "type": kind, PLACE_KEY: place });
+    if let Some((least, _)) = life::minutes_range(kind, &RULES) {
+        activity["minutes"] = json!(least);
+    }
+    let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [activity], "now": true }), job).await;
     assert!(!failed, "{kind} at {place}: {answer}");
+    // Sleep waits for the job that asked for it to end (the house's rule): the job ends, and the next call comes
+    // from a new one.
+    if answer["activities"][0]["starts_after_this_job"] == json!(true) {
+        sc.fake.job_end(job, "done", "ok").await.unwrap();
+        *job = Fake::job("trigger", owner());
+        sc.fake.job_start(job).await.unwrap();
+    }
     eventually(&format!("{kind} at {place} to run"), || {
         sc.w.activity(sc.world).iter().filter(|a| ran(a)).count() > before
     })
@@ -114,11 +124,11 @@ fn every_kind_with_more_than_one_spot_offers_places_that_name_every_spot_and_the
 async fn a_live_call_naming_each_place_of_a_kind_with_many_spots_lands_there_and_an_unknown_place_is_refused() {
     let mut sc = scene(lively()).await;
     quiet(&sc).await;
-    let job = Fake::job("trigger", owner());
+    let mut job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     for k in life::kinds() {
         for place in life::places(k.name) {
-            let (item, input) = done_at(&mut sc, &job, k.name, &crate::places::offer(place)).await;
+            let (item, input) = done_at(&mut sc, &mut job, k.name, &crate::places::offer(place)).await;
             let there: Vec<&str> = life::at_place(k.name, None, place).iter().map(|c| c.item.as_str()).collect();
             assert!(there.contains(&item.as_str()), "{} asked at {place} happened at {item}", k.name);
             assert!(
