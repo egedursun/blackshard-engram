@@ -72,7 +72,6 @@ export function isHideable(material: THREE.Material): boolean {
 // frame a second. The copy shares the original's colour objects, so the day and night glow (instancer.setGlow) and any
 // colour change still reach it, and keeps the original's own shader patch and program key.
 const OWN = "ghostWallsOwn";
-const CLAIMED = "ghostWallsIds";
 const owned = new WeakMap<THREE.Material, THREE.Material>();
 
 export function ownMaterial(material: THREE.Material): THREE.Material {
@@ -174,10 +173,6 @@ export class StationWalls {
       meshes.push(mesh);
     });
     for (const mesh of meshes) {
-      // Piece ids live on the geometry, so a mesh whose geometry another split mesh already claimed, or any instanced
-      // mesh (its ids are per instance, sized for its own count), takes its own copy of it.
-      if ((mesh as THREE.InstancedMesh).isInstancedMesh || mesh.geometry.userData[CLAIMED]) mesh.geometry = mesh.geometry.clone();
-      mesh.geometry.userData[CLAIMED] = true;
       const inst = mesh as THREE.InstancedMesh;
       const count = inst.isInstancedMesh ? inst.count : 1;
       const found = parts(mesh.geometry, WALL_GHOST.quantum);
@@ -223,7 +218,13 @@ export class StationWalls {
           else for (const t of tris) for (let v = 0; v < 3; v++) ids[mesh.geometry.index ? mesh.geometry.index.getX(t * 3 + v) : t * 3 + v] = id;
         }
       }
-      if (perInstance) mesh.geometry.setAttribute("pieceId", new THREE.InstancedBufferAttribute(perInstance, 1));
+      // Instanced meshes can share one geometry: its ids stay long enough for the largest of them.
+      const had = mesh.geometry.attributes.pieceId as THREE.InstancedBufferAttribute | undefined;
+      if (perInstance && had?.isInstancedBufferAttribute && had.count > perInstance.length) {
+        const longer = new Float32Array(had.count);
+        longer.set(perInstance);
+        mesh.geometry.setAttribute("pieceId", new THREE.InstancedBufferAttribute(longer, 1));
+      } else if (perInstance) mesh.geometry.setAttribute("pieceId", new THREE.InstancedBufferAttribute(perInstance, 1));
       else mesh.geometry.setAttribute("pieceId", new THREE.BufferAttribute(ids, 1));
       mesh.material = ownMaterial(mesh.material as THREE.Material);
       hideable(mesh.material as THREE.Material);
