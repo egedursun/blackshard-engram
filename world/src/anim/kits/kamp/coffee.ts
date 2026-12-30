@@ -29,10 +29,13 @@ export const KAMP_COFFEE = "kamp_coffee";
 
 const B = HOT.find((b) => b.id === "filter_coffee")!;
 const WATER = "#d6eef7";
-const FOAM = "#9b6a45";
+const FOAM = "#8a5a36";
+// The cezve coffee's brown (the house coffee machine's stream): the filter coffee's near-black read as grey water
+// from the camera, in the cezve and in the cup.
+export const CEZVE_COFFEE = "#6b4226";
 
-// The coffee as a camp drink in the camp cup (its colour the house coffee's).
-export const COFFEE: Drink = { b: { ...B, id: "kamp_coffee" } as Poured, c: "jug", poured: true };
+// The coffee as a camp drink in the camp cup.
+export const COFFEE: Drink = { b: { ...B, id: "kamp_coffee", colour: CEZVE_COFFEE } as Poured, c: "jug", poured: true };
 
 const CZ = FIRE_STOCK.cezve;
 const SP = FIRE_STOCK.spoon;
@@ -201,10 +204,14 @@ function brewAt(t: number): { level: number; colour: string; foam: number } {
   const mixed = inBand(t, [W.tip[1] - 0.1, W.stir[1] - 0.2]);
   const rise = smooth(inBand(t, [W.heat[0] + 1.4, W.heat[1] - 0.6]));
   const poured = smooth(inBand(t, [W.pour[0] + 0.45, W.pour[1] - 0.4]));
-  const level = (fill + 0.3 * rise) * (1 - poured);
-  const colour = new THREE.Color(WATER).lerp(new THREE.Color(B.colour), mixed).getStyle();
+  const level = (fill + RISE * rise) * (1 - poured);
+  const colour = new THREE.Color(WATER).lerp(new THREE.Color(CEZVE_COFFEE), mixed).getStyle();
   return { level, colour: `#${new THREE.Color(colour).getHexString()}`, foam: rise * (1 - poured) };
 }
+
+// The foam's full thickness, and how far the brew rises in the heat (of its fill line).
+const FOAM_H = 0.006;
+const RISE = 0.12;
 
 function brewIn(p: Pose, t: number, heading: number): Held[] {
   const b = brewAt(t);
@@ -212,9 +219,11 @@ function brewIn(p: Pose, t: number, heading: number): Held[] {
   const depth = (CZ.h * CZ.fill - CZ.floor) * b.level;
   const floor: Pose = { at: onPose(p, [0, CZ.floor + 0.0005, 0]), quat: p.quat };
   const out: Held[] = [heldPose("kamp.brew", null, floor, heading, clamp01(b.level / 0.15), { stretch: depth, tint: b.colour })];
+  // The foam: a solid crema that thickens as it rises (never a see-through film over the coffee).
   if (b.foam > 0.01) {
-    const top: Pose = { at: onPose(p, [0, CZ.floor + 0.0005 + depth - 0.004, 0]), quat: p.quat };
-    out.push(heldPose("kamp.brew", null, top, heading, b.foam, { stretch: 0.005, tint: FOAM }));
+    const thick = FOAM_H * b.foam;
+    const top: Pose = { at: onPose(p, [0, CZ.floor + 0.0005 + depth - thick + 0.001, 0]), quat: p.quat };
+    out.push(heldPose("kamp.brew", null, top, heading, 1, { stretch: thick, tint: FOAM }));
   }
   return out;
 }
@@ -415,7 +424,7 @@ function brewFrame(s: Spot, t: number): Frame {
     if (flow > 0.001) {
       const lip = onPose(cz, C_LIP);
       const surface = base[1] + CUP.floor + (CUP.h * CUP.fill - CUP.floor) * cupLevel;
-      held.push(...stream(B.colour, lip, surface, flow));
+      held.push(...stream(CEZVE_COFFEE, lip, surface, flow));
     }
   }
   // The cup in the hand from its take, the coffee in it.
