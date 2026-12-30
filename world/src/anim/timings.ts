@@ -21,6 +21,7 @@ export type Entry = {
   legs?: { phase: string; kind: string; station: string; dur: number; ease_mm?: number; min_ms?: number; grain_ms?: number }[];
   paced?: { walk_mms: number; enter: number; exit: number; legs: number[] }[];
   beats?: { id: string; at: number }[];
+  halts?: { step: number; points: [number, number][] };
 };
 
 const r = (v: number) => Math.round(v * 1000) / 1000;
@@ -49,6 +50,7 @@ export function entryOf(m: MoveDef): Entry {
       return { walk_mms: v, enter: r(p.enter), exit: r(p.exit), legs: (p.legs ?? []).map((l) => r(l.dur)) };
     });
   if (m.beats?.length) out.beats = m.beats.map((b) => ({ id: b.id, at: b.at }));
+  if (m.halts) out.halts = m.halts();
   return out;
 }
 
