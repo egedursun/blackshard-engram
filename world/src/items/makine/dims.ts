@@ -74,6 +74,10 @@ export const LEAF_HANDLE = 0.72;
 
 export const LAMP_STAGES = ["lampGreen", "lampAmber", "lampOrange", "lampRed"] as const;
 
+// A maintenance lamp eases to its new colour over this many seconds when its chore's build-up changes or the chore is
+// done, instead of switching at once (reduced motion switches).
+export const LAMP_EASE = 0.8;
+
 export const MAINTENANCE: Record<string, { item: string }> = {
   scrubber_filter: { item: "oxygen_scrubber" },
   tank_check: { item: "water_recycler" },

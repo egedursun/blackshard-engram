@@ -24,7 +24,7 @@ import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
-import { choresIn, choresParam } from "./live/chores";
+import { choreWork, choresIn, choresParam } from "./live/chores";
 import { mopsIn, mopsParam } from "./live/mops";
 import { doorwayActors, passThroughDoors } from "./scene/doorway";
 import type { MopsView } from "./protocol/MopsView";
@@ -346,7 +346,7 @@ if (opts.demo && world)
     if (opts.frozenAt !== null) render();
   });
 const choresFixed = choresParam(window.location.search);
-let neglect: { set(c: ChoreView[], now: number, instant?: boolean): boolean; tick(now: number): boolean; step(dt: number): boolean } | null = null;
+let neglect: import("./scene/neglect").NeglectLayer | null = null;
 if (live || choresFixed) {
   let latest = choresFixed ?? [];
   bus.on((batch) => {
@@ -355,14 +355,17 @@ if (live || choresFixed) {
       const c = choresIn(env);
       if (!c) continue;
       latest = c;
-      if (neglect?.set(latest, bus.clock.now(), env.event.type === "snapshot")) loop.wake();
+      // A snapshot (a reconnect, a re-sync) eases to what it says like any other change while the screen draws; what
+      // changed while the window was hidden shows at once (the layer's catch-up rule).
+      if (neglect?.set(latest, bus.clock.now())) loop.wake();
     }
   });
   void import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
     const layer = new NeglectLayer({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     neglect = layer;
-    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), true)) loop.wake();
+    // Before the first frame it is there at once; once the house is on screen it builds up in view.
+    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), frameCountSoFar() === 0)) loop.wake();
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
   });
 }
@@ -617,6 +620,7 @@ bus.onState((s) => {
 watchVisibility(document, (v) => {
   if (v) returnedAt = performance.now();
   live?.visibility(v);
+  neglect?.visibility(v);
 });
 const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
 const snaps = live
@@ -898,11 +902,12 @@ function render(): void {
   }
   last = nowMs;
   const lit = sky(dt);
-  const fading = neglect?.step(dt) ?? false;
+  const fading = neglect?.step(dt, frameCountSoFar() === 0) ?? false;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
     live.drew();
+    neglect?.working(choreWork(frames.values(), live.time(), bus.clock.smooth()), bus.clock.now());
     board?.update(live.lights());
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
