@@ -26,7 +26,7 @@ function setup() {
 }
 
 function music(id: number, status: ActivityView["status"], variant: string | null): ActivityView {
-  return { activity_id: id, activity: "music", variant, leisure: true, animation: "music", status, item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
+  return { activity_id: id, activity: "listen_music", variant, leisure: true, animation: "listen_music", status, item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
 }
 
 beforeEach(() => {

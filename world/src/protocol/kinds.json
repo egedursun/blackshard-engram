@@ -1045,14 +1045,10 @@
       ]
     },
     {
-      "name": "music",
+      "name": "listen_music",
       "table": "pastime",
       "item": "music_player",
-      "moves": [
-        "music",
-        "music.record_shelf",
-        "music.jukebox"
-      ]
+      "moves": []
     },
     {
       "name": "stargaze",
@@ -1282,12 +1278,10 @@
       ]
     },
     {
-      "name": "sculpture",
+      "name": "view_sculpture",
       "table": "pastime",
       "item": "sculpture",
-      "moves": [
-        "sculpture"
-      ]
+      "moves": []
     },
     {
       "name": "window_seat",
@@ -1640,12 +1634,10 @@
       ]
     },
     {
-      "name": "model_train",
+      "name": "run_model_train",
       "table": "pastime",
       "item": "train_table",
-      "moves": [
-        "model_train"
-      ]
+      "moves": []
     },
     {
       "name": "jigsaw",

@@ -19,8 +19,8 @@ const PASTIMES: [string, string, string][] = [
   ["handheld", "armchair", "Tekli koltuk"],
   ["read", "bookshelf", "Kitaplık"],
   ["read.bed", "bed", "Yatak"],
-  ["music.record_shelf", "record_shelf", "Plak rafı"],
-  ["music.jukebox", "jukebox", "Müzik kutusu"],
+  ["listen_music.record_shelf", "record_shelf", "Plak rafı"],
+  ["listen_music.jukebox", "jukebox", "Müzik kutusu"],
   ["wine", "wine_corner", "Şarap köşesi"],
   ["wardrobe", "wardrobe", "Gardırop"],
   ["mirror", "mirror", "Boy aynası"],
@@ -33,7 +33,7 @@ const PASTIMES: [string, string, string][] = [
   ["garden", "garden_bench", "İç bahçe bankı"],
   ["water_wall", "water_wall", "Su duvarı"],
   ["showcase", "showcase", "Vitrin"],
-  ["sculpture", "sculpture", "Heykel"],
+  ["view_sculpture", "sculpture", "Heykel"],
   ["window_seat", "window_seat", "Seyir koltuğu"],
   ["bench", "bench", "Bank"],
   ["console", "console", "Konsol"],
@@ -103,7 +103,7 @@ const PASTIMES: [string, string, string][] = [
   ["scale_model", "workbench", "Maket ve oyma tezgâhı"],
   ["wood_carving", "workbench", "Maket ve oyma tezgâhı"],
   ["painting", "easel", "Şövale"],
-  ["model_train", "train_table", "Model tren masası"],
+  ["run_model_train", "train_table", "Model tren masası"],
   ["jigsaw", "puzzle_table", "Yapboz ve blok masası"],
   ["block_building", "puzzle_table", "Yapboz ve blok masası"],
   ["juggling", "juggling_spot", "Hokkabazlık alanı"],
@@ -168,7 +168,7 @@ describe("the shape of an activity (spec 7.4)", () => {
 
   it("keeps a held plate, glass, book or cup with the character while it moves", () => {
     const kinds = new Set<string>();
-    for (const id of ["eat", "drink", "coffee", "read", "wine", "music.record_shelf"]) {
+    for (const id of ["eat", "drink", "coffee", "read", "wine", "listen_music.record_shelf"]) {
       const m = move(id);
       const run = runFor(m, copiesOf(m.item!)[0].id, { loops: 1 });
       const layer = heldLayer();

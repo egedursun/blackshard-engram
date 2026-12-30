@@ -16,7 +16,7 @@ use crate::protocol::Point;
 use crate::text::here::{self, room, SECTIONS};
 use crate::text::Lang;
 
-pub use lines::{line, KIND_LINES};
+pub use lines::{line, line_at, KIND_LINES, PLACE_LINES};
 
 pub const HOUSE: (&str, &str) = ("Ev", "House");
 pub const STATION: (&str, &str) = ("İstasyon", "Station");
@@ -296,8 +296,8 @@ pub const ID_JUSTIFIED: &[(&str, &str)] = &[
     ("park_bench", "the same act as bench, sitting on a bench, on the park's benches"),
     ("park_yoga", "the same act as yoga, on a mat from the park's rack"),
     ("park_meditation", "the same act as meditation, on a mat in the park"),
-    ("park_listen_music", "music here is listened to on headphones, as its verb says; nothing is played"),
-    ("galeri_view_sculpture", "the same act as sculpture, walking round a sculpture to look at it, in the sculpture garden"),
+    ("park_listen_music", "the same act as listen_music, on headphones in the park"),
+    ("galeri_view_sculpture", "the same act as view_sculpture, walking round a sculpture to look at it, in the sculpture garden"),
     ("galeri_sit_bench", "sitting on a bench, as bench is, in the gallery hall facing the works"),
     ("galeri_sit_pool", "pool here is the reflection pool sat beside, as its verb says, not the pool table"),
     ("dance_practice", "dance drilled at the barre and the mirror: the same studio, a set practice"),
@@ -307,9 +307,6 @@ pub const ID_JUSTIFIED: &[(&str, &str)] = &[
     ("pool_game", "the staged game of pool against a robot or the owner"),
     ("darts_game", "the staged game of darts against a robot or the owner"),
     ("go_game", "the staged game of Go against a robot or the owner"),
-    ("sculpture", "names the corridor's sculpture, which is walked round and looked at; its line says no sculpture is made"),
-    ("music", "names the music system: a track is put on and danced or listened to; its line says no music is made, and the instruments have their own kinds"),
-    ("model_train", "a model train that is run, not built; its line says so"),
     ("kamp_guitar", "the same act as guitar, playing the guitar, by the camp's fire"),
 ];
 
@@ -381,7 +378,15 @@ pub fn resolve(kind: &str, given: &str, at: Option<&'static Place>) -> Resolved 
         return Resolved::None;
     }
     // A word fits an alias it is, or (four letters or more) the start of one: "bank" fits "bankı".
-    let fit = |w: &String, a: &String| a == w || (w.chars().count() >= 4 && a.starts_with(w.as_str()));
+    // A Turkish word's last consonant softens before an ending ("ocak" → "ocağı", "kitap" → "kitabı").
+    let soft = |w: &str| -> String {
+        let mut c: Vec<char> = w.chars().collect();
+        if let Some(last) = c.last_mut() {
+            *last = match *last { 'k' => 'ğ', 'p' => 'b', 't' => 'd', 'ç' => 'c', x => x };
+        }
+        c.into_iter().collect()
+    };
+    let fit = |w: &String, a: &String| a == w || (w.chars().count() >= 4 && (a.starts_with(w.as_str()) || a.starts_with(&soft(w))));
     let fits: Vec<&'static str> = values
         .into_iter()
         .filter(|v| {
@@ -425,7 +430,7 @@ pub fn ambiguity(args: &serde_json::Value, at: Option<&'static Place>, lang: Lan
         let (Some(kind), Some(word)) = (item.get("type").and_then(serde_json::Value::as_str), item.get(crate::rules::PLACE_KEY).and_then(serde_json::Value::as_str)) else { continue };
         let kind = life::renamed(kind).unwrap_or(kind);
         if let Resolved::Many(fits) = resolve(kind, word, at) {
-            let places: Vec<String> = fits.iter().map(|v| format!("{v} ({})", value_name(v, lang))).collect();
+            let places: Vec<String> = fits.iter().map(|v| format!("{} ({})", offer(v), value_name(v, lang))).collect();
             out.push(lang.pick(AMBIGUOUS).replace("{word}", word).replace("{kind}", kind).replace("{places}", &places.join(", ")));
         }
     }
@@ -457,13 +462,14 @@ const ANYWHERE: (&str, &str) = ("Belli bir yeri olmayanlar", "With no one place"
 pub fn activities(lang: Lang) -> String {
     let kinds: Vec<life::Kind> = askable().collect();
     let placed: Vec<(&'static str, Vec<&'static Place>)> = kinds.iter().map(|k| (k.name, kind_places(k.name))).collect();
-    let said = |k: &str| match line(k) {
+    let said_at = |k: &str, at: &str| match line_at(k, at) {
         Some(l) => format!("{k} — {}", lang.pick(l)),
         None => k.to_string(),
     };
+    let said = |k: &str| said_at(k, "");
     let mut parts = vec![lang.pick(HEADING).to_string()];
     for p in all() {
-        let here: Vec<String> = placed.iter().filter(|(_, ps)| ps.contains(&p)).map(|(k, _)| said(k)).collect();
+        let here: Vec<String> = placed.iter().filter(|(_, ps)| ps.contains(&p)).map(|(k, _)| said_at(k, &p.key)).collect();
         if !here.is_empty() {
             parts.push(format!("{}: {}.", p.qualified(lang), here.join("; ")));
         }

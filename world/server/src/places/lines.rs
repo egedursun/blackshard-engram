@@ -18,7 +18,7 @@ pub const KIND_LINES: [(&str, &str, &str); 139] = [
     ("lounge", "köşe koltukta uzanırsın", "you lounge on the corner sofa"),
     ("spin", "döner sandalyede dönersin", "you spin in the swivel chair"),
     ("puzzle", "sehpadaki küp bulmacayla oynarsın", "you play with the cube puzzle on the coffee table"),
-    ("music", "müzik setinden bir parça açıp onunla dans edersin; müzik yapmazsın", "you put on a track on the music system and dance to it; you make no music"),
+    ("listen_music", "müzik setinden bir parça açıp onunla dans edersin; müzik yapmazsın", "you put on a track on the music system and dance to it; you make no music"),
     ("stargaze", "cam duvardan uzayı izlersin", "you watch space through the glass wall"),
     ("plants", "bitki duvarını sularsın", "you water the plant wall"),
     ("handheld", "berjerde el konsolunda oyun oynarsın", "you play a handheld game in the armchair"),
@@ -36,7 +36,7 @@ pub const KIND_LINES: [(&str, &str, &str); 139] = [
     ("garden", "iç bahçede oturursun", "you sit in the indoor garden"),
     ("water_wall", "su duvarına dokunursun", "you touch the water wall"),
     ("showcase", "vitrine bakarsın", "you look into the showcase"),
-    ("sculpture", "koridordaki heykelin çevresinde dolaşıp ona bakarsın; heykel yapmazsın", "you walk round the corridor's sculpture, looking at it; you make no sculpture"),
+    ("view_sculpture", "koridordaki heykelin çevresinde dolaşıp ona bakarsın; heykel yapmazsın", "you walk round the corridor's sculpture, looking at it; you make no sculpture"),
     ("window_seat", "pencere oturağından uzayı izlersin", "you watch space from the window seat"),
     ("bench", "koridordaki bir bankta oturursun", "you sit on a corridor bench"),
     ("console", "konsoldaki çiçekleri düzeltirsin", "you tidy the flowers on the console"),
@@ -80,7 +80,7 @@ pub const KIND_LINES: [(&str, &str, &str); 139] = [
     ("scale_model", "bir maket yaparsın", "you build a scale model"),
     ("wood_carving", "tahta oyarsın; bir parça yaparsın", "you carve wood; you make a piece"),
     ("painting", "şövalede resim yaparsın; bir tablo yaparsın", "you paint at the easel; you make a painting"),
-    ("model_train", "maket treni çalıştırırsın", "you run the model train"),
+    ("run_model_train", "maket treni çalıştırırsın", "you run the model train"),
     ("jigsaw", "yapboz yaparsın", "you do a jigsaw"),
     ("block_building", "bloklarla bir şey kurarsın", "you build with blocks"),
     ("juggling", "jonglörlük yaparsın", "you juggle"),
@@ -150,6 +150,41 @@ pub const KIND_LINES: [(&str, &str, &str); 139] = [
     ("tank_check", "su tanklarını denetlersin", "you check the water tanks"),
     ("power_check", "güç dağıtım panelini denetlersin", "you check the power distribution panel"),
 ];
+
+/// What an activity is at one place, where it differs from the kind's own line: the station's venues serve the needs
+/// their own way (a robot at a table, a picnic, a lounger, the camp's own grill, cooler, cezve and tents). Keyed by
+/// the kind and the registry's place key.
+pub const PLACE_LINES: [(&str, &str, &str, &str); 20] = [
+    ("eat", "istasyon.kafe.kafe", "bir kafe masasına oturursun, kafenin servis robotu evin menüsünden yemeği getirir ve masayı toplar; açlığı giderir", "you sit at a café table, the café's service robot brings the dish from the house menu and clears the table; it ends hunger"),
+    ("drink", "istasyon.kafe.kafe", "bir kafe masasında, servis robotunun getirdiği içeceği içersin; susuzluğu giderir", "you drink what the café's service robot brings to your table; it ends thirst"),
+    ("coffee", "istasyon.kafe.kafe", "bir kafe masasında, servis robotunun getirdiği kahveyi içersin", "you have a coffee the café's service robot brings to your table"),
+    ("toilet", "istasyon.kafe.kafe", "kafenin tuvaletine gidersin", "you use the café's toilet"),
+    ("eat", "istasyon.kafe.restoran", "bir restoran masasına oturursun, restoranın servis robotu evin menüsünden yemeği getirir ve masayı toplar; açlığı giderir", "you sit at a restaurant table, the restaurant's service robot brings the dish from the house menu and clears the table; it ends hunger"),
+    ("drink", "istasyon.kafe.restoran", "bir restoran masasında, servis robotunun getirdiği içeceği içersin; susuzluğu giderir", "you drink what the restaurant's service robot brings to your table; it ends thirst"),
+    ("coffee", "istasyon.kafe.restoran", "bir restoran masasında, servis robotunun getirdiği kahveyi içersin", "you have a coffee the restaurant's service robot brings to your table"),
+    ("bar", "istasyon.kafe.bar", "bara oturursun, barın robotu içkini hazırlayıp getirir", "you sit at the bar and the bar's robot makes and brings your drink"),
+    ("eat", "istasyon.park", "park büfesinin robotunun hazırladığı bir piknik sepetini piknik çimenine serip yersin; açlığı giderir", "you take a picnic the park buffet's robot packs to the picnic lawn and eat it there; it ends hunger"),
+    ("drink", "istasyon.park", "büfeden aldığın termostan bir bankta içersin; susuzluğu giderir", "you drink from a thermos from the buffet on a bench; it ends thirst"),
+    ("coffee", "istasyon.park", "büfeden aldığın termostan bir bankta kahve içersin", "you have a coffee from a thermos from the buffet on a bench"),
+    ("eat", "istasyon.plaj", "bir şezlongda uzanırsın, plaj büfesinin robotu yemeği getirir; açlığı giderir", "you lie on a lounger and the beach buffet's robot brings your meal; it ends hunger"),
+    ("drink", "istasyon.plaj", "bir şezlongda, büfenin robotunun getirdiği soğuk içeceği içersin; susuzluğu giderir", "you drink a cold drink the buffet's robot brings to your lounger; it ends thirst"),
+    ("snack", "istasyon.plaj", "bir şezlongda, büfenin robotunun getirdiği atıştırmalığı yersin", "you have a snack the buffet's robot brings to your lounger"),
+    ("ice_cream", "istasyon.plaj", "bir şezlongda, büfenin robotunun getirdiği dondurmayı yersin", "you have an ice cream the buffet's robot brings to your lounger"),
+    ("eat", "istasyon.kamp", "soğutucudan evin mangal yemeklerinden birini ya da balık tutma iskelesinde tuttuğun bir alabalığı mangalda pişirip bir kamp sandalyesinde yersin; açlığı giderir", "you grill one of the house's grill dishes from the cooler, or a trout you catch at the fishing deck, and eat it in a camp chair; it ends hunger"),
+    ("drink", "istasyon.kamp", "soğutucudan soğuk bir içecek alıp bir kamp sandalyesinde içersin; susuzluğu giderir", "you take a cold drink from the cooler and drink it in a camp chair; it ends thirst"),
+    ("coffee", "istasyon.kamp", "kamp ocağında cezvede kahve demleyip bir kamp sandalyesinde içersin; burada susuzluğu da giderir", "you brew coffee in the cezve on the camp stove and drink it in a camp chair; here it ends thirst too"),
+    ("turkish_coffee", "istasyon.kamp", "kamp ocağında cezvede Türk kahvesi pişirip bir kamp sandalyesinde içersin; burada susuzluğu da giderir", "you brew Turkish coffee in the cezve on the camp stove and drink it in a camp chair; here it ends thirst too"),
+    ("sleep", "istasyon.kamp", "bir çadırda, uyku tulumunda uyursun; uykuyu giderir", "you sleep in a tent, in a sleeping bag; it ends sleepiness"),
+];
+
+/// What an activity is at a place: its own line there, or the kind's line.
+pub fn line_at(kind: &str, place_key: &str) -> Option<(&'static str, &'static str)> {
+    PLACE_LINES
+        .iter()
+        .find(|(k, p, _, _)| *k == kind && *p == place_key)
+        .map(|(_, _, tr, en)| (*tr, *en))
+        .or_else(|| line(kind))
+}
 
 /// The line for a kind, in a language.
 pub fn line(kind: &str) -> Option<(&'static str, &'static str)> {

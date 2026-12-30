@@ -39,7 +39,7 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
 export const MEAL_SPOTS: readonly string[] = ["studio_stove"];
 
 export const SPOT_RULES: readonly (readonly [activity: string, item: string])[] = [
-  ["music", "record_shelf"],
+  ["listen_music", "record_shelf"],
   ["wardrobe", "changing_cabin"],
 ];
 
@@ -52,7 +52,7 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["lounge", "sofa"],
   ["spin", "swivel_chair"],
   ["puzzle", "coffee_table"],
-  ["music", "music_player"],
+  ["listen_music", "music_player"],
   ["stargaze", "glass_wall"],
   ["plants", "plant_wall"],
   ["handheld", "armchair"],
@@ -70,7 +70,7 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["garden", "garden_bench"],
   ["water_wall", "water_wall"],
   ["showcase", "showcase"],
-  ["sculpture", "sculpture"],
+  ["view_sculpture", "sculpture"],
   ["window_seat", "window_seat"],
   ["bench", "bench"],
   ["console", "console"],
@@ -114,7 +114,7 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
   ["scale_model", "workbench"],
   ["wood_carving", "workbench"],
   ["painting", "easel"],
-  ["model_train", "train_table"],
+  ["run_model_train", "train_table"],
   ["jigsaw", "puzzle_table"],
   ["block_building", "puzzle_table"],
   ["juggling", "juggling_spot"],

@@ -24,6 +24,7 @@ fn every_activity_stands_under_each_place_it_happens_at_with_what_the_body_does_
                 assert!(lines.iter().any(|x| x.starts_with(lang.pick(ANYWHERE)) && x.contains(&said)), "{lang:?} {}", k.name);
             }
             for p in places {
+                let said = format!("{} — {}", k.name, lang.pick(line_at(k.name, &p.key).unwrap()));
                 assert!(
                     lines.iter().any(|x| x.starts_with(&heading(p, lang)) && x.contains(&said)),
                     "{lang:?}: {} is not listed under {}",
@@ -37,6 +38,28 @@ fn every_activity_stands_under_each_place_it_happens_at_with_what_the_body_does_
             assert!(askable().any(|a| a.name == *k), "a line for {k}, which the live tool does not take");
         }
     }
+}
+
+// A need or an order at a station venue is had the venue's way (its robot, its picnic, its grill and tents): each one
+// listed under a venue place has that place's own line.
+#[test]
+fn a_need_or_an_order_at_a_station_venue_says_how_the_venue_serves_it() {
+    let served = ["eat", "drink", "coffee", "turkish_coffee", "snack", "ice_cream", "sleep", "toilet"];
+    for p in all().iter().filter(|p| !p.house) {
+        for k in askable().filter(|k| served.contains(&k.name)) {
+            if kind_places(k.name).contains(&p) {
+                assert!(PLACE_LINES.iter().any(|(kk, pk, _, _)| *kk == k.name && *pk == p.key), "{} at {} has no line of its own", k.name, p.key);
+            }
+        }
+    }
+    for (k, p, tr, en) in PLACE_LINES.iter() {
+        assert!(by_key(p).is_some() && kind_places(k).iter().any(|x| x.key == *p), "{k} is not had at {p}");
+        assert!(!tr.is_empty() && !en.is_empty());
+    }
+    // The camp's: coffee in the cezve, sleep in a tent, a trout from the deck.
+    let camp = live_description(Lang::En);
+    let line = camp.lines().find(|l| l.starts_with("Station · Camp: ")).unwrap();
+    assert!(line.contains("coffee — you brew coffee in the cezve") && line.contains("sleep — you sleep in a tent") && line.contains("a trout you catch at the fishing deck"), "{line}");
 }
 
 #[test]
@@ -103,8 +126,8 @@ fn a_place_word_resolves_to_the_one_place_it_names_or_to_where_the_engram_is_or_
         other => panic!("in the café street's bar, bar is its own: {other:?}"),
     }
     // Music: the living room's player when the engram is there, every place it fits from the corridor.
-    assert_eq!(resolve("music", "müzik", at("ev.salon")), Resolved::One("music_player"));
-    assert!(matches!(resolve("music", "müzik", at("ev.koridor")), Resolved::Many(_)));
+    assert_eq!(resolve("listen_music", "müzik", at("ev.salon")), Resolved::One("music_player"));
+    assert!(matches!(resolve("listen_music", "müzik", at("ev.koridor")), Resolved::Many(_)));
     // A word that fits nothing is refused.
     assert_eq!(resolve("coffee", "uzay", None), Resolved::None);
 }
@@ -115,7 +138,7 @@ fn an_ambiguous_place_in_a_live_call_is_refused_with_every_place_it_fits_by_its_
     assert_eq!(crate::living::parse_requests_at(&args, &RULES, by_key("ev.koridor")).err(), Some(crate::text::Code::PlaceAmbiguous));
     let said = ambiguity(&args, by_key("ev.koridor"), Lang::Tr);
     assert!(said.contains("\"bar\" bar için birden çok yere uyuyor:"), "{said}");
-    assert!(said.contains("bar (Ev · Bar)") && said.contains("İstasyon · Kafe sokak · Bar"), "{said}");
+    assert!(said.contains("ev.bar (Ev · Bar)") && said.contains("İstasyon · Kafe sokak · Bar"), "{said}");
     let said = ambiguity(&args, by_key("ev.koridor"), Lang::En);
     assert!(said.contains("\"bar\" fits more than one place for bar:") && said.contains("Station · Café street · Bar"), "{said}");
     // From inside the house's bar it is that bar.
@@ -153,8 +176,20 @@ fn every_world_tool_names_only_registry_kinds_and_places_and_lists_no_place_by_h
     for lang in [Lang::Tr, Lang::En] {
         for (name, description, schema) in tool_texts(lang) {
             // No old id of a renamed kind, anywhere.
+            // An old id is never offered as a kind: no id with an underscore anywhere, and a plain-word one (music,
+            // sculpture) never as a listed kind ("music — …") or a kind in the groups.
             for (old, _) in life::RENAMED {
-                assert!(!description.contains(old), "{name}: names {old}");
+                if old.contains('_') {
+                    let whole = description.match_indices(old).any(|(i, _)| {
+                        let before = description[..i].chars().next_back();
+                        let after = description[i + old.len()..].chars().next();
+                        !before.is_some_and(|c| c.is_alphanumeric() || c == '_') && !after.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    });
+                    assert!(!whole, "{name}: names {old}");
+                } else {
+                    let listed = description.lines().any(|l| l.contains(&format!(": {old} — ")) || l.contains(&format!("; {old} — ")));
+                    assert!(!listed && !crate::places::groups().1.contains(&old), "{name}: offers {old} as a kind");
+                }
             }
             let mut values = Vec::new();
             strings_in(&schema, &mut values);
@@ -194,7 +229,7 @@ fn every_world_tool_names_only_registry_kinds_and_places_and_lists_no_place_by_h
 }
 
 const MAKING: [&str; 16] = ["paint", "painting", "draw", "drawing", "sketch", "sculpt", "sculpture", "carve", "carving", "cook", "cooking", "write", "writing", "music", "compose", "model"];
-const DOING_VERBS: [&str; 5] = ["view", "sit", "listen", "watch", "look"];
+const DOING_VERBS: [&str; 6] = ["view", "sit", "listen", "watch", "look", "run"];
 const MAKES: [&str; 11] = ["you make", "you paint", "you build", "you sketch", "you knit", "you sew", "you carve", "you throw a pot", "you fold", "you do calligraphy", "you sing"];
 
 #[test]

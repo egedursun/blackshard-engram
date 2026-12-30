@@ -543,6 +543,14 @@ UPDATE activity_log SET name = 'galeri_view_sculpture' WHERE name = 'galeri_scul
 UPDATE activity_log SET name = 'galeri_sit_bench' WHERE name = 'galeri_bench';
 UPDATE activity_log SET name = 'galeri_sit_pool' WHERE name = 'galeri_pool';
 UPDATE activity_log SET name = 'park_listen_music' WHERE name = 'park_music';
+UPDATE life_activities SET type = 'view_sculpture' WHERE type = 'sculpture';
+UPDATE activity_log SET name = 'view_sculpture' WHERE name = 'sculpture';
+UPDATE life_activities SET type = 'listen_music' WHERE type = 'music';
+UPDATE activity_log SET name = 'listen_music' WHERE name = 'music';
+UPDATE life_activities SET type = 'run_model_train' WHERE type = 'model_train';
+UPDATE activity_log SET name = 'run_model_train' WHERE name = 'model_train';
+UPDATE activity_log SET name = 'listen_music.record_shelf' WHERE name = 'music.record_shelf';
+UPDATE activity_log SET name = 'listen_music.jukebox' WHERE name = 'music.jukebox';
 ";
 
 #[derive(Debug)]
