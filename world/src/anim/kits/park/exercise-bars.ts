@@ -5,7 +5,7 @@ import { toWorld, type Frame } from "../../frame";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { calmBody, nudge } from "../../stance";
-import { easedWalk, pathOf, spotOf, standing } from "../kit";
+import { CAMERA_HEADING, easedWalk, pathOf, spotOf, standing } from "../kit";
 import { reachTo, lookTo, seg } from "../private/util";
 import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 import { footAt, stepBlend } from "./exercise-steps";
@@ -237,6 +237,13 @@ function railDistance(b: Basis): number {
 const SOLE_Y = -0.061;
 const HEEL_Z = -0.06;
 
+// Where the eyes go between the effort's own looks: out toward the live camera's side, a few metres off at standing
+// eye height, so the face reads to the camera through the routine (tests/anim/faces.test.ts).
+function viewer(f: Frame, up = 1.45): Vec3 {
+  const fw = forwardOf(CAMERA_HEADING);
+  return [f.x + fw.x * 4, up, f.y + fw.y * 4];
+}
+
 function posture(b: Basis, p: Posture, t: number): Frame {
   const rail = railDistance(b);
   const C = STRETCH.calf;
@@ -267,7 +274,8 @@ function posture(b: Basis, p: Posture, t: number): Frame {
       const h = at(b, sx(side) * C.hands, rail);
       reachTo(f, side, [h.x, S.high + STRETCH.palm, h.y], 1, { elbow: [-sx(side) * 0.6, -1, -0.2], wrist: [0.3, 0, 0] });
     }
-    lookTo(f, [railBase(b).x, 1.0, railBase(b).y], 0.4);
+    // Leaning into the rail, the eyes stay up and out over it rather than down at its foot.
+    lookTo(f, viewer(f), 0.6);
     return f;
   }
   if (p === "hamL" || p === "hamR") {
@@ -300,13 +308,17 @@ function posture(b: Basis, p: Posture, t: number): Frame {
       const w = 0.07 * (side === "L" ? -1 : 1);
       reachTo(f, side, [knee[0] + r.x * w, knee[1], knee[2] + r.y * w], 1, { elbow: [-(side === "L" ? -1 : 1) * 0.5, -1, 0], wrist: [0.4, 0, 0] });
     }
-    lookTo(f, [ankle[0], ankle[1], ankle[2]], 0.35);
+    // Folded over the raised leg, the head stays long and the eyes go out past the foot, toward the camera's side.
+    lookTo(f, viewer(f, 1.2), 0.6);
     return f;
   }
   if (p === "quadA" || p === "quadB") {
     // Side-on to the rails: one hand on the high rail, the other holds the outer foot up behind.
     const Q = STRETCH.quad;
-    const heading = b.heading + (p === "quadA" ? -Math.PI / 2 : Math.PI / 2);
+    // Both quad stretches face the camera's side of the rails: the first holds the rail with the near hand, the second
+    // stands free beside it, the free arm out for balance, so neither turns the back to the live camera.
+    if (p === "quadB") return freeQuad(b, rail, t);
+    const heading = b.heading - Math.PI / 2;
     const root = at(b, 0, rail - Q.root);
     const f = standing(root.x, root.y, heading, t, calmBody(t));
     const r = rightOf(heading);
@@ -320,7 +332,7 @@ function posture(b: Basis, p: Posture, t: number): Frame {
     reachTo(f, far, hold, 1, { elbow: [fx * 0.4, -1, -0.6], wrist: [0, 0, 0] });
     const h = at(b, 0, rail);
     reachTo(f, near, [h.x, S.high + STRETCH.palm, h.y], 1, { elbow: [-fx * 0.6, -1, 0], wrist: [0.3, 0, 0] });
-    lookTo(f, toWorld(f, [0, 1.5, 3]), 0.4);
+    lookTo(f, viewer(f), 0.5);
     return f;
   }
   // Side bends, hands on the hips.
@@ -334,6 +346,28 @@ function posture(b: Basis, p: Posture, t: number): Frame {
     const sx = side === "L" ? 1 : -1;
     reachTo(f, side, toWorld(f, [sx * B.hands, B.up, 0.02]), 1, { elbow: [sx, -0.1, -0.5], wrist: [0, 0, 0] });
   }
+  return f;
+}
+
+// The second quad stretch: side-on as the first, facing the same way, the other foot held up behind by its own hand
+// and the near arm out to the side for balance.
+function freeQuad(b: Basis, rail: number, t: number): Frame {
+  const Q = STRETCH.quad;
+  const heading = b.heading - Math.PI / 2;
+  const root = at(b, 0, rail - Q.root - 0.15);
+  const f = standing(root.x, root.y, heading, t, calmBody(t));
+  const r = rightOf(heading);
+  const railOnRight = r.x * b.F.x + r.y * b.F.y > 0;
+  // The first stretch holds the far foot; this one holds the near one.
+  const far: "L" | "R" = railOnRight ? "R" : "L";
+  const near: "L" | "R" = far === "R" ? "L" : "R";
+  const fx = far === "L" ? 1 : -1;
+  f.feet[near] = { p: [-fx * 0.1, ANKLE, 0], knee: [-fx * 0.1, 0, 1] };
+  f.feet[far] = { p: [fx * Q.foot[0], Q.foot[1], Q.foot[2]], knee: [fx * 0.05, -1, -0.35], toe: 0.6 };
+  const hold = toWorld(f, [fx * Q.foot[0], Q.foot[1] + 0.01, Q.foot[2] - 0.03]);
+  reachTo(f, far, hold, 1, { elbow: [fx * 0.4, -1, -0.6], wrist: [0, 0, 0] });
+  reachTo(f, near, toWorld(f, [-fx * 0.55, 1.3, 0.1]), 1, { elbow: [-fx, -0.3, 0], wrist: [0, 0, 0] });
+  lookTo(f, viewer(f), 0.5);
   return f;
 }
 
