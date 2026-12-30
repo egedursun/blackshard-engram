@@ -214,6 +214,7 @@ export type { SpeakerSource } from "./SpeakerSource";
 export type { SpeechPlay } from "./SpeechPlay";
 export type { SpeechTalk } from "./SpeechTalk";
 export type { SpeechView } from "./SpeechView";
+export type { StartupReport } from "./StartupReport";
 export type { StationView } from "./StationView";
 export type { StepSummary } from "./StepSummary";
 export type { StrokeIn } from "./StrokeIn";

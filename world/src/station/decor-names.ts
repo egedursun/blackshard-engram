@@ -88,7 +88,7 @@ export const DECOR_NAMES: Record<string, { tr: string; en: string }> = {
   semsiyesi: { tr: "Şemsiye", en: "Parasol" },
   "sergi masasi": { tr: "Sergi masası", en: "Display table" },
   "servis dolabi": { tr: "Servis dolabı", en: "Service cabinet" },
-  "servis istasyonu": { tr: "Servis istasyonu", en: "Service station" },
+  "servis istasyonu": { tr: "Servis tezgâhı", en: "Service counter" },
   "seyir banki": { tr: "Seyir bankı", en: "Viewing bench" },
   "sirt cantasi": { tr: "Sırt çantası", en: "Backpack" },
   "sise dolabi": { tr: "Şişe dolabı", en: "Bottle cabinet" },

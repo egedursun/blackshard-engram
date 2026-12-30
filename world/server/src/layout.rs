@@ -69,6 +69,9 @@ pub struct Item {
     pub pose_look: [f64; 2],
     #[serde(default)]
     pub alt: Option<Alt>,
+    /// Which of its model's designs a piece shows, where the recipe fixes it (the gallery's works and sculptures).
+    #[serde(default)]
+    pub variant: Option<usize>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

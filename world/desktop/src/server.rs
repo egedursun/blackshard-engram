@@ -7,7 +7,7 @@ use engram_world_server::app::App;
 use engram_world_server::log::Sink;
 use engram_world_server::rules::{Rules, DATA_ENV, DB_FILE, LOOP_SETTLE_MS, RULES};
 use engram_world_server::vault::Vault;
-use engram_world_server::{db, http};
+use engram_world_server::{db, http, startup};
 use tokio::runtime::Runtime;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -138,9 +138,11 @@ impl Server {
                 _ => Failure::Listen(e.to_string()),
             })?;
         let addr = listener.local_addr().map_err(|e| Failure::Listen(e.to_string()))?;
+        startup::mark(startup::Mark::Bind);
         let path = place.data.join(DB_FILE);
-        let conn = db::open(&path).map_err(|e| storage(&e, &place.data))?;
+        let conn = startup::span(startup::Span::DbOpen, || db::open(&path)).map_err(|e| storage(&e, &place.data))?;
         let app = App::new(conn, vault, place.rules(addr.port()), Arc::clone(&log)).map_err(Failure::Keychain)?;
+        startup::mark(startup::Mark::App);
         let kept = Arc::clone(&app);
         let (stop, stopped) = oneshot::channel::<()>();
         let screen = screen(addr);

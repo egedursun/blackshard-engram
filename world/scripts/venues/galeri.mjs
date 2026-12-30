@@ -178,7 +178,9 @@ export function galeri(v, at) {
   const deco = (name, b, face) => out.obstacles.push({ name, box: bx(b), face });
   const feature = (kind, name, b, extra = {}) => out.features.push({ kind, name, box: bx(b), ...extra });
   const light = (x, y, height, kind = "feature") => out.lights.push({ at: pt([x, y]), height, kind });
-  const item = (id, kind, name, s) => out.items.push({ id, item: kind, room: v.id, name, box: bx(s.box), stand: pt(s.stand), look: pt(s.look), pose: pt(s.pose), pose_look: pt(s.pose_look) });
+  // `variant` fixes which design a work or a sculpture shows, so the screen draws and the server names the same one.
+  const item = (id, kind, name, s, variant) =>
+    out.items.push({ id, item: kind, room: v.id, name, box: bx(s.box), stand: pt(s.stand), look: pt(s.look), pose: pt(s.pose), pose_look: pt(s.pose_look), ...(variant === undefined ? {} : { variant }) });
   const run = (list, across, face) => bedRun(out, bx, list, across, face);
 
   // ---- the hall ------------------------------------------------------------------------------------------------
@@ -223,14 +225,14 @@ export function galeri(v, at) {
   for (const [c, fw, fh] of G.westWall) {
     const s = workOf("west", G.west[0], c, fw);
     n++;
-    item(`galeri_artwork_${n}`, "galeri_artwork", "galeri eseri", s);
+    item(`galeri_artwork_${n}`, "galeri_artwork", "galeri eseri", s, n - 1);
     feature("work", "galeri eser", s.box, { at: n - 1, w: fw, h: fh, wall: "west", label: pt(s.label) });
     light(G.west[0] + 0.9, c, 2.8);
   }
   for (const [c, fw, fh] of G.eastWall) {
     const s = workOf("north", G.east[1], c, fw);
     n++;
-    item(`galeri_artwork_${n}`, "galeri_artwork", "galeri eseri", s);
+    item(`galeri_artwork_${n}`, "galeri_artwork", "galeri eseri", s, n - 1);
     feature("work", "galeri eser", s.box, { at: n - 1, w: fw, h: fh, wall: "north", label: pt(s.label) });
     light(c, G.east[1] + 0.9, 2.8);
   }
@@ -312,7 +314,7 @@ export function galeri(v, at) {
   feature("floor", "galeri bahce", [G.garden[0], G1, G2, G3]);
   feature("floor", "galeri aks", [G.axis[0], G1, G.axis[1], G3]);
   G.sculptures.forEach(([cx, cy], k) => {
-    item(`galeri_sculpture_${k + 1}`, "galeri_sculpture", "heykel", sculptureOf(cx, cy));
+    item(`galeri_sculpture_${k + 1}`, "galeri_sculpture", "heykel", sculptureOf(cx, cy), k);
     feature("pad", "galeri heykel zemini", [cx - G.pad / 2, cy - G.pad / 2, cx + G.pad / 2, cy + G.pad / 2]);
     light(cx, cy, 0.6);
   });

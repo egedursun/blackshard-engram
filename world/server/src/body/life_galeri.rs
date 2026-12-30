@@ -189,7 +189,7 @@ fn a_chain_of_gallery_pastimes_walks_from_copy_to_copy_inside_the_gallery_and_ne
             _ => {}
         }
     }
-    assert_eq!(seen, ["galeri_painting", "galeri_sculpture", "galeri_pool", "galeri_bench", "galeri_drawing"]);
+    assert_eq!(seen, ["galeri_view_artwork", "galeri_view_sculpture", "galeri_sit_pool", "galeri_sit_bench", "galeri_view_own_drawing"]);
 }
 
 #[test]
@@ -230,7 +230,7 @@ fn the_engines_own_picks_never_choose_an_empty_slot_of_the_drawings_wall() {
             st.life.long_at = None;
             st.start_idle(k * 1000, false, &mut out);
             if let Some(act) = st.life.running.take() {
-                if let Some(c) = act.copy.filter(|c| c.item == galeri::DRAWING) {
+                if let Some(c) = act.copy.filter(|c| c.item == galeri::DRAWING_ITEM) {
                     chosen += 1;
                     assert!(galeri::slot_of(c).unwrap() < hung, "{hung} hung, picked {}", c.id);
                 }
@@ -256,25 +256,224 @@ fn in_the_gallery_the_engram_reads_where_it_is_its_parts_and_what_it_does_and_no
     let lines = crate::here::lines(&seen, &look, &crate::here::tests::today(), &RULES);
     let has = |l: &[String], s: &str| l.iter().any(|x| x.contains(s));
     assert!(has(&lines.tr, "İstasyonda, galerideyim."), "{:?}", lines.tr);
-    assert!(
-        has(&lines.tr, "Mekân: galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."),
-        "{:?}",
-        lines.tr
-    );
-    assert!(
-        has(&lines.en, "The venue: the gallery; its parts: gallery hall, reflection pool, sculpture garden."),
-        "{:?}",
-        lines.en
-    );
-    assert!(
-        has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"),
-        "{:?}",
-        lines.en
-    );
+    assert!(has(&lines.tr, "Mekân: İstasyon · Galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."), "{:?}", lines.tr);
+    assert!(has(&lines.en, "The venue: Station · Gallery; its parts: gallery hall, reflection pool, sculpture garden."), "{:?}", lines.en);
+    assert!(has(&lines.tr, "Bulunduğum bölüm: İstasyon · Galeri · Yansıma havuzu."), "{:?}", lines.tr);
+    assert!(has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"), "{:?}", lines.en);
     assert!(has(&lines.en, "The way home:"), "{:?}", lines.en);
     for l in lines.tr.iter().chain(lines.en.iter()) {
         for word in ["should", "try ", "you could", "meli", "malısın"] {
             assert!(!l.contains(word), "a fact, not advice: {l}");
         }
     }
+}
+
+// While a gallery pastime lasts the facts say what it looks at, by name, and the told line after it says the same:
+// one of the engram's own drawings by its title, when it was made in BlackShard and its prompt, a work of the
+// collection by its title and what it shows, a sculpture by its name. What is looked at is fixed when it starts.
+#[test]
+fn looking_at_a_gallery_piece_the_engram_knows_which_one_and_says_so_after() {
+    let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    let facts = |st: &Stage, t: i64| crate::here::lines(&st.seen(t), &look, &crate::here::tests::today(), &RULES);
+    let told = |kind: &str, variant: &str| {
+        crate::life::note_lines(
+            &crate::life::NoteFacts {
+                since: vec![crate::life::Told {
+                    kind: kind.into(),
+                    status: "done".into(),
+                    forced: false,
+                    engine: false,
+                    ran_ms: 60_000,
+                    reason: None,
+                    variant: Some(variant.into()),
+                    shown: None,
+                    book: None,
+                    copy: None,
+                }],
+                ..crate::life::NoteFacts::default()
+            },
+            &RULES,
+        )
+    };
+    // One of its own drawings, hung in the first slot.
+    galeri::remember(&[galeri::Drawing { id: "lighthouse1".into(), title: "Deniz feneri".into(), prompt: "a lighthouse at dusk, blocky".into(), created_at: 1_798_416_000 }]);
+    let mut st = stage();
+    st.set_hung(Some(vec!["lighthouse1".into()]), 0);
+    place_at(&mut st, point(house().item("galeri_drawing_1").unwrap().stand));
+    let mut out = Out::default();
+    ask_at(&mut st, &[galeri::DRAWING], 0, &mut out);
+    let t = run_until(&mut st, 0, 1, &mut out);
+    assert_eq!(st.life.running.as_ref().unwrap().variant, Some("lighthouse1"), "the drawing is fixed when looking starts");
+    let lines = facts(&st, t);
+    assert!(lines.tr.iter().any(|l| l.contains("kendi çizimime bakıyorum: BlackShard'da") && l.contains("“Deniz feneri”") && l.contains("a lighthouse at dusk")), "{:?}", lines.tr);
+    assert!(lines.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, which I made in BlackShard on ")), "{:?}", lines.en);
+    // Rehung meanwhile, the activity still names the drawing it chose.
+    st.set_hung(Some(vec!["other2".into()]), t);
+    assert!(facts(&st, t + 250).en.iter().any(|l| l.contains("“Deniz feneri”")));
+    let after = told(galeri::DRAWING, "lighthouse1");
+    assert!(after.tr.iter().any(|l| l.contains("BlackShard'da yaptığım “Deniz feneri” çizimime baktım")), "{:?}", after.tr);
+    assert!(after.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, made in BlackShard")), "{:?}", after.en);
+    // A work of the collection: the one at the copy it stands in front of, by its title and what it shows.
+    for n in [1usize, 6] {
+        let copy = house().item(&format!("galeri_artwork_{n}")).unwrap();
+        let ((title_tr, title_en), (_, shows_en)) = galeri::work_of(copy).unwrap();
+        let mut st = stage();
+        place_at(&mut st, point(copy.stand));
+        let mut out = Out::default();
+        ask_at(&mut st, &[galeri::PAINTING], 0, &mut out);
+        let t = run_until(&mut st, 0, 1, &mut out);
+        let act = st.life.running.as_ref().unwrap();
+        assert_eq!(act.variant, act.copy.map(|c| c.id.as_str()), "the work is its copy");
+        let at = act.copy.unwrap();
+        let ((title_tr, title_en), shows_en) = if at.id == copy.id { ((title_tr, title_en), shows_en) } else { let w = galeri::work_of(at).unwrap(); (w.0, w.1 .1) };
+        let lines = facts(&st, t);
+        assert!(lines.tr.iter().any(|l| l.contains(&format!("“{title_tr}” adlı esere bakıyorum"))), "{:?}", lines.tr);
+        assert!(lines.en.iter().any(|l| l.contains(&format!("“{title_en}”, a work of the World's collection")) && l.contains(shows_en)), "{:?}", lines.en);
+        let after = told(galeri::PAINTING, &at.id);
+        assert!(after.en.iter().any(|l| l.contains(&format!("looked at “{title_en}”"))), "{:?}", after.en);
+    }
+    // A sculpture, by its name.
+    let copy = house().item("galeri_sculpture_3").unwrap();
+    let mut st = stage();
+    place_at(&mut st, point(copy.stand));
+    let mut out = Out::default();
+    ask_at(&mut st, &[galeri::SCULPTURE], 0, &mut out);
+    let t = run_until(&mut st, 0, 1, &mut out);
+    let at = st.life.running.as_ref().unwrap().copy.unwrap();
+    let ((name_tr, _), _) = galeri::sculpture_of(at).unwrap();
+    assert!(facts(&st, t).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde"))));
+    assert!(told(galeri::SCULPTURE, &at.id).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde dolaştım"))));
+    // Every work and sculpture has a name and what it shows in both languages, and each design is a different one.
+    for ((t, e), (st_, se)) in galeri::COLLECTION.iter().chain(galeri::SCULPTURES.iter()) {
+        assert!(![t, e, st_, se].iter().any(|s| s.is_empty()));
+    }
+}
+
+// The engram's tool texts and facts, written out for a reader when ENGRAM_WORLD_WRITE_TEXTS names a folder: the live
+// tool, the game tool and the place hint in each language; the facts at home and in every venue and venue part; the
+// told lines of the gallery's looking; and how place words that fit more than one place are answered.
+#[test]
+fn the_engrams_texts_can_be_written_out_for_reading() {
+    let Ok(dir) = std::env::var("ENGRAM_WORLD_WRITE_TEXTS") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    use crate::text::Lang;
+    for (lang, file) in [(Lang::Tr, "tr.md"), (Lang::En, "en.md")] {
+        let mut out = String::new();
+        out.push_str("# live\n\n");
+        out.push_str(&crate::places::live_description(lang));
+        out.push_str("\n\n# game\n\n");
+        out.push_str(&crate::minigames::tool::description(lang));
+        out.push_str("\n\n# place (the live tool's place hint)\n\n");
+        out.push_str(&crate::text::place_hint(lang));
+        out.push_str("\n\n# Place words that fit more than one place, asked from the house corridor\n\n");
+        let at = crate::places::by_key("ev.koridor");
+        for word in ["bar", "havuz", "kahve", "bank", "kitap", "ocak", "göl", "galeri", "heykel"] {
+            out.push_str(&format!("## \"{word}\"\n\n"));
+            let mut any = false;
+            for k in crate::places::askable() {
+                let r = crate::places::resolve(k.name, word, at);
+                let said = match &r {
+                    crate::places::Resolved::None => continue,
+                    crate::places::Resolved::One(v) => format!("{} → {} ({})", k.name, crate::places::offer(v), crate::places::value_name(v, lang)),
+                    crate::places::Resolved::Many(_) => crate::places::ambiguity(&serde_json::json!({ "activities": [{ "type": k.name, "place": word }] }), at, lang),
+                };
+                any = true;
+                out.push_str(&format!("- {said}\n"));
+            }
+            if !any {
+                out.push_str("- (no activity's place goes by this word)\n");
+            }
+            out.push('\n');
+        }
+        std::fs::write(dir.join(file), out).unwrap();
+    }
+    // The facts: at home, then in every venue and in every part of a venue.
+    let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    let h = house();
+    let mut spots: Vec<(String, Point)> = Vec::new();
+    let salon = &h.raw.rooms["salon"];
+    spots.push(("Ev · Salon".into(), Point { x: salon.x + salon.w / 2.0, y: salon.y + salon.h / 2.0 }));
+    for v in &h.outdoor.venues {
+        let c = |r: &[f64; 4]| Point { x: (r[0] + r[2]) / 2.0, y: (r[1] + r[3]) / 2.0 };
+        spots.push((format!("venue {}", v.id), c(&v.rect)));
+        for s in &v.sections {
+            spots.push((format!("venue {} · part {}", v.id, s.id), c(&s.rect)));
+        }
+    }
+    let mut facts = String::from("# The engram's facts\n");
+    for (name, p) in spots {
+        let mut st = stage();
+        place_at(&mut st, p);
+        let lines = crate::here::lines(&st.seen(0), &look, &crate::here::tests::today(), &RULES);
+        facts.push_str(&format!("\n## {name}\n\n### TR\n\n{}\n\n### EN\n\n{}\n", lines.tr.join("\n"), lines.en.join("\n")));
+    }
+    // The told lines of the gallery's looking.
+    galeri::remember(&[galeri::Drawing { id: "lighthouse1".into(), title: "Deniz feneri".into(), prompt: "a lighthouse at dusk, blocky".into(), created_at: 1_798_416_000 }]);
+    facts.push_str("\n## Told lines after looking in the gallery\n\n");
+    for (kind, variant) in [(galeri::DRAWING, "lighthouse1"), (galeri::PAINTING, "galeri_artwork_5"), (galeri::SCULPTURE, "galeri_sculpture_7")] {
+        let lines = crate::life::note_lines(
+            &crate::life::NoteFacts {
+                since: vec![crate::life::Told {
+                    kind: kind.into(),
+                    status: "done".into(),
+                    forced: false,
+                    engine: false,
+                    ran_ms: 60_000,
+                    reason: None,
+                    variant: Some(variant.into()),
+                    shown: None,
+                    book: None,
+                    copy: None,
+                }],
+                ..crate::life::NoteFacts::default()
+            },
+            &RULES,
+        );
+        facts.push_str(&format!("- {kind}: {} / {}\n", lines.tr.join(" "), lines.en.join(" ")));
+        for now in [true] {
+            for lang in [Lang::Tr, Lang::En] {
+                facts.push_str(&format!("  - while it lasts ({lang:?}): {}\n", galeri::object_line(kind, Some(variant), now, lang).unwrap_or_default()));
+            }
+        }
+    }
+    std::fs::write(dir.join("facts.md"), facts).unwrap();
+}
+
+// In a part of a venue the facts list that part's items, and name the other parts with what they hold; at a venue's
+// piece every kind that uses it is named (the camp's chair, tent, fishing deck, cooler, grill and stove).
+#[test]
+fn a_venue_parts_facts_list_its_own_items_and_every_venue_piece_names_the_kinds_that_use_it() {
+    let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+    let hall = house().outdoor.venues.iter().find(|v| v.id == galeri::ROOM).unwrap().sections.iter().find(|s| s.id == "galeri_salon").unwrap();
+    let mut st = stage();
+    place_at(&mut st, Point { x: (hall.rect[0] + hall.rect[2]) / 2.0, y: (hall.rect[1] + hall.rect[3]) / 2.0 });
+    let lines = crate::here::lines(&st.seen(0), &look, &crate::here::tests::today(), &RULES);
+    let here = lines.tr.iter().find(|l| l.starts_with("Buradaki eşyalar: ")).expect("items here");
+    assert!(here.contains("koleksiyondan bir eser") && !here.contains("havuz kenarı oturağı") && !here.contains("bahçe heykeli"), "{here}");
+    let others = lines.tr.iter().find(|l| l.starts_with("Öteki bölümler: ")).expect("the other parts");
+    assert!(others.contains("yansıma havuzu: havuz kenarı oturağı") && others.contains("; heykel bahçesi: bahçe heykeli"), "{others}");
+    assert!(lines.en.iter().any(|l| l.starts_with("Items here: ")) && lines.en.iter().any(|l| l.starts_with("The other parts: ")));
+    assert!(!lines.tr.iter().any(|l| l.starts_with("Odadaki eşyalar: ")));
+    // Every kind that uses a station piece is named at it.
+    let names = |item: &str| crate::here::live_names(item, false);
+    let has = |item: &str, kinds: &[&str]| {
+        let got = names(item);
+        for k in kinds {
+            assert!(got.iter().any(|g| g == k), "{item}: {k} missing from {got:?}");
+        }
+    };
+    has("kamp_chair", &["eat", "drink", "coffee", "turkish_coffee", "kamp_marshmallow", "kamp_guitar"]);
+    has("kamp_tent", &["sleep"]);
+    has("kamp_fishing", &["eat"]);
+    has("kamp_cooler", &["eat", "drink"]);
+    has("kamp_grill", &["eat"]);
+    has("kamp_stove", &["coffee", "turkish_coffee"]);
+    has("cafe_table", &["eat", "drink", "coffee"]);
+    has("restoran_table", &["eat", "drink", "coffee"]);
+    has("bar_stool", &["bar"]);
+    has("park_picnic", &["eat"]);
+    has("park_bench", &["drink", "coffee", "read"]);
+    has("plaj_lounger", &["eat", "drink"]);
+    has("plaj_lane", &["exercise plaj_swim"]);
 }

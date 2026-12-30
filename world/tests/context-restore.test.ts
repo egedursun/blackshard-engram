@@ -46,6 +46,13 @@ describe("the scene survives its WebGL context being lost and restored", () => {
     const stage = readFileSync(join(__dirname, "..", "src", "scene", "stage.ts"), "utf8");
     expect(stage).toMatch(/const restored = keepThroughLoss\(canvas, scene, environment, renderer\.shadowMap\);/);
     const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
-    expect(main).toMatch(/stage\.restored\(\(\) => loop\.wake\(\)\);/);
+    // main.ts takes the restore once. Its handler re-primes the scene (prime.test.ts checks how) and wakes the
+    // frame loop at once, so the loop runs through the compile, and again when the compile is done.
+    expect(main.split("stage.restored(").length - 1).toBe(1);
+    const from = main.indexOf("stage.restored(() => {");
+    expect(from).toBeGreaterThan(-1);
+    const handler = main.slice(from, main.indexOf("\n});\n", from) + "\n});".length);
+    expect(handler).toMatch(/\n {2}loop\.wake\(\);\n\}\);$/);
+    expect(handler).toMatch(/if \(n !== restores\) return;[^}]*loop\.wake\(\);\n\s+\}\);/);
   });
 });

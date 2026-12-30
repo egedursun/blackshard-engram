@@ -58,7 +58,7 @@ function page() {
 }
 
 function song(): ActivityView {
-  return { activity_id: 4, activity: "music", variant: playerTracks("jazz")[0].id, leisure: true, animation: "music", status: "running", item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
+  return { activity_id: 4, activity: "listen_music", variant: playerTracks("jazz")[0].id, leisure: true, animation: "listen_music", status: "running", item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
 }
 
 beforeEach(() => {

@@ -4,3 +4,8 @@ export const TERMS: Record<"tr" | "en", [RegExp, string][]> = {
 };
 
 export const inWorld = (text: string, lang: "tr" | "en"): string => TERMS[lang].reduce((s, [from, to]) => s.replace(from, to), text);
+
+// The Collective strings World has and BlackShard has not, by their path in COLLECTIVE_WORDS. collective-words.test.ts
+// fails when a string has no BlackShard home and is not listed here, or is listed and has one, so the list is exact;
+// tests/ui/wording.test.ts reads the same list, so neither check takes these strings for BlackShard's.
+export const WORLD_ONLY = ["world.emptyAgents", "world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
