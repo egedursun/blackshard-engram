@@ -146,6 +146,25 @@ describe("the chores popover fits a short window and scrolls", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("never cuts a row's text off: every label and status wraps, and a mop robot's status sits whole under its name", async () => {
+    const { box } = await openChores("tr");
+    const pop = box().querySelector<HTMLElement>("[data-chores-scroll]")!;
+    const CUT = /^(?:truncate|text-ellipsis|text-clip|whitespace-nowrap|text-nowrap|line-clamp-\d+|overflow-hidden|overflow-x-hidden)$/;
+    for (const el of [pop, ...pop.querySelectorAll<HTMLElement>("*")]) {
+      expect([...el.classList].filter((c) => CUT.test(c)), el.outerHTML.slice(0, 120)).toEqual([]);
+      expect(el.textContent ?? "").not.toMatch(/…|\.\.\.$/);
+    }
+    const rows = [...pop.querySelectorAll<HTMLElement>("[data-mop-row]")];
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.querySelector("[data-mop-name]")!.textContent).toMatch(/^Paspas robotu \d$/);
+      expect(row.querySelector("[data-mop-status]")!.textContent).toBe("yuvasında şarj oluyor");
+      expect(row.querySelector("[data-mop-status]")!.className).toContain("[overflow-wrap:anywhere]");
+    }
+    const source = readFileSync(join(__dirname, "..", "..", "src", "ui", "chores.tsx"), "utf8");
+    expect(source).not.toMatch(/\b(?:truncate|text-ellipsis|whitespace-nowrap|text-nowrap|line-clamp-\d)\b/);
+  });
+
   it("does not scroll or take a tab stop when everything fits", async () => {
     const { list } = await openChores("tr", 2, 0);
     expect(list.getAttribute("data-fade")).toBe("none");

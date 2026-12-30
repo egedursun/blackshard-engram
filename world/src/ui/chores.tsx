@@ -11,6 +11,8 @@ const POP_PAD = 6;
 // A section header: sticky while its section scrolls, and as opaque as the popover so the rows pass under it unseen.
 const HEAD = "sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-popover px-1 pb-1.5";
 const SPLIT = "border-t border-border/60 pt-2";
+// Nothing in the popover is ever cut off: a label or status too long for the row wraps onto another line.
+const WRAP = "[overflow-wrap:anywhere]";
 
 export type ChoreRow = { chore: string; label: string; when: string; due: boolean; stage: number; part?: string };
 
@@ -105,9 +107,9 @@ export function Chores({ rows, words, mops }: { rows: ChoreRow[]; words: ChoresW
                       <li key={r.chore} data-chore-row={r.chore} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
                         <Stage stage={r.stage} label={words.stage(r.stage)} />
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-[12.5px] font-medium text-foreground">{r.label}</span>
+                          <span className={cn("text-[12.5px] font-medium text-foreground", WRAP)}>{r.label}</span>
                           {r.part && (
-                            <span data-chore-part className="truncate text-[11px] text-warning tabular-nums">
+                            <span data-chore-part className={cn("text-[11px] text-warning tabular-nums", WRAP)}>
                               {r.part}
                             </span>
                           )}
@@ -131,7 +133,7 @@ export function Chores({ rows, words, mops }: { rows: ChoreRow[]; words: ChoresW
                   <ul data-chores-upcoming className="space-y-0.5 opacity-60">
                     {upcoming.map((r) => (
                       <li key={r.chore} data-chore-row={r.chore} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
-                        <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/80">{r.label}</span>
+                        <span className={cn("min-w-0 flex-1 text-[12px] text-foreground/80", WRAP)}>{r.label}</span>
                         <span aria-hidden="true" className="text-muted-foreground">·</span>
                         <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{r.when}</span>
                       </li>
@@ -147,11 +149,16 @@ export function Chores({ rows, words, mops }: { rows: ChoreRow[]; words: ChoresW
                   </p>
                   <ul data-mops className="space-y-0.5">
                     {mops.rows.map((r) => (
-                      <li key={r.id} data-mop-row={r.id} data-busy={r.busy ? "1" : "0"} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
-                        <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", r.busy ? "bg-brand-cyan" : "bg-foreground/20")} />
-                        <span className="shrink-0 text-[12px] text-foreground/80">{r.label}</span>
-                        <span aria-hidden="true" className="text-muted-foreground">·</span>
-                        <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{r.when}</span>
+                      <li key={r.id} data-mop-row={r.id} data-busy={r.busy ? "1" : "0"} className="flex items-start gap-2 rounded-lg px-1.5 py-1">
+                        <span aria-hidden="true" className={cn("mt-[6px] size-1.5 shrink-0 rounded-full", r.busy ? "bg-brand-cyan" : "bg-foreground/20")} />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span data-mop-name className={cn("text-[12px] text-foreground/80", WRAP)}>
+                            {r.label}
+                          </span>
+                          <span data-mop-status className={cn("text-[11px] text-muted-foreground", WRAP)}>
+                            {r.when}
+                          </span>
+                        </span>
                       </li>
                     ))}
                   </ul>
