@@ -1674,6 +1674,7 @@ mod tests {
                     singing: None,
                     fleet: crate::here::Fleet::default(),
                     chores: Vec::new(),
+                    taken: Vec::new(),
                     waiting: crate::here::Waiting {
                         since: Some(at - 60_000),
                         queue: vec![(k.name, *v)],

@@ -191,23 +191,44 @@ pub const ROBOT_CHORE: &str = "(kind = 'chore' AND actor = 'robot')";
 
 pub fn save_errand(conn: &Connection, world_id: i64, row: &crate::body::chores::ErrandRow) -> Sql<()> {
     let input = serde_json::json!({ "type": row.chore, "robot": true, "bay": row.bay }).to_string();
-    conn.execute(
-        "INSERT OR IGNORE INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, status, started_at)
-         VALUES (?1, ?2, ?3, 'chore', ?4, ?5, 'robot', ?6, ?7, 'running', ?8)",
-        params![world_id, row.job, row.key, row.chore, row.item, row.source, pack(&input), row.started_at],
-    )?;
+    // A robot that took a chore over on its own has no job: `IS` finds its row by the key as `=` finds a job's.
+    let found = |conn: &Connection| -> Sql<Option<i64>> {
+        conn.query_row(
+            "SELECT id FROM activity_log WHERE job_id IS ?1 AND call_id = ?2",
+            params![row.job, row.key],
+            |r| r.get(0),
+        )
+        .optional()
+    };
+    let id = match found(conn)? {
+        Some(id) => id,
+        None => {
+            conn.execute(
+                "INSERT INTO activity_log (world_id, job_id, call_id, kind, name, item, actor, source, input, status, started_at)
+                 VALUES (?1, ?2, ?3, 'chore', ?4, ?5, 'robot', ?6, ?7, 'running', ?8)",
+                params![world_id, row.job, row.key, row.chore, row.item, row.source, pack(&input), row.started_at],
+            )?;
+            conn.last_insert_rowid()
+        }
+    };
     if let Some(ended) = row.ended_at {
         conn.execute(
-            "UPDATE activity_log SET status = ?3, result = ?4, ended_at = ?5 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
-            params![row.job, row.key, row.status, row.result.as_deref().map(pack), ended],
+            "UPDATE activity_log SET status = ?2, result = ?3, ended_at = ?4 WHERE id = ?1 AND status = 'running'",
+            params![id, row.status, row.result.as_deref().map(pack), ended],
         )?;
     } else if let Some(result) = row.result.as_deref() {
         conn.execute(
-            "UPDATE activity_log SET result = ?3 WHERE job_id = ?1 AND call_id = ?2 AND status = 'running'",
-            params![row.job, row.key, pack(result)],
+            "UPDATE activity_log SET result = ?2 WHERE id = ?1 AND status = 'running'",
+            params![id, pack(result)],
         )?;
     }
-    index_call(conn, &row.job, &row.key)
+    let (name, input, result): (String, Option<Vec<u8>>, Option<Vec<u8>>) =
+        conn.query_row("SELECT name, input, result FROM activity_log WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?;
+    let input = input.map(|b| unpack(&b)).unwrap_or_default();
+    let result = result.map(|b| unpack(&b)).unwrap_or_default();
+    index(conn, id, &name, &input, &result)
 }
 
 pub fn next_life_id(conn: &Connection) -> Sql<i64> {
@@ -309,13 +330,25 @@ fn kept_work(conn: &Connection, world: i64, chore: &str) -> Sql<Option<crate::ch
     Ok(crate::chores::work_of(chore, u64::try_from(worked.unwrap_or(0).max(0)).unwrap_or(0)))
 }
 
+type RobotRow = (i64, Option<Vec<u8>>, i64, String, Option<String>, String);
+
 fn recover_robots(conn: &Connection, now: i64) -> Sql<()> {
-    let running: Vec<(i64, Option<Vec<u8>>)> = {
-        let mut stmt = conn.prepare(&format!("SELECT id, result FROM activity_log WHERE status = 'running' AND {ROBOT_CHORE}"))?;
-        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let running: Vec<RobotRow> = {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT id, result, world_id, name, job_id, source FROM activity_log WHERE status = 'running' AND {ROBOT_CHORE}"
+        ))?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?;
         rows.collect::<Sql<_>>()?
     };
-    for (id, result) in running {
+    for (id, result, world, chore, job, source) in running {
+        if let Some(n) = crate::chores::index(&chore) {
+            let resume = crate::chores::Resume {
+                chore: crate::rules::chores::CHORES[n].id,
+                job,
+                source,
+            };
+            crate::chores::set_resume(conn, world, &resume)?;
+        }
         let kept = result
             .and_then(|b| serde_json::from_str::<serde_json::Value>(&unpack(&b)).ok())
             .filter(|v| v.get("work").is_some());

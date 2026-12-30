@@ -164,6 +164,7 @@ impl Sim {
                     );
                     seen.push(row.status);
                 }
+                LifeWrite::Resume(r) => crate::chores::set_resume(&self.conn, self.world, r).unwrap(),
                 LifeWrite::Leftover { id, reason } => crate::activity::add_leftover(&self.conn, self.world, *id, reason).unwrap(),
                 LifeWrite::Chore(kind) => events.push(Event {
                     activity: kind,
@@ -286,7 +287,7 @@ impl Sim {
             Op::Robot(chore) => {
                 let mut out = Out::default();
                 if let Some(aid) = self.st.robot_chore(life::kind(chore).unwrap(), self.now, true, &mut out) {
-                    self.st.errand_by(&aid, JOB, "chat", &mut out);
+                    self.st.errand_by(&aid, Some(JOB), "chat", &mut out);
                 }
                 self.take(out);
             }
