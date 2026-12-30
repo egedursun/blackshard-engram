@@ -11,7 +11,7 @@ export type AnimationStart = { actor: string, animation: string, item: string | 
  */
 tablet?: TabletView, 
 /**
- * A play held under the tablet going on from where it stopped: the screen draws it from its own clock (`start`)
- * with no enter.
+ * A play held under the tablet going on from where it stopped, at `start`: how far into its own clock it is
+ * then (ms), so the screen draws it from there with no enter.
  */
-resumed?: boolean, };
+resumed?: number, };

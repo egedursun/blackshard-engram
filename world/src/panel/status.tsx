@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { Coachmark, Needs, NEED_ORDER, StatusCard, type NeedMeter } from "../ui/status-card";
 import { needName } from "../names";
-import { phraseOf, robotsLine, robotsWaitLine, STATES } from "../presence/phrases";
+import { phraseOf, robotsLine, robotsWaitLine, STATES, tabletLine } from "../presence/phrases";
 import type { Presence } from "../presence/store";
 import { usePresence } from "./presence-context";
 import { useController, usePanel, useTr } from "./hooks";
@@ -23,6 +23,12 @@ export function doingOf(p: Presence, lang: Lang, socket: "open" | "connecting" |
   if (p.approval) return { text: STATES.approval[lang], tone: "waiting" };
   if (p.animation === "answer_wait") return { text: STATES.asking[lang], tone: "waiting", asking: true };
   if (p.animation && WAITING_TOOLS.has(p.animation)) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
+  // The tablet outside: its wait, the robots it waits for, or what its screen shows.
+  if (p.tablet) {
+    if (p.tablet.waiting === "answer") return { text: STATES.asking[lang], tone: "waiting", asking: true };
+    if (p.tablet.tool && WAITING_TOOLS.has(p.tablet.tool)) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
+    return { text: tabletLine(p.tablet.tool, !!p.animation?.startsWith("tablet_seat."), p.answering, lang), tone: "busy" };
+  }
   if (p.robots.length > 0 && (!p.animation || p.animation === "idle") && !p.answering) return { text: robotsWaitLine(p.robots.length, lang), tone: "waiting", robots: true };
   if (p.dressing && (p.animation === "wardrobe" || p.animation === "wardrobe.cabin")) return { text: (p.restyle ? STATES.restyling : STATES.dressing)[lang], tone: "busy" };
   const phrase = phraseOf(p.animation, lang);

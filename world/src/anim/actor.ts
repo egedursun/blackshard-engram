@@ -63,7 +63,7 @@ export type TabletEvent = {
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
   | { type: "actor_move"; start: number; duration: number; path: Point[]; teleport?: boolean; hold?: number }
-  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null; tablet?: TabletEvent | null; resumed?: boolean }
+  | { type: "animation_start"; start: number; animation: string; item: string | null; seats?: Seats | null; tv?: TvView | null; book?: BookView | null; board?: Staged | null; dress?: DressView | null; track?: string | null; dish?: string | null; walk?: number | null; tablet?: TabletEvent | null; resumed?: number | null }
   | { type: "animation_stop"; at: number; animation: string; cut?: boolean };
 
 export type ItemFx = { id: string } & FxState;
@@ -656,8 +656,8 @@ export class Actor {
         if (ctx.spot && m.item !== null && m.item !== IN_PLACE) lastSpot = ctx.spot;
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         // A play held under the tablet going on (resumed): from its own clock, where it was drawn still, no enter.
-        const resumed = !!e.resumed && !same && !handoff && !seated;
-        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? Math.max(0, t0 - e.start) : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        const resumed = e.resumed !== undefined && e.resumed !== null && !same && !handoff && !seated;
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? e.resumed! + Math.max(0, t0 - e.start) : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
         // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
         // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on

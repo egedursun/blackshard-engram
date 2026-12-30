@@ -401,6 +401,15 @@ pub fn moves(name: &str) -> Vec<String> {
             }
         }
     }
+    // Outside the house a board game is played on the tablet at a station seat (body/tablet.rs).
+    if crate::body::tablet::board_on_tablet(name) {
+        for seat in crate::body::tablet::GAME_SEATS {
+            let id = format!("{}.{seat}", crate::body::tablet::SEAT_MOVE);
+            if crate::anims::get(&id).is_some() && !all.contains(&id) {
+                all.push(id);
+            }
+        }
+    }
     all
 }
 

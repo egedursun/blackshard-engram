@@ -315,7 +315,7 @@ export class Feed {
             swim: tb.swim ? { seconds: tb.swim.swim_ms / 1000 } : null,
           }
         : null;
-      return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, dish: q.e.dish ?? null, walk: q.e.walk_mms ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null, tablet, resumed: !!q.e.resumed };
+      return { type: "animation_start", start: this.sec(q.e.start) + lag, animation: q.e.animation, item: q.e.item, seats: q.e.people === undefined ? null : { people: q.e.people, lit: q.e.lit ?? [] }, tv: q.e.tv ?? null, book: q.e.book ?? null, dress: q.e.dress ?? null, track: q.e.track ?? null, dish: q.e.dish ?? null, walk: q.e.walk_mms ?? null, board: q.e.board ? { view: q.e.board, at: q.e.board.moved && q.e.board.moved.at > 0 ? this.sec(q.e.board.moved.at) + lag : null, shift: this.sec(q.e.start) + lag - q.e.start / 1000 } : null, tablet, resumed: q.e.resumed === undefined ? null : q.e.resumed / 1000 };
     }
     return { type: "animation_stop", at: this.sec(q.e.at) + lag, animation: q.e.animation, cut: !!q.e.cut };
   }

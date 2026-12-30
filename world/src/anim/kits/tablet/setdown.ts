@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { buildProp, hasProp } from "../../../fx/props/index";
-import { type Frame, type Held, toWorld } from "../../frame";
+import { solve, type Frame, type Held, toWorld } from "../../frame";
 import { fk, jointPoint } from "../../ik";
 import { smooth } from "../../sequence";
 import { floorAt } from "../../spots";
@@ -22,8 +22,8 @@ export const SET_DOWN = {
   // The hand reaches the drop point by this share of the span, lets go by the next, and comes back.
   reach: 0.55,
   release: 0.7,
-  // How close a prop drawn in the world must be to a gripping hand to count as held.
-  near: 0.2,
+  // How close a prop drawn in the world must come to a gripping hand (its model's box) to count as held.
+  near: 0.06,
   side: 0.3,
   ahead: 0.18,
   lap: 0.1,
@@ -31,7 +31,27 @@ export const SET_DOWN = {
 
 export type Pose = "sitting" | "lying" | "standing";
 
+/// How far a pose's body is drawn above its frame's own heights: its rootY and the floor under it (the actor lifts an
+/// unfloored frame onto the floor after the move draws it), so a thing placed in the world sits where the body is.
+export function liftOf(f: Frame): number {
+  return (f.rootY ?? 0) + (f.floor ? 0 : floorAt(f.x, f.y)) + clampOf(f);
+}
+
+/// How far the solver lifts a pose whose feet would go through the floor (frame.ts floorClamp: a kneel), after its
+/// hands reached their targets: what the hands hold is lifted with them.
+const clamps = new WeakMap<Frame, number>();
+
+export function clampOf(f: Frame): number {
+  let c = clamps.get(f);
+  if (c === undefined) {
+    c = Math.max(0, solve(f).pose.hips[1] - f.body.hips[1]);
+    clamps.set(f, c);
+  }
+  return c;
+}
+
 const FLAT = /book|sketch|plate|meal|snack|bowl|tray|pad/;
+const UNDER = /towel|blanket/;
 
 export function poseOf(f: Frame): Pose {
   const sk = fk(f.body);
@@ -45,7 +65,7 @@ export function poseOf(f: Frame): Pose {
 /// The things a pose's hands hold: those in a hand, and those drawn in the world at a gripping hand.
 export function inHands(f: Frame): { held: Held; index: number; side: "L" | "R"; at: Vec3 }[] {
   const out: { held: Held; index: number; side: "L" | "R"; at: Vec3 }[] = [];
-  const y = f.rootY ?? 0;
+  const y = liftOf(f);
   f.held.forEach((h, index) => {
     if (h.hand) {
       const hp = f.hands[h.hand]?.p;
@@ -53,12 +73,15 @@ export function inHands(f: Frame): { held: Held; index: number; side: "L" | "R";
       return;
     }
     if (!h.at) return;
+    // What the body lies or sits on (the beach towel, the picnic blanket) is not in a hand.
+    if (UNDER.test(h.kind)) return;
     let best: "L" | "R" | null = null;
     let gap = SET_DOWN.near;
+    const box = boxOf(h, f.heading);
     for (const side of ["L", "R"] as const) {
       const hand = f.hands[side];
       if (!hand || hand.w < 0.5) continue;
-      const d = Math.hypot(hand.p[0] - h.at[0], hand.p[1] + y - h.at[1], hand.p[2] - h.at[2]);
+      const d = box.distanceToPoint(new THREE.Vector3(hand.p[0], hand.p[1] + y, hand.p[2]));
       if (d < gap) {
         gap = d;
         best = side;
@@ -69,13 +92,33 @@ export function inHands(f: Frame): { held: Held; index: number; side: "L" | "R";
   return out;
 }
 
+const local = new Map<string, THREE.Box3>();
+
+/// A world-placed prop's box, as the held layer draws it (fx/held.ts heldMatrix): its model's own box, made once per
+/// kind, carried to where the frame puts it.
+function boxOf(h: Held, heading: number): THREE.Box3 {
+  let b = local.get(h.kind);
+  if (!b) {
+    const o = hasProp(h.kind) ? buildProp(h.kind) : null;
+    o?.updateMatrixWorld(true);
+    b = o ? new THREE.Box3().setFromObject(o) : new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
+    if (b.isEmpty()) b = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
+    local.set(h.kind, b);
+  }
+  const r = h.rot ?? [0, 0, 0];
+  const k = h.scale ?? 1;
+  return b.clone().applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...h.at!), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], heading + r[1], r[2], "YXZ")), new THREE.Vector3(k, k * (h.stretch ?? 1), k)));
+}
+
 const bottoms = new Map<string, number>();
 
 /// How far below its origin a prop's model reaches when it stands as built (scale 1): it rests on a surface there.
 export function bottomOf(kind: string): number {
   let b = bottoms.get(kind);
   if (b === undefined) {
-    b = hasProp(kind) ? -new THREE.Box3().setFromObject(buildProp(kind)).min.y : 0;
+    const o = hasProp(kind) ? buildProp(kind) : null;
+    o?.updateMatrixWorld(true);
+    b = o ? -new THREE.Box3().setFromObject(o).min.y : 0;
     bottoms.set(kind, b);
   }
   return b;
@@ -85,7 +128,7 @@ export function bottomOf(kind: string): number {
 export function dropOf(f: Frame, kind: string, side: "L" | "R", scale = 1): { at: Vec3; rot: Vec3; surface: number } {
   const pose = poseOf(f);
   const sk = fk(f.body);
-  const y = f.rootY ?? 0;
+  const y = liftOf(f);
   const s = side === "L" ? 1 : -1;
   const flat = FLAT.test(kind);
   const world = (p: THREE.Vector3): Vec3 => {
@@ -118,16 +161,18 @@ export function setDown(base: Frame, k: number): Frame {
   const held = inHands(base);
   if (!held.length || k <= 0) return base;
   const f: Frame = { ...base, hands: { ...base.hands }, held: [...base.held] };
-  const y = base.rootY ?? 0;
+  const y = liftOf(base);
   for (const h of held) {
     const drop = dropOf(base, h.held.kind, h.side, h.held.scale ?? 1);
     const carry = smooth(Math.min(1, k / SET_DOWN.reach));
     const at: Vec3 = [h.at[0] + (drop.at[0] - h.at[0]) * carry, h.at[1] + (drop.at[1] - h.at[1]) * carry, h.at[2] + (drop.at[2] - h.at[2]) * carry];
     const rot: Vec3 = h.held.rot ? (h.held.rot.map((r, i) => r + (drop.rot[i] - r) * carry) as Vec3) : drop.rot;
     f.held[h.index] = { ...h.held, hand: null, at, rot };
-    // The hand goes with it to the drop point, lets go there, and stays by it for the tablet's take-out to start from.
+    // The hand goes with it to the drop point (keeping its own grip on it), lets go there, and stays by it for the
+    // tablet's take-out to start from.
     const was = base.hands[h.side];
-    f.hands[h.side] = { p: [at[0], at[1] - y, at[2]], w: 1, elbow: was?.elbow ?? [h.side === "L" ? 0.8 : -0.8, -1, -0.3], wrist: was?.wrist };
+    const grip: Vec3 = was?.w ? was.p : [h.at[0], h.at[1] - y, h.at[2]];
+    f.hands[h.side] = { p: [grip[0] + at[0] - h.at[0], grip[1] + at[1] - h.at[1], grip[2] + at[2] - h.at[2]], w: 1, elbow: was?.elbow ?? [h.side === "L" ? 0.8 : -0.8, -1, -0.3], wrist: was?.wrist };
   }
   return f;
 }

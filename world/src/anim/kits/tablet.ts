@@ -1,7 +1,7 @@
 // The engram's tablet outside the house (TABLET.md; the server's body/tablet.rs): the `tablet` move lays the tablet
 // over the play it holds (a paused activity, drawn still where the server held it) or over the engram standing, and
 // the `tablet_seat.*` moves sit the engram at a station seat to play a board game on it.
-import type { Frame } from "../frame";
+import { blend, type Frame } from "../frame";
 import { IN_PLACE } from "../ekb";
 import { playAt } from "../play";
 import { smooth } from "../sequence";
@@ -27,11 +27,12 @@ const SEAT_HOLD = 0.7;
 
 /// The play under the tablet, drawn still at the moment the server held it (or the engram standing where it is; a
 /// lap stands where it was held).
-export function baseOf(ctx: Ctx, t: number): Frame {
+export function baseOf(ctx: Ctx, t: number, up = 1): Frame {
   const held = ctx.tablet?.held;
   if (held) {
     const f = playAt({ ...held.play, stop: null }, held.at).frame;
-    return ctx.tablet?.standing ? standing(f.x, f.y, f.heading, t) : f;
+    // A lap comes to a stand from its stride as the tablet comes out, and back into it as it goes away.
+    return ctx.tablet?.standing ? blend(f, standing(f.x, f.y, f.heading, t), smooth(Math.min(1, Math.max(0, up)))) : f;
   }
   return standing(ctx.origin.x, ctx.origin.y, ctx.origin.heading, t);
 }
@@ -60,11 +61,14 @@ function underAt(ctx: Ctx, phase: Phase, t: number, local: number): Frame {
   const pre = preOf(ctx);
   const X = TABLET_TIMES.exit;
   if (swim) {
-    if (phase === "enter" && t < pre) return swimBase(swim, "enter", t);
-    if (phase === "exit" && t > X) return swimBase(swim, "exit", t - X);
+    // From the stroke it was held at, and back to it: the frozen swim eases into the swim out and from the swim back.
+    const held = baseOf(ctx, local);
+    if (phase === "enter" && t < pre) return easeFrom(held, swimBase(swim, "enter", t), t);
+    if (phase === "exit" && t > X) return easeFrom(held, swimBase(swim, "exit", t - X), pre + X - t);
     return swimBase(swim, "loop", local);
   }
-  const base = baseOf(ctx, local);
+  const up = phase === "enter" ? (t - pre) / TABLET_TIMES.enter : phase === "exit" ? 1 - t / X : 1;
+  const base = baseOf(ctx, local, up);
   if (!ctx.tablet?.setDown) return base;
   if (phase === "enter" && t < pre) return setDown(base, t / SET_DOWN.span);
   if (phase === "exit" && t > X) return setDown(base, 1 - (t - X) / SET_DOWN.span);
@@ -81,6 +85,12 @@ function withScreen(ctx: Ctx, base: Frame, k: number, t: number): Frame {
   const f = holdTablet(base, { k, t, screen: screen.state, typing: ctx.tablet?.tool === TYPING });
   if (screen.kind === "game") f.held.push(...boardOnScreen(base, ctx.board, Math.min(1, k * 2)));
   return f;
+}
+
+const EASE_SWIM = 0.6;
+
+function easeFrom(held: Frame, f: Frame, t: number): Frame {
+  return t < EASE_SWIM ? blend(held, f, smooth(Math.max(0, t) / EASE_SWIM)) : f;
 }
 
 function tabletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {

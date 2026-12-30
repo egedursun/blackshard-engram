@@ -9,6 +9,7 @@ import { SCREENS, screenState, TABLET_SIZE, type ScreenKind } from "../../../fx/
 import { type Frame, type Held, toWorld } from "../../frame";
 import type { Staged, TabletCtx } from "../types";
 import { tabletFrame } from "./hold";
+import { liftOf } from "./setdown";
 
 export const TYPING = "typing";
 const FPS: Partial<Record<ScreenKind, number>> = { dna: 4, computer: 3, typing: 4, listen: 5, song: 4, memory: 2, service: 3, draw: 0.6, web: 0.5, read: 0.4, files: 0.7, reach: 0.8, engrams: 1.5, robots: 1.2, approval: 1.4, answer: 2, ask: 1.5, write: 1.6, remember: 1.2 };
@@ -43,7 +44,7 @@ export function boardOnScreen(base: Frame, held: Staged | null | undefined, opac
   if (!view || opacity <= 0) return [];
   const T = tabletFrame(base);
   const side = Math.min(TABLET_SIZE.w, TABLET_SIZE.d) - 2 * (TABLET_SIZE.bezel + BOARD.margin);
-  const y = base.rootY ?? 0;
+  const y = liftOf(base);
   const rot = rotOf(base.heading, T.right, T.normal, T.bottom);
   const on = (u: number, v: number, lift: number): Vec3 => {
     const p = T.c.clone().addScaledVector(T.right, u).addScaledVector(T.bottom, v).addScaledVector(T.normal, TABLET_SIZE.h / 2 + lift);

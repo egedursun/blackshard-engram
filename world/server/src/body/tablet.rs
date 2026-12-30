@@ -485,9 +485,13 @@ impl Stage {
                 tablet: None,
             });
         }
-        // The stored play keeps every field the screen was first sent (the show, the track, the dish), moved on.
-        shown.resumed = Some(true);
-        out.events.push(ServerEvent::AnimationStart(Box::new(shown)));
+        // The stored play keeps every field the screen was first sent (the show, the track, the dish), moved on; the
+        // screen hears it at the moment it goes on, with how far into its own clock it is then.
+        let mut told = shown.clone();
+        told.resumed = Some(at - shown.start);
+        told.first_cycle_ms -= at - shown.start;
+        told.start = at;
+        out.events.push(ServerEvent::AnimationStart(Box::new(told)));
         self.life_resumed(at, out);
     }
 
@@ -551,8 +555,9 @@ impl Stage {
         self.tablet.woken = None;
         let (Some(base), Some(from)) = (due.base.clone(), due.hold_from) else { return };
         let mut shown = base;
-        shown.start += at - from;
-        shown.resumed = Some(true);
+        shown.resumed = Some(from - shown.start);
+        shown.first_cycle_ms -= from - shown.start;
+        shown.start = at;
         let exit = self.scaled(anims::timing(&shown.animation).exit_ms);
         out.events.push(ServerEvent::AnimationStart(Box::new(shown.clone())));
         out.events.push(ServerEvent::AnimationStop(AnimationStop {

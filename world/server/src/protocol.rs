@@ -355,11 +355,11 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tablet: Option<TabletView>,
-    /// A play held under the tablet going on from where it stopped: the screen draws it from its own clock (`start`)
-    /// with no enter.
+    /// A play held under the tablet going on from where it stopped, at `start`: how far into its own clock it is
+    /// then (ms), so the screen draws it from there with no enter.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub resumed: Option<bool>,
+    pub resumed: Option<i64>,
 }
 
 /// What the tablet shows and what it is held over. The screen is representational: it names the tool (and through it

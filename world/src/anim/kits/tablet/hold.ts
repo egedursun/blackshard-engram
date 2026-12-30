@@ -5,9 +5,12 @@
 // posture: in front of the chest when it stands or sits, above it, towards the face, when it lies.
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { type Frame, type Held, toWorld } from "../../frame";
+import { type Frame, type Held, restHands, solve, toWorld } from "../../frame";
+import { palmWorld } from "../../../fx/held";
+import { floorAt } from "../../spots";
 import { fk, jointPoint } from "../../ik";
 import { smooth } from "../../sequence";
+import { liftOf } from "./setdown";
 
 export const HOLD = {
   // Where the tablet's centre sits from the upper chest, in the chest's frame (forward, up).
@@ -22,6 +25,8 @@ export const HOLD = {
   typing: { every: 0.24 },
   swipe: { every: 3.4, span: 0.6, run: 0.05 },
   gaze: 0.8,
+  reach: 0.4,
+  arc: 0.12,
   // Above this share of the take-out the hands are on the tablet and it is fully there.
   shown: 0.35,
   face: { ahead: 0.16 },
@@ -50,6 +55,10 @@ export function tabletFrame(base: Frame): { c: THREE.Vector3; right: THREE.Vecto
   const chest = jointPoint(sk, "chest", HOLD.chest);
   const eyes = jointPoint(sk, "head", HOLD.eyes);
   const c = chest.clone().addScaledVector(fwd, HOLD.ahead).addScaledVector(up, HOLD.up);
+  // Within both arms' reach, whatever the pose (a kneeling lean carries the chest's front low and far).
+  const mid = jointPoint(sk, "upperArm.L").add(jointPoint(sk, "upperArm.R")).multiplyScalar(0.5);
+  const far = c.distanceTo(mid);
+  if (far > HOLD.reach) c.copy(mid).addScaledVector(c.clone().sub(mid).normalize(), HOLD.reach);
   const normal = eyes.clone().sub(c).normalize();
   const right = left.clone().negate();
   right.addScaledVector(normal, -right.dot(normal)).normalize();
@@ -80,7 +89,7 @@ export function holdTablet(base: Frame, h: Hold): Frame {
   const T = tabletFrame(base);
   const low = T.chest.clone().addScaledVector(T.fwd, HOLD.from.ahead).addScaledVector(T.up, -HOLD.from.down).addScaledVector(T.left, HOLD.from.side);
   const c = low.clone().lerp(T.c, k);
-  const y = base.rootY ?? 0;
+  const y = liftOf(base);
   const world = (p: THREE.Vector3, lifted = false): Vec3 => {
     const w = toWorld(base, v(p));
     return [w[0], w[1] + (lifted ? y : 0), w[2]];
@@ -90,6 +99,7 @@ export function holdTablet(base: Frame, h: Hold): Frame {
   const tap = pulse(h.t, tapEvery) * (h.typing ? 1 : bumpEvery(h.t, 2.2, 0.9));
   const swipe = h.typing ? 0 : swipeAt(h.t);
   const reach = HOLD.tap.reach * Math.max(tap, swipe > 0 ? 1 : 0);
+  const rest = restHands(base);
   for (const side of ["L", "R"] as const) {
     const s = side === "L" ? -1 : 1;
     const grip = c
@@ -97,21 +107,42 @@ export function holdTablet(base: Frame, h: Hold): Frame {
       .addScaledVector(T.right, s * HOLD.grip.side)
       .addScaledVector(T.bottom, HOLD.grip.bottom)
       .addScaledVector(T.normal, -HOLD.grip.behind);
-    if (side === "R" && k > 0.95) {
-      grip.addScaledVector(T.right, -reach + swipe * HOLD.swipe.run).addScaledVector(T.normal, HOLD.grip.behind + HOLD.tap.depth * (1 - tap));
+    if (side === "R") {
+      // The thumb's taps and swipes, only once the tablet is fully out (eased in, so the hand never jumps to them).
+      const w = smooth(Math.min(1, Math.max(0, (k - 0.85) / 0.15)));
+      grip.addScaledVector(T.right, w * (-reach + swipe * HOLD.swipe.run)).addScaledVector(T.normal, w * (HOLD.grip.behind + HOLD.tap.depth * (1 - tap)) * Math.max(tap, swipe > 0 ? 1 : 0));
     }
-    const was = base.hands[side];
-    const into = Math.min(1, k / HOLD.shown);
-    const p = was ? v(new THREE.Vector3(...was.p).lerp(new THREE.Vector3(...world(grip)), into)) : world(grip);
+    // From where the hand is in the paused pose (its own target, or where it hangs), so nothing jumps.
+    const was = base.hands[side]?.w ? base.hands[side] : rest[side];
+    // Over the whole take-out, so a hand that comes a long way (from behind the head) never hurries.
+    const into = k;
+    // On an outward arc, so a hand coming from behind the head (lying on the lawn) passes beside it, not through it.
+    const arc = world(T.left.clone().multiplyScalar(-s * HOLD.arc).addScaledVector(T.fwd, HOLD.arc * 0.6), false);
+    const at0 = new THREE.Vector3(...was!.p).lerp(new THREE.Vector3(...world(grip)), into);
+    const bulge = Math.sin(Math.PI * into);
+    const p: Vec3 = [at0.x + (arc[0] - base.x) * bulge, at0.y + arc[1] * bulge, at0.z + (arc[2] - base.y) * bulge];
     const elbow = T.left
       .clone()
       .multiplyScalar(-s * 0.85)
       .addScaledVector(T.fwd, -0.35)
       .addScaledVector(T.up, -0.9);
-    f.hands[side] = { p, w: (was?.w ?? 0) + (1 - (was?.w ?? 0)) * into, elbow: v(elbow) };
+    // The elbow's pole turns from the paused pose's to the hold's through the outside (never through nothing, which
+    // would let the arm flip): the lerp is pushed out to the arm's own side on the way.
+    const from = new THREE.Vector3(...(was?.elbow ?? ([s < 0 ? 0.45 : -0.45, -1, -0.35] as Vec3)));
+    const pole = from.clone().lerp(elbow, into);
+    pole.x += -s * 0.9 * Math.sin(Math.PI * into);
+    f.hands[side] = { p, w: 1, elbow: v(pole) };
   }
-  // What the hands held is set down (the paused activity keeps what stands on its table or counter).
-  f.held = f.held.filter((x) => x.hand === null).map((x) => x);
+  // What a hand still holds stays just where it is (a served glass resting on its counter at the loop's seam): it is
+  // placed in the world at that hand's palm, as the screen drew it there, and the hand lets go of it.
+  if (f.held.some((x) => x.hand)) {
+    const solved = solve(base);
+    f.held = f.held.map((x) => {
+      if (!x.hand) return x;
+      const p = palmWorld(solved, x.hand);
+      return { ...x, hand: null, at: [p.x, p.y + (base.floor ? 0 : floorAt(base.x, base.y)), p.z] };
+    });
+  }
   const shown = Math.min(1, k / HOLD.shown);
   const rot = heldRot(base.heading, T.right, T.normal, T.bottom);
   const at = world(c, true);

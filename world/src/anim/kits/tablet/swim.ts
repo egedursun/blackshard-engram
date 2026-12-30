@@ -11,6 +11,7 @@ import { blend, type Frame } from "../../frame";
 import { smooth } from "../../sequence";
 import { copiesOf } from "../../spots";
 import { standing } from "../kit";
+import { kneelLow } from "../plaj/pose";
 import { dirOf, pt } from "../spa/common";
 import { SWIM, swimmer } from "../spa/swim";
 import { LANE, LANE_DIST, LANE_LOOP, lapAt } from "../plaj/swim";
@@ -24,6 +25,7 @@ export const SWIM_OUT = {
   // How far onto the deck the body stands from the wall's face.
   deck: 0.42,
   speed: LANE_DIST / SWIM.stroke,
+  ease: 0.2,
   wall: P.lane / 2,
 };
 
@@ -78,66 +80,77 @@ function outward(s: Spot, e: Edge): number {
   return dirOf(s, e.side > 0 ? Math.PI / 2 : -Math.PI / 2);
 }
 
-export type SwimHold = { lane: Spot; z: number; edge: Edge; swim: number };
+export type SwimHold = { lane: Spot; z: number; west: boolean; edge: Edge; swim: number };
 
 /// The held swim's place: the lane, where in it the swimmer was, the edge it climbs out at and the swim there.
 export function swimHold(lane: Spot, loopT: number): SwimHold {
-  const z = lapAt(loopT).z;
-  const edge = nearestEdge(lane, z);
-  return { lane, z, edge, swim: Math.hypot(edge.x, edge.z - z) / SWIM_OUT.speed };
+  const l = lapAt(loopT);
+  const edge = nearestEdge(lane, l.z);
+  return { lane, z: l.z, west: l.west, edge, swim: Math.hypot(edge.x, edge.z - l.z) / SWIM_OUT.speed };
 }
 
 function inWater(h: SwimHold, k: number, t: number): Frame {
   const x = h.edge.x * smooth(k);
   const z = h.z + (h.edge.z - h.z) * smooth(k);
-  const heading = Math.atan2(h.edge.x, h.edge.z - h.z);
+  const to = Math.atan2(h.edge.x, h.edge.z - h.z);
+  // The swimmer turns from its lap's way towards the edge over the first strokes, not at once.
+  const from = h.west ? Math.PI : 0;
+  const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  const heading = from + gap * smooth(Math.min(1, k / 0.35));
   const ph = (t / SWIM.stroke) % 1;
-  return swimmer(h.lane, x, z, dirOf(h.lane, h.edge.side === 0 && h.edge.x === 0 ? Math.PI : heading), ph, t);
+  return swimmer(h.lane, x, z, dirOf(h.lane, heading), ph, t);
 }
 
-/// Out of the water over the edge: hands on the coping, a push up, a knee onto the deck, and up to stand there.
+/// Out of the water over the edge: treading at the wall with both hands on the coping, a push up on straight arms,
+/// a knee onto the deck, and up to stand there facing out of the pool.
 export function climbOut(h: SwimHold, k: number, t: number): Frame {
   const at = (x: number, z: number): Point => pt(h.lane, x, z);
   const out = outward(h.lane, h.edge);
-  const wall = at(h.edge.x - h.edge.side * 0.25 + (h.edge.side === 0 ? 0 : 0), h.edge.side === 0 ? h.edge.z + 0.25 : h.edge.z);
+  const fwd = { x: Math.sin(out), y: Math.cos(out) };
+  const lip = h.edge.side === 0 ? at(0, h.edge.z) : at(h.edge.x, h.edge.z);
   const deck = at(h.edge.outX, h.edge.outZ);
-  const lip = (h.edge.side === 0 ? at(0, h.edge.z) : at(h.edge.x, h.edge.z)) as Point;
-  const tread = standing(wall.x, wall.y, out, t);
-  tread.rootY = P.water - 1.2;
-  const push = standing(wall.x * 0.6 + lip.x * 0.4, wall.y * 0.6 + lip.y * 0.4, out, t);
-  push.rootY = P.water - 0.55;
-  const knee = standing(lip.x * 0.4 + deck.x * 0.6, lip.y * 0.4 + deck.y * 0.6, out, t);
-  knee.rootY = P.coping - 0.42;
+  const near = (d: number): Point => ({ x: lip.x + fwd.x * d, y: lip.y + fwd.y * d });
+  const tread = standing(near(-CLIMB.tread).x, near(-CLIMB.tread).y, out, t);
+  tread.rootY = P.coping - CLIMB.treadDown;
+  const push = standing(near(-CLIMB.push).x, near(-CLIMB.push).y, out, t);
+  push.rootY = P.coping - CLIMB.pushDown;
+  const kneel = kneelLow(standing(near(CLIMB.kneel).x, near(CLIMB.kneel).y, out, t), 1, 0.4);
   const stand = standing(deck.x, deck.y, out, t);
   const coping = (f: Frame, w: number) => {
+    const left = { x: Math.cos(out), y: -Math.sin(out) };
     for (const [side, s] of [
       ["L", 1],
       ["R", -1],
     ] as const) {
-      const r = { x: Math.cos(out), y: -Math.sin(out) };
-      const p = { x: lip.x + r.x * 0.24 * s, y: lip.y + r.y * 0.24 * s };
-      f.hands[side] = { p: [p.x, P.coping + 0.01 - (f.rootY ?? 0), p.y], w, elbow: [s * 0.7, -0.6, -0.5] };
+      const p = { x: lip.x + left.x * CLIMB.hands * s - fwd.x * 0.04, y: lip.y + left.y * CLIMB.hands * s - fwd.y * 0.04 };
+      f.hands[side] = { p: [p.x, P.coping + 0.012 - (f.rootY ?? 0), p.y], w, elbow: [s * 0.6, -0.9, -0.5] };
     }
     return f;
   };
   coping(tread, 1);
   coping(push, 1);
-  coping(knee, 0.6);
   if (k < 0.35) return blend(tread, push, smooth(k / 0.35));
-  if (k < 0.7) return blend(push, knee, smooth((k - 0.35) / 0.35));
-  return blend(knee, stand, smooth((k - 0.7) / 0.3));
+  if (k < 0.7) return blend(push, kneel, smooth((k - 0.35) / 0.35));
+  return blend(kneel, stand, smooth((k - 0.7) / 0.3));
 }
+
+const CLIMB = { tread: 0.3, push: 0.22, kneel: 0.32, treadDown: 1.3, pushDown: 0.98, hands: 0.22 };
 
 /// The body over the held swim at `t` seconds into the tablet's move: swimming to the edge, climbing out, standing on
 /// the deck (`hold` the time standing), then the same back.
 export function swimBase(h: SwimHold, phase: "enter" | "loop" | "exit", t: number): Frame {
   const climb = SWIM_OUT.climb;
   if (phase === "loop") return climbOut(h, 1, t);
+  // The swim's last stroke eases into the climb's first hold on the coping (and back), so the body never jumps.
+  const into = (q: number) => {
+    const c = climbOut(h, q, t);
+    return q < SWIM_OUT.ease ? blend(inWater(h, 1, t), c, smooth(q / SWIM_OUT.ease)) : c;
+  };
   if (phase === "enter") {
     if (t < h.swim) return inWater(h, h.swim > 0 ? t / h.swim : 1, t);
-    return climbOut(h, Math.min(1, (t - h.swim) / climb), t);
+    return into(Math.min(1, (t - h.swim) / climb));
   }
-  if (t < climb) return climbOut(h, 1 - t / climb, t);
+  if (t < climb) return into(1 - t / climb);
   return inWater(h, Math.max(0, 1 - (t - climb) / Math.max(h.swim, 1e-3)), t);
 }
 

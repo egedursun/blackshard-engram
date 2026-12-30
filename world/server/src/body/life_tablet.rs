@@ -261,9 +261,9 @@ fn a_long_pastime_with_free_hands_is_held_in_place_and_goes_on_from_where_it_sto
     job_gone(&mut st, "j2", t, &mut out);
     let back = t + st.tablet_exit_ms();
     drive(&mut st, t, back + 1_000, None, &mut out);
-    let resumed = starts(&out, "plaj_sunbathe").into_iter().find(|s| s.resumed == Some(true)).expect("goes on");
+    let resumed = starts(&out, "plaj_sunbathe").into_iter().find(|s| s.resumed.is_some()).expect("goes on");
     let hold = held[0].tablet.as_ref().and_then(|v| v.hold_from).unwrap();
-    assert_eq!(resumed.start, base.start + (back - hold), "from the moment it was held");
+    assert_eq!((resumed.start, resumed.resumed), (back, Some(hold - base.start)), "from the moment it was held");
     let Some(Phase::Running { start: s2, end: e2 }) = st.life.running.as_ref().map(|a| a.phase) else { panic!("still sunbathing") };
     assert_eq!((s2 - start, e2 - end), (back - hold, back - hold), "its time moves on by the tablet's time");
     assert!(rows(&out, LifeStatus::Cut).is_empty(), "nothing was cut");
@@ -340,7 +340,7 @@ fn a_tent_sleep_wakes_and_counts_as_at_home_and_the_engram_uses_the_tablet_lying
     job_gone(&mut st, "j2", t, &mut out);
     let back = t + st.tablet_exit_ms();
     drive(&mut st, t, back + 1_000, None, &mut out);
-    assert!(starts(&out, "kamp_sleep").iter().any(|s| s.resumed == Some(true)));
+    assert!(starts(&out, "kamp_sleep").iter().any(|s| s.resumed.is_some()));
     let out_of_bag = stops(&out, "kamp_sleep");
     assert_eq!(out_of_bag.len(), 1);
     assert!(!out_of_bag[0].cut, "the tent's whole crawl-out");
@@ -589,7 +589,7 @@ fn a_picnic_sets_its_plate_down_beside_the_body_and_goes_on_from_the_same_plate(
     job_gone(&mut st, "j2", ready, &mut out);
     let back = ready + st.tablet_exit_ms() + st.tablet_beat_ms("pick_up");
     drive(&mut st, ready, back + 500, None, &mut out);
-    let resumed = starts(&out, &anim).into_iter().find(|s| s.resumed == Some(true)).expect("picked up and goes on");
+    let resumed = starts(&out, &anim).into_iter().find(|s| s.resumed.is_some()).expect("picked up and goes on");
     assert_eq!(resumed.dish, view.base.as_ref().unwrap().dish, "from the same plate");
     until(&mut st, back, None, &mut out, |s| s.life.running.is_none());
     assert!(rows(&out, LifeStatus::Done).iter().any(|r| r.activity == "eat"));
@@ -614,9 +614,9 @@ fn a_lap_halts_where_the_body_is_and_laps_on_from_the_exact_point() {
     job_gone(&mut st, "j2", t2, &mut out);
     let back = t2 + st.tablet_exit_ms();
     drive(&mut st, t2, back + 500, None, &mut out);
-    let resumed = starts(&out, "exercise.park_run").into_iter().find(|s| s.resumed == Some(true)).expect("laps on");
+    let resumed = starts(&out, "exercise.park_run").into_iter().find(|s| s.resumed.is_some()).expect("laps on");
     let base = view.base.unwrap();
-    assert_eq!(resumed.start - base.start, back - hold, "from the exact point it was held");
+    assert_eq!((resumed.start, resumed.resumed), (back, Some(hold - base.start)), "from the exact point it was held");
     assert!(rows(&out, LifeStatus::Cut).is_empty());
 }
 
@@ -671,7 +671,7 @@ fn a_swim_climbs_out_at_the_nearest_edge_uses_the_tablet_on_the_deck_and_swims_o
     job_gone(&mut st, "j2", ready, &mut out);
     let back = ready + st.tablet_exit_ms() + st.tablet_beat_ms("climb") + swim.swim_ms;
     drive(&mut st, ready, back + 500, None, &mut out);
-    let resumed = starts(&out, "exercise.plaj_swim").into_iter().find(|s| s.resumed == Some(true)).expect("swims on");
-    assert_eq!(resumed.start - view.base.unwrap().start, back - view.hold_from.unwrap(), "its laps go on from the same point");
+    let resumed = starts(&out, "exercise.plaj_swim").into_iter().find(|s| s.resumed.is_some()).expect("swims on");
+    assert_eq!((resumed.start, resumed.resumed), (back, Some(view.hold_from.unwrap() - view.base.unwrap().start)), "its laps go on from the same point");
     assert_eq!(st.actors[AGENT].position(back + 500), st.life.running.as_ref().unwrap().stops[0], "the lane's own place again");
 }
