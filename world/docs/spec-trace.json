@@ -13863,7 +13863,7 @@
    ],
    "rust": [
     "server/src/body/life.rs::forced_sleep_and_exercise_run_to_a_hundred_with_a_random_exercise",
-    "server/src/tests/gates_body.rs::the_five_gym_items_all_fill_movement_and_no_pastime_uses_one"
+    "server/src/tests/gates_body.rs::every_gym_item_fills_movement_and_no_pastime_uses_one"
    ],
    "vitest": [
     "tests/house-models.test.ts::has a model for every item kind and every decor name in ev-yerlesimi.json",
