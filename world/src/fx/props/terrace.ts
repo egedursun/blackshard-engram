@@ -89,7 +89,7 @@ function match(lit: boolean): () => THREE.Group {
   };
 }
 
-function teaGlass(name: string, fill: number): () => THREE.Group {
+function teaGlass(name: string, fill: number, brew = fill < 1): () => THREE.Group {
   return () => {
     const o = g(name);
     const q = TERRACE_PROPS.teaGlass;
@@ -105,16 +105,74 @@ function teaGlass(name: string, fill: number): () => THREE.Group {
     put(o, G.lathe("terrace.teaglass", shape, 20), glassMat(), [0, 0, 0], { name: "prop.vessel" });
     if (fill > 0) {
       const top = 0.006 + (q.tea - 0.006) * fill;
-      const tea: [number, number][] = [
-        [0, 0.006],
-        [q.waist + 0.001, Math.min(top, q.h * 0.3)],
-        [Math.min(q.rim - 0.006, q.waist + 0.001 + (q.rim - q.waist) * Math.max(0, (top - q.h * 0.3) / (q.tea - q.h * 0.3))), top],
-        [0, top],
-      ];
-      put(o, G.lathe(`terrace.tea.${fill}`, tea, 18), mat(fill < 1 ? T.brew : T.tea, { rough: 0.15, opacity: 0.88 }), [0, 0, 0], { name: "prop.fill" });
+      // The tea follows the glass's own profile, a little inside it, up to its surface at any level.
+      const wallAt = (y: number) => {
+        for (let i = 1; i < shape.length; i++) {
+          const [r0, y0] = shape[i - 1];
+          const [r1, y1] = shape[i];
+          if (y <= y1 && y1 > y0) return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+        }
+        return q.rim;
+      };
+      const tea: [number, number][] = [[0, 0.006], ...shape.filter(([, y]) => y > 0.006 && y < top).map(([, y]): [number, number] => [wallAt(y) - 0.002, y]), [wallAt(top) - 0.002, top], [0, top]];
+      put(o, G.lathe(`terrace.tea.${fill}`, tea, 18), mat(brew ? T.brew : T.tea, { rough: 0.15, opacity: 0.88 }), [0, 0, 0], { name: "prop.fill" });
     }
     return o;
   };
+}
+
+// The Turkish coffee cup with its coffee `level` (0..1) deep under the foam: the foam lowers inside the cup's wall as
+// it is sipped.
+function coffeeCup(name: string, level: number): THREE.Group {
+  const o = g(name);
+  const q = TERRACE_PROPS.cup;
+  put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
+  put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0] });
+  put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
+  const y = 0.0095 + (q.h - 0.006 - 0.0095) * level;
+  // The cup's inside radius at a height (its inner profile, foot to rim).
+  const inner = y < q.h * 0.55 ? q.foot + 0.002 + ((q.r - 0.005 - q.foot - 0.002) * (y - 0.008)) / (q.h * 0.55 - 0.008) : q.r - 0.005 + (0.002 * (y - q.h * 0.55)) / (q.h * 0.45);
+  put(o, G.cyl(inner - 0.0015, inner - 0.0015, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, y, 0], { name: "prop.fill" });
+  return o;
+}
+
+// The terrace cezve with its coffee `level` (0..1) of the way up to its foam line: the foam lowers as it pours.
+function cezvePot(name: string, level: number): THREE.Group {
+  const o = g(name);
+  const q = TERRACE_PROPS.cezve;
+  put(o, G.lathe("terrace.cezve", [[0, 0], [q.r, 0], [q.r, q.h * 0.15], [q.top - 0.004, q.h * 0.72], [q.top + 0.004, q.h]], 20), mat(T.copper, { rough: 0.35, metal: 0.6, side: THREE.DoubleSide }), [0, 0, 0]);
+  const y = 0.004 + (q.h * 0.8 - 0.004) * level;
+  // The pot's inside radius at a height (its profile: straight at the bottom, narrowing to the neck, flaring out).
+  const r = y <= q.h * 0.15 ? q.r : y <= q.h * 0.72 ? q.r + ((q.top - 0.004 - q.r) * (y - q.h * 0.15)) / (q.h * 0.57) : q.top - 0.004 + (0.008 * (y - q.h * 0.72)) / (q.h * 0.28);
+  put(o, G.cyl(r - 0.0025, r - 0.0025, 0.003, 16), mat(T.foam, { rough: 0.6 }), [0, y, 0], { name: "prop.fill" });
+  put(o, G.box(0.012, 0.006, q.handle), mat(T.brassDeep, { rough: 0.4, metal: 0.6 }), [0, q.h * 0.78, q.r + q.handle / 2], { rot: [-0.25, 0, 0] });
+  return o;
+}
+
+// The whisky in its tumbler, `level` (0..1) of its pour deep.
+function whiskyGlass(name: string, level: number): THREE.Group {
+  const o = g(name);
+  const q = TERRACE_PROPS.whisky;
+  put(o, G.lathe("terrace.tumbler", [[0, 0], [q.r * 0.9, 0], [q.r * 0.9, 0.006], [q.r, q.h]], 20), glassMat(), [0, 0, 0], { name: "prop.vessel" });
+  const h = q.fill * level;
+  const r = (y: number) => q.r * 0.9 + (q.r * 0.1 * (y - 0.006)) / (q.h - 0.006);
+  put(o, G.cyl(r(0.006 + h) - 0.004, q.r * 0.9 - 0.003, h, 18), mat(T.whisky, { rough: 0.1, opacity: 0.85 }), [0, 0.006 + h / 2, 0], { name: "prop.fill" });
+  return o;
+}
+
+// The steps a sipped terrace drink is drawn at (`<kind>.f<n>`; the full drink is the kind itself), and the tea glass
+// as its brew is poured (`tea_glass.b<n>`: the dark brew up to its share, before the hot water).
+export const TERRACE_STEPS = 10;
+export const TEA_BREW = 0.4;
+
+export function terraceLevel(kind: string, level: number): string {
+  const n = Math.max(1, Math.min(TERRACE_STEPS, Math.round(level * TERRACE_STEPS)));
+  return n >= TERRACE_STEPS ? kind : `${kind}.f${n}`;
+}
+
+export function brewKind(level: number): string {
+  const n = Math.max(0, Math.min(Math.round(TEA_BREW * TERRACE_STEPS), Math.round(level * TERRACE_STEPS)));
+  return `tea_glass.b${n}`;
 }
 
 export const PROPS: Record<string, PropBuild> = {
@@ -134,6 +192,16 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
   tea_glass: teaGlass("tea_glass", 1),
+  ...Object.fromEntries(Array.from({ length: TERRACE_STEPS - 1 }, (_, i) => {
+    const l = (i + 1) / TERRACE_STEPS;
+    return [
+      [terraceLevel("tea_glass", l), teaGlass(terraceLevel("tea_glass", l), l, false)],
+      [terraceLevel("coffee_cup", l), () => coffeeCup(terraceLevel("coffee_cup", l), l)],
+      [terraceLevel("whisky_glass", l), () => whiskyGlass(terraceLevel("whisky_glass", l), l)],
+      [terraceLevel("cezve", l), () => cezvePot(terraceLevel("cezve", l), l)],
+    ];
+  }).flat()),
+  ...Object.fromEntries(Array.from({ length: Math.round(TEA_BREW * TERRACE_STEPS) + 1 }, (_, n) => [`tea_glass.b${n}`, teaGlass(`tea_glass.b${n}`, n / TERRACE_STEPS, true)])),
   tea_glass_brew: teaGlass("tea_glass_brew", 0.4),
   tea_glass_empty: teaGlass("tea_glass_empty", 0),
   tea_saucer: () => {
@@ -143,15 +211,7 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.torus(q.r - 0.006, 0.0015, 22), mat(T.gilt, { rough: 0.3, metal: 0.6 }), [0, q.h - 0.001, 0], { rot: [Math.PI / 2, 0, 0] });
     return o;
   },
-  coffee_cup: () => {
-    const o = g("coffee_cup");
-    const q = TERRACE_PROPS.cup;
-    put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
-    put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0] });
-    put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
-    put(o, G.cyl(q.r - 0.0045, q.r - 0.0045, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, q.h - 0.006, 0], { name: "prop.fill" });
-    return o;
-  },
+  coffee_cup: () => coffeeCup("coffee_cup", 1),
   coffee_saucer: () => {
     const o = g("coffee_saucer");
     const q = TERRACE_PROPS.saucer;
@@ -159,21 +219,8 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.torus(q.r * 0.8, 0.0015, 22), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.85, 0], { rot: [Math.PI / 2, 0, 0] });
     return o;
   },
-  cezve: () => {
-    const o = g("cezve");
-    const q = TERRACE_PROPS.cezve;
-    put(o, G.lathe("terrace.cezve", [[0, 0], [q.r, 0], [q.r, q.h * 0.15], [q.top - 0.004, q.h * 0.72], [q.top + 0.004, q.h]], 20), mat(T.copper, { rough: 0.35, metal: 0.6, side: THREE.DoubleSide }), [0, 0, 0]);
-    put(o, G.cyl(q.top - 0.005, q.top - 0.005, 0.003, 16), mat(T.foam, { rough: 0.6 }), [0, q.h * 0.8, 0], { name: "prop.fill" });
-    put(o, G.box(0.012, 0.006, q.handle), mat(T.brassDeep, { rough: 0.4, metal: 0.6 }), [0, q.h * 0.78, q.r + q.handle / 2], { rot: [-0.25, 0, 0] });
-    return o;
-  },
-  whisky_glass: () => {
-    const o = g("whisky_glass");
-    const q = TERRACE_PROPS.whisky;
-    put(o, G.lathe("terrace.tumbler", [[0, 0], [q.r * 0.9, 0], [q.r * 0.9, 0.006], [q.r, q.h]], 20), glassMat(), [0, 0, 0], { name: "prop.vessel" });
-    put(o, G.cyl(q.r - 0.004, q.r * 0.9 - 0.003, q.fill, 18), mat(T.whisky, { rough: 0.1, opacity: 0.85 }), [0, 0.006 + q.fill / 2, 0], { name: "prop.fill" });
-    return o;
-  },
+  cezve: () => cezvePot("cezve", 1),
+  whisky_glass: () => whiskyGlass("whisky_glass", 1),
   demlik: () => {
     const o = g("demlik");
     const q = TERRACE_PROPS.demlik;

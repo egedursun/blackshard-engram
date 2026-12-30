@@ -19128,7 +19128,7 @@
      "has": "\"id\": \"drink\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:274",
+     "at": "src/anim/kits/salon/kitchen.ts:284",
      "has": "id: \"drink\","
     }
    ],
@@ -19161,7 +19161,7 @@
      "has": "\"id\": \"coffee\""
     },
     {
-     "at": "src/anim/kits/salon/kitchen.ts:288",
+     "at": "src/anim/kits/salon/kitchen.ts:298",
      "has": "id: \"coffee\","
     }
    ],

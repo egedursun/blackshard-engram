@@ -37,7 +37,7 @@ const SEALED_VESSELS: Partial<Record<Vessel, string>> = {
 };
 
 const SEALED: [RegExp, string][] = [
-  [/^bev\.bottle\.[a-z_]+$/, "a capped bottle: closed until its cap comes off for the pour (.open, checked like any vessel)"],
+  [/^bev\.bottle\.[a-z_]+(\.d\d+)?$/, "a capped bottle: closed until its cap comes off for the pour (.open, checked like any vessel)"],
   [/^bev\.carton\.[a-z_]+$/, "a capped carton: closed until its cap comes off for the pour (.open, checked like any vessel)"],
   [/^bev\.jar\.[a-z_]+\.on$/, "the blender's jar with its lid on while it blends (off the base the lid is off and it is checked like any vessel)"],
   ...BEVERAGES.filter((b) => SEALED_VESSELS[b.vessel]).map((b): [RegExp, string] => [new RegExp(`^bev\\.${b.id}(\\.f\\d+)?$`), SEALED_VESSELS[b.vessel]!]),
@@ -55,7 +55,7 @@ function sealed(kind: string): string | null {
 }
 
 function family(kind: string): string {
-  return kind.replace(/\.f\d+$/, "");
+  return kind.replace(/\.[fbd]\d+$/, "");
 }
 
 function step(kind: string): number {
@@ -264,40 +264,6 @@ const LEVEL_MOVES = MOVES.filter(showsLiquid);
 void LIVE_LIQUIDS;
 void LIVE_STREAM;
 
-// The offenders found on main when this gate came in, to be fixed (and their entries removed) in the follow-up: each
-// entry names its moves and its problem. The list only shrinks: a problem no entry names fails the gate, and an entry
-// that no longer names any problem fails it too, so it must be taken out once its moves are fixed.
-type Allowed = { n: number; moves: RegExp; problem: RegExp; why: string };
-
-const ALLOWED: Allowed[] = [
-  { n: 1, moves: /^drink\.[a-z_]+$/, problem: /: (a sip from bev\.[a-z_]+#\d+ does not lower its level|bev\.[a-z_]+#\d+ ends \d+% full)/, why: "the house's cold drinks: sipping() holds the drink full (bev.<id>) every sip" },
-  { n: 1, moves: /^coffee\.[a-z_]+$/, problem: /: (a sip from bev\.[a-z_]+#\d+ does not lower its level|bev\.[a-z_]+#\d+ ends \d+% full)/, why: "the house's hot drinks: sipping() holds the drink full every sip" },
-  { n: 2, moves: /^kafe_drink\.[a-z_]+$/, problem: /: (a sip from bev\.[a-z_]+#\d+ does not lower its level|bev\.[a-z_]+#\d+ ends \d+% full)/, why: "the café's guests: sipWork holds the drink full every sip" },
-  { n: 2, moves: /^restoran_drink\.[a-z_]+$/, problem: /: (a sip from bev\.[a-z_]+#\d+ does not lower its level|bev\.[a-z_]+#\d+ ends \d+% full)/, why: "the restaurant's guests (the café's sipWork): the drink stays full every sip" },
-  { n: 3, moves: /^tea$/, problem: /: (a sip from tea_glass#\d+ does not lower its level|tea_glass#\d+ ends \d+% full)/, why: "the house tea: the tea glass stays full every sip" },
-  { n: 3, moves: /^turkish_coffee$/, problem: /: (a sip from coffee_cup#\d+ does not lower its level|coffee_cup#\d+ ends \d+% full)/, why: "the house Turkish coffee: the cup stays full every sip" },
-  { n: 3, moves: /^coffee$/, problem: /: (a sip from espresso#\d+ does not lower its level|espresso#\d+ ends \d+% full)/, why: "the coffee machine's espresso: the cup stays full every sip" },
-  { n: 3, moves: /^cigar$/, problem: /: (a sip from whisky_glass#\d+ does not lower its level|whisky_glass#\d+ ends \d+% full)/, why: "the cigar's whisky: the glass stays full every sip" },
-  { n: 4, moves: /^(bar|barsokak_drink|barsokak_table)\.[a-z_]+$/, problem: /: (a sip from bar\.drink\.[a-z_]+#\d+ does not lower its level|bar\.drink\.[a-z_]+#\d+ ends \d+% full)/, why: "the bar's drinks: BAR_SIP.low 0.4 holds the glass at 40% and more" },
-  { n: 4, moves: /^wine(\.[a-z_]+)?$/, problem: /: wine_glass(\.[a-z_]+)?#\d+ ends \d+% full/, why: "the wine corner: sip 0.12 and low 0.3 leave the glass half full" },
-  { n: 4, moves: /^plaj_drink\.[a-z_]+$/, problem: /: bev\.[a-z_]+#\d+ ends \d+% full/, why: "the beach's guests: the level floors at half" },
-  { n: 4, moves: /^drink$/, problem: /: tall_glass#\d+ ends \d+% full/, why: "the synthesiser's water: the level floors at 40%" },
-  { n: 5, moves: /^(drink|coffee|cook)\.[a-z_]+$/, problem: /: bev\.[a-z_.]+#\d+ pours but its own drink does not go down/, why: "the house's pour sources (open clear bottles, pitchers, blender jars, the matcha bowl, the steel milk jug): their drink shows and never drains" },
-  { n: 5, moves: /^tea$/, problem: /: the pour into tea_glass_brew#\d+ does not raise its level/, why: "the house tea: the brew glass does not rise while the brew is poured" },
-  { n: 5, moves: /^turkish_coffee$/, problem: /: the pour into cezve#\d+ does not raise its level/, why: "the house Turkish coffee: the cezve does not rise while water is poured in" },
-  { n: 5, moves: /^drink$/, problem: /: (the pour into live:synth\.water does not raise its level|live:synth\.water's level falls while it is poured into)/, why: "the synthesiser's glass: its water drops at the start of the pour" },
-  { n: 5, moves: /^wine(\.[a-z_]+)?$/, problem: /: the pour into live:fx\.wine\.fill does not raise its level/, why: "the wine corner's pour: the live glass's level is not seen to rise under the stream (to verify with the held glass)" },
-];
-
-const used = new Set<Allowed>();
-let walked = 0;
-
-function allowed(id: string, problem: string): boolean {
-  const a = ALLOWED.find((x) => x.moves.test(id) && x.problem.test(problem));
-  if (a) used.add(a);
-  return !!a;
-}
-
 describe("every drink, pour and brew keeps its level true: a pour fills, a sip drinks, nothing stands over the rim", () => {
   it("the walk reaches the house's and every venue's drinks", () => {
     for (const want of [/^drink\./, /^coffee\./, /^bar\./, /^barsokak_/, /^wine\./, /^kafe_drink\./, /^restoran_drink\./, /^plaj_drink\./, /^kamp_drink\./, /^kamp_coffee$/, /^park_thermos\./, /^cook\./]) expect(LEVEL_MOVES.some((m) => want.test(m.id)), String(want)).toBe(true);
@@ -306,13 +272,6 @@ describe("every drink, pour and brew keeps its level true: a pour fills, a sip d
   for (const m of LEVEL_MOVES)
     it(`${m.id}: pours fill, sips drink, the level stays in its vessel`, () => {
       const s = walkLevels(m);
-      const all = [...pourProblems(m.id, s), ...sipProblems(m.id, s, (k) => NOT_A_DRINK.some(([r]) => r.test(k))), ...boundProblems(m.id, s)];
-      walked++;
-      expect(all.filter((p) => !allowed(m.id, p))).toEqual([]);
+      expect([...pourProblems(m.id, s), ...sipProblems(m.id, s, (k) => NOT_A_DRINK.some(([r]) => r.test(k))), ...boundProblems(m.id, s)]).toEqual([]);
     });
-
-  it("every allowance still names an offender (an entry whose moves are fixed must be taken out)", () => {
-    if (walked < LEVEL_MOVES.length) return;
-    expect(ALLOWED.filter((a) => !used.has(a)).map((a) => `${a.n}: ${a.moves} ${a.problem}`)).toEqual([]);
-  });
 });
