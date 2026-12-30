@@ -4,9 +4,10 @@ import { choresIn, choresParam } from "../src/live/chores";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHORE_MS } from "../src/live/chores";
-import { NEGLECT, NEGLECT_CHORES, NEGLECT_ENTER, NeglectLayer, choreMess, levelOf, neglectGeometry, neglectPieces, sameStages, stagesAt } from "../src/scene/neglect";
+import { NEGLECT, NEGLECT_CHORES, NEGLECT_ENTER, NEGLECT_PLANT, NeglectLayer, choreMess, levelOf, neglectGeometry, neglectPieces, sameStages, stagesAt } from "../src/scene/neglect";
 import { LAUNDRY } from "../src/anim/kits/chores/linen/laundry";
 import { TRASH_BAG_OUT } from "../src/anim/kits/chores/kitchen/trash";
+import { RECYCLER, SCRUBBER } from "../src/items/makine/dims";
 import type { ChoreView, ServerEnvelope } from "../src/protocol";
 
 const ALL = ["dishes", "wipe_table", "make_bed", "laundry", "fold", "iron", "trash", "sweep", "dust", "mop", "clean_bathroom", "windows"];
@@ -93,6 +94,11 @@ describe("the neglect in the house", () => {
     const server = Object.fromEntries([...table.matchAll(/\("(\w+)",\s*(\d+)\s*\*\s*1000\)/g)].map((m) => [m[1], Number(m[2]) * 1000]));
     expect(server).toEqual(CHORE_MS);
     expect(NEGLECT_ENTER.trash[1]).toBe(TRASH_BAG_OUT);
+    const H = SCRUBBER.hatch;
+    expect(NEGLECT_PLANT).toEqual({
+      scrubber: { hatch: { x0: H.x0, w: H.w, y0: H.y0, depth: H.depth }, bodyD: SCRUBBER.body.d },
+      recycler: { tank: { z: RECYCLER.tank.z, d: RECYCLER.tank.d }, valve: { x: RECYCLER.valve.x, y: RECYCLER.valve.y }, skid: { h: RECYCLER.skid.h, d: RECYCLER.skid.d } },
+    });
     const m = LAUNDRY.marks;
     expect(NEGLECT_ENTER.laundry).toEqual([m.step + m.dip, m.step + m.dip + m.lift]);
     expect(choreMess("trash").filter((p) => p.phase === "enter").length).toBeGreaterThan(0);

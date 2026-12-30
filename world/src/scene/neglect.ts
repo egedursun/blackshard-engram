@@ -6,7 +6,6 @@ import { BASKET, BIN, BOARD, basketBody, boardRestX } from "../items/chores";
 import { FACET } from "../items/blocky-rules";
 import { FLUSH, G } from "../items/kit";
 import { CUP, MIRROR_BOTTOM, SHOWER_TRAY, VANITY_TOP } from "../items/private/bath";
-import { RECYCLER, SCRUBBER } from "../items/makine/dims";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
 import { COUNTER_H, LOUNGE_TABLE_H, SHELF, SHELF_LOW, TABLE_H, shelfTops } from "../items/salon";
 
@@ -1037,6 +1036,13 @@ function mist(): Piece[] {
   return out.list;
 }
 
+// The plant's dimensions the neglect needs (items/makine/dims.ts; copied so the lazy neglect chunk does not pull the
+// station's plant models into a shared chunk, and a test holds them equal).
+export const NEGLECT_PLANT = {
+  scrubber: { hatch: { x0: -1.06, w: 0.9, y0: 0.32, depth: 0.05 }, bodyD: 1.2 },
+  recycler: { tank: { z: -0.1, d: 0.92 }, valve: { x: 0.3, y: 0.92 }, skid: { h: 0.1, d: 1.16 } },
+};
+
 // The life-support chores show on the plant room's lamps (items/makine/live.ts) and, left long enough, in the plant
 // itself: lint clogs the scrubber's hatch grille, and the water recycler drips into a puddle on the floor.
 function lint(): Piece[] {
@@ -1044,8 +1050,8 @@ function lint(): Piece[] {
   const p = placementOf("oxygen_scrubber");
   if (!p) return out.list;
   const C = TONES.chores;
-  const H = SCRUBBER.hatch;
-  const face = SCRUBBER.body.d / 2 + H.depth + 0.004;
+  const H = NEGLECT_PLANT.scrubber.hatch;
+  const face = NEGLECT_PLANT.scrubber.bodyD / 2 + H.depth + 0.004;
   const clump = (k: number) => {
     const r = rng(8100 + k);
     out.thing(p, [H.x0 + 0.08 + r() * (H.w - 0.16), H.y0 + 0.06 + r() * 0.3, face], [0, 0, r() * 3], (part) => {
@@ -1061,6 +1067,7 @@ function puddle(): Piece[] {
   const out = new Pieces("tank_check");
   const p = placementOf("water_recycler");
   if (!p) return out.list;
+  const RECYCLER = NEGLECT_PLANT.recycler;
   const K = RECYCLER.tank;
   const front = K.z + K.d / 2;
   const y = RECYCLER.skid.h + 0.003;
