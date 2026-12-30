@@ -12,6 +12,18 @@ import type { PropBuild } from "./core";
 import { addProps } from "./index";
 
 export const TABLET_SIZE = { w: 0.245, d: 0.176, h: 0.009, bezel: 0.011, r: 0.012 };
+
+/** The night wash of the screen's light over the face and hands: its colour, strength and width in metres. */
+export const GLOW = { color: "#a8d2ff", opacity: 0.75, size: 0.5 };
+
+const turned = { at: new THREE.Vector3(), q: new THREE.Quaternion(), one: new THREE.Vector3(1, 1, 1) };
+
+/** Turns a mesh to face the camera where it stands this frame (its world matrix, just before it is drawn). */
+export function facing(mesh: THREE.Object3D, camera: THREE.Camera): void {
+  turned.at.setFromMatrixPosition(mesh.matrixWorld);
+  camera.getWorldQuaternion(turned.q);
+  mesh.matrixWorld.compose(turned.at, turned.q, turned.one);
+}
 const SW = TABLET_SIZE.w - 2 * TABLET_SIZE.bezel;
 const SD = TABLET_SIZE.d - 2 * TABLET_SIZE.bezel;
 const TOP = TABLET_SIZE.h / 2 + 0.0008;
@@ -108,7 +120,9 @@ function backdrop(o: Draw, color: string, strength = 0.55): void {
 
 function lines(o: Draw, x0: number, z0: number, w: number, n: number, gap: number, color: string, seed = 0): void {
   for (let i = 0; i < n; i++) {
-    const k = 0.55 + 0.45 * ((Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1 + 1) % 1;
+    // A steady pseudo-random length per line, from 55 % to 100 % of the width (never past it).
+    const r = (((Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1) + 1) % 1;
+    const k = 0.55 + 0.45 * r;
     bar(o, x0 + (w * k) / 2 - w / 2, z0 + i * gap, w * k, 0.0045, color, 0.9);
   }
 }
@@ -224,9 +238,9 @@ const PAINT: Record<ScreenKind, Painter> = {
     backdrop(o, TABLET_COLORS.term, 0.8);
     for (let i = 0; i < 9; i++) {
       const w = 0.04 + 0.12 * (((i + f) * 0.618) % 1);
-      bar(o, L + 0.015 + w / 2, T + 0.016 + i * 0.016, w, 0.0045, i === 8 ? TABLET_COLORS.accent : TABLET_COLORS.green, 1.2);
+      bar(o, L + 0.015 + w / 2, T + 0.014 + i * 0.0145, w, 0.0045, i === 8 ? TABLET_COLORS.accent : TABLET_COLORS.green, 1.2);
     }
-    if (f % 2 === 0) bar(o, L + 0.02, T + 0.016 + 9 * 0.016, 0.006, 0.008, TABLET_COLORS.green, 1.8, 2);
+    if (f % 2 === 0) bar(o, L + 0.02, T + 0.014 + 9 * 0.0145, 0.006, 0.008, TABLET_COLORS.green, 1.8, 2);
   },
   robots: (o, f) => {
     backdrop(o, "#101826", 0.75);
@@ -290,7 +304,7 @@ const PAINT: Record<ScreenKind, Painter> = {
     backdrop(o, "#081421", 0.8);
     for (let i = 0; i < 12; i++) {
       const a = i * 0.6 + (f / 6) * Math.PI * 2;
-      const z = T + 0.02 + i * 0.012;
+      const z = T + 0.016 + i * 0.011;
       const x = Math.sin(a) * 0.04;
       dot(o, x, z, 0.004, TABLET_COLORS.accent, 1.6, 3);
       dot(o, -x, z, 0.004, TABLET_COLORS.lavender, 1.6, 3);
@@ -355,15 +369,18 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
   tablet_screen: screens,
-  // The screen's light on the face at night: a soft additive glow the kit places just in front of the face; its
-  // strength follows the night (fx/night.ts), so in daylight it is gone.
+  // The screen's light on the face and hands at night, with no real light: a soft cool additive wash the kit places
+  // between the face and the screen. It always turns to the camera (a billboard), so it reads from any view, and the
+  // head in front of it hides it when the face is turned away. Its strength follows the night (fx/night.ts), so in
+  // daylight it is gone.
   tablet_glow: () => {
     const o = g("tablet_glow");
     o.userData.night = true;
     faceLight ??= poolTexture(64, 1.6);
-    const m = new THREE.MeshBasicMaterial({ color: "#9cc8ff", map: faceLight, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+    const m = new THREE.MeshBasicMaterial({ color: GLOW.color, map: faceLight, transparent: true, opacity: GLOW.opacity, depthWrite: false, blending: THREE.AdditiveBlending });
     m.name = "glow.tablet_face";
-    put(o, G.plane(0.26, 0.26), m, [0, 0, 0], { name: "glow.face", shadow: false });
+    const wash = put(o, G.plane(GLOW.size, GLOW.size), m, [0, 0, 0], { name: "glow.face", shadow: false });
+    wash.onBeforeRender = (_r, _s, camera) => facing(wash, camera);
     return o;
   },
   ...Object.fromEntries(

@@ -13,7 +13,7 @@ import { Actor, type ActorEvent } from "../../src/anim/actor";
 import { heldMatrix, palmWorld } from "../../src/fx/held";
 import { worldJoint } from "../../src/anim/frame";
 import { PALM } from "../../src/anim/ik";
-import { TABLET_SIZE } from "../../src/fx/props/tablet";
+import { GLOW, TABLET_SIZE, facing } from "../../src/fx/props/tablet";
 import { buildProp } from "../../src/fx/props";
 import { move } from "../../src/anim/moves";
 import { HOLD } from "../../src/anim/kits/tablet/hold";
@@ -188,4 +188,51 @@ describe("the tablet held over every pose outside", () => {
         });
     });
   }
+});
+
+describe("the tablet's screen and its light", () => {
+  it("every screen state stays on the glass, inside the bezel", () => {
+    const o = buildProp("tablet_screen")!;
+    const w = TABLET_SIZE.w / 2 - TABLET_SIZE.bezel;
+    const d = TABLET_SIZE.d / 2 - TABLET_SIZE.bezel;
+    const out: string[] = [];
+    for (const s of o.children) {
+      const b = new THREE.Box3().setFromObject(s);
+      if (b.max.x > w + 1e-4 || b.min.x < -w - 1e-4 || b.max.z > d + 1e-4 || b.min.z < -d - 1e-4)
+        out.push(`${s.name}: x ${b.min.x.toFixed(4)}..${b.max.x.toFixed(4)}, z ${b.min.z.toFixed(4)}..${b.max.z.toFixed(4)}`);
+    }
+    expect(o.children.length).toBeGreaterThan(20);
+    expect(out).toEqual([]);
+  });
+
+  it("the night glow is a cool additive wash over the face and hands that always turns to the camera", () => {
+    const o = buildProp("tablet_glow")!;
+    expect(o.userData.night).toBe(true);
+    const wash = o.getObjectByName("glow.face") as THREE.Mesh;
+    const m = wash.material as THREE.MeshBasicMaterial;
+    expect(m.blending).toBe(THREE.AdditiveBlending);
+    expect(m.depthWrite).toBe(false);
+    expect(m.color.b).toBeGreaterThan(m.color.r);
+    expect(GLOW.size).toBeGreaterThanOrEqual(0.4);
+    // Wherever the camera stands, the wash faces it and keeps its place.
+    o.position.set(1, 1.3, -2);
+    o.rotation.set(0.6, 2.1, 0.2);
+    o.updateMatrixWorld(true);
+    const at = new THREE.Vector3().setFromMatrixPosition(wash.matrixWorld);
+    const camera = new THREE.OrthographicCamera();
+    camera.position.set(8, 9, 6);
+    camera.lookAt(at);
+    camera.updateMatrixWorld(true);
+    facing(wash, camera);
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    wash.matrixWorld.decompose(p, q, new THREE.Vector3());
+    expect(p.distanceTo(at)).toBeLessThan(1e-9);
+    expect(q.angleTo(camera.getWorldQuaternion(new THREE.Quaternion()))).toBeLessThan(1e-6);
+  });
+
+  it("the glow sits between the eyes and the screen, so it lights the face and the hands", () => {
+    expect(HOLD.face.ahead).toBeGreaterThan(0.3);
+    expect(HOLD.face.ahead).toBeLessThan(0.7);
+  });
 });

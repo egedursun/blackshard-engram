@@ -29,7 +29,8 @@ export const HOLD = {
   arc: 0.12,
   // Above this share of the take-out the hands are on the tablet and it is fully there.
   shown: 0.35,
-  face: { ahead: 0.16 },
+  // The night glow sits between the eyes and the screen, so its wash covers the face and the hands on the tablet.
+  face: { ahead: 0.45 },
 };
 
 export type Hold = {
@@ -151,7 +152,7 @@ export function holdTablet(base: Frame, h: Hold): Frame {
     { kind: "tablet", hand: null, at, rot, opacity: shown },
     { kind: "tablet_screen", hand: null, at, rot, opacity: shown, pose: h.screen },
   ];
-  // The screen's light on the face at night (the glow prop fades itself out by day).
+  // The screen's light on the face and hands at night (the glow prop fades itself out by day).
   const face = T.eyes.clone().lerp(c, HOLD.face.ahead);
   tablet.push({ kind: "tablet_glow", hand: null, at: world(face, true), rot, opacity: shown * k });
   f.held.push(...tablet);
