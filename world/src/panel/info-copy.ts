@@ -726,7 +726,7 @@ const en: InfoCopy = {
       stats: {
         rooms: { label: "Rooms", caption: "{n} m² of rooms" },
         venues: { label: "Venues", caption: "on the station, {n} open" },
-        items: { label: "Items", caption: "{n} kinds", split: "{v} in the house · {n} on the station" },
+        items: { label: "Items", caption: "{n} kinds", split: "house {v} · station {n}" },
         pastimes: { label: "Pastimes", caption: "in {n} places" },
         needs: { label: "Needs", caption: "met in {n} places" },
       },
