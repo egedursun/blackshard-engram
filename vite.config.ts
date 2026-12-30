@@ -101,7 +101,11 @@ export const shared = {
 export default defineConfig({
   plugins: [avatarRendererFetch(), react(), tailwindcss(), phoneApp({ emit: false }), highlightBudget()],
   define: { __APP_VERSION__: JSON.stringify(version), __BUILD_ID__: JSON.stringify(build) },
-  optimizeDeps: { exclude: ["gaussian-splat-renderer-for-lam"] },
+  // The dev server pre-bundles what the pages and the web workers (the code highlighter's, the brain's) import. Vite's
+  // first crawl starts from the HTML files (its default, kept here) and never enters a worker, so shiki was found only
+  // when the first code block was highlighted; the dependencies were then bundled again under a new hash while pages
+  // were open, and the next page could load React twice ("Invalid hook call").
+  optimizeDeps: { entries: ["**/*.html", "src/**/worker.ts"], exclude: ["gaussian-splat-renderer-for-lam"] },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
   },
