@@ -21,7 +21,7 @@ function where(): { file: string; test: string } {
   return { file: relative(join(__dirname, ".."), s.testPath ?? "").replace(/\\/g, "/"), test: s.currentTestName ?? "" };
 }
 
-const idOf = (file: string, group: string) => `${file} › ${group}`;
+const idOf = (file: string, test: string, group?: string) => (group === undefined ? `${file} › ${test}` : `${file} › ${test} › ${group}`);
 
 // What the running test found, by group.
 const found = new Map<string, { file: string; test: string; keys: Set<string> }>();
@@ -30,7 +30,7 @@ const found = new Map<string, { file: string; test: string; keys: Set<string> }>
 // is covered by a listed group, so it is left out of the test's problems. The counts are checked when the test ends.
 export function knownHitch(key: string, group?: string): boolean {
   const { file, test } = where();
-  const id = idOf(file, group ?? test);
+  const id = idOf(file, test, group);
   let g = found.get(id);
   if (!g) {
     g = { file, test, keys: new Set() };
