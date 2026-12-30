@@ -219,6 +219,7 @@ const stationDone = lateItems
     launch.spans.station_build = busy;
     launch.spans.station_wait = waited;
     stage.scene.add(layer.group);
+    m.cullByCells(items.group);
     announceStation();
     // The house's own walls ghost the same way for an engram outside, behind them.
     layer.walls.register(building.group);
