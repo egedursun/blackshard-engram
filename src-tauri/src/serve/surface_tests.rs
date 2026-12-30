@@ -4018,8 +4018,8 @@ mod integration {
         };
         gate.reached().await;
         let changed: crate::tools::registry::ServerInput = serde_json::from_value(json!({ "id": id, "name": "Evren", "transport": { "type": "http", "url": format!("http://{addr}/mcp") }, "headers": [{ "key": "X-Evren", "value": "yeni" }] })).unwrap();
-        hub.save(&data, &changed, 2).unwrap();
         let next = hub.gate(crate::tools::links::LINK_INSERT, &id);
+        hub.save(&data, &changed, 2).unwrap();
         gate.open();
         turning.await.unwrap().unwrap();
         assert!(hub.hook_link(&id).is_none(), "a link made with the old headers is never kept");
