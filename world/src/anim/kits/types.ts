@@ -108,6 +108,10 @@ export type FxState = {
   // The move's own clock origin: `started` less any offset it started at (a seated café hand-over starts at its
   // `seated` offset), so the move's time is `time - origin`.
   origin?: number;
+  // When the move's loop starts (the actor's clock, seconds) and how long its enter is: a chore's neglect clears
+  // against this as the loop runs (scene/neglect.ts).
+  loopAt?: number;
+  enter?: number;
   walk?: number | null;
   dish?: string | null;
   move: string | null;

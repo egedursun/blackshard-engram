@@ -62,6 +62,53 @@ Bir kapanış (`Stage::life_shutdown`) ya da çökme (`activity::recover`) bir i
 
 Ses: bir işi devralan ya da işine dönen robot, robota verilen bir işin seslerini çıkarır (bölme, asansör, yürüyüş ve işin kendi hareketi). Yeni bir ses olayı yoktur.
 
+## Evin gösterdiği
+
+Bekleyen bir iş evde, evin bloklu üslubunda, ortada bırakılmış gerçek eşyalar olarak görünür (`src/scene/neglect.ts`). Her aşama bir öncekinden açıkça daha kötüdür:
+
+| İş | 1. birikim | 2. birikim | 3. birikim |
+|---|---|---|---|
+| Bulaşık | Çatalı ve yemeğiyle bırakılmış bir tabak, soğumuş kahveli bir kupa, alçak bir yığın | Tabakların arasında yemekle yığın büyür; yanık artıklı bir tava, kaşıklı kâseler, bir bardak; lavaboda tabaklar ve bir kupa | Eğik üçüncü bir yığın, yemekli başka tabaklar, başka kupalar, her yerde çatal bıçak; lavaboyu bir tencere, dik duran tabaklar, bir kâse ve bir bardak doldurur |
+| Masa | Bir tabak ve çatal, altında halka kalmış bir kupa, kırıntılar | Buruşmuş bir peçete, dökülmüş bir içecek, daha çok kırıntı, ikinci bir halka | İkinci bir tabak, ekmek kabukları, ikinci bir döküntü |
+| Yatak | Geri atılıp toplanmış yorgan, bükülmüş çarşaf, yamuk bir yastık | Daha çok yorgan kıvrımı, üstüne atılmış bir tişört, yandan kayan yorgan | Yerde yorgan ve bir yastık, ayak ucundan sarkan kot, yatağın yanında bir çorap |
+| Çöp | Ağzından taşıp kapağı kaldıran torba, ona sıkışmış bir ambalaj, buruşuk bir kâğıt | Yığının üstünde bir kutu ve bir muz kabuğu, yanlardan taşan torba | Kovanın yanında bağlanmış ikinci bir torba, yerde ambalajlar ve bir kutu |
+| Çamaşır | Çizgili bir havlu, kolu kenardan sarkan bir tişört | Önden iki paçası sarkan kot, çoraplar, ikinci bir tişört | Yığın sepetten taşar; kenardan sarkan bir tişört, yerde bir havlu ve çoraplar |
+| Katlama | Ütü masasında buruşuk bir tişört ve havlu | Yığına iki giysi daha | Temiz çamaşır yığını yediye çıkar |
+| Ütü | İki katlanmış gömlek | Dört | Yedi |
+| Süpürme | Köşelerde, TV ünitesinin ve kanepenin yanında toz yumakları, masanın yanında kırıntı yığını, bir duvar dibinde gri toz çizgisi | Daha büyük yumaklar, kanepenin yanında kırıntı yığını, düşmüş bir ambalaj ve bir kutu, yürüme yollarında gri bir toz tabakası | Kanepenin, duvarların ve köşelerin çevresinde büyük yumaklar, masanın, kanepenin ve adanın çevresinde kırıntı yığınları, cips paketi, pizza kutusu, buruşuk kâğıt, çoraplar, daha çok toz tabakası ve çizgi |
+| Yer silme | Mutfak kapısından adım adım ayakkabı izleri | İzler adaya varır; kurumuş bir döküntü | Holden ikinci bir iz; ikinci bir döküntü |
+| Banyo | Yerde bir havlu, küvette koyu bir kir çizgisi, lavaboda kir halkası, tezgâhta sıkılmış bir diş macunu tüpü, aynada sıçramalar | Kirli bir banyo paspası, duş teknesinin kenarlarında kir ve derzlerinde pislik, bir çorap, boş bir tuvalet kâğıdı rulosu | Yerde bir gömlek ve kot, daha çok havlu, havluyla tıka basa dolu bir çamaşır torbası, tezgâhta sabun birikintisi |
+| Toz | Kitaplıkta, sehpada, TV konsolunda ve gardıropta gri bir toz tabakası | Raf kenarlarında ve TV konsolunda toz topakları | Daha kalın tabaka, sehpada topaklar, oda köşelerinin dibinde ve kitaplığın köşesinde örümcek ağları |
+| Camlar | Camda bir pus, iki el izi | Damla izleri, silme çizgileri, bir el izi daha | Daha çok damla, çizgi ve iz |
+| Arıtıcı filtresi | Kapak ızgarasında hav | Daha çok hav | Izgara tıkanır |
+| Tank kontrolü | Tanktan inen bir damla | Kızakta ıslak bir leke | Yerde bir su birikintisi |
+
+Yaşam destek işleri makine dairesinin lambalarında da görünür: yeşil, kehribar, turuncu, sonra kırmızı. Bir lamba yeni rengine `LAMP_EASE` saniyede yumuşakça geçer; 3. birikimde uyarı olarak yanıp söner (`LAMP_BLINK`; azaltılmış harekette doğrudan geçer ve sabit kalır).
+
+**Nasıl birikir.** Bir işin düzeyi, sunucunun gönderdiği aşama zamanları arasında 0'dan 3'e akar (`levelOf`). Aşamalar tek bir birikimin kilometre taşlarıdır; dağınıklık aralarında birer birer büyür. Her eşyanın geldiği bir düzey vardır; bir yere konan eşya yer açmak için hiç kımıldamaz ya da değişmez. Gösterilen düzey saniyede `NEGLECT.rise` düzey tırmanır; yığınların öne çektiği bir aşamanın (bir yemek, bir atıştırmalık) yeni eşyaları birbiri ardına gelir. Bir eşya, durduğu yerden `NEGLECT.grow` saniyede büyüyerek kısa bir oturmayla gelir; toz tabakası ve camdaki pus belirerek gelir. Hiçbir şey hedefini aşmaz ve katılar hiç yarı saydam çizilmez.
+
+**İş onu nasıl temizler.** Ekran işi aktör karelerinden okur (`choreWork`). Engram, işi verdiği bir robot ve işi kendiliğinden devralan bir robot aynı biçimde okunur. Her eşyanın, işin ona ulaştığı sırada bir yeri vardır:
+- bulaşık, son konan ilk kalkar;
+- masa, bir uçtan öbür uca;
+- yer, süpürgenin ya da paspasın çalıştığı yerden dışarı doğru (süpürmenin toz tabakası da onunla birlikte solar);
+- banyo, önce duş;
+- toz, önce kitaplık;
+- camlar, cam boyunca şerit şerit.
+
+İş bir eşyanın payını geçince eşya `NEGLECT.gone` saniyede gider. İşin ilerlemesi, sunucunun saydığı iş (`ChoreView.done`, birkaç saniyede bir kaydedilir) ile o andan beri geçen döngü süresidir. Bu yüzden ortadan katılan bir ekran, baştan izleyen ekranın gösterdiğini bir kayıt adımı içinde gösterir. İki hareket, temizliği döngüsünde değil girişinde yapar (`NEGLECT_ENTER`): şişmiş çöp torbası kaldırılırken, sepetin yükü kaldırılırken gider. Yarıda kesilen iş temizlediğini korur; yeniden yüklemeden sonra da yarısı yapılmış iş, dağınıklığının yarısını gösterir. Hiç iş görülmeden temizlenen bir iş (hareket kaçırıldıysa) `NEGLECT.unwind` saniyede sırayla çözülür.
+
+**Yetişme.** Ekran çizerken farklı gelen bir anlık görüntüye her değişiklikte olduğu gibi yumuşakça geçilir. Pencere gizliyken ya da ilk kareden önce değişen şey hemen görünür ([yetişme kuralı](architecture.md#parça-sınırı-kuralı)). Tek ileri sarma budur ve yalnızca kimsenin görmediği yerde olur.
+
+**Maliyet.** Her şey üç birleşik ağda (katı, tabaka, cam) çizilir. Her karede yalnızca değişen parçalar yeniden yazılır; üçgen sayısını 3. birikimdeki dağınıklık sınırlar.
+
+**Ses.** SESSİZ. Kimsenin izlemediği bir birikim tıngırdamamalı; temizlik, iş hareketlerinin kendi sesleriyle duyulur. Yeni ses olayı yoktur.
+
+**Testler.**
+- `tests/neglect-motion.test.ts` sıçrama kapısıdır: birikim, yığınlar, iş, kesilme, çözülme, anlık görüntüler, gizlenen pencere, ortadan katılan ekran ve kendiliğinden devralınan bir iş.
+- `tests/neglect.test.ts` bir aşamanın yalnızca eklediğini, düzeyleri ve iş sürelerinin ve giriş işaretlerinin sunucuya ve hareketlere eşit olduğunu denetler.
+- `tests/neglect-sight.test.ts` evdeki her işin her aşamada varsayılan kameradan göründüğünü, tabakanın gerçek yüzeylerde durduğunu ve hiçbir şeyin aynı düzlemi paylaşmadığını denetler.
+- `tests/style.test.ts` her parçanın bloklu olduğunu denetler.
+
 ## Evrenler
 
 Her evrenin kendi sahnesi ve `chores` tablosunda kendi satırları vardır. Test: `chores::tests::the_work_start_and_late_meals_are_kept_per_world_and_survive_a_restart`.

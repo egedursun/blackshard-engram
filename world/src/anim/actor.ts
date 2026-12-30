@@ -823,6 +823,8 @@ export class Actor {
         dish: seg.play.ctx.dish ?? null,
         started: seg.play.start,
         origin: seg.play.start - (seg.play.offset ?? 0),
+        loopAt: seg.play.start + Math.max(0, m.enter - (seg.play.skip ? m.enter : 0) - (seg.play.offset ?? 0)),
+        enter: m.enter,
         flash,
         lock,
         actor: i === segs.length - 1 ? s : null,
