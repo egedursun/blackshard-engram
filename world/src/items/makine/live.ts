@@ -5,7 +5,7 @@ import type { Placement } from "../spec";
 import type { ChoreView } from "../../protocol/ChoreView";
 import type { StationView } from "../../protocol/StationView";
 import { NEUTRAL } from "../../scene/theme";
-import { BATTERY, CONSOLE, DIAL, GAUGE_RANGE, LAMP_EASE, LAMP_STAGES, LIVE_MOTION, MAINTENANCE, PANEL, PLANT_ROOM, PLANT_TONES as T, RECYCLER, SCRUBBER, SLOT } from "./dims";
+import { BATTERY, CONSOLE, DIAL, GAUGE_RANGE, LAMP_BLINK, LAMP_EASE, LAMP_STAGES, LIVE_MOTION, MAINTENANCE, PANEL, PLANT_ROOM, PLANT_TONES as T, RECYCLER, SCRUBBER, SLOT } from "./dims";
 import { dialFront } from "./models";
 
 export type StationLayer = {
@@ -175,6 +175,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
   const shown = needles.map(() => 0);
   // Each maintenance lamp's colour on screen, the colour it eases toward and when it started to.
   const eased = lights.map(() => ({ from: new THREE.Color(), to: "", at: 0, now: new THREE.Color() }));
+  const off = new THREE.Color(T.ledOff);
   let last = -1;
   let changed = true;
   let key = "";
@@ -223,6 +224,7 @@ export function stationLayer(now: () => number, reduced = false): StationLayer {
         }
         const f = reduced || dt > 10 ? 1 : Math.min(1, Math.max(0, (time - e.at) / LAMP_EASE));
         e.now.copy(e.from).lerp(color.set(c), f * f * (3 - 2 * f));
+        if (!reduced && c === T.lampRed) e.now.lerp(off, LAMP_BLINK.dim * (0.5 + 0.5 * Math.cos(time * Math.PI * 2 * LAMP_BLINK.hz)));
         next += e.now.getHexString();
         lightMesh.setColorAt(k, e.now);
       });

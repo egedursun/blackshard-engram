@@ -1,13 +1,16 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
-import { itemPlacements, placements, placementsVersion } from "../items/catalog";
+import { itemPlacements, placementsVersion } from "../items/catalog";
 import { BASKET, BIN, BOARD, basketBody, boardRestX } from "../items/chores";
 import { FACET } from "../items/blocky-rules";
 import { FLUSH, G } from "../items/kit";
-import { SHOWER_TRAY } from "../items/private/bath";
+import { CUP, MIRROR_BOTTOM, SHOWER_TRAY, VANITY_TOP } from "../items/private/bath";
+import { RECYCLER, SCRUBBER } from "../items/makine/dims";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
-import { COUNTER_H, LOUNGE_TABLE_H, TABLE_H, shelfTops } from "../items/salon";
+import { COUNTER_H, LOUNGE_TABLE_H, SHELF, SHELF_LOW, TABLE_H, shelfTops } from "../items/salon";
+
+const SHELF_SIDE = SHELF.side;
 import type { Placement } from "../items/spec";
 import { CHORE_MS, type ChoreWork } from "../live/chores";
 import type { ChoreView } from "../protocol";
@@ -47,7 +50,8 @@ export const NEGLECT = {
   bunnies: [3, 5, 7],
   bunny: 0.11,
   dust: [0.55, 0.68, 0.8],
-  mist: [0.3, 0.5, 0.72],
+  mist: [0.22, 0.34, 0.46],
+  wet: [0.55, 0.6, 0.65],
   mistStrips: 8,
   drips: [0, 6, 14],
   pile: [6, 11, 16],
@@ -193,7 +197,7 @@ type Pose = (level: number) => THREE.Matrix4;
 
 /** A piece of a chore's mess. `m` is where it lies at the level it was asked for; `at` is the level it comes at,
  * `key` its place in the order the work reaches it, `phase` whether the move's enter or its loop clears it. */
-export type Piece = { geo: THREE.BufferGeometry; color: THREE.Color; m: THREE.Matrix4; chore: string; layer: Layer; at: number; key: number; settle: number; phase: "enter" | "loop"; pose: Pose | null };
+export type Piece = { geo: THREE.BufferGeometry; color: THREE.Color; m: THREE.Matrix4; chore: string; layer: Layer; at: number; key: number; settle: number; phase: "enter" | "loop"; pose: Pose | null; group: number };
 
 type Opt = { key?: number; settle?: number; phase?: "enter" | "loop"; layer?: Layer; spread?: boolean };
 
@@ -220,13 +224,27 @@ export function byLevel(values: readonly number[], level: number): number {
   return values[k] + (values[k + 1] - values[k]) * f;
 }
 
+// Places the parts of one thing (a plate with its food, a shirt, a tied bag) in the thing's own frame: they come and
+// go together, growing out of the thing's foot.
+type Part = (geo: THREE.BufferGeometry, color: string, at: [number, number, number], rot?: [number, number, number], scale?: [number, number, number]) => void;
+
+let groups = 0;
+
 class Pieces {
   list: Piece[] = [];
   private from = 0;
+  private group = 0;
   constructor(readonly chore: string) {}
   private push(geo: THREE.BufferGeometry, color: string, pose: Pose | THREE.Matrix4, o: Opt): void {
     const fixed = pose instanceof THREE.Matrix4 ? pose : null;
-    this.list.push({ geo, color: new THREE.Color(color), m: fixed ?? new THREE.Matrix4(), chore: this.chore, layer: o.layer ?? "solid", at: 0, key: o.key ?? this.list.length, settle: o.settle ?? 0, phase: o.phase ?? "loop", pose: fixed ? null : (pose as Pose) });
+    this.list.push({ geo, color: new THREE.Color(color), m: fixed ?? new THREE.Matrix4(), chore: this.chore, layer: o.layer ?? "solid", at: 0, key: o.key ?? this.list.length, settle: o.settle ?? 0, phase: o.phase ?? "loop", pose: fixed ? null : (pose as Pose), group: this.group || ++groups });
+  }
+  // One thing at `at` (turned by `rot`) in the placement's frame (or the world's), drawn part by part in its own frame.
+  thing(p: Placement | null, at: [number, number, number], rot: [number, number, number], draw: (part: Part) => void, o: Opt = {}): void {
+    const frame = (p ? baseOf(p) : new THREE.Matrix4()).multiply(matrix(new THREE.Vector3(...at), new THREE.Euler(...rot), new THREE.Vector3(1, 1, 1)));
+    this.group = ++groups;
+    draw((geo, color, local, r = [0, 0, 0], sc = [1, 1, 1]) => this.push(geo, color, frame.clone().multiply(matrix(new THREE.Vector3(...local), new THREE.Euler(...r), new THREE.Vector3(...sc))), o));
+    this.group = 0;
   }
   add(geo: THREE.BufferGeometry, color: string, at: THREE.Vector3, rot: THREE.Euler = new THREE.Euler(), scale = new THREE.Vector3(1, 1, 1), o: Opt = {}): void {
     if (!o.spread) return this.push(geo, color, matrix(at, rot, scale), o);
@@ -249,11 +267,14 @@ class Pieces {
     );
   }
   // The pieces added in `draw` come at build-up `stage`, one after another in the order they were added.
+  // The things added in `draw` come at build-up `stage`, one after another in the order they were added (the parts
+  // of one thing together).
   stage(stage: number, draw: () => void): void {
     this.from = this.list.length;
     draw();
-    const n = this.list.length - this.from;
-    for (let i = 0; i < n; i++) this.list[this.from + i].at = stage - 1 + (i + 1) / n;
+    const added = this.list.slice(this.from);
+    const ids = [...new Set(added.map((p) => p.group))];
+    for (const p of added) p.at = stage - 1 + (ids.indexOf(p.group) + 1) / ids.length;
   }
 }
 
@@ -301,10 +322,25 @@ export const NEGLECT_GEO = {
   bag: new THREE.BoxGeometry(1.8, 1.8, 1.8),
   fold: new THREE.BoxGeometry(2, 1, 1),
   pane: new THREE.PlaneGeometry(1, 1),
+  // Soft blocks for cloth, a pan, a glass and a drinks can.
+  soft: G.bev(1, 1, 1, 0.07),
+  pan: G.facet(0.13, 0.115, 0.05),
+  glass: G.facet(0.036, 0.03, 0.11),
+  can: G.facet(0.033, 0.033, 0.12),
+  // A cup ring, and a dried spill with a little volume (lying flat, 5 mm thick).
+  ring: G.facetRing(0.045, 0.008, 0.003),
+  spill: G.facetPrism(
+    "spill",
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+      const a = (k / 8) * Math.PI * 2;
+      const q = [1, 0.72, 0.95, 0.6, 0.88, 0.7, 1, 0.8][k];
+      return [Math.cos(a) * q, Math.sin(a) * q] as [number, number];
+    }),
+    0.005,
+  ).clone().rotateX(-Math.PI / 2),
 };
 
 const T = TONES.chores;
-const BEDROOM = TONES.bedroom;
 
 function placementOf(kind: string): Placement | null {
   return itemPlacements().find((p) => p.kind === kind) ?? null;
@@ -325,10 +361,6 @@ function from(kind: string, x: number, z: number): number {
   return c ? Math.hypot(x - c[0], z - c[1]) : 0;
 }
 
-function blobOf(r: () => number): THREE.BufferGeometry {
-  return NEGLECT_GEO.blobs[Math.floor(r() * NEGLECT_GEO.blobs.length) % NEGLECT_GEO.blobs.length];
-}
-
 function inset(b: Box, m: number): Box {
   return [b[0] + m, b[1] + m, b[2] - m, b[3] - m];
 }
@@ -347,403 +379,611 @@ function counted(out: Pieces, counts: readonly number[], draw: (k: number) => vo
   );
 }
 
-function local(room: string, b: Box): Box {
-  const o = roomBox(room);
-  return [o[0] + b[0], o[1] + b[1], o[0] + b[2], o[1] + b[3]];
+// The things neglect leaves out, each a few blocks in its own frame, lying flat at its origin (y up).
+const SOFT = NEGLECT_GEO.soft;
+
+// A T-shirt lying flat: a body, two sleeves flaring out at the shoulders and a neck band, so it reads as a shirt from
+// the house camera.
+function shirt(part: Part, color: string, collar: string): void {
+  part(SOFT, color, [0, 0.009, 0.01], [0, 0, 0], [0.26, 0.018, 0.3]);
+  for (const sx of [-1, 1]) part(SOFT, color, [sx * 0.175, 0.008, -0.095], [0, -sx * 0.35, 0], [0.12, 0.016, 0.1]);
+  part(NEGLECT_GEO.slab, collar, [0, 0.0195, -0.115], [0, 0, 0], [0.1, 0.004, 0.035]);
 }
 
-// Interleaves `a` pieces of one kind with `b` of another, evenly, calling `first` or `second` in turn.
-function weave(a: number, b: number, first: () => void, second: () => void): void {
-  let done = 0;
-  for (let j = 0; j < a + b; j++) {
-    if (b && Math.floor(((j + 1) * b) / (a + b)) > done) {
-      second();
-      done++;
-    } else first();
-  }
+function jeans(part: Part, hang = 0): void {
+  const T = TONES.chores;
+  for (const sx of [-1, 1]) part(SOFT, T.denim, [sx * 0.07, 0.018, 0.06], [0, sx * 0.06, 0], [0.12, 0.034, 0.44]);
+  part(NEGLECT_GEO.slab, T.denim, [0, 0.022, -0.19], [0, 0, 0.02], [0.27, 0.04, 0.08]);
+  part(NEGLECT_GEO.slab, T.cutlery, [0.05, 0.043, -0.19], [0, 0, 0.02], [0.03, 0.006, 0.02]);
+  if (hang) part(SOFT, T.denim, [0.07, 0.018 - hang / 2, 0.29], [0.12, 0.06, 0], [0.12, hang, 0.034]);
 }
 
-let footprints: Box[] | null = null;
-let footprintsAt = -1;
-
-function free(x: number, z: number): boolean {
-  if (!footprints || footprintsAt !== placementsVersion()) {
-    footprints = placements().map((p) => p.box);
-    footprintsAt = placementsVersion();
-  }
-  const m = NEGLECT.clear;
-  return !footprints.some((b) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+// A sock: the leg and the foot at a right angle, with a darker heel and toe.
+function sock(part: Part, color: string): void {
+  part(SOFT, color, [0, 0.012, 0], [0, 0, 0], [0.05, 0.024, 0.13]);
+  part(SOFT, color, [0.035, 0.011, 0.085], [0, 0, 0], [0.12, 0.022, 0.05]);
+  part(NEGLECT_GEO.slab, TONES.chores.dustFilm, [0.092, 0.012, 0.085], [0, 0, 0], [0.026, 0.03, 0.054]);
 }
 
-function spot(r: () => number, zones: Box[], k: number): [number, number] {
-  const z = zones[NEGLECT.zoneOrder[k % NEGLECT.zoneOrder.length] % zones.length];
-  let at: [number, number] = [0, 0];
-  for (let t = 0; t < NEGLECT.tries; t++) {
-    at = [z[0] + r() * (z[2] - z[0]), z[1] + r() * (z[3] - z[1])];
-    if (free(at[0], at[1])) break;
-  }
-  return at;
+// A towel folded over once, with a stripe across its end.
+function towel(part: Part, color: string, stripe: string): void {
+  part(SOFT, color, [0, 0.011, 0], [0, 0, 0], [0.38, 0.022, 0.28]);
+  part(NEGLECT_GEO.slab, stripe, [0, 0.011, 0.09], [0, 0, 0], [0.386, 0.026, 0.045]);
+  part(SOFT, color, [0.0, 0.031, -0.07], [0.04, 0, 0], [0.36, 0.018, 0.13]);
 }
 
-function stack(out: Pieces, p: Placement, at: readonly [number, number], k0: number, k1: number, seed: number, lean = 0): number {
+// A plate with what was left on it, and a fork.
+function dirtyPlate(part: Part, k: number, fork = true): void {
+  const T = TONES.chores;
+  part(NEGLECT_GEO.plate, T.dishes[k % T.dishes.length], [0, NEGLECT.plateH / 2, 0]);
+  part(NEGLECT_GEO.soft, T.food[k % T.food.length], [0.02, NEGLECT.plateH + 0.007, -0.01], [0, k * 0.7, 0], [0.12, 0.016, 0.08]);
+  part(NEGLECT_GEO.lump, T.food[(k + 1) % T.food.length], [-0.04, NEGLECT.plateH + 0.009, 0.04], [0, k, 0], [0.012, 0.009, 0.011]);
+  part(NEGLECT_GEO.lump, T.food[(k + 2) % T.food.length], [0.05, NEGLECT.plateH + 0.008, 0.05], [0, k + 1, 0], [0.01, 0.008, 0.012]);
+  if (fork) cutlery(part, [-0.02, NEGLECT.plateH + 0.004, -0.02], 0.5 + k);
+}
+
+function cutlery(part: Part, at: [number, number, number], yaw: number, knife = false): void {
+  const c = TONES.chores.cutlery;
+  part(NEGLECT_GEO.slab, c, [at[0], at[1] + 0.003, at[2]], [0.04, yaw, 0], [0.014, 0.005, 0.15]);
+  if (!knife) for (const t of [-1, 0, 1]) part(NEGLECT_GEO.slab, c, [at[0] + Math.cos(yaw) * t * 0.007 + Math.sin(yaw) * 0.09, at[1] + 0.004, at[2] + Math.cos(yaw) * 0.09 - Math.sin(yaw) * t * 0.007], [0.04, yaw, 0], [0.004, 0.004, 0.04]);
+}
+
+function stack(out: Pieces, p: Placement, at: readonly [number, number], k0: number, k1: number, seed: number, lean = 0): void {
   const top = COUNTER_H + FLUSH * 2;
   for (let k = k0; k < k1; k++) {
     const r = rng(seed * 31 + k);
     const j = (r() - 0.5) * 0.03;
-    out.addLocal(p, NEGLECT_GEO.plate, T.dishes[k % T.dishes.length], [at[0] + j + lean * k * 0.012, top + NEGLECT.plateH * (k + 0.5), at[1] - j], new THREE.Euler(0, k * 0.4, (r() - 0.5) * 0.05 + lean), undefined, { settle: NEGLECT.settle });
+    const a = r() * Math.PI * 2;
+    out.thing(p, [at[0] + j + lean * k * 0.012, top + NEGLECT.plateH * k, at[1] - j], [0, k * 0.4, (r() - 0.5) * 0.05 + lean], (part) => {
+      part(NEGLECT_GEO.plate, TONES.chores.dishes[k % TONES.chores.dishes.length], [0, NEGLECT.plateH / 2, 0]);
+      // What was on the plate shows at the rim, squeezed out under the next one.
+      part(NEGLECT_GEO.lump, TONES.chores.food[(k + seed) % TONES.chores.food.length], [Math.cos(a) * 0.1, NEGLECT.plateH + 0.002, Math.sin(a) * 0.1], [0, a, 0], [0.02, 0.008, 0.014]);
+    }, { settle: NEGLECT.settle });
   }
-  return top + NEGLECT.plateH * k1;
 }
 
-// Dirty dishes on the island by the sink: a plate at a time on the stack, then a second and a leaning third, with a
-// pot, mugs, a bowl and scraps. Washing takes the last one down first.
+// Dirty dishes on the island by the sink: a plate left with its fork, a mug of cold coffee, then plates stack up with
+// food between them, a pan with burnt residue, bowls with a spoon, a glass, and at the end a second and a leaning
+// third stack with cutlery and scraps all over. Washing takes the last one down first.
 function dishes(): Piece[] {
   const out = new Pieces("dishes");
   const p = placementOf("kitchen_island");
   if (!p) return out.list;
+  const C = TONES.chores;
   const D = NEGLECT_ZONES.island;
   const base = COUNTER_H + FLUSH;
+  const top = COUNTER_H + FLUSH * 2;
   const [px, pz] = D.pot;
   const [s1, s2] = NEGLECT.plates;
-  const crest = COUNTER_H + FLUSH * 2 + NEGLECT.plateH * s2;
-  const side = COUNTER_H + FLUSH * 2 + NEGLECT.plateH * NEGLECT.sidePlates[2];
+  const mug = (at: readonly number[], color: string, yaw: number) =>
+    out.thing(p, [at[0], base, at[1]], [0, yaw, 0], (part) => {
+      part(NEGLECT_GEO.mug, color, [0, 0.045, 0]);
+      part(NEGLECT_GEO.blob, C.coffee, [0, 0.09 + FLUSH, 0], [0, 0, 0], [0.032, 1, 0.032]);
+      part(NEGLECT_GEO.slab, color, [0.05, 0.05, 0], [0, 0, 0], [0.02, 0.05, 0.012]);
+    }, { settle: NEGLECT.settle });
   out.stage(1, () => {
-    out.addLocal(p, NEGLECT_GEO.pot, T.pot, [px, base + NEGLECT.pot.h / 2, pz], undefined, undefined, { settle: NEGLECT.settle });
-    out.addLocal(p, NEGLECT_GEO.crumb, T.pot, [px, base + NEGLECT.pot.h * 0.8, pz - NEGLECT.pot.r - 0.04], new THREE.Euler(), new THREE.Vector3(0.03, 0.018, 0.1));
-    out.addLocal(p, NEGLECT_GEO.blob, T.dirt, [px, base + NEGLECT.pot.h + FLUSH, pz], new THREE.Euler(), new THREE.Vector3(NEGLECT.pot.r * 0.75, 1, NEGLECT.pot.r * 0.75));
-    out.addLocal(p, NEGLECT_GEO.mug, T.mug, [D.mugs[0][0], base + 0.045, D.mugs[0][1]], undefined, undefined, { settle: NEGLECT.settle });
-    out.addLocal(p, NEGLECT_GEO.blob, T.dirt, [D.mugs[0][0] + 0.08, base, D.mugs[0][1] + 0.06], new THREE.Euler(), new THREE.Vector3(0.06, 1, 0.045));
+    out.thing(p, [0.78, top, 0.24], [0, 0.3, 0.01], (part) => dirtyPlate(part, 0), { settle: NEGLECT.settle });
+    mug(D.mugs[0], C.mug, 0.4);
     stack(out, p, D.stacks[0], 0, s1, 1);
-    D.scraps.forEach(([x, z], k) => out.addLocal(p, NEGLECT_GEO.lump, k % 2 ? T.grime : T.soot, [x, base + FLUSH + 0.0096 + (k % 2) * FLUSH * 2, z], new THREE.Euler(0, x * 7, 0), new THREE.Vector3(0.034, 0.012, 0.026)));
   });
+  // The sink fills up too: plates in the basin, then a pot, plates standing against its back, a bowl and a glass.
+  const sink = placementOf("kitchen_sink");
+  const basin = COUNTER_H + 0.011;
+  const inSink = (at: [number, number, number], rot: [number, number, number], draw: (part: Part) => void) => {
+    if (sink) out.thing(sink, at, rot, draw, { settle: NEGLECT.settle });
+  };
   out.stage(2, () => {
+    inSink([-0.07, basin, 0.06], [0.12, 0.4, 0.08], (part) => {
+      for (let k = 0; k < 3; k++) {
+        part(NEGLECT_GEO.plate, C.dishes[k % C.dishes.length], [k * 0.012, NEGLECT.plateH * (k + 0.5), -k * 0.008], [0, k * 0.5, 0]);
+        part(NEGLECT_GEO.lump, C.food[k % C.food.length], [Math.cos(k * 2) * 0.1, NEGLECT.plateH * (k + 1) + 0.002, Math.sin(k * 2) * 0.1], [0, k, 0], [0.02, 0.008, 0.014]);
+      }
+    });
+    inSink([0.12, basin + 0.04, -0.06], [0, 0.7, Math.PI / 2 - 0.1], (part) => {
+      part(NEGLECT_GEO.mug, C.mug, [0, 0, 0]);
+      part(NEGLECT_GEO.slab, C.mug, [0.05, 0.005, 0], [0, 0, 0], [0.02, 0.05, 0.012]);
+    });
+    out.thing(p, [px, base, pz], [0, 0.5, 0], (part) => {
+      part(NEGLECT_GEO.pan, C.pan, [0, 0.025, 0]);
+      part(NEGLECT_GEO.blobs[1], C.residue, [0, 0.05 + FLUSH, 0], [0, 0.4, 0], [0.1, 1, 0.09]);
+      part(NEGLECT_GEO.lump, C.residue, [0.03, 0.055, -0.02], [0, 0.3, 0], [0.02, 0.008, 0.016]);
+      part(NEGLECT_GEO.slab, C.pan, [0, 0.04, -0.23], [0.12, 0, 0], [0.03, 0.022, 0.2]);
+    }, { settle: NEGLECT.settle });
     stack(out, p, D.stacks[0], s1, s2, 1);
-    stack(out, p, D.stacks[1], 0, NEGLECT.sidePlates[1], 2);
-    out.addLocal(p, NEGLECT_GEO.bowl, T.plate, [D.stacks[0][0] - 0.02, crest + 0.03, D.stacks[0][1] + 0.02], new THREE.Euler(0.25, 0, 0.1), undefined, { settle: NEGLECT.settle });
-    each(11, 2, (r, k) => out.addLocal(p, NEGLECT_GEO.lump, k % 2 ? T.grime : T.soot, [D.stacks[0][0] + 0.06 + (r() - 0.5) * 0.05, crest + 0.01 + (k % 2) * FLUSH * 2, D.stacks[0][1] - 0.05 + (r() - 0.5) * 0.05], new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.034, 0.012, 0.026)));
+    out.thing(p, [D.stacks[1][0], top, D.stacks[1][1]], [0.06, 0.2, 0.04], (part) => {
+      for (let b = 0; b < 3; b++) part(NEGLECT_GEO.bowl, b % 2 ? C.plate : C.mug, [b * 0.008, 0.03 + b * 0.03, 0], [0, b * 0.5, 0.05 * b]);
+      part(NEGLECT_GEO.slab, C.cutlery, [0.03, 0.12, 0.01], [0.5, 0.3, 0.9], [0.014, 0.006, 0.16]);
+      part(NEGLECT_GEO.soft, C.cutlery, [0.09, 0.17, 0.02], [0.5, 0.3, 0.9], [0.03, 0.008, 0.045]);
+    }, { settle: NEGLECT.settle });
+    out.thing(p, [D.mugs[1][0] - 0.1, base, D.mugs[1][1] + 0.02], [0, 0, 0], (part) => {
+      part(NEGLECT_GEO.glass, C.glass, [0, 0.055, 0]);
+      part(NEGLECT_GEO.blob, C.plate, [0, 0.11 + FLUSH, 0], [0, 0, 0], [0.03, 1, 0.03]);
+    }, { settle: NEGLECT.settle });
   });
   out.stage(3, () => {
-    stack(out, p, D.stacks[1], NEGLECT.sidePlates[1], NEGLECT.sidePlates[2], 2);
-    out.addLocal(p, NEGLECT_GEO.lump, T.soot, [D.stacks[1][0], side + 0.01, D.stacks[1][1]], new THREE.Euler(0, 0.6, 0), new THREE.Vector3(0.036, 0.012, 0.028));
-    stack(out, p, D.stacks[2], 0, NEGLECT.leanPlates, 3, 0.12);
-    out.addLocal(p, NEGLECT_GEO.mug, T.plate, [D.mugs[1][0], base + 0.045, D.mugs[1][1]], undefined, undefined, { settle: NEGLECT.settle });
-    out.addLocal(p, NEGLECT_GEO.bowl, T.mug, [D.mugs[1][0] + 0.16, base + 0.03, D.mugs[1][1] + 0.1], new THREE.Euler(0.3, 0, 0), undefined, { settle: NEGLECT.settle });
+    inSink([0.09, basin, 0.07], [0.05, 0.3, -0.06], (part) => {
+      part(NEGLECT_GEO.pot, C.pot, [0, NEGLECT.pot.h / 2, 0]);
+      part(NEGLECT_GEO.blobs[2], C.residue, [0, NEGLECT.pot.h + FLUSH, 0], [0, 0.3, 0], [NEGLECT.pot.r * 0.8, 1, NEGLECT.pot.r * 0.8]);
+      part(NEGLECT_GEO.slab, C.cutlery, [0.03, NEGLECT.pot.h + 0.05, 0.01], [0.5, 0.2, 0.3], [0.014, 0.005, 0.18]);
+    });
+    inSink([-0.08, basin + 0.1, -0.1], [-1.15, 0.1, 0], (part) => {
+      for (let k = 0; k < 3; k++) part(NEGLECT_GEO.plate, C.dishes[(k + 1) % C.dishes.length], [k * 0.05 - 0.05, 0, -k * 0.012], [0, 0, 0.08 * (k - 1)]);
+      part(NEGLECT_GEO.lump, C.food[2], [0.02, 0.014, 0.06], [0, 0.4, 0], [0.025, 0.01, 0.018]);
+    });
+    inSink([0.15, basin + 0.03, -0.08], [0.4, 0.2, 0.3], (part) => part(NEGLECT_GEO.bowl, C.plate, [0, 0, 0]));
+    inSink([-0.15, basin + 0.03, 0.12], [0, 1.0, Math.PI / 2], (part) => part(NEGLECT_GEO.glass, C.glass, [0, 0, 0]));
+    stack(out, p, D.stacks[2], 0, NEGLECT.leanPlates + 3, 3, 0.1);
+    out.thing(p, [0.97, top, 0.17], [0, -0.4, 0.01], (part) => dirtyPlate(part, 2), { settle: NEGLECT.settle });
+    out.thing(p, [1.0, top, -0.13], [0, 1.1, -0.01], (part) => dirtyPlate(part, 3, false), { settle: NEGLECT.settle });
+    mug([0.18, 0.27], C.dishes[3], 1.9);
+    mug([1.07, 0.33], C.mug, -1.2);
+    mug(D.mugs[1], C.plate, -0.6);
+    out.thing(p, [D.stacks[0][0] - 0.2, top, D.stacks[0][1] + 0.2], [0, 0, 0], (part) => cutlery(part, [0, 0, 0], 1.1), {});
+    out.thing(p, [D.stacks[1][0] + 0.2, top, D.stacks[1][1] - 0.02], [0, 0, 0], (part) => cutlery(part, [0, 0, 0], -0.4, true), {});
+    out.thing(p, [0.62, top, 0.36], [0, 0, 0], (part) => cutlery(part, [0, 0, 0], 2.0), {});
+    out.thing(p, [1.05, top, 0.02], [0, 0, 0], (part) => cutlery(part, [0, 0, 0], 0.3, true), {});
+    D.scraps.forEach(([x, z], k) =>
+      out.thing(p, [x, top, z], [0, x * 7, 0], (part) => {
+        part(NEGLECT_GEO.lump, C.food[k % C.food.length], [0, 0.007, 0], [0, 0, 0], [0.022, 0.009, 0.018]);
+        part(NEGLECT_GEO.lump, k % 2 ? C.grime : C.soot, [0.03, 0.005 + FLUSH, 0.02], [0, 0.5, 0], [0.016, 0.006, 0.013]);
+      }),
+    );
   });
   for (const x of out.list) x.key = -x.at;
   return out.list;
 }
 
-// Crumbs and rings on the dining table; the cloth wipes them from one end to the other.
+// The dining table after a meal left standing: a plate with its fork and a mug with a ring under it, crumbs; then a
+// crumpled napkin, a spilled drink with a little volume and more crumbs; at the end a second plate, bread crusts and a
+// second spill. The cloth wipes it from one end to the other.
 function table(): Piece[] {
   const out = new Pieces("wipe_table");
   const b = boxOf("dining_table");
   if (!b) return out.list;
+  const C = TONES.chores;
   const top = TABLE_H + NEGLECT.lift;
   const long = b[2] - b[0] >= b[3] - b[1];
   const along = (x: number, z: number) => (long ? x : z);
-  const crumb = (k: number) =>
-    each(
-      23,
-      k + 1,
-      (r) => {
-        const s = NEGLECT.crumb * (0.7 + r() * 0.6);
+  const u = (f: number) => b[0] + (b[2] - b[0]) * f;
+  const v = (f: number) => b[1] + (b[3] - b[1]) * f;
+  const crumbs = (cx: number, cz: number, n: number, seed: number) =>
+    out.thing(null, [cx, top, cz], [0, 0, 0], (part) =>
+      each(seed, n, (r, k) => {
+        const sz = NEGLECT.crumb * (0.6 + r() * 0.6);
         const h = k % 2 ? 0.008 : 0.011;
-        const x = b[0] + 0.12 + r() * (b[2] - b[0] - 0.24);
-        const y = top + FLUSH + h / 2;
-        const z = b[1] + 0.12 + r() * (b[3] - b[1] - 0.24);
-        out.add(NEGLECT_GEO.crumb, k % 2 ? T.grime : T.soot, new THREE.Vector3(x, y, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, h, s * 0.8), { key: along(x, z) });
-      },
-      k,
-    );
-  const ring = (k: number) =>
-    each(
-      29,
-      k + 1,
-      (r) => {
-        const g = blobOf(r);
-        const x = b[0] + 0.2 + r() * (b[2] - b[0] - 0.4);
-        const z = b[1] + 0.2 + r() * (b[3] - b[1] - 0.4);
-        out.add(g, T.dirt, new THREE.Vector3(x, top, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.07 + r() * 0.03, 1, 0.06 + r() * 0.03), { key: along(x, z) });
-      },
-      k,
-    );
-  let c = 0;
-  let g = 0;
-  NEGLECT.crumbs.forEach((n, s) =>
-    out.stage(s + 1, () =>
-      weave(
-        n - c,
-        NEGLECT.rings[s] - g,
-        () => crumb(c++),
-        () => ring(g++),
-      ),
-    ),
-  );
+        part(NEGLECT_GEO.crumb, k % 3 ? C.food[3] : C.grime, [(r() - 0.5) * 0.24, FLUSH + h / 2 + (k % 2) * FLUSH, (r() - 0.5) * 0.16], [0, r() * 3, 0], [sz, h, sz * 0.8]);
+      }),
+    { key: along(cx, cz) });
+  const ring = (x: number, z: number, k: number) => out.thing(null, [x, top, z], [0, k, 0], (part) => part(NEGLECT_GEO.ring, C.coffee, [0, 0.002, 0]), { key: along(x, z) });
+  const spill = (x: number, z: number, yaw: number, color: string) =>
+    out.thing(null, [x, top, z], [0, yaw, 0], (part) => {
+      part(NEGLECT_GEO.spill, color, [0, 0.003, 0], [0, 0, 0], [0.16, 1, 0.11]);
+      part(NEGLECT_GEO.spill, color, [0.12, 0.003 + FLUSH, 0.04], [0, 1.2, 0], [0.05, 1, 0.04]);
+    }, { key: along(x, z) });
+  out.stage(1, () => {
+    out.thing(null, [u(0.3), top + FLUSH, v(0.45)], [0, 0.4, 0.01], (part) => dirtyPlate(part, 1), { key: along(u(0.3), v(0.45)), settle: NEGLECT.settle });
+    ring(u(0.5), v(0.35), 0);
+    out.thing(null, [u(0.5), top + 0.004, v(0.35)], [0, 0.8, 0], (part) => {
+      part(NEGLECT_GEO.mug, C.mug, [0, 0.045, 0]);
+      part(NEGLECT_GEO.blob, C.coffee, [0, 0.09 + FLUSH, 0], [0, 0, 0], [0.032, 1, 0.032]);
+      part(NEGLECT_GEO.slab, C.mug, [0.05, 0.05, 0], [0, 0, 0], [0.02, 0.05, 0.012]);
+    }, { key: along(u(0.5), v(0.35)), settle: NEGLECT.settle });
+    crumbs(u(0.22), v(0.62), 8, 23);
+  });
+  out.stage(2, () => {
+    out.thing(null, [u(0.62), top + 0.025, v(0.62)], [0.5, 0.7, 0.3], (part) => {
+      part(SOFT, C.sheet, [0, 0, 0], [0, 0, 0], [0.07, 0.05, 0.06]);
+      part(SOFT, C.sheet, [0.03, 0.02, 0.01], [0.6, 0.4, 0], [0.05, 0.04, 0.05]);
+    }, { key: along(u(0.62), v(0.62)), settle: NEGLECT.settle });
+    spill(u(0.72), v(0.4), 0.3, C.food[0]);
+    crumbs(u(0.45), v(0.7), 8, 29);
+    ring(u(0.82), v(0.68), 1);
+  });
+  out.stage(3, () => {
+    out.thing(null, [u(0.78), top + FLUSH, v(0.32)], [0, -0.6, -0.01], (part) => dirtyPlate(part, 2, false), { key: along(u(0.78), v(0.32)), settle: NEGLECT.settle });
+    out.thing(null, [u(0.15), top, v(0.3)], [0, 0.5, 0], (part) => {
+      part(SOFT, C.food[3], [0, 0.012, 0], [0, 0, 0.05], [0.08, 0.024, 0.03]);
+      part(SOFT, C.residue, [0.06, 0.01, 0.04], [0, 0.9, 0], [0.05, 0.02, 0.025]);
+    }, { key: along(u(0.15), v(0.3)) });
+    spill(u(0.4), v(0.28), 2.0, C.coffee);
+    crumbs(u(0.6), v(0.45), 10, 31);
+    crumbs(u(0.88), v(0.5), 6, 37);
+  });
   return out.list;
 }
 
-// The unmade bed rumples a fold at a time and thickens, the duvet slides off the camera's side, and at the end the
-// duvet and a pillow lie on the floor. Making it lifts those first, then smooths the folds from the foot to the head.
+// The unmade bed: the duvet thrown back and bunched toward the foot, the sheet twisted, a pillow askew; then a shirt
+// tossed on it and the duvet sliding off the side; at the end the duvet and a pillow on the floor, jeans over the foot
+// end and a sock by the bed. Making it picks the floor up first, then the clothes, then smooths it from the foot.
 function bed(): Piece[] {
   const out = new Pieces("make_bed");
   const p = placementOf("bed");
   if (!p) return out.list;
+  const B = TONES.bedroom;
+  const C = TONES.chores;
   const top = MATTRESS_TOP + 0.05;
-  const z0 = -p.d / 2 + 0.8;
-  const z1 = p.d / 2 - 0.1;
-  const n = NEGLECT.folds[2];
-  const order = [1, 5, 3, 7, 0, 4, 2, 6];
-  const fold = (k: number) => {
-    const r = rng(3100 + k);
-    const z = z0 + (k / (n - 1)) * (z1 - z0);
-    const len = p.w * (0.35 + r() * 0.25);
-    const x = (r() - 0.5) * (p.w * 0.35);
-    const yaw = (r() - 0.5) * 0.8;
-    const cuff = k % 3 === 1;
-    out.posed(
-      p,
-      NEGLECT_GEO.fold,
-      cuff ? BEDROOM.duvetCuff : BEDROOM.duvet,
-      (l) => {
-        const thick = 0.07 + 0.012 * Math.min(3, Math.max(1, l));
-        return { at: [x, top - thick * 0.2 + (cuff ? FLUSH * 2 : 0), z], rot: new THREE.Euler(0, yaw, 0), scale: new THREE.Vector3(len / 2, thick, thick * 1.6) };
-      },
-      { key: 10 + (z1 - z) },
-    );
-  };
+  const head = -p.d / 2;
+  const foot = p.d / 2;
   const side = -p.w / 2;
-  let f = 0;
+  const settle = { settle: NEGLECT.settle };
   out.stage(1, () => {
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.pillow, [p.w * 0.12, top + 0.06, -p.d / 2 + 0.5], new THREE.Euler(0.3, 0.7, 0.25), new THREE.Vector3(0.55, 0.12, 0.34), { key: 5, settle: NEGLECT.settle });
-    for (; f < NEGLECT.folds[0]; f++) fold(order[f]);
+    out.thing(p, [p.w * 0.12, top + 0.06, head + 0.5], [0.3, 0.7, 0.25], (part) => part(NEGLECT_GEO.slab, B.pillow, [0, 0, 0], [0, 0, 0], [0.55, 0.12, 0.34]), { ...settle, key: 30 });
+    out.thing(p, [0.05, top - 0.04, head + 0.78], [0, 0.1, 0], (part) => {
+      part(SOFT, C.sheet, [-0.2, 0.02, 0], [0.04, 0.35, 0.05], [0.7, 0.03, 0.12]);
+      part(SOFT, C.sheet, [0.25, 0.025, 0.06], [-0.03, -0.5, 0.04], [0.6, 0.035, 0.1]);
+    }, { key: 40 });
+    // The duvet thrown back from the head, bunched in a heap of folds.
+    out.thing(p, [0.12, top, head + 1.05], [0, 0.35, 0], (part) => {
+      part(SOFT, B.duvet, [0, 0.07, 0], [0.12, 0, 0.06], [0.7, 0.15, 0.42]);
+      part(SOFT, B.duvetCuff, [-0.06, 0.12, -0.2], [0.25, 0.1, 0], [0.62, 0.07, 0.12]);
+    }, { key: 20 });
+    out.thing(p, [-0.32, top, head + 1.2], [0, -0.55, 0], (part) => part(SOFT, B.duvet, [0, 0.06, 0], [-0.08, 0, 0.1], [0.5, 0.13, 0.36]), { key: 21 });
   });
   out.stage(2, () => {
-    for (; f < NEGLECT.folds[1]; f++) fold(order[f]);
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [side + 0.02, top - 0.12, NEGLECT.fallen.drape], new THREE.Euler(0, 0, 1.1), new THREE.Vector3(0.36, 0.04, 0.9), { key: 2 });
+    out.thing(p, [-0.05, top + 0.12, head + 1.15], [0, 0.9, 0.06], (part) => {
+      part(SOFT, B.duvet, [0, 0.06, 0], [0.1, 0, 0.12], [0.46, 0.13, 0.34]);
+      part(SOFT, B.duvetCuff, [0.12, 0.11, 0.06], [0.3, 0.6, -0.1], [0.28, 0.08, 0.16]);
+    }, { key: 22 });
+    out.thing(p, [side + 0.02, top - 0.12, NEGLECT.fallen.drape], [0, 0, 1.1], (part) => part(SOFT, B.duvet, [0, 0, 0], [0, 0, 0], [0.36, 0.05, 0.9]), { key: 23 });
+    out.thing(p, [0.32, top + 0.02, head + 1.6], [0.06, 2.4, 0.03], (part) => shirt(part, C.shirt[0], C.sheet), { ...settle, key: 10 });
   });
   out.stage(3, () => {
-    for (; f < NEGLECT.folds[2]; f++) fold(order[f]);
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.duvet, [side - 0.28, NEGLECT.floor + 0.025, NEGLECT.fallen.duvet], new THREE.Euler(0, -0.2, 0), new THREE.Vector3(0.5, 0.05, 0.95), { key: 0, settle: NEGLECT.settle });
-    out.addLocal(p, NEGLECT_GEO.slab, BEDROOM.pillow, [side - 0.34, NEGLECT.floor + 0.1, NEGLECT.fallen.pillow], new THREE.Euler(0.1, -0.5, 0.15), new THREE.Vector3(0.5, 0.12, 0.32), { key: 1, settle: NEGLECT.settle });
+    out.thing(p, [side - 0.28, NEGLECT.floor + 0.025, NEGLECT.fallen.duvet], [0, -0.2, 0], (part) => {
+      part(SOFT, B.duvet, [0, 0, 0], [0, 0, 0], [0.5, 0.06, 0.95]);
+      part(SOFT, B.duvetCuff, [0.06, 0.05, -0.3], [0.1, 0.3, 0], [0.4, 0.05, 0.2]);
+    }, { ...settle, key: 0 });
+    out.thing(p, [side - 0.34, NEGLECT.floor + 0.1, NEGLECT.fallen.pillow], [0.1, -0.5, 0.15], (part) => part(NEGLECT_GEO.slab, B.pillow, [0, 0, 0], [0, 0, 0], [0.5, 0.12, 0.32]), { ...settle, key: 1 });
+    out.thing(p, [0.05, top + 0.005, foot - 0.32], [0.02, 1.45, 0], (part) => jeans(part, 0.3), { ...settle, key: 11 });
+    out.thing(p, [side - 0.3, NEGLECT.floor + 0.002, foot - 0.25], [0, 0.8, 0], (part) => sock(part, C.laundry[2]), { ...settle, key: 2 });
   });
   return out.list;
 }
 
-// The bin's bag swells over its rim and pushes the lid up as the trash builds, scraps heap on it, and at the end a
-// second bag waits on the counter with scraps on the floor. The swollen bag goes when it is lifted out of the bin;
-// the counter bag and the floor scraps are picked up at the bin after.
+// The bin overflows: its bag bulges out under the lid with a wrapper caught in it, then rubbish heaps on the lid (a
+// crumpled paper, a can, a banana peel); at the end a second tied bag stands beside it and wrappers and a can lie on the
+// floor. The swollen bag goes when it is lifted out; the second bag and the floor are picked up at the bin after.
 function binOverflow(): Piece[] {
   const out = new Pieces("trash");
   const p = placementOf("trash_bin");
   if (!p) return out.list;
+  const C = TONES.chores;
   const r = Math.min(p.w, p.d) / 2 - 0.02;
-  const top = BIN.h + 0.01;
-  const bulge = (l: number) => 0.05 + 0.04 * Math.min(3, Math.max(1, l));
+  const rim = BIN.h - BIN.lidH;
   const enter = { phase: "enter" as const };
-  const scrap = (k: number) => {
-    const q = rng(4300 + k);
-    const x = (q() - 0.6) * r * 1.4;
-    const z = r * (0.1 + q() * 0.5);
-    const rot = new THREE.Euler(q(), q() * 3, q());
-    out.posed(p, NEGLECT_GEO.lump, T.scraps[k % T.scraps.length], (l) => ({ at: [x, top + bulge(l) * 1.5, z], rot, scale: new THREE.Vector3(0.05, 0.035, 0.04) }), { ...enter, key: k, settle: NEGLECT.settle });
-  };
+  const lip = (a: number, k: number) =>
+    out.thing(p, [Math.sin(a) * (r + 0.015), rim - 0.07, Math.cos(a) * (r + 0.015)], [0, a, 0], (part) => {
+      part(SOFT, C.bag, [0, 0, 0], [-0.5, 0, 0.1 * (k % 2 ? 1 : -1)], [0.13, 0.06, 0.05]);
+      part(SOFT, C.bag, [0.05, 0.01, 0.01], [-0.7, 0.3, 0], [0.06, 0.05, 0.04]);
+    }, { ...enter, key: 10 + k });
+  const wrapper = (at: [number, number, number], rot: [number, number, number], k: number, o: Opt) =>
+    out.thing(p, at, rot, (part) => {
+      part(NEGLECT_GEO.slab, C.wrappers[k % C.wrappers.length], [0, 0.008, 0], [0.1, 0, 0.08], [0.1, 0.016, 0.07]);
+      part(NEGLECT_GEO.slab, C.wrappers[(k + 3) % C.wrappers.length], [0.02, 0.017, 0], [0.1, 0, 0.08], [0.05, 0.004, 0.04]);
+    }, o);
+  // The swollen bag fills the bin over its rim and holds the lid up; the bin's own lid is inside it.
+  const swell = BIN.h + 0.06;
   out.stage(1, () => {
-    out.posed(p, NEGLECT_GEO.bag, T.bagFresh, (l) => ({ at: [0, top, 0], scale: new THREE.Vector3(r + 0.02, bulge(l), r + 0.02) }), { ...enter, key: 20 });
-    out.posed(p, NEGLECT_GEO.slab, T.binLid, (l) => ({ at: [0, top + bulge(l) * 0.9, -0.03], rot: new THREE.Euler(-0.35 - 0.12 * Math.min(3, Math.max(1, l)), 0, 0), scale: new THREE.Vector3(r * 2, 0.02, r * 2) }), { ...enter, key: 19 });
-    scrap(0);
-    scrap(1);
+    out.thing(p, [0, BIN.h - 0.01, 0], [0, Math.PI / 8, 0], (part) => {
+      part(SOFT, C.bag, [0, 0, 0], [0, 0, 0], [2 * r + 0.06, 0.14, 2 * r + 0.06]);
+      part(SOFT, C.bag, [0.04, 0.07, 0.02], [0.1, 0.4, 0.06], [r * 1.3, 0.06, r * 1.2]);
+    }, { ...enter, key: 20 });
+    out.thing(p, [0, swell, -r], [-1.0, 0, 0], (part) => {
+      part(NEGLECT_GEO.slab, C.binLid, [0, 0.012, r], [0, 0, 0], [2 * r + 0.02, 0.024, 2 * r + 0.02]);
+      part(NEGLECT_GEO.slab, C.binLid, [0, 0.03, r], [0, 0, 0], [r * 1.2, 0.014, r * 1.2]);
+    }, { ...enter, key: 19 });
+    wrapper([0.05, swell - 0.01, r * 0.75], [0, 0.2, -0.25], 0, { ...enter, key: 5 });
+    out.thing(p, [-0.04, swell + 0.035, 0.03], [0.4, 0.8, 0.3], (part) => part(SOFT, C.wrappers[3], [0, 0, 0], [0, 0, 0], [0.08, 0.07, 0.08]), { ...enter, key: 4 });
   });
   out.stage(2, () => {
-    scrap(2);
-    out.posed(p, NEGLECT_GEO.slab, T.plateRim, (l) => ({ at: [-0.08, top + bulge(l), r * 0.55], rot: new THREE.Euler(0.5, 0.6, 0.3), scale: new THREE.Vector3(0.12, 0.15, 0.06) }), { ...enter, key: 10, settle: NEGLECT.settle });
+    lip(0, 0);
+    out.thing(p, [0.07, swell + 0.035, -0.02], [0, 0.6, Math.PI / 2 - 0.15], (part) => {
+      part(NEGLECT_GEO.can, C.can, [0, 0, 0]);
+      part(NEGLECT_GEO.slab, C.cutlery, [0, 0.061, 0], [0, 0, 0], [0.04, 0.004, 0.04]);
+    }, { ...enter, key: 3, settle: NEGLECT.settle });
+    lip(0.8, 1);
+    out.thing(p, [-0.05, swell + 0.02, 0.1], [0.2, -0.5, 0.1], (part) => {
+      for (const [a, l] of [
+        [0, 0.1],
+        [2.1, 0.08],
+        [4.2, 0.09],
+      ] as const)
+        part(SOFT, C.peel, [Math.cos(a) * 0.035, 0.008, Math.sin(a) * 0.035], [0.15, -a, 0], [l, 0.012, 0.026]);
+    }, { ...enter, key: 2, settle: NEGLECT.settle });
+    lip(-0.8, 2);
+    wrapper([-r * 0.6, swell, r * 0.5], [0.3, 1.9, 0.2], 2, { ...enter, key: 1 });
   });
   out.stage(3, () => {
-    scrap(3);
-    out.addLocal(p, NEGLECT_GEO.bag, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.15, NEGLECT.counterBag.z], new THREE.Euler(0, 0.3, 0.1), new THREE.Vector3(0.15, 0.15, 0.13), { key: 30, settle: NEGLECT.settle });
-    out.addLocal(p, NEGLECT_GEO.lump, T.bagFresh, [r + NEGLECT.counterBag.x, COUNTER_H + 0.32, NEGLECT.counterBag.z], new THREE.Euler(), new THREE.Vector3(0.04, 0.035, 0.035), { key: 29, settle: NEGLECT.settle });
-    NEGLECT_ZONES.litter.forEach(([x, z], k) => out.addLocal(p, NEGLECT_GEO.lump, T.scraps[(k + 1) % T.scraps.length], [x, FLUSH * 2 + 0.8 * 0.03, z], new THREE.Euler(0, x * 4, 0), new THREE.Vector3(0.07, 0.03, 0.055), { key: k }));
+    out.thing(p, [-0.44, 0, 0.16], [0, 0.35, 0], (part) => {
+      part(SOFT, C.bagFresh, [0, 0.16, 0], [0, 0, 0], [0.3, 0.32, 0.27]);
+      part(SOFT, C.bagFresh, [0, 0.33, 0], [0, 0.4, 0], [0.12, 0.06, 0.1]);
+      for (const sx of [-1, 1]) part(SOFT, C.bagFresh, [sx * 0.04, 0.38, 0], [0, 0.4, sx * 0.5], [0.04, 0.06, 0.035]);
+    }, { key: 30, settle: NEGLECT.settle });
+    wrapper([-0.66, FLUSH * 2, 0.62], [0, 0.7, 0], 1, { key: 20 });
+    out.thing(p, [-0.84, 0.033 + FLUSH, 0.44], [0, -0.4, Math.PI / 2], (part) => part(NEGLECT_GEO.can, C.wrappers[2], [0, 0, 0]), { key: 21 });
+    wrapper([-0.58, FLUSH * 3, 0.8], [0, 2.1, 0], 4, { key: 22 });
+    out.thing(p, [-0.98, 0.035 + FLUSH, 0.58], [0.5, 1, 0.3], (part) => part(SOFT, C.wrappers[3], [0, 0, 0], [0, 0, 0], [0.07, 0.06, 0.07]), { key: 23 });
   });
   return out.list;
 }
 
-// Clothes land on the basket's pile one by one and the pile rises over the rim; at the end some spill on the floor.
-// The whole load goes when it is lifted out for the wash.
+// The basket fills with clothes you can tell apart: a striped towel and a T-shirt with a sleeve over the rim, then
+// jeans draped over the front with both legs hanging and socks on top; at the end the pile tops the basket and a
+// towel, a T-shirt and socks lie on the floor. The whole load goes when it is lifted out for the wash.
 function laundry(): Piece[] {
   const out = new Pieces("laundry");
   const p = placementOf("laundry_basket");
   if (!p) return out.list;
+  const C = TONES.chores;
+  const L = C.laundry;
   const body = basketBody(p.w);
   const w = body.w - 0.04;
   const x0 = body.x;
   const d = Math.min(p.d - 0.02, 0.42) - 0.04;
   const z = -p.d / 2 + d / 2 + 0.03;
-  const level = (l: number) => BASKET.h + byLevel([-0.01, 0.01, 0.02], l);
-  const peak = (l: number) => byLevel([0.02, 0.08, 0.18], l);
-  const hx = Math.max(0.04, w / 2 - 0.05);
-  const hz = Math.max(0.04, d / 2 - 0.05);
-  const enter = { phase: "enter" as const };
-  const lump = (k: number) => {
-    const r = rng(4700 + k);
-    const u = (r() - 0.5) * 2;
-    const v = (r() - 0.5) * 2;
-    const fall = Math.max(0, 1 - (u * u + v * v) / 2);
-    const jitter = (r() - 0.5) * 0.03;
-    const rot = new THREE.Euler(0.4 * r(), r() * 3, 0.4 * r());
-    const scale = new THREE.Vector3(0.08 + r() * 0.03, 0.04, 0.07 + r() * 0.03);
-    out.posed(p, NEGLECT_GEO.lump, T.laundry[k % T.laundry.length], (l) => ({ at: [x0 + u * hx, level(l) + peak(l) * fall + jitter, z + v * hz], rot, scale }), { ...enter, key: -fall, settle: NEGLECT.settle });
-  };
-  counted(out, NEGLECT.pile, (k) => {
-    lump(k);
-    if (k === NEGLECT.pile[1] - 1) out.addLocal(p, NEGLECT_GEO.slab, T.laundry[1], [x0 - w / 2 - 0.02, BASKET.h - 0.12, z], new THREE.Euler(0, 0, -1.2), new THREE.Vector3(0.24, 0.02, 0.14), { ...enter, key: 1 });
-    if (k >= NEGLECT.pile[2] - NEGLECT.spill[2]) {
-      const s = k - (NEGLECT.pile[2] - NEGLECT.spill[2]);
-      const r = rng(4900 + s);
-      out.addLocal(p, NEGLECT_GEO.slab, T.laundry[(s + 2) % T.laundry.length], [x0 - 0.12 + s * 0.16, 0.012 + s * FLUSH * 2, z + d / 2 + 0.18 + r() * 0.1], new THREE.Euler(0, r() * 2, 0), new THREE.Vector3(0.24, 0.02, 0.16), { ...enter, key: -2, settle: NEGLECT.settle });
-    }
+  const rim = BASKET.h;
+  const front = z + d / 2 + 0.02;
+  const o = (key: number) => ({ phase: "enter" as const, key, settle: NEGLECT.settle });
+  void w;
+  out.stage(1, () => {
+    out.thing(p, [x0 - 0.02, rim - 0.06, z - 0.02], [0.12, 0.3, 0.06], (part) => towel(part, L[0], L[2]), o(-1));
+    out.thing(p, [x0 + 0.02, rim - 0.005, z - 0.02], [0.06, 0.15, -0.05], (part) => {
+      shirt(part, C.shirt[1], L[2]);
+      // The sleeve over the front rim, hanging down outside.
+      part(SOFT, C.shirt[1], [0.15, -0.06, front - z + 0.03], [0.2, 0, 0], [0.1, 0.13, 0.016]);
+    }, o(-2));
+  });
+  out.stage(2, () => {
+    out.thing(p, [x0 - 0.03, rim + 0.03, z], [0, 0.1, 0], (part) => {
+      for (const sx of [-1, 1]) {
+        part(SOFT, C.denim, [sx * 0.065, 0.016, -0.02], [-0.12, sx * 0.04, 0], [0.11, 0.03, 0.3]);
+        part(SOFT, C.denim, [sx * 0.07, -0.17, front - z + 0.02], [0.08, sx * 0.04, 0], [0.11, 0.34, 0.03]);
+      }
+      part(NEGLECT_GEO.slab, C.denim, [0, 0.03, -0.17], [-0.12, 0, 0.02], [0.25, 0.04, 0.07]);
+      part(NEGLECT_GEO.slab, C.cutlery, [0.05, 0.052, -0.17], [-0.12, 0, 0.02], [0.03, 0.006, 0.02]);
+    }, o(-3));
+    out.thing(p, [x0 + 0.06, rim + 0.07, z - 0.04], [0.1, 1.9, 0.08], (part) => sock(part, L[2]), o(-4));
+    out.thing(p, [x0 - 0.05, rim + 0.075, z - 0.06], [0.08, -0.9, 0.12], (part) => shirt(part, C.shirt[0], L[2]), o(-5));
+  });
+  out.stage(3, () => {
+    out.thing(p, [x0 + 0.01, rim + 0.11, z - 0.02], [0.1, 2.7, -0.06], (part) => shirt(part, C.wrappers[0], C.sheet), o(-6));
+    out.thing(p, [x0 - 0.07, rim + 0.135, z + 0.03], [0.1, 0.6, 0.05], (part) => sock(part, L[3]), o(-6.5));
+    // A T-shirt hanging over the front rim, and a towel, a sock pair on the floor in front.
+    out.thing(p, [x0 + 0.08, rim + 0.02, front - 0.06], [0, 0.1, 0], (part) => {
+      part(SOFT, C.shirt[0], [0, 0.01, -0.04], [0.15, 0, 0], [0.24, 0.018, 0.14]);
+      part(SOFT, C.shirt[0], [0, -0.13, 0.085], [0.12, 0, 0], [0.24, 0.26, 0.018]);
+      for (const sx of [-1, 1]) part(SOFT, C.shirt[0], [sx * 0.16, -0.03, 0.08], [0.1, 0, sx * 0.5], [0.1, 0.12, 0.016]);
+      part(NEGLECT_GEO.slab, L[2], [0, 0.022, -0.09], [0.15, 0, 0], [0.09, 0.004, 0.03]);
+    }, o(-7));
+    out.thing(p, [x0 - 0.02, FLUSH * 2 + 0.003, front + 0.2], [0.01, 0.35, 0.01], (part) => towel(part, L[0], L[2]), o(-8));
+    out.thing(p, [x0 + 0.24, FLUSH * 2 + 0.002, front + 0.12], [0, -0.7, 0], (part) => sock(part, L[2]), o(-9));
+    out.thing(p, [x0 + 0.3, FLUSH * 2 + 0.002, front + 0.26], [0, 1.2, 0], (part) => sock(part, L[3]), o(-10));
   });
   return out.list;
 }
 
+// Clean clothes wait on the ironing board: a rumpled heap that grows (shirts thrown on in a tangle, a towel, socks)
+// for folding, and a stack of folded shirts that grows for ironing.
 function board(chore: "fold" | "iron"): Piece[] {
   const out = new Pieces(chore);
   const p = placementOf("ironing_board");
   if (!p) return out.list;
+  const L = TONES.chores.laundry;
   const top = BOARD.top + 0.01;
   const side = Math.sign(boardRestX(p.w)) || 1;
-  if (chore === "fold")
-    counted(out, NEGLECT.lumps, (k) => {
-      const r = rng(5300 + k);
-      out.addLocal(p, NEGLECT_GEO.lump, T.laundry[(k + 1) % T.laundry.length], [-side * 0.16 + (r() - 0.5) * 0.3, top + 0.03 + k * 0.02, (r() - 0.5) * 0.18], new THREE.Euler(0.3 * r(), r() * 3, 0.3 * r()), new THREE.Vector3(0.1 + r() * 0.04, 0.04, 0.08), { key: -k, settle: NEGLECT.settle });
-    });
-  else
+  const settle = NEGLECT.settle;
+  if (chore === "fold") {
+    const heap: ((k: number) => void)[] = [
+      (k) => out.thing(p, [-side * 0.14, top, 0.01], [0.04, 0.4, 0.03], (part) => shirt(part, L[0], L[2]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.22, top + 0.03, -0.02], [0.1, -0.6, 0.12], (part) => towel(part, L[4], L[2]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.1, top + 0.05, 0.03], [0.15, 1.9, -0.1], (part) => shirt(part, L[3], L[1]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.2, top + 0.1, 0.0], [0.1, 0.9, 0.08], (part) => sock(part, L[5]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.16, top + 0.1, -0.02], [0.2, 2.8, 0.15], (part) => shirt(part, L[1], L[4]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.08, top + 0.14, 0.02], [0.1, 0.2, 0.2], (part) => sock(part, L[2]), { key: -k, settle }),
+      (k) => out.thing(p, [-side * 0.24, top + 0.13, 0.03], [0.3, -1.2, 0.25], (part) => shirt(part, L[5], L[0]), { key: -k, settle }),
+    ];
+    let k = 0;
+    [2, 4, 7].forEach((n, s) =>
+      out.stage(s + 1, () => {
+        for (; k < n; k++) heap[k](k);
+      }),
+    );
+  } else
     counted(out, NEGLECT.folded, (k) => {
       const r = rng(5900 + k);
-      out.addLocal(p, NEGLECT_GEO.slab, T.laundry[k % T.laundry.length], [side * 0.12, top + 0.012 + k * 0.026, (r() - 0.5) * 0.01], new THREE.Euler(0, (r() - 0.5) * 0.25, 0), new THREE.Vector3(0.26, 0.024, 0.2), { key: -k, settle: NEGLECT.settle });
+      out.thing(p, [side * 0.12, top + k * 0.03, (r() - 0.5) * 0.01], [0, (r() - 0.5) * 0.25, 0], (part) => {
+        part(SOFT, L[k % L.length], [0, 0.014, 0], [0, 0, 0], [0.26, 0.028, 0.2]);
+        part(NEGLECT_GEO.slab, L[(k + 2) % L.length], [0, 0.026, -0.07], [0, 0, 0], [0.1, 0.008, 0.05]);
+      }, { key: -k, settle });
     });
   return out.list;
 }
 
-// Dirt specks and smudges spread over the open floor of the living room and the bedroom, wider as the days pass;
-// the broom reaches the ones near the dining table first.
+// A floor nobody swept: dust bunnies gather along the walls and by the furniture, crumbs collect where people eat
+// and sit, and things get dropped (a wrapper, a crumpled paper, a sock). The broom reaches the ones near the dining
+// table first.
 function floorDirt(): Piece[] {
   const out = new Pieces("sweep");
-  const rooms = [
-    ["salon", 1, 61],
-    ["yatak", 0.6, 67],
-  ] as [keyof typeof NEGLECT_ZONES.sweep, number, number][];
-  NEGLECT.dirt.forEach((_, s) =>
-    out.stage(s + 1, () => {
-      for (const [room, share, seed] of rooms) {
-        const zones = NEGLECT_ZONES.sweep[room].map((b) => local(room, b as Box));
-        const k0 = s ? Math.round(NEGLECT.dirt[s - 1] * share) : 0;
-        each(
-          seed,
-          Math.round(NEGLECT.dirt[s] * share),
-          (r, k) => {
-            const [x, z] = spot(r, zones, k);
-            const key = from("dining_table", x, z) + (room === "salon" ? 0 : 100);
-            if (k % NEGLECT.smudgeEvery === 0) {
-              const sz = NEGLECT.smudge * (0.7 + r() * 0.6);
-              out.add(blobOf(r), T.dirt, new THREE.Vector3(x, NEGLECT.floor, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(sz, 1, sz * (0.6 + r() * 0.4)), { key, spread: true });
-              return;
-            }
-            const sz = NEGLECT.speck * (0.7 + r() * 0.6);
-            const soot = k % 2 === 0;
-            const h = (soot ? 0.016 : 0.021) + r() * 0.004;
-            out.add(NEGLECT_GEO.crumb, soot ? T.soot : T.grime, new THREE.Vector3(x, FLUSH * 2 + h / 2, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(sz, h, sz * (0.6 + r() * 0.4)), { key, spread: true });
-          },
-          k0,
-        );
-      }
-    }),
-  );
-  return out.list;
-}
-
-// Spills and a trail of footprints on the kitchen floor; the trail fills in step by step along the same walk, and
-// the mop works out from the island.
-function floorMarks(): Piece[] {
-  const out = new Pieces("mop");
-  const M = NEGLECT_ZONES.mop;
-  const area = local("salon", M.area as Box);
-  const o = roomBox("salon");
-  const a = new THREE.Vector2(o[0] + M.from[0], o[1] + M.from[1]);
-  const b = new THREE.Vector2(o[0] + M.to[0], o[1] + M.to[1]);
-  const n = NEGLECT.steps[2];
-  const mark = (k: number) => {
-    const r = rng(7100 + k);
-    const x = area[0] + r() * (area[2] - area[0]);
-    const z = area[1] + r() * (area[3] - area[1]);
-    out.add(blobOf(r), T.stain, new THREE.Vector3(x, NEGLECT.lift + 0.001, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(0.08 + r() * 0.08, 1, 0.06 + r() * 0.06), { key: from("kitchen_island", x, z) });
+  const C = TONES.chores;
+  const y = NEGLECT.floor;
+  const key = (x: number, z: number, room: string) => from("dining_table", x, z) + (room === "salon" ? 0 : 100);
+  const bunny = (room: "salon" | "yatak", k: number) => {
+    const o = roomBox(room);
+    const [lx, lz] = NEGLECT_ZONES.bunnies[room][k];
+    const x = o[0] + lx;
+    const z = o[1] + lz;
+    const r = rng((room === "salon" ? 9100 : 9700) + k);
+    const s = NEGLECT.bunny * (0.8 + r() * 0.4);
+    out.thing(null, [x, y, z], [0, r() * 3, 0], (part) => {
+      part(SOFT, C.bunny, [0, s * 0.28, 0], [0, 0, 0], [s, s * 0.55, s * 0.8]);
+      part(SOFT, C.dustFilm, [s * 0.45, s * 0.2, s * 0.25], [0, 0.6, 0], [s * 0.6, s * 0.4, s * 0.5]);
+      part(SOFT, C.dust, [-s * 0.4, s * 0.16, -s * 0.2], [0, 1.3, 0], [s * 0.45, s * 0.32, s * 0.4]);
+    }, { key: key(x, z, room) });
   };
-  const step = (k: number) => {
-    const q = a.clone().lerp(b, (k + 0.5) / n);
-    const side = k % 2 ? 0.08 : -0.08;
-    out.add(NEGLECT_GEO.blob, T.grime, new THREE.Vector3(q.x + side, NEGLECT.lift + 0.002, q.y), new THREE.Euler(0, -0.15, 0), new THREE.Vector3(0.045, 1, 0.1), { key: from("kitchen_island", q.x, q.y) });
-  };
-  const steps = [
-    [1, 5, 9, 13],
-    [3, 7, 11],
-    [0, 2, 4, 6, 8, 10, 12],
-  ];
-  let m = 0;
-  NEGLECT.marks.forEach((count, s) => {
-    let i = 0;
-    out.stage(s + 1, () =>
-      weave(
-        steps[s].length,
-        count - m,
-        () => step(steps[s][i++]),
-        () => mark(m++),
-      ),
-    );
+  const crumbs = (room: string, cx: number, cz: number, n: number, seed: number) =>
+    out.thing(null, [cx, y, cz], [0, 0, 0], (part) =>
+      each(seed, n, (r, k) => {
+        const sz = NEGLECT.speck * (0.5 + r() * 0.6);
+        const h = (k % 2 ? 0.014 : 0.018) + r() * 0.004;
+        part(NEGLECT_GEO.crumb, k % 3 === 0 ? C.soot : k % 3 === 1 ? C.grime : C.food[3], [(r() - 0.5) * 0.5, h / 2 + (k % 2) * FLUSH, (r() - 0.5) * 0.4], [0, r() * 3, 0], [sz, h, sz * 0.8]);
+      }),
+    { key: key(cx, cz, room) });
+  const dropped = (room: string, x: number, z: number, yaw: number, draw: (part: Part) => void) => out.thing(null, [x, y, z], [0, yaw, 0], draw, { key: key(x, z, room), settle: NEGLECT.settle });
+  const so = roomBox("salon");
+  const yo = roomBox("yatak");
+  const table = centreOf("dining_table") ?? [so[0] + 8, so[1] + 6];
+  const sofa = boxOf("sofa");
+  out.stage(1, () => {
+    bunny("salon", 0);
+    crumbs("salon", table[0] - 1.2, table[1] - 0.9, 8, 61);
+    bunny("yatak", 0);
+    bunny("salon", 1);
+  });
+  out.stage(2, () => {
+    bunny("salon", 2);
+    if (sofa) crumbs("salon", sofa[0] - 0.3, (sofa[1] + sofa[3]) / 2, 9, 67);
+    dropped("salon", so[0] + 3.4, so[1] + 4.9, 0.6, (part) => {
+      part(NEGLECT_GEO.slab, C.wrappers[0], [0, 0.008, 0], [0.05, 0, 0.04], [0.11, 0.016, 0.07]);
+      part(NEGLECT_GEO.slab, C.wrappers[1], [0.02, 0.017, 0], [0.05, 0, 0.04], [0.05, 0.004, 0.04]);
+    });
+    bunny("yatak", 1);
+    bunny("salon", 3);
+    bunny("yatak", 2);
+  });
+  out.stage(3, () => {
+    bunny("salon", 4);
+    crumbs("salon", table[0] + 0.3, table[1] + 0.9, 10, 71);
+    dropped("salon", so[0] + 1.2, so[1] + 6.6, 1.1, (part) => part(SOFT, C.wrappers[3], [0, 0.035, 0], [0.4, 0, 0.3], [0.08, 0.07, 0.08]));
+    bunny("yatak", 3);
+    dropped("yatak", yo[0] + 2.4, yo[1] + 3.7, 0.9, (part) => sock(part, C.laundry[1]));
+    bunny("salon", 5);
+    bunny("yatak", 4);
+    crumbs("yatak", yo[0] + 1.0, yo[1] + 3.0, 6, 73);
   });
   return out.list;
 }
 
-// Stains in the shower tray and on the bathroom floor, spreading; the brush does the tray first.
-function bathStains(): Piece[] {
-  const out = new Pieces("clean_bathroom");
-  const shower = boxOf("shower");
-  const t = NEGLECT_ZONES.tray;
-  const tray: Box | null = shower ? [shower[0] + t[0], shower[1] + t[1], shower[2] - t[2], shower[1] + t[3]] : null;
-  const zones = NEGLECT_ZONES.bath.map((b) => local("banyo", b as Box));
-  NEGLECT.stains.forEach((n, s) =>
-    out.stage(s + 1, () => {
-      const p = s ? NEGLECT.stains[s - 1] : 0;
-      if (tray)
-        each(
-          81,
-          Math.ceil(n / 3),
-          (r, k) => {
-            const sz = NEGLECT.stain * 0.8 * (0.7 + r() * 0.5);
-            out.add(blobOf(r), k % 2 ? T.grime : T.dirt, new THREE.Vector3(tray[0] + r() * (tray[2] - tray[0]), SHOWER_TRAY + NEGLECT.lift + (k % 2) * FLUSH, tray[1] + r() * (tray[3] - tray[1])), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(sz, 1, sz * (0.6 + r() * 0.4)), { key: -100 + k, spread: true });
-          },
-          Math.ceil(p / 3),
-        );
-      each(
-        83,
-        n,
-        (r, k) => {
-          const [x, z] = spot(r, zones, k);
-          const sz = NEGLECT.stain * (0.7 + r() * 0.6);
-          out.add(blobOf(r), k % 2 ? T.stain : T.dirt, new THREE.Vector3(x, NEGLECT.lift + (k % 2) * FLUSH, z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(sz, 1, sz * (0.6 + r() * 0.4)), { key: from("shower", x, z), spread: true });
-        },
-        p,
-      );
-    }),
-  );
+// Dirty shoes walked the floor nobody mopped: footprints follow the ways people walk (in at the kitchen door to the
+// island, and in from the hall past the table), one step after another, with dried drink spills by the island. The mop
+// works out from the island.
+export const NEGLECT_WALKS: [number, number][][] = [
+  [
+    [4.25, 0.3],
+    [4.9, 1.14],
+    [5.6, 2.44],
+    [6.6, 3.44],
+  ],
+  [
+    [5.65, 8.84],
+    [5.6, 7.44],
+    [6.4, 5.04],
+    [7.0, 3.64],
+  ],
+];
+
+function floorMarks(): Piece[] {
+  const out = new Pieces("mop");
+  const C = TONES.chores;
+  const o = roomBox("salon");
+  const y = NEGLECT.floor;
+  const steps = NEGLECT_WALKS.map((walk) => {
+    const pts = walk.map(([x, z]) => new THREE.Vector2(o[0] + x, o[1] + z));
+    const out: { x: number; z: number; yaw: number }[] = [];
+    let k = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const len = a.distanceTo(b);
+      const dir = b.clone().sub(a).normalize();
+      for (let t = i ? 0.16 : 0.08; t < len; t += 0.32, k++) {
+        const side = k % 2 ? 0.09 : -0.09;
+        out.push({ x: a.x + dir.x * t - dir.y * side, z: a.y + dir.y * t + dir.x * side, yaw: Math.atan2(dir.x, dir.y) });
+      }
+    }
+    return out;
+  });
+  const step = (s: { x: number; z: number; yaw: number }, k: number) =>
+    out.thing(null, [s.x, y, s.z], [0, s.yaw, 0], (part) => {
+      part(SOFT, C.grime, [0, 0.003, 0.045], [0, 0, 0], [0.085, 0.006, 0.12]);
+      part(SOFT, C.grime, [0, 0.003, -0.08], [0, 0, 0], [0.07, 0.006, 0.07]);
+    }, { key: from("kitchen_island", s.x, s.z) + k * 1e-3 });
+  const spill = (x: number, z: number, yaw: number) =>
+    out.thing(null, [o[0] + x, y, o[1] + z], [0, yaw, 0], (part) => {
+      part(NEGLECT_GEO.spill, C.stain, [0, 0.003, 0], [0, 0, 0], [0.3, 1, 0.22]);
+      part(NEGLECT_GEO.spill, C.residue, [0.05, 0.003 + FLUSH, -0.02], [0, 0.8, 0], [0.12, 1, 0.08]);
+      part(NEGLECT_GEO.spill, C.stain, [0.26, 0.003, 0.1], [0, 2, 0], [0.08, 1, 0.06]);
+    }, { key: from("kitchen_island", o[0] + x, o[1] + z) });
+  const [a, b] = steps;
+  out.stage(1, () => a.slice(0, Math.ceil(a.length / 2)).forEach(step));
+  out.stage(2, () => {
+    a.slice(Math.ceil(a.length / 2)).forEach(step);
+    spill(5.3, 3.3, 0.4);
+  });
+  out.stage(3, () => {
+    b.forEach(step);
+    spill(8.6, 2.6, 2.2);
+  });
   return out.list;
 }
 
-// A grey film settles on the tops the duster reaches (the bookshelf first) and dust bunnies gather along the walls.
+// A bathroom nobody cleaned: a grime ring in the basin and toothpaste spattered on the mirror, a towel dropped on the
+// floor, grime in the shower tray's joints; at the end more of it and a second towel. The brush does the shower first.
+function bathStains(): Piece[] {
+  const out = new Pieces("clean_bathroom");
+  const C = TONES.chores;
+  const L = C.laundry;
+  const basin = placementOf("washbasin");
+  const shower = boxOf("shower");
+  const o = roomBox("banyo");
+  const top = VANITY_TOP;
+  const sw = basin ? basin.w : 1;
+  const mirror = basin ? -basin.d / 2 + 0.035 + 0.0135 + 0.003 : 0;
+  const flecks = (n: number, seed: number) => {
+    if (!basin) return;
+    out.thing(basin, [0, 0, mirror], [0, 0, 0], (part) =>
+      each(seed, n, (r, k) => {
+        const sz = 0.012 + r() * 0.014;
+        part(NEGLECT_GEO.slab, k % 3 ? C.plate : C.spray, [(r() - 0.5) * (sw - 0.4), MIRROR_BOTTOM + 0.08 + r() * 0.35, 0], [0, 0, r() * 3], [sz, sz * 0.8, 0.003]);
+      }),
+    { key: 50 + seed });
+  };
+  const grout = (k: number) => {
+    if (!shower) return;
+    const w = shower[2] - shower[0];
+    out.thing(null, [shower[0] + 0.12 + ((k * 0.37) % 1) * (w - 0.24), SHOWER_TRAY + 0.002 + (k % 2) * FLUSH, (shower[1] + shower[3]) / 2], [0, k % 2 ? Math.PI / 2 : 0, 0], (part) => part(NEGLECT_GEO.slab, k % 2 ? C.grime : C.soot, [0, 0.002, 0], [0, 0, 0], [0.012, 0.004, Math.min(1.1, shower[3] - shower[1] - 0.3)]), { key: k });
+  };
+  out.stage(1, () => {
+    if (basin) out.thing(basin, [0, top + 0.039, 0.04], [0, 0, 0], (part) => part(NEGLECT_GEO.ring, C.grime, [0, 0, 0], [0, 0, 0], [1.5, 1, 1.5]), { key: 40 });
+    out.thing(null, [o[0] + 1.4, NEGLECT.floor, o[1] + 2.4], [0.02, 0.5, 0.01], (part) => towel(part, L[0], L[2]), { key: 30, settle: NEGLECT.settle });
+    flecks(5, 1);
+    grout(0);
+  });
+  out.stage(2, () => {
+    grout(1);
+    flecks(6, 2);
+    grout(2);
+    if (basin) out.thing(basin, [CUP.paste + 0.04, top + 0.002, CUP.pasteZ - 0.06], [0, 0.4, 0], (part) => part(SOFT, C.spray, [0, 0.006, 0], [0, 0, 0], [0.05, 0.012, 0.03]), { key: 41 });
+  });
+  out.stage(3, () => {
+    grout(3);
+    flecks(7, 3);
+    grout(4);
+    out.thing(null, [o[0] + 0.8, NEGLECT.floor, o[1] + 1.2], [0.02, -0.7, 0.02], (part) => towel(part, L[3], L[1]), { key: 31, settle: NEGLECT.settle });
+    grout(5);
+  });
+  return out.list;
+}
+
+// Dust settles as a grey film on the tops the duster reaches (the bookshelf first, then the coffee table and the
+// wardrobe), fluff gathers on the shelf edges, and at the end a cobweb hangs in the bookshelf's corner.
 function dust(): Piece[] {
   const out = new Pieces("dust");
-  const films: [number, number, () => void][] = [];
-  for (const p of itemPlacements().filter((x) => x.kind === "bookshelf"))
+  const C = TONES.chores;
+  const films: (() => void)[] = [];
+  const shelf = itemPlacements().filter((x) => x.kind === "bookshelf");
+  for (const p of shelf)
     for (const t of shelfTops(p.w)) {
       const c = new THREE.Vector3((t.x0 + t.x1) / 2, 0, 0).applyAxisAngle(Y, p.yaw).add(new THREE.Vector3(p.x, 0, p.z));
-      films.push([from("bookshelf", c.x, c.z), t.h, () => out.addLocal(p, NEGLECT_GEO.quad, T.dustFilm, [(t.x0 + t.x1) / 2, t.h + NEGLECT.lift, 0], new THREE.Euler(), new THREE.Vector3(t.x1 - t.x0 - 0.04, 1, p.d - 0.04), { layer: "film", key: from("bookshelf", c.x, c.z) })]);
+      films.push(() => out.addLocal(p, NEGLECT_GEO.quad, T.dustFilm, [(t.x0 + t.x1) / 2, t.h + NEGLECT.lift, 0], new THREE.Euler(), new THREE.Vector3(t.x1 - t.x0 - 0.04, 1, p.d - 0.04), { layer: "film", key: from("bookshelf", c.x, c.z) }));
     }
   for (const [kind, h, m] of [
     ["coffee_table", LOUNGE_TABLE_H, 0.06],
@@ -753,62 +993,129 @@ function dust(): Piece[] {
       const b = inset(i.box, m);
       const x = (b[0] + b[2]) / 2;
       const z = (b[1] + b[3]) / 2;
-      films.push([from("bookshelf", x, z), h, () => out.add(NEGLECT_GEO.quad, T.dustFilm, new THREE.Vector3(x, h + NEGLECT.lift, z), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]), { layer: "film", key: from("bookshelf", x, z) })]);
+      films.push(() => out.add(NEGLECT_GEO.quad, T.dustFilm, new THREE.Vector3(x, h + NEGLECT.lift, z), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]), { layer: "film", key: from("bookshelf", x, z) }));
     }
-  const bunny = (room: "salon" | "yatak", k: number) => {
-    const o = roomBox(room);
-    each(
-      room === "salon" ? 91 : 97,
-      k + 1,
-      (r) => {
-        const [x, z] = NEGLECT_ZONES.bunnies[room][k];
-        const s = NEGLECT.bunny * (0.8 + r() * 0.4);
-        const key = from("bookshelf", o[0] + x, o[1] + z);
-        out.add(NEGLECT_GEO.lump, T.bunny, new THREE.Vector3(o[0] + x, FLUSH * 2 + s * 0.44, o[1] + z), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s, s * 0.55, s * 0.8), { key });
-        out.add(NEGLECT_GEO.lump, T.dustFilm, new THREE.Vector3(o[0] + x + s * 0.5, FLUSH * 2 + s * 0.32, o[1] + z + s * 0.3), new THREE.Euler(0, r() * 3, 0), new THREE.Vector3(s * 0.6, s * 0.4, s * 0.5), { key: key + 0.01 });
-      },
-      k,
-    );
+  const fluff = (p: Placement, t: { x0: number; x1: number; h: number }, k: number) => {
+    const r = rng(9300 + k);
+    out.thing(p, [t.x0 + 0.06 + r() * (t.x1 - t.x0 - 0.12), t.h + NEGLECT.lift + 0.002, p.d / 2 - 0.05], [0, r() * 3, 0], (part) => {
+      part(SOFT, C.dust, [0, 0.008, 0], [0, 0, 0], [0.05, 0.016, 0.035]);
+      part(SOFT, C.dustFilm, [0.025, 0.006, 0.01], [0, 0.7, 0], [0.03, 0.012, 0.025]);
+    }, { key: 0.5 + k * 0.01 });
   };
-  let k = 0;
-  NEGLECT.bunnies.forEach((n, s) =>
-    out.stage(s + 1, () => {
-      if (s === 0) for (const [, , draw] of films) draw();
-      for (; k < Math.min(n, NEGLECT_ZONES.bunnies.salon.length); k++) {
-        bunny("salon", k);
-        bunny("yatak", k);
-      }
-    }),
-  );
+  out.stage(1, () => films.forEach((draw) => draw()));
+  out.stage(2, () => {
+    for (const p of shelf) shelfTops(p.w).forEach((t, n) => [0, 1, 2].forEach((k) => fluff(p, t, n * 3 + k)));
+  });
+  out.stage(3, () => {
+    for (const i of house.items.filter((x) => x.item === "coffee_table")) {
+      const b = inset(i.box, 0.12);
+      [0, 1, 2, 3].forEach((k) => {
+        const r = rng(9500 + k);
+        out.thing(null, [b[0] + r() * (b[2] - b[0]), LOUNGE_TABLE_H + NEGLECT.lift + 0.002, b[1] + r() * (b[3] - b[1])], [0, r() * 3, 0], (part) => {
+          part(SOFT, C.dust, [0, 0.009, 0], [0, 0, 0], [0.06, 0.018, 0.04]);
+          part(SOFT, C.dustFilm, [0.03, 0.007, 0.012], [0, 0.7, 0], [0.035, 0.014, 0.03]);
+        }, { key: 1 + k * 0.01 });
+      });
+    }
+    for (const p of shelf) {
+      const tops = shelfTops(p.w);
+      const split = tops[1].x0 + SHELF_SIDE;
+      const a = 0.22;
+      const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, -1, 0).normalize(), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 1, 0).normalize().negate());
+      const at = new THREE.Vector3(split + a / 2 + 0.004, SHELF_LOW + a / 2 + 0.004, -p.d / 2 + 0.17);
+      out.list.length;
+      out.thing(p, [at.x, at.y, at.z], new THREE.Euler().setFromRotationMatrix(basis).toArray().slice(0, 3) as [number, number, number], (part) => {
+        part(NEGLECT_GEO.pane, C.mist, [0, 0, 0], [0, 0, 0], [a * Math.SQRT2, 0.3, 1]);
+        part(NEGLECT_GEO.pane, C.dustFilm, [0.02, 0.05, 0.002], [0, 0, 0.5], [0.004, 0.24, 1]);
+        part(NEGLECT_GEO.pane, C.dustFilm, [-0.03, -0.04, 0.002], [0, 0, -0.6], [0.004, 0.22, 1]);
+      }, { layer: "glass", key: 2 });
+      void tops;
+    }
+  });
   return out.list;
 }
 
-// The window mist settles strip by strip along the glass and thickens; drips run down it later. The squeegee clears
-// it strip by strip from the end it starts at.
+// The windows go grubby: a haze settles strip by strip along the glass, hand prints are left at hand height, wiping
+// streaks and drip trails run down it. The squeegee clears it strip by strip from the end it starts at.
 function mist(): Piece[] {
   const out = new Pieces("windows");
+  const C = TONES.chores;
   const b = boxOf("glass_wall");
   if (!b) return out.list;
   const x = b[2] + 0.012;
   const len = b[3] - b[1];
   const n = NEGLECT.mistStrips;
   const w = len / n;
-  out.stage(1, () => {
-    for (let k = 0; k < n; k++) out.add(NEGLECT_GEO.pane, T.mist, new THREE.Vector3(x, NEGLECT.glassH / 2 + 0.05, b[1] + w * (k + 0.5)), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(w, NEGLECT.glassH, 1), { layer: "glass", key: b[1] + w * (k + 0.5) });
-  });
+  const glass = { layer: "glass" as const };
+  const face = (dx: number, y: number, z: number) => new THREE.Vector3(x + dx, y, z);
+  const hand = (z: number, y: number, tilt: number) =>
+    out.thing(null, [x + 0.003, y, z], [0, Math.PI / 2, tilt], (part) => {
+      part(NEGLECT_GEO.pane, C.plate, [0, 0, 0], [0, 0, 0], [0.085, 0.09, 1]);
+      [-0.03, -0.01, 0.01, 0.03].forEach((fx, k) => part(NEGLECT_GEO.pane, C.plate, [fx, 0.08 + (k === 1 || k === 2 ? 0.008 : 0), 0], [0, 0, 0], [0.016, 0.06 + (k === 1 || k === 2 ? 0.015 : 0), 1]));
+      part(NEGLECT_GEO.pane, C.plate, [-0.06, 0.01, 0], [0, 0, 0.7], [0.018, 0.05, 1]);
+    }, { ...glass, key: z });
+  const streak = (z: number, y: number, k: number) => out.add(NEGLECT_GEO.pane, C.plate, face(0.005, y, z), new THREE.Euler(0, Math.PI / 2, 0.5 + (k % 3) * 0.2), new THREE.Vector3(0.035, 0.55, 1), { ...glass, key: z });
   const r = rng(101);
-  let k = 0;
-  NEGLECT.drips.forEach((count, s) => {
-    if (!count || count === (s ? NEGLECT.drips[s - 1] : 0)) return;
-    out.stage(s + 1, () => {
-      for (; k < count; k++) {
-        const h = 0.3 + r() * 0.9;
-        const y = 0.2 + r() * 1.2 + h / 2;
-        const z = b[1] + 0.2 + r() * (len - 0.4);
-        out.add(NEGLECT_GEO.pane, T.mist, new THREE.Vector3(x + 0.002, y, z), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(0.02, h, 1), { layer: "glass", key: z });
-      }
-    });
+  const drip = () => {
+    const h = 0.3 + r() * 0.9;
+    const y = 0.2 + r() * 1.2 + h / 2;
+    const z = b[1] + 0.2 + r() * (len - 0.4);
+    out.add(NEGLECT_GEO.pane, T.mist, face(0.007, y, z), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(0.02, h, 1), { ...glass, key: z });
+  };
+  out.stage(1, () => {
+    for (let k = 0; k < n; k++) out.add(NEGLECT_GEO.pane, T.mist, face(0, NEGLECT.glassH / 2 + 0.05, b[1] + w * (k + 0.5)), new THREE.Euler(0, Math.PI / 2, 0), new THREE.Vector3(w, NEGLECT.glassH, 1), { ...glass, key: b[1] + w * (k + 0.5) });
+    hand(b[1] + len * 0.3, 1.15, 0.1);
+    hand(b[1] + len * 0.34, 1.3, -0.15);
   });
+  out.stage(2, () => {
+    for (let k = 0; k < 6; k++) drip();
+    streak(b[1] + len * 0.55, 1.2, 0);
+    hand(b[1] + len * 0.7, 1.05, 0.2);
+    streak(b[1] + len * 0.6, 1.0, 1);
+  });
+  out.stage(3, () => {
+    for (let k = 0; k < 8; k++) drip();
+    hand(b[1] + len * 0.15, 0.95, -0.1);
+    streak(b[1] + len * 0.2, 1.4, 2);
+    hand(b[1] + len * 0.85, 1.35, 0.05);
+    streak(b[1] + len * 0.8, 1.1, 3);
+  });
+  return out.list;
+}
+
+// The life-support chores show on the plant room's lamps (items/makine/live.ts) and, left long enough, in the plant
+// itself: lint clogs the scrubber's hatch grille, and the water recycler drips into a puddle on the floor.
+function lint(): Piece[] {
+  const out = new Pieces("scrubber_filter");
+  const p = placementOf("oxygen_scrubber");
+  if (!p) return out.list;
+  const C = TONES.chores;
+  const H = SCRUBBER.hatch;
+  const face = SCRUBBER.body.d / 2 + H.depth + 0.004;
+  const clump = (k: number) => {
+    const r = rng(8100 + k);
+    out.thing(p, [H.x0 + 0.08 + r() * (H.w - 0.16), H.y0 + 0.06 + r() * 0.3, face], [0, 0, r() * 3], (part) => {
+      part(SOFT, k % 2 ? C.dust : C.bunny, [0, 0, 0.012], [0, 0, 0], [0.09, 0.05, 0.024]);
+      part(SOFT, C.dustFilm, [0.04, -0.015, 0.01], [0, 0, 0.6], [0.05, 0.03, 0.02]);
+    }, { key: k });
+  };
+  counted(out, [2, 4, 7], clump);
+  return out.list;
+}
+
+function puddle(): Piece[] {
+  const out = new Pieces("tank_check");
+  const p = placementOf("water_recycler");
+  if (!p) return out.list;
+  const K = RECYCLER.tank;
+  const front = K.z + K.d / 2;
+  const y = RECYCLER.skid.h + 0.003;
+  out.stage(1, () => out.thing(p, [RECYCLER.valve.x, RECYCLER.valve.y - 0.08, front + 0.004], [0, 0, 0], (part) => part(NEGLECT_GEO.pane, TONES.chores.stain, [0, -0.15, 0], [0, 0, 0], [0.04, 0.3, 1]), { layer: "film", key: 2 }));
+  out.stage(2, () => out.thing(p, [RECYCLER.valve.x + 0.02, y, front + 0.12], [0, 0.3, 0], (part) => part(NEGLECT_GEO.spill, TONES.chores.glass, [0, 0, 0], [0, 0, 0], [0.12, 1, 0.09]), { layer: "film", key: 1 }));
+  out.stage(3, () => out.thing(p, [RECYCLER.valve.x, FLUSH * 2, RECYCLER.skid.d / 2 + 0.25], [0, 0.6, 0], (part) => {
+    part(NEGLECT_GEO.spill, TONES.chores.glass, [0, 0.002, 0], [0, 0, 0], [0.45, 1, 0.32]);
+    part(NEGLECT_GEO.spill, TONES.chores.glass, [0.3, 0.002, 0.18], [0, 1.4, 0], [0.16, 1, 0.12]);
+  }, { layer: "film", key: 0 }));
   return out.list;
 }
 
@@ -827,7 +1134,12 @@ export const NEGLECT_CHORES: Record<string, () => Piece[]> = {
   clean_bathroom: bathStains,
   dust,
   windows: mist,
+  scrubber_filter: lint,
+  tank_check: puddle,
 };
+
+/** The chores whose mess lies in the house rooms (the rest is in the plant room). */
+export const HOUSE_NEGLECT = ["dishes", "wipe_table", "make_bed", "laundry", "fold", "iron", "trash", "sweep", "mop", "clean_bathroom", "dust", "windows"];
 
 let cache: Map<string, Piece[]> = new Map();
 let cacheAt = -1;
@@ -853,7 +1165,7 @@ function at(p: Piece, level: number): Piece {
 /** The dust film's and the window mist's strength at `level`. */
 export function filmAt(chore: string, level: number): number {
   if (level <= 0) return 0;
-  return byLevel(chore === "windows" ? NEGLECT.mist : NEGLECT.dust, level);
+  return byLevel(chore === "windows" ? NEGLECT.mist : chore === "dust" ? NEGLECT.dust : NEGLECT.wet, level);
 }
 
 export type NeglectParts = { solid: Piece[]; film: Piece[]; glass: Piece[]; dust: number; mist: number };
@@ -899,7 +1211,27 @@ function sourceOf(geo: THREE.BufferGeometry): Source {
   return s;
 }
 
-type Entry = { p: Piece; src: Source; start: number; w: number; gone: boolean; drawn: number; level: number; alpha: number };
+type Entry = { p: Piece; src: Source; start: number; w: number; gone: boolean; drawn: number; level: number; alpha: number; foot: THREE.Vector3 | null };
+
+// The layer's entries for a chore's pieces. The parts of one thing grow out of the thing's foot (the middle of the
+// bottom of all its parts), so it comes as one.
+function entriesOf(list: Piece[]): Entry[] {
+  const out: Entry[] = list.map((p) => ({ p, src: sourceOf(p.geo), start: 0, w: 0, gone: false, drawn: NaN, level: NaN, alpha: NaN, foot: null }));
+  const by = new Map<number, Entry[]>();
+  for (const e of out) by.set(e.p.group, [...(by.get(e.p.group) ?? []), e]);
+  const v = new THREE.Vector3();
+  for (const parts of by.values()) {
+    if (parts.length < 2) continue;
+    const box = new THREE.Box3();
+    for (const e of parts) {
+      const m = e.p.pose ? e.p.pose(3) : e.p.m;
+      for (let i = 0; i < e.src.pos.length; i += 3) box.expandByPoint(v.set(e.src.pos[i], e.src.pos[i + 1], e.src.pos[i + 2]).applyMatrix4(m));
+    }
+    const foot = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+    for (const e of parts) e.foot = foot;
+  }
+  return out;
+}
 
 class Batch {
   entries: Entry[] = [];
@@ -960,7 +1292,8 @@ class Batch {
     const settle = e.p.settle * (1 - g);
     this.m.copy(e.p.pose ? e.p.pose(level) : e.p.m);
     if (e.p.layer === "solid" && g < 1) {
-      this.foot.copy(e.src.foot).applyMatrix4(this.m);
+      if (e.foot) this.foot.copy(e.foot);
+      else this.foot.copy(e.src.foot).applyMatrix4(this.m);
       const s = Math.max(g, 1e-4);
       this.a.makeTranslation(-this.foot.x, -this.foot.y, -this.foot.z).premultiply(new THREE.Matrix4().makeScale(s, s, s)).premultiply(new THREE.Matrix4().makeTranslation(this.foot.x, this.foot.y + settle, this.foot.z));
       this.m.premultiply(this.a);
@@ -1010,7 +1343,7 @@ type Chore = {
 
 /** What the layer exposes to tests and stills: each chore's level, shown level and progress, and each piece's grown
  * share (0 to 1). */
-export type NeglectState = Record<string, { level: number; shown: number; enter: number; loop: number; pieces: { key: number; at: number; w: number; layer: Layer }[] }>;
+export type NeglectState = Record<string, { level: number; shown: number; enter: number; loop: number; pieces: { key: number; at: number; w: number; layer: Layer; thing: number }[] }>;
 
 export class NeglectLayer {
   group = new THREE.Group();
@@ -1161,7 +1494,7 @@ export class NeglectLayer {
   state(chore?: string): NeglectState | Chore | null {
     if (chore === undefined) {
       const out: NeglectState = {};
-      for (const s of this.chores.values()) out[s.chore] = { level: s.level, shown: s.shown, enter: s.done.enter, loop: s.done.loop, pieces: s.entries.map((e) => ({ key: e.p.key, at: e.p.at, w: e.w, layer: e.p.layer })) };
+      for (const s of this.chores.values()) out[s.chore] = { level: s.level, shown: s.shown, enter: s.done.enter, loop: s.done.loop, pieces: s.entries.map((e) => ({ key: e.p.key, at: e.p.at, w: e.w, layer: e.p.layer, thing: e.p.group })) };
       return out;
     }
     if (!(chore in NEGLECT_CHORES)) return null;
@@ -1214,15 +1547,17 @@ export class NeglectLayer {
     s.done.loop = Math.max(s.done.loop, Math.min(1, loop));
   }
 
-  // Marks the pieces the work has reached as gone. A piece's share is its place, in the work's order, among the
-  // pieces of the build-up the chore has reached.
+  // Marks the things the work has reached as gone. A thing's share is its place, in the work's order, among the
+  // things of the build-up the chore has reached.
   private clear(s: Chore): void {
     for (const phase of ["enter", "loop"] as const) {
       const p = s.done[phase];
       if (p <= 0) continue;
-      const list = s.entries.filter((e) => e.p.phase === phase && e.p.at <= Math.max(s.level, s.shown) + 1e-9).sort((a, b) => a.p.key - b.p.key || a.p.at - b.p.at);
-      list.forEach((e, i) => {
-        if (p >= (i + 1) / (list.length + 1) || p >= 1) e.gone = true;
+      const things = new Map<number, Entry[]>();
+      for (const e of s.entries) if (e.p.phase === phase && e.p.at <= Math.max(s.level, s.shown) + 1e-9) things.set(e.p.group, [...(things.get(e.p.group) ?? []), e]);
+      const list = [...things.values()].sort((a, b) => a[0].p.key - b[0].p.key || a[0].p.at - b[0].p.at);
+      list.forEach((thing, i) => {
+        if (p >= (i + 1) / (list.length + 1) || p >= 1) for (const e of thing) e.gone = true;
       });
     }
   }
@@ -1232,7 +1567,7 @@ export class NeglectLayer {
     const keep: string[] = [];
     for (const s of this.chores.values()) {
       const showing = s.level > 0 || s.shown > 0 || s.entries.some((e) => e.w > 0);
-      if (showing && !s.entries.length) s.entries = choreMess(s.chore).map((p) => ({ p, src: sourceOf(p.geo), start: 0, w: 0, gone: false, drawn: NaN, level: NaN, alpha: NaN }));
+      if (showing && !s.entries.length) s.entries = entriesOf(choreMess(s.chore));
       if (!showing && s.entries.length && !s.unwinding) s.entries = [];
       if (s.entries.length) keep.push(s.chore);
     }

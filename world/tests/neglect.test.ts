@@ -84,7 +84,7 @@ describe("the neglect in the house", () => {
         }
       }
     }
-    expect(Object.keys(NEGLECT_CHORES).sort()).toEqual([...ALL].sort());
+    expect(Object.keys(NEGLECT_CHORES).sort()).toEqual([...ALL, "scrubber_filter", "tank_check"].sort());
   });
 
   it("keeps the chore lengths the server plays and the marks the moves clear at", () => {

@@ -364,8 +364,9 @@ if (live || choresFixed) {
     const layer = new NeglectLayer({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     neglect = layer;
-    // Before the first frame it is there at once; once the house is on screen it builds up in view.
-    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), frameCountSoFar() === 0)) loop.wake();
+    // Before the first frame (and for a `?chores=` still) it is there at once; once the house is on screen it builds up
+    // in view.
+    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), !!choresFixed || frameCountSoFar() === 0)) loop.wake();
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
   });
 }

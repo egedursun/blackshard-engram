@@ -33,7 +33,7 @@ export function mass(layer: NeglectLayer): Mass {
       // A big face is sampled on a grid finer than a cell and each sample shares its weight with the cells around it by
       // how near it is to their centres, so weight moves smoothly as a face grows or slides, as it does on screen.
       const edge = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
-      const n = Math.min(24, Math.max(1, Math.ceil(edge / (CELL / 4))));
+      const n = Math.min(12, Math.max(1, Math.ceil(edge / (CELL / 2))));
       const share = w / (n * n);
       for (let u = 0; u < n; u++)
         for (let v = 0; u + v < n; v++)

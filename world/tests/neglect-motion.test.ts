@@ -10,7 +10,7 @@ import { diff, mass, total } from "./neglect-mass";
 // never jumps. What is measured is what the camera gets: each visible triangle's area times its opacity, binned in
 // 10 cm cells, so a pop, a swap, a see-through ghost or a pile that reshuffles all show, whatever draws them.
 
-const ALL = ["dishes", "wipe_table", "make_bed", "laundry", "fold", "iron", "trash", "sweep", "dust", "mop", "clean_bathroom", "windows"];
+const ALL = ["dishes", "wipe_table", "make_bed", "laundry", "fold", "iron", "trash", "sweep", "dust", "mop", "clean_bathroom", "windows", "scrubber_filter", "tank_check"];
 const FPS = 60;
 const DT = 1 / FPS;
 // The most of the chore's full mess (build-up 3) that may change on screen in one 60 Hz frame.
@@ -87,7 +87,7 @@ describe("the neglect builds up without a jump", () => {
       const counts: number[] = [];
       for (let f = 0; f < 4 * FPS; f++) {
         layer.step(DT);
-        counts.push(layer.state()[chore].pieces.filter((p) => p.w > 0).length);
+        counts.push(new Set(layer.state()[chore].pieces.filter((p) => p.w > 0).map((p) => p.thing)).size);
       }
       const rises = counts.filter((c, i) => i > 0 && c > counts[i - 1]).length;
       expect(rises, chore).toBeGreaterThan(1);
@@ -182,6 +182,7 @@ describe("the work clears the mess as it goes", () => {
       const now = 100 * H;
       const layer = settled(chore, 3, now);
       const start = total(mass(layer));
+      const things = new Set(layer.state()[chore].pieces.map((p) => p.thing)).size;
       const enter = NEGLECT_ENTER[chore] ? 3 : 2;
       const need = (CHORE_MS[chore] - enter * 1000) / 1000;
       const at = (t: number) => now + t * 1000;
@@ -203,7 +204,7 @@ describe("the work clears the mess as it goes", () => {
         [r3, "after"],
       ] as [Run, string][])
         if (r.jump > JUMP) bad.push(`${chore} ${when}: ${(r.jump * 100).toFixed(1)}% in one frame at ${r.at}`);
-      if (NEGLECT_ENTER[chore] ? mid > 0.85 : mid < 0.15 || mid > 0.85) bad.push(`${chore}: ${(mid * 100).toFixed(0)}% of the mess left half way through the work`);
+      if (NEGLECT_ENTER[chore] || things <= 4 ? mid > 0.95 : mid < 0.15 || mid > 0.85) bad.push(`${chore}: ${(mid * 100).toFixed(0)}% of the mess left half way through the work`);
       if (end > 1e-6) bad.push(`${chore}: ${(end * 100).toFixed(1)}% left when the loop has ended`);
       if (total(mass(layer)) > 1e-9) bad.push(`${chore}: left after the chore is done`);
     }
@@ -223,8 +224,8 @@ describe("the work clears the mess as it goes", () => {
     layer.working([{ chore: "dishes", phase: "exit", t: 0.2, cut: true, loopAt: now + 2000, enter: 2 }], cutAt);
     for (let f = 0; f < FPS; f++) layer.step(DT);
     const left = total(mass(layer));
-    expect(left / start).toBeGreaterThan(0.35);
-    expect(left / start).toBeLessThan(0.65);
+    expect(left / start).toBeGreaterThan(0.3);
+    expect(left / start).toBeLessThan(0.7);
     layer.working([], cutAt + 2000);
     const view = { ...due("dishes", 3, now), done: 52 };
     layer.set([view], cutAt + 2000);

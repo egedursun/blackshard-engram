@@ -95,6 +95,53 @@ The three columns come with schema version 30 (`chores::SCHEMA_AUTO`), which onl
 
 Sound: a robot that takes a chore over or goes back to one makes the robot hand-off's sounds (the bay, the lift, the walk and the chore's own move). There are no new sound events.
 
+## What the house shows
+
+A waiting chore shows in the house as real things left out, in the house's blocky style (`src/scene/neglect.ts`). Each stage is clearly worse than the one before:
+
+| Chore | Build-up 1 | Build-up 2 | Build-up 3 |
+|---|---|---|---|
+| Dishes | A plate left with its fork and food, a mug of cold coffee, a short stack | The stack grows with food between the plates; a pan with burnt residue, bowls with a spoon, a glass; plates and a mug in the sink | A leaning third stack, more plates with food, more mugs, cutlery all over; a pot, standing plates, a bowl and a glass fill the sink |
+| Table | A plate and fork, a mug with a ring under it, crumbs | A crumpled napkin, a spilled drink, more crumbs, a second ring | A second plate, bread crusts, a second spill |
+| Bed | The duvet thrown back and bunched, the sheet twisted, a pillow askew | More bunched folds, a T-shirt tossed on it, the duvet sliding off the side | The duvet and a pillow on the floor, jeans over the foot end, a sock by the bed |
+| Trash | The bag swollen over the rim holding the lid up, a wrapper caught in it, a crumpled paper | A can and a banana peel on the heap, the bag spilling over the sides | A second tied bag beside the bin, wrappers and a can on the floor |
+| Laundry | A striped towel, a T-shirt with a sleeve over the rim | Jeans draped over the front with both legs hanging, socks, a second T-shirt | The pile tops the basket; a T-shirt over the rim, a towel and socks on the floor |
+| Fold | A rumpled T-shirt and towel on the ironing board | Two more garments in the tangle | The heap of clean clothes grows to seven |
+| Iron | Two folded shirts | Four | Seven |
+| Sweep | Dust bunnies along the walls, crumbs by the table | More bunnies, crumbs by the sofa, a dropped wrapper | Bunnies in the bedroom too, a crumpled paper, a sock |
+| Mop | Shoe prints in from the kitchen door, step by step | The prints reach the island; a dried spill | A second trail in from the hall; a second spill |
+| Bathroom | A grime ring in the basin, toothpaste on the mirror, a towel on the floor | More spatter, grime in the shower tray's joints | A second towel on the floor, more grime |
+| Dust | A grey film on the bookshelf, the coffee table and the wardrobe | Fluff on the shelf edges | Fluff on the coffee table, a cobweb in the bookshelf's corner |
+| Windows | A haze on the glass, two hand prints | Drip trails, wiping streaks, another print | More drips, streaks and prints |
+| Scrubber filter | Lint on the hatch grille | More lint | The grille clogged |
+| Tank check | A drip down the tank | A wet patch on the skid | A puddle on the floor |
+
+The life-support chores also show on the plant room's lamps: green, amber, orange, then red. A lamp eases to its new colour over `LAMP_EASE` seconds, and at build-up 3 it blinks as a warning (`LAMP_BLINK`; with reduced motion it switches and stays steady).
+
+**How it builds up.** A chore's level runs from 0 to 3 between the stage times the server sends (`levelOf`). The stages are milestones on one accumulation, so the mess grows a thing at a time between them. Every thing has the level it comes at; once it lies somewhere it never moves or swaps to make room. The shown level climbs at `NEGLECT.rise` levels a second, so a stage the piles bring forward (a meal, a snack) brings its new things one after another. A thing grows out of where it lies over `NEGLECT.grow` seconds with a short settle; the film and the window haze fade in. Nothing overshoots, and solids are never drawn see-through.
+
+**How the work clears it.** The screen reads the work from the actor frames (`choreWork`). The engram, a robot it handed the chore to and a robot that took it over on its own all read the same. Each thing has its place in the order the work reaches it:
+- the dishes, last on first off;
+- the table, from one end to the other;
+- the floor, out from where the broom or the mop works;
+- the bathroom, the shower first;
+- the dust, the bookshelf first;
+- the windows, strip by strip along the glass.
+
+A thing goes over `NEGLECT.gone` seconds when the work passes its share. The work's progress is the server's counted work (`ChoreView.done`, saved every few seconds) plus the loop time since. A screen that joins mid-way therefore shows what a watching screen shows, within one saved step. Two moves clear in their enter instead (`NEGLECT_ENTER`): the swollen trash bag goes as it is lifted out, and the basket's load as it is lifted. A cut keeps what was cleared, and after a reload the half-done chore still shows half its mess. A chore that clears with no work seen (the move was missed) unwinds in order over `NEGLECT.unwind` seconds.
+
+**Catch-up.** A snapshot that differs while the screen draws eases to it like any other change. What changed while the window was hidden, or before the first frame, shows at once (the [catch-up rule](architecture.md#the-segment-boundary-rule)). This is the only fast-forward, and it happens only where nobody sees it.
+
+**Cost.** Everything is drawn in three merged meshes (solid, film, glass). Only the pieces that change are rewritten each frame, and the mess at build-up 3 bounds the triangles.
+
+**Sound.** SILENT. A build-up nobody watched should not clink, and the clearing is heard through the chore moves' own sounds. No new sound events.
+
+**Tests.**
+- `tests/neglect-motion.test.ts` is the jump gate: build-up, piles, the work, cuts, unwinding, snapshots, a hidden window, a screen joining mid-way and an auto-taken chore.
+- `tests/neglect.test.ts` checks that a stage only adds, the levels, and that the chore lengths and enter marks match the server and the moves.
+- `tests/neglect-sight.test.ts` checks that every house chore is seen from the default camera at every stage, the film lies on real tops, and nothing shares a plane.
+- `tests/style.test.ts` checks that every piece is blocky.
+
 ## Worlds
 
 Each world has its own stage and its own rows in the `chores` table. This is tested in `chores::tests::the_work_start_and_late_meals_are_kept_per_world_and_survive_a_restart`.
