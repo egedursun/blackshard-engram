@@ -22,7 +22,8 @@ export const FIRE_STOCK = {
   marsh: { s: 0.036 },
   bag: { w: 0.16, h: 0.11, d: 0.1 },
   // The camp cezve: a squared copper pot, a long handle along its -z (the holder's side), the brew inside.
-  cezve: { ...SQUARE.cezve, handle: 0.16, top: 0.068, fill: 0.62 },
+  // Filled high (three quarters), so the coffee and its foam show at the mouth from the default camera.
+  cezve: { ...SQUARE.cezve, handle: 0.16, top: 0.068, fill: 0.75 },
   spoon: { len: 0.13, bowl: 0.022 },
 };
 

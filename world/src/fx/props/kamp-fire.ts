@@ -5,7 +5,7 @@ import { bag, brewInside, cezve, forkGrip, forkRod, forkTip, kindling, marshmall
 import { KAMP_TONES as T } from "../../station/kamp/theme";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
-import { LIQUID_ROUGH } from "./kamp";
+import { LIQUID_GLOW, LIQUID_ROUGH } from "./kamp";
 
 // The fire pastimes' and the coffee's props in the hand, built with the camp's fire stock (station/kamp/fire-stock.ts):
 // what the hand takes is the very piece that lay in the chest or stood on the stove table.
@@ -48,7 +48,7 @@ const PROPS: Record<string, PropBuild> = {
     const o = new THREE.Group();
     o.name = "prop.kamp.brew";
     const w = brewInside();
-    put(o, G.box(w, 1, w), mat("#ffffff", { rough: LIQUID_ROUGH }), [0, 0.5, 0], { name: HELD_CLOTH });
+    put(o, G.box(w, 1, w), mat("#ffffff", { rough: LIQUID_ROUGH }), [0, 0.5, 0], { name: HELD_CLOTH }).userData.selfLit = LIQUID_GLOW;
     return o;
   },
 };

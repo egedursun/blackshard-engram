@@ -33,6 +33,12 @@ function tint(o: THREE.Object3D, color: string | null): void {
     const want = color ?? (m.userData.cloth as string);
     if (m.userData.tint !== want) {
       mat.color.set(want);
+      // A liquid lit a little by its own colour (`userData.selfLit`), so it keeps its colour deep in its vessel's
+      // shadow and behind glass.
+      if (typeof m.userData.selfLit === "number") {
+        mat.emissive.set(want);
+        mat.emissiveIntensity = m.userData.selfLit;
+      }
       m.userData.tint = want;
     }
   });
