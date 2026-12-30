@@ -544,7 +544,7 @@
       "approvals": {
         "title": "Approvals where you talk",
         "body": "When a tool waits for your approval, a lock lights over its item and the approval card appears above the chat box with BlackShard's own choices. Answer there, in BlackShard or on your phone; BlackShard still makes and records the decision.",
-        "alt": "A tool waiting for approval, with the lock over its item and the approval card in the panel"
+        "alt": "A memory search waiting for approval: the lock over the engram in the library and the approval card in the panel"
       },
       "day": {
         "title": "A day of its own",

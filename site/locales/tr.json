@@ -544,7 +544,7 @@
       "approvals": {
         "title": "Konuştuğun yerde onaylar",
         "body": "Bir araç onayını beklediğinde eşyasının üstünde bir kilit yanar ve onay kartı, BlackShard'ın kendi seçenekleriyle sohbet kutusunun üstünde belirir. Orada, BlackShard'da ya da telefonundan cevap verebilirsin; kararı yine BlackShard verir ve kaydeder.",
-        "alt": "Onay bekleyen bir araç: eşyasının üstünde kilit, panelde onay kartı"
+        "alt": "Onay bekleyen bir hafıza araması: kütüphanedeki engramın üstünde kilit, panelde onay kartı"
       },
       "day": {
         "title": "Kendine ait bir gün",

@@ -121,7 +121,7 @@ const WORLD_SHOTS = {
   overview: { src: "world-overview.jpg", width: 1600, height: 900 },
   house: { src: "world-station.jpg", width: 1280, height: 720 },
   work: { src: "world-tablet.jpg", width: 1280, height: 720 },
-  approvals: { src: "world-approval.jpg", width: 1600, height: 900 },
+  approvals: { src: "world-approval.jpg", width: 1600, height: 900, position: "100% 50%" },
   day: { src: "world-kitchen.jpg", width: 1280, height: 720 },
   pastimes: { src: "world-beach.jpg", width: 1280, height: 720 },
   games: { src: "world-chess.jpg", width: 1600, height: 900 },
