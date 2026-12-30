@@ -283,9 +283,12 @@ export function walkTrack(track: Track, distance: number, t: number, map: PhaseM
   return f;
 }
 
+// The speed of an eased walk at distance `d`. It is a timed profile like the walk trapezoid's, so a fast kit walk
+// (a paced move at a fast walk setting) runs with the run's shorter stance and longer stride instead of a walking
+// stance that whips the swing foot past the joint limit.
 export function easedSpeed(length: number, seconds: number): Speed {
   const top = (1.5 * length) / Math.max(1e-6, seconds);
-  return { key: `ease:${length.toFixed(4)}:${seconds.toFixed(4)}`, at: (d: number) => top * Math.sqrt(Math.max(0, 4 * (d / length) * (1 - d / length))) };
+  return { key: `ease:${length.toFixed(4)}:${seconds.toFixed(4)}`, timed: true, at: (d: number) => top * Math.sqrt(Math.max(0, 4 * (d / length) * (1 - d / length))) };
 }
 
 // A kit's own walks (a move walking between its stops, a venue robot on its rail) take their corners on the shared

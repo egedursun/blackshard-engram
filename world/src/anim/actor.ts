@@ -33,6 +33,7 @@ export const FLASH_SECONDS = 0.9;
 export const AFTER_LIVE = 1.2;
 export const MIN_WALK = 0.2;
 export const TURN_MIN = 0.02;
+export const BRIDGE_TURN_SETTLE = 0.2;
 
 export type ActorEvent =
   | { type: "place"; at: number; x: number; y: number; heading: number }
@@ -627,7 +628,9 @@ export class Actor {
             const at = { x: from.x, y: from.y };
             const to = { x: first.x, y: first.y };
             b = gap <= BOUNDARY.start ? null : gap <= BOUNDARY.walk ? { points: bridge(at, to), seconds: 0, fade: false } : { points: [at, to], seconds: TELEPORT_FADE, fade: true };
-            if (b && !b.fade) b.seconds = bridgeSeconds(pathOf(b.points).length);
+            // A bridge that must also turn the body round to the play's facing gets the time a turn takes (as a walk's
+            // own turn-in does), so its first step never whips the feet round a half turn in a few frames.
+            if (b && !b.fade) b.seconds = Math.max(bridgeSeconds(pathOf(b.points).length), SEGMENT_BLEND + TURN_PER_RAD * Math.abs(wrap(first.heading - from.heading)) + BRIDGE_TURN_SETTLE);
             this.bridges.set(i, b);
           }
           if (b) {
