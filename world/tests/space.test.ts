@@ -33,7 +33,9 @@ describe("space environment", () => {
   const openings = skyOpenings();
 
   it("has one window opening per window on the full-height top and left walls, none behind the dance studio's mirror wall", () => {
-    expect(openings.length).toBe(16);
+    // Fifteen: the station's airlock door took the corridor's north window (12.16 to 15.01) on the top wall.
+    expect(openings.length).toBe(15);
+    expect(openings.filter((o) => o.side === "top" && o.b > 12.16 && o.a < 15.01)).toEqual([]);
     const dans = house.rooms.dans;
     expect(openings.filter((o) => o.side === "top" && o.b > dans.x && o.a < dans.x + dans.w)).toEqual([]);
     expect(house.windows.filter((w) => w.side === "right" && w.b > dans.y && w.a < dans.y + dans.h)).toHaveLength(1);
@@ -127,10 +129,11 @@ describe("space environment", () => {
     const sorted = openings.filter((o) => o.side === facing).sort((p, q) => p.a - q.a);
     const idx = seeing.map((o) => sorted.indexOf(o)).sort((p, q) => p - q);
     for (let k = 1; k < idx.length; k++) expect(idx[k] - idx[k - 1]).toBe(1);
-    const corridor = seeing.find((o) => o.a < 13)!;
-    const komuta = seeing.find((o) => o.a > 16)!;
-    expect(sampleSky(wallPoint(corridor, corridor.b - 0.1, 1.8), view).planet).toBe(true);
-    expect(sampleSky(wallPoint(komuta, komuta.a + 0.1, 1.8), view).planet).toBe(true);
+    // At rest it stands across the mullion between the library's west window and the glass wall beside it.
+    const library = seeing.find((o) => o.b <= 12)!;
+    const glass = seeing.find((o) => o.a >= 13 && o.y0 === 0)!;
+    expect(sampleSky(wallPoint(library, library.b - 0.1, 1.8), view).planet).toBe(true);
+    expect(sampleSky(wallPoint(glass, glass.a + 0.1, 1.8), view).planet).toBe(true);
     expect(openings.filter((o) => seesPlanet(o, Math.PI))).toHaveLength(0);
   });
 

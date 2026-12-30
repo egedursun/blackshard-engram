@@ -16,7 +16,11 @@ export const MASK_ORDER = 20;
 
 const bounds = houseBounds();
 export const SKY_CENTRE = new THREE.Vector3((bounds[0] + bounds[2]) / 2, 0, (bounds[1] + bounds[3]) / 2);
-export const PLANET_AT = new THREE.Vector3(7.64, -6.03, -8);
+// The planet rests where the west wall's library window and the glass wall beside it frame it across their mullion. It
+// used to rest across the north wall's corridor and command-room panes, but the station's airlock took the corridor's
+// north window, leaving only a sliver of it at the command window's edge. This is the same orbit, 24 degrees further
+// round (the same distance from SKY_CENTRE), so as the sky turns it still passes the command window.
+export const PLANET_AT = new THREE.Vector3(-5.85, -6.03, 6.16);
 export const MOON_AT = new THREE.Vector3(12.5, -6.75, -9);
 export const SUN = new THREE.Vector3(-15, 36, 21).normalize();
 export const OUTSIDE_EDGE = new THREE.Vector2(bounds[0], bounds[1]);

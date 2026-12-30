@@ -5,6 +5,7 @@ import { PALM } from "../anim/ik";
 import { cloneMaterials, fade } from "./glow";
 import { buildProp } from "./props";
 import { NIGHT } from "./night";
+import { setGeometry } from "../scene/geometry";
 
 export const PALM_SIDE = 0.035;
 export const PALM_DOWN = 0.01;
@@ -80,7 +81,7 @@ function vesselOf(o: THREE.Object3D): Vessel {
     if (!mesh.isMesh) return;
     if (mesh.name === DRINK) {
       // Its own copy of the (shared) geometry, to morph.
-      mesh.geometry = mesh.geometry.clone();
+      setGeometry(mesh, mesh.geometry.clone());
       const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
       const m = toRoot(o, mesh);
       let top = -Infinity;
