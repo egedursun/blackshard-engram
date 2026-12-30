@@ -22,7 +22,8 @@ export function fadeOf(el: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "cli
 }
 
 // Keeps `room` equal to the height left below the element while `active`, re-measured on every render, on window
-// resize and on any scroll that can move the element (the side panel, a dialog body, the page itself).
+// resize, on any scroll that can move the element (the side panel, a dialog body, the page itself) and when an
+// entrance animation or transition ends, since a surface that slides in is measured mid-slide on its first frame.
 export function useRoomBelow(ref: { current: HTMLElement | null }, active: boolean, margin = ROOM_MARGIN): number | undefined {
   const [room, setRoom] = useState<number | undefined>(undefined);
   const measure = useCallback(() => {
@@ -37,10 +38,14 @@ export function useRoomBelow(ref: { current: HTMLElement | null }, active: boole
     const win = ref.current?.ownerDocument.defaultView ?? window;
     win.addEventListener("resize", measure);
     win.addEventListener("scroll", measure, true);
+    win.addEventListener("animationend", measure, true);
+    win.addEventListener("transitionend", measure, true);
     win.visualViewport?.addEventListener("resize", measure);
     return () => {
       win.removeEventListener("resize", measure);
       win.removeEventListener("scroll", measure, true);
+      win.removeEventListener("animationend", measure, true);
+      win.removeEventListener("transitionend", measure, true);
       win.visualViewport?.removeEventListener("resize", measure);
     };
   }, [active, measure, ref]);

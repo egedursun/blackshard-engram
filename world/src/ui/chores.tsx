@@ -8,7 +8,7 @@ import { cn } from "./utils";
 
 // The popover's own padding under its list, kept free above the window's bottom edge.
 const POP_PAD = 6;
-// A section header: sticky while its section scrolls, opaque so the rows pass under it.
+// A section header: sticky while its section scrolls, and as opaque as the popover so the rows pass under it unseen.
 const HEAD = "sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-popover px-1 pb-1.5";
 const SPLIT = "border-t border-border/60 pt-2";
 
@@ -92,7 +92,7 @@ export function Chores({ rows, words, mops }: { rows: ChoreRow[]; words: ChoresW
       </button>
       <div id={id} role="group" aria-label={words.title} hidden={!open} className="absolute top-full right-0 z-10 w-[272px] pt-1.5">
         {open && (
-          <div className="animate-result-in rounded-xl bg-popover/95 py-1.5 pr-1 pl-2.5 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-border backdrop-blur-xl motion-reduce:animate-none">
+          <div className="animate-result-in rounded-xl bg-popover py-1.5 pr-1 pl-2.5 text-left shadow-[0_24px_48px_-20px_rgb(0_0_0/0.95)] ring-1 ring-inset ring-border backdrop-blur-xl motion-reduce:animate-none">
             <ScrollFit data-chores-scroll margin={POP_PAD} aria-label={words.title} contentClassName="pr-1.5">
               <section data-chores-section="due">
                 <p data-scroll-sticky className={cn(HEAD, "pt-1")}>

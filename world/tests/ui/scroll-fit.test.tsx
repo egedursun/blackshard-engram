@@ -111,6 +111,14 @@ describe("the chores popover fits a short window and scrolls", () => {
     fireEvent.scroll(list);
     expect(list.getAttribute("data-fade")).toBe("top");
 
+    // Measured mid-slide, the list re-measures once its entrance animation ends.
+    list.getBoundingClientRect = () => ({ top: TOP + 12 }) as DOMRect;
+    act(() => {
+      window.dispatchEvent(new Event("animationend"));
+    });
+    expect(parseFloat(list.style.maxHeight)).toBe(SHORT - TOP - 12 - ROOM_MARGIN - 6);
+    delete (list as unknown as Record<string, unknown>).getBoundingClientRect;
+
     act(() => {
       setHeight(700);
       window.dispatchEvent(new Event("resize"));
