@@ -532,14 +532,14 @@
     },
     "features": {
       "house": {
-        "title": "A house on a space station",
-        "body": "A nearly square, single-storey station of rooms joined by corridors: a library, a workshop and a command room; a living room, a bedroom and a bathroom; a gym, a bar, a game room, a cinema, a greenhouse, a spa and an indoor garden court, among others. Every BlackShard tool has its item in one of the rooms.",
-        "alt": "The whole house from above, with its rooms, corridors and the garden court"
+        "title": "A house inside a space station",
+        "body": "A house of rooms joined by corridors: a library, a workshop and a command room; a living room, a bedroom and a bathroom; a gym, a bar, a game room, a cinema, a greenhouse, a spa and an indoor garden court, among others, with every BlackShard tool's item in one of them. Around it, the station's roads lead to a beach, a café street, a campsite, a park and a gallery.",
+        "alt": "The whole station from above: the house with its rooms, and the beach, café street, campsite, park and gallery around it"
       },
       "work": {
         "title": "Work you can watch",
-        "body": "Before a tool runs, your engram walks to the nearest free copy of its item: memory searches happen at the library's orb cabinets, the shell at the command room's console, drawings at the workshop's drawing table. The answer arrives when the work is done.",
-        "alt": "The engram at the library's orb cabinets while its answer appears in the chat"
+        "body": "Before a tool runs, your engram walks to the nearest free copy of its item: memory searches happen at the library's orb cabinets, the shell at the command room's console. Out on the station it doesn't walk home; it takes out its tablet and works where it is. The answer arrives when the work is done.",
+        "alt": "The engram on a park bench, working on its tablet"
       },
       "approvals": {
         "title": "Approvals where you talk",
@@ -548,13 +548,13 @@
       },
       "day": {
         "title": "A day of its own",
-        "body": "Its needs run down over time, and it meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises, and now and then cooks its own meal. The light follows the hour, and the garden follows the season.",
-        "alt": "The engram on the living room sofa beside the TV, the kitchen and the dining table"
+        "body": "Its needs run down over time, and it meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises, and now and then cooks its own meal in the cooking studio. The light follows the hour, and the garden follows the season.",
+        "alt": "The engram in the cooking studio, beside the pantry, the cook line and the dining table"
       },
       "pastimes": {
         "title": "Time to itself",
-        "body": "In its free time it reads, watches TV, plays the piano, tends the greenhouse, takes up a hobby, makes a drink at the bar or plays pool against a robot. What it makes stays, a painting on the wall or a pot on the shelf, and it remembers making it.",
-        "alt": "The bar, with its back-bar, counter, stools and armchairs"
+        "body": "In its free time it reads, watches a film, plays the piano, tends the greenhouse or takes up a hobby; it goes out to swim and sunbathe at the beach, eats at the café or sits by the campfire. What it makes stays, a painting on the wall or a pot on the shelf, and it remembers making it.",
+        "alt": "The station's beach, with its lagoon, lane pool, loungers and palm trees"
       },
       "games": {
         "title": "Games with you",

@@ -119,11 +119,11 @@ const WORLD_RELEASES = `${REPO_URL}/releases`;
 // Every Engram World image on the site, in one place: swap a file here and nowhere else.
 const WORLD_SHOTS = {
   overview: { src: "world-overview.jpg", width: 1600, height: 900 },
-  house: { src: "world-house.jpg", width: 1056, height: 660 },
-  work: { src: "world-chat.jpg", width: 1600, height: 900 },
+  house: { src: "world-station.jpg", width: 1280, height: 720 },
+  work: { src: "world-tablet.jpg", width: 1280, height: 720 },
   approvals: { src: "world-approval.jpg", width: 1600, height: 900 },
-  day: { src: "world-lounge.jpg", width: 1056, height: 900 },
-  pastimes: { src: "world-bar.jpg", width: 1056, height: 900, position: "50% 70%" },
+  day: { src: "world-kitchen.jpg", width: 1280, height: 720 },
+  pastimes: { src: "world-beach.jpg", width: 1280, height: 720 },
   games: { src: "world-chess.jpg", width: 1600, height: 900 },
 };
 const WORLD_FEATURES = ["house", "work", "approvals", "day", "pastimes", "games"];

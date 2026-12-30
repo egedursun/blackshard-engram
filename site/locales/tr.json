@@ -532,14 +532,14 @@
     },
     "features": {
       "house": {
-        "title": "Uzay istasyonunda bir ev",
-        "body": "Koridorlarla birbirine bağlanan odalardan oluşan, neredeyse kare, tek katlı bir istasyon: kütüphane, atölye ve komuta odası; oturma odası, yatak odası ve banyo; spor salonu, bar, oyun odası, sinema, sera, spa ve kapalı bir bahçe avlusu, daha niceleriyle birlikte. Her BlackShard aracının eşyası odalardan birindedir.",
-        "alt": "Evin tamamı yukarıdan: odaları, koridorları ve bahçe avlusu"
+        "title": "Bir uzay istasyonunun içinde bir ev",
+        "body": "Koridorlarla birbirine bağlanan odalardan oluşan bir ev: kütüphane, atölye ve komuta odası; oturma odası, yatak odası ve banyo; spor salonu, bar, oyun odası, sinema, sera, spa ve kapalı bir bahçe avlusu, daha niceleriyle birlikte. Her BlackShard aracının eşyası odalardan birindedir. Evin çevresinde istasyonun yolları bir plaja, bir kafe sokağına, bir kamp alanına, bir parka ve bir galeriye çıkar.",
+        "alt": "İstasyonun tamamı yukarıdan: odalarıyla ev ve çevresindeki plaj, kafe sokağı, kamp alanı, park ve galeri"
       },
       "work": {
         "title": "İzleyebildiğin iş",
-        "body": "Bir araç çalışmadan önce engramın, o aracın eşyasının en yakın boş kopyasına yürür: hafıza aramaları kütüphanenin küre dolaplarında, kabuk komutları komuta odasının konsolunda, çizimler atölyenin çizim masasında yapılır. Cevap, iş bittiğinde gelir.",
-        "alt": "Engram kütüphanenin küre dolaplarının başında, cevabı sohbette beliriyor"
+        "body": "Bir araç çalışmadan önce engramın, o aracın eşyasının en yakın boş kopyasına yürür: hafıza aramaları kütüphanenin küre dolaplarında, kabuk komutları komuta odasının konsolunda yapılır. İstasyonda dışarıdayken eve yürümez; tabletini çıkarır ve olduğu yerde çalışır. Cevap, iş bittiğinde gelir.",
+        "alt": "Engram bir park bankında, tabletinde çalışıyor"
       },
       "approvals": {
         "title": "Konuştuğun yerde onaylar",
@@ -548,13 +548,13 @@
       },
       "day": {
         "title": "Kendine ait bir gün",
-        "body": "İhtiyaçları zamanla azalır ve onları kendisi karşılar: yer, içer, uyur, duş alır, dişlerini fırçalar, spor yapar; ara sıra yemeğini kendisi pişirir. Işık saati, bahçe mevsimi izler.",
-        "alt": "Engram oturma odasındaki kanepede; yanında televizyon, mutfak ve yemek masası"
+        "body": "İhtiyaçları zamanla azalır ve onları kendisi karşılar: yer, içer, uyur, duş alır, dişlerini fırçalar, spor yapar; ara sıra yemeğini yemek stüdyosunda kendisi pişirir. Işık saati, bahçe mevsimi izler.",
+        "alt": "Engram yemek stüdyosunda; kilerin, pişirme hattının ve yemek masasının yanında"
       },
       "pastimes": {
         "title": "Kendine ayırdığı zaman",
-        "body": "Boş zamanında kitap okur, televizyon izler, piyano çalar, seraya bakar, bir hobiye dalar, barda kendine bir içki hazırlar ya da bir robota karşı bilardo oynar. Yaptıkları kalır, duvarda bir tablo ya da rafta bir çömlek olarak; onları yaptığını da hatırlar.",
-        "alt": "Arka tezgâhı, bar tezgâhı, tabureleri ve koltuklarıyla bar"
+        "body": "Boş zamanında kitap okur, film izler, piyano çalar, seraya bakar ya da bir hobiye dalar; plaja yüzmeye ve güneşlenmeye gider, kafede yemek yer ya da kamp ateşinin başına oturur. Yaptıkları kalır, duvarda bir tablo ya da rafta bir çömlek olarak; onları yaptığını da hatırlar.",
+        "alt": "İstasyonun plajı: lagünü, kulvarlı havuzu, şezlongları ve palmiyeleriyle"
       },
       "games": {
         "title": "Seninle oyunlar",
