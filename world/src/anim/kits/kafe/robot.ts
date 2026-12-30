@@ -1,6 +1,6 @@
 import type { Vec3 } from "../../../character/pose";
 import type { Point } from "../../../layout";
-import { clonePose, dirToWorld, straightReach, type Frame, type Held } from "../../frame";
+import { clonePose, dirToWorld, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { nudge } from "../../stance";
 import { offsetBy, vesselGrip } from "../drinks/plan";
@@ -82,12 +82,6 @@ function carryPoint(o: AnyOrder, f: Pick<Frame, "x" | "y" | "heading">): Vec3 {
 }
 
 function handsOn(f: Frame, o: AnyOrder, rail: Rail, at: Vec3, w = 1): void {
-  holdOn(f, o, rail, at, w);
-  // Taking hold or letting go, the palm keeps its straight path (frame.ts straightReach).
-  if (w < 1) straightReach(f);
-}
-
-function holdOn(f: Frame, o: AnyOrder, rail: Rail, at: Vec3, w: number): void {
   const A = ROBOT.arms;
   if (o.kind === "meal") {
     const C = ROBOT.carry;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { emptyPose, mix, type Pose, type Vec3 } from "../character/pose";
-import { JOINTS, ORDER } from "../character/rig";
+import { JOINTS } from "../character/rig";
 import { aimHead, fk, NECK_SHARE, palmPoint, solveArm, solveLeg, type Side, type Skeleton } from "./ik";
 import { ISO } from "../scene/camera";
 import { angleLerp } from "./path";
@@ -15,9 +15,8 @@ export const ARC_MAX = 0.22;
 export const ARC_UP = 0.75;
 export const ARC_AHEAD = 0.66;
 
-// `arm`: how much the reach solver drives the arm over the pose's own arm (solve, armFrom); `w` when unset. A blend
-// between a frame with a reach and one without sets it, so the arm hands over between the two as smoothly as the
-// palm does.
+// `arm`: how far the reach turns the wrist and the forearm's twist in from the pose's own (solve, armFrom); `w` when
+// unset. A blend between a frame with a reach and one without sets it, so they hand over as smoothly as the palm does.
 export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean; arm?: number };
 export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number; slide?: boolean };
 
@@ -366,56 +365,17 @@ export function posture(f: Frame): Pose {
   return pose;
 }
 
-// The arm chain a reach drives. A reach of low weight blends the solved arm with the pose's own arm (the upper arm by
-// rotation, the elbow bend, forearm twist and wrist by angle; armShare), so a hand that starts or stops reaching
-// moves out of the pose it was in. The solver alone sets the elbow's roll, the forearm's twist and the
-// wrist outright at any weight, and a reach that begins at weight 0 popped the wrist by up to 75° in one frame.
 const ARM = ["upperArm", "forearm", "hand"] as const;
 
-// A reach whose palm must keep its straight path to the rest palm until its weight is nearly gone (a venue robot
-// letting go of a plate beside a guest's hand) sets its hand at full weight on the lerped target and its `arm` to
-// armShare(w): the solved arm all the way down to `ARM_IN`, easing into the pose's own arm only near zero.
-export const ARM_IN = 0.3;
-
-// A robot's reach as it always was: every hand under full weight moves its palm on the straight line from its rest to
-// its hold (solve's lerped target) and eases into the robot's own arm only near zero (armShare), so a hand
-// taking hold or letting go beside a counter, a ledge or a guest's hand never swings through it. The venue robots'
-// own hand code calls this on their frames.
-export function straightReach(f: Frame): Frame {
-  for (const side of ["L", "R"] as const) {
-    const h = f.hands[side];
-    // solve lerps the palm's target from its rest by `w`; `arm` keeps the solved arm on it down to ARM_IN.
-    if (h && h.w < 1 && h.arm === undefined) f.hands[side] = { ...h, arm: armShare(Math.max(0, h.w)) };
-  }
-  return f;
-}
-
-export function armShare(w: number): number {
-  const k = Math.min(1, Math.max(0, w / ARM_IN));
-  return k * k * (3 - 2 * k);
-}
-const armQ = { a: new THREE.Quaternion(), b: new THREE.Quaternion(), e: new THREE.Euler() };
-
-// `share` for the arm's reach, the upper arm and the elbow bend, `w` for the forearm's twist and the wrist.
-function armFrom(pose: Pose, side: Side, own: Vec3[], share: number, w: number): void {
-  ARM.forEach((j, k) => {
-    const name = `${j}.${side}` as const;
-    const solved = pose.joints[name];
-    const a = own[k];
-    if (j === "hand") {
-      pose.joints[name] = lerp3(a, solved, w);
-      return;
-    }
-    if (j === "forearm") {
-      pose.joints[name] = [a[0] + (solved[0] - a[0]) * share, a[1] + (solved[1] - a[1]) * w, a[2] + (solved[2] - a[2]) * share];
-      return;
-    }
-    const order = ORDER[name] ?? "XYZ";
-    armQ.a.setFromEuler(armQ.e.set(a[0], a[1], a[2], order));
-    armQ.b.setFromEuler(armQ.e.set(solved[0], solved[1], solved[2], order));
-    armQ.e.setFromQuaternion(armQ.a.slerp(armQ.b, share), order);
-    pose.joints[name] = [armQ.e.x, armQ.e.y, armQ.e.z];
-  });
+// The reach's wrist and forearm twist turn in from the pose's own by the weight `w` (the solver alone set them outright
+// at any weight, and a reach that began at weight 0 turned the wrist up to 75° in one frame); the upper arm and the
+// elbow are solved in full, the palm on its straight path from rest to hold, as every reach always was.
+function armFrom(pose: Pose, side: Side, own: Vec3[], w: number): void {
+  const hand = `hand.${side}` as const;
+  const fore = `forearm.${side}` as const;
+  pose.joints[hand] = lerp3(own[2], pose.joints[hand], w);
+  const f = pose.joints[fore];
+  pose.joints[fore] = [f[0], own[1][1] + (f[1] - own[1][1]) * w, f[2]];
 }
 
 export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: number } | null = null): Solved {
@@ -433,7 +393,7 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const w = Math.min(1, Math.max(0, h.arm ?? h.w));
       const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
-      if (own) armFrom(pose, side, own, w, w);
+      if (own) armFrom(pose, side, own, w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });

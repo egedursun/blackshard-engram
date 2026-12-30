@@ -7,7 +7,7 @@ import { PARK_PROPS } from "../../../fx/props/park";
 import type { Meal } from "../../../items/meals";
 import { PARK_DIMS } from "../../../station/park/dims";
 import type { Point } from "../../../layout";
-import { blend, straightReach, type Frame, type Held } from "../../frame";
+import { blend, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { toolGrip } from "../drinks/plan";
 import { emptyKind } from "../kafe/kitchen";
@@ -839,7 +839,7 @@ export function idleFrame(k: Kiosk, t: number): Frame {
 }
 
 // From the counter, after setting the order down: back to the post.
-function homeFrameRaw(k: Kiosk, s: number, t: number): { frame: Frame; done: boolean } {
+export function homeFrame(k: Kiosk, s: number, t: number): { frame: Frame; done: boolean } {
   const post = postOf(k);
   const back = backOff(k);
   const r = play([stepBack(k, t, () => []), ...moveSteps(back, k.toCounter, post.p, post.heading, ROBOT_STEPS.home - BOT.back.time, t, () => [])], s);
@@ -854,7 +854,7 @@ export function onCounter(k: Kiosk, o: BuffetOrder): Held[] {
 }
 
 // Taking a returned basket or thermos (set on the counter at `yaw` by the guest) back to its rack slot.
-function returnFrameRaw(k: Kiosk, kind: "picnic" | "thermos", slot: number, yaw0: number, s: number, t: number): RobotAt {
+export function returnFrame(k: Kiosk, kind: "picnic" | "thermos", slot: number, yaw0: number, s: number, t: number): RobotAt {
   const B = ROBOT_STEPS.back;
   const P = k.toPrep;
   const C = k.toCounter;
@@ -925,7 +925,7 @@ export function returnPlaced(): number {
 }
 
 // The robot's frame for an order, `s` seconds after it started (its ORDER), and its walk home after the hand-over.
-function prepFrameRaw(k: Kiosk, o: BuffetOrder, slot: number, s: number, t: number): RobotAt {
+export function prepFrame(k: Kiosk, o: BuffetOrder, slot: number, s: number, t: number): RobotAt {
   return o.kind === "picnic" ? picnicPrep(k, o.meal, slot, s, t) : thermosPrep(k, o.drink, slot, s, t);
 }
 
@@ -934,20 +934,3 @@ export function prepTotal(o: BuffetOrder): number {
 }
 
 export { blend };
-
-// The robot's hands keep a straight path as they take hold or let go (frame.ts straightReach), so they never swing
-// through the kiosk's counter or prep line.
-export function homeFrame(k: Kiosk, s: number, t: number): { frame: Frame; done: boolean } {
-  const r = homeFrameRaw(k, s, t);
-  return { ...r, frame: straightReach(r.frame) };
-}
-
-export function returnFrame(k: Kiosk, kind: "picnic" | "thermos", slot: number, yaw0: number, s: number, t: number): RobotAt {
-  const r = returnFrameRaw(k, kind, slot, yaw0, s, t);
-  return { ...r, frame: straightReach(r.frame) };
-}
-
-export function prepFrame(k: Kiosk, o: BuffetOrder, slot: number, s: number, t: number): RobotAt {
-  const r = prepFrameRaw(k, o, slot, s, t);
-  return { ...r, frame: straightReach(r.frame) };
-}
