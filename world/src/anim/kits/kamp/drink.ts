@@ -448,6 +448,8 @@ function keepMaking(a: At, lt: number, t: number): Frame {
     // The tab pulled: the closed and the opened can cross over.
     if (open < 1) held.push(heldAt(containerKind(a.d.c), "R", base, yaw, a.heading, 0, 0, o * (1 - open)));
     if (open > 0) held.push(heldAt(containerKind(a.d.c, { open: true }), "R", base, yaw, a.heading, 0, 0, o * open));
+    // A ready-made cup's drink comes out of the ice with it, full.
+    held.push(...ownLiquid(a.d, base, quatOf(yaw, 0, 0), 1, a.heading, o));
   }
   reach(f, "R", R, wR);
   reach(f, "L", L, L ? wL : 0);
@@ -528,7 +530,8 @@ function makeDur(d: Drink): number {
   return m[m.length - 1];
 }
 
-function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
+// `level`: what is left in an open container that goes to the crate unfinished (a cut), drawn with it.
+function returnFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Frame {
   const a = atOf(c, d);
   const dur = d.poured ? P.hang : P.drop;
   const q = clamp01(lt / dur);
@@ -568,13 +571,15 @@ function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
     const k = q / 0.45;
     const hand = k < 0.5 ? mix3(carry, front, k / 0.5) : mix3(front, over, (k - 0.5) / 0.5);
     reach(f, "R", hand);
-    f.held = [heldAt(kind, "R", originFor(hand, gripLocal(d.c), a.heading), a.heading, a.heading)];
+    const base = originFor(hand, gripLocal(d.c), a.heading);
+    f.held = [heldAt(kind, "R", base, a.heading, a.heading), ...ownLiquid(d, base, quatOf(a.heading, 0, 0), level, a.heading)];
   } else {
     const fall = clamp01((q - 0.45) / 0.15);
     const base = mix3(originFor(over, gripLocal(d.c), a.heading), into, fall * fall);
     const k = clamp01((q - 0.45) / 0.55);
     reach(f, "R", k < 0.5 ? mix3(over, front, k / 0.5) : mix3(front, carry, (k - 0.5) / 0.5), 1 - smooth((q - 0.7) / 0.3));
-    f.held = q < 0.7 ? [heldAt(kind, null, base, a.heading, a.heading, 0, 0, 1 - clamp01((q - 0.6) / 0.1))] : [];
+    const o = 1 - clamp01((q - 0.6) / 0.1);
+    f.held = q < 0.7 ? [heldAt(kind, null, base, a.heading, a.heading, 0, 0, o), ...ownLiquid(d, base, quatOf(a.heading, 0, 0), level, a.heading, o)] : [];
   }
   lookTo(f, over, 0.6);
   return f;
@@ -760,7 +765,7 @@ export function drinkDef(d: Drink): TripDef {
         const what = inHandAt(from);
         if (what === "drink") {
           if (d.poured && lt < TIP) return tipFrame(c, d, cutLevel(from), lt, t);
-          return returnFrame(c, d, d.poured ? lt - TIP : (lt / CUT_PUT) * P.drop, t);
+          return returnFrame(c, d, d.poured ? lt - TIP : (lt / CUT_PUT) * P.drop, t, d.poured ? 0 : cutLevel(from));
         }
         return tidyFrame(atOf(c, d), from, lt, t);
       },

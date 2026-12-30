@@ -404,7 +404,9 @@ function whisk(): THREE.Group {
   return o;
 }
 
-const STREAM_TONES = [...new Set([...BEVERAGES.map((b) => b.colour), T.milk, T.shot, T.hotWater, T.tea].map((c) => c.replace("#", "")))];
+// The streams poured: every drink, the milk, a shot, hot water, tea, and the camp cezve's coffee (#6b4226,
+// anim/kits/kamp/coffee.ts CEZVE_COFFEE).
+const STREAM_TONES = [...new Set([...BEVERAGES.map((b) => b.colour), T.milk, T.shot, T.hotWater, T.tea, "#6b4226"].map((c) => c.replace("#", "")))];
 
 export const WINE_TONE = "#8c2440";
 

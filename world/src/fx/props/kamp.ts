@@ -49,7 +49,11 @@ for (const c of CONTAINERS)
   }
 // How rough the camp's liquids are: satin, so a dark drink (coffee, cola) shows its own colour from the default camera
 // instead of mirroring the sky.
-export const LIQUID_ROUGH = 0.6;
+export const LIQUID_ROUGH = 0.9;
+
+// How much a camp liquid is lit by its own colour (fx/held.ts tint): a drink deep in a cup or a cezve, in its walls'
+// shadow and seen through the pavilion's glass, still reads as its own colour.
+export const LIQUID_GLOW = 0.35;
 
 // A liquid: a vessel's inside, one metre tall (Held.stretch sets its depth), its colour the tint (HELD_CLOTH).
 function liquid(kind: string, c: "cup" | "jug" | "lidcup"): PropBuild {
@@ -57,7 +61,7 @@ function liquid(kind: string, c: "cup" | "jug" | "lidcup"): PropBuild {
     const o = new THREE.Group();
     o.name = `prop.${kind}`;
     const inside = liquidInside(c);
-    put(o, G.box(inside.w, 1, inside.d), mat("#ffffff", { rough: LIQUID_ROUGH }), [0, 0.5, 0], { name: HELD_CLOTH });
+    put(o, G.box(inside.w, 1, inside.d), mat("#ffffff", { rough: LIQUID_ROUGH }), [0, 0.5, 0], { name: HELD_CLOTH }).userData.selfLit = LIQUID_GLOW;
     return o;
   };
 }

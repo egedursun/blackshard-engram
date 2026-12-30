@@ -746,9 +746,22 @@ export function tent(s: Size): THREE.Group {
   // halves either side of the triangular door.
   const back = -0.1 - (len / 2 - 0.02);
   const front = -0.1 + (len / 2 - 0.02);
-  put(g, prism([[-hw, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, back], { name: "tent.wall" });
+  // Each gable's solid for the body's clearance (userData.boxes, the house's way of giving a shape that is not a box
+  // its own boxes): steps inside the triangle, the front's either side of the door, so the door stays open to crawl
+  // through.
+  const LAYERS = 7;
+  const lh = P.ridge / LAYERS;
+  const steps = (side: number): number[][] =>
+    Array.from({ length: LAYERS }, (_, k) => {
+      const half = hw * (1 - (k + 0.5) / LAYERS);
+      const open = side === 0 ? 0 : doorWidth((k + 1) * lh) / 2;
+      const x0 = side === 0 ? -half : side < 0 ? -half : open;
+      const x1 = side === 0 ? half : side < 0 ? -open : half;
+      return x1 - x0 > 0.01 ? [x0, k * lh, -GABLE / 2, x1, (k + 1) * lh, GABLE / 2] : null;
+    }).filter((b): b is number[] => b !== null);
+  put(g, prism([[-hw, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, back], { name: "tent.wall" }).userData.boxes = steps(0);
   const door = doorWidth(0) / 2;
-  for (const sx of [-1, 1]) put(g, prism(sx < 0 ? [[-hw, 0], [-door, 0], [0, P.ridge]] : [[door, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, front], { name: "tent.wall" });
+  for (const sx of [-1, 1]) put(g, prism(sx < 0 ? [[-hw, 0], [-door, 0], [0, P.ridge]] : [[door, 0], [hw, 0], [0, P.ridge]], GABLE), deep, [0, 0, front], { name: "tent.wall" }).userData.boxes = steps(sx);
   // The door flap is the camp scene's (station/kamp/flaps.ts): it rolls up for whoever comes to the door.
   put(g, G.box(0.07, 0.07, 0.07), deep, [0, P.ridge + 0.035, -0.1], { name: "tent.ridge.cap" });
   put(g, G.box(0.05, 0.05, len + 0.16), deep, [0, P.ridge + 0.005, -0.1], { name: "tent.ridge" });
