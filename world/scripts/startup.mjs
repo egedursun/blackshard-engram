@@ -9,10 +9,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Milliseconds from the page's navigation start.
-export const STARTUP_BUDGET = { firstFrameMs: 4_000, interactiveMs: 10_000, signedInMs: 8_000, longestMs: 1_500 };
+// Milliseconds from the page's navigation start. Measured in WebKit on an idle Mac after the station load fix: first
+// frame 0.6 s, signed in 1.3 s, interactive 2.7 s, longest stall 0.5 s (3.7 s interactive at a load of about 20); the
+// budget leaves two to five times that. Before the fix a launch froze for 30 to 45 s, signed in after it, and failed.
+export const STARTUP_BUDGET = { firstFrameMs: 3_000, interactiveMs: 8_000, signedInMs: 5_000, longestMs: 1_500 };
 
-export const PHASES = ["bind_ms", "db_open_ms", "db_check_ms", "window_ms", "shown_ms", "page_ms", "script_ms", "scene_ms", "first_frame_ms", "panel_ms", "key_ms", "signed_in_ms", "login_ms", "late_ms", "station_ms", "moves_ms", "interactive_ms", "warm_ms", "first_draw_ms", "late_build_ms", "station_build_ms", "longest_ms", "blocked_ms"];
+export const PHASES = ["bind_ms", "app_ms", "layout_ms", "vault_ms", "db_open_ms", "db_check_ms", "window_ms", "shown_ms", "page_ms", "script_ms", "scene_ms", "first_frame_ms", "panel_ms", "key_ms", "signed_in_ms", "login_ms", "late_ms", "station_ms", "moves_ms", "interactive_ms", "prime_ms", "warm_ms", "first_draw_ms", "late_build_ms", "station_build_ms", "station_wait_ms", "station_draw_ms", "longest_ms", "blocked_ms"];
 
 const fromPage = (line, key) => (line[key] >= 0 ? line[key] - (line.page_ms ?? 0) : -1);
 
