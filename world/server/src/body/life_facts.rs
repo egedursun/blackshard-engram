@@ -118,7 +118,7 @@ fn agree(st: &Stage, now: i64, at: &str) {
     let standing = here_words(HereWords::Standing);
     match &seen.doing {
         Doing::Walking { .. } => assert!(walks, "{at} at {now}: the facts say walking, the body stands"),
-        Doing::Life(kind) | Doing::Drinking(kind, _) | Doing::Kafe(kind, _, _) | Doing::Park(kind, _) | Doing::Plaj(kind, _) | Doing::Kamp(kind, _) => {
+        Doing::Life(kind) | Doing::Drinking(kind, _) | Doing::Kafe(kind, _, _) | Doing::Park(kind, _) | Doing::Galeri(kind, _) | Doing::Music(kind, _) | Doing::Plaj(kind, _) | Doing::Kamp(kind, _) => {
             let p = plays.unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind}, the body plays no activity"));
             let act = running(st).unwrap_or_else(|| panic!("{at} at {now}: the facts say {kind} with no activity running"));
             let anim = life::act_anim(act.kind.name, act.variant, act.copy);
@@ -175,7 +175,17 @@ fn agree(st: &Stage, now: i64, at: &str) {
         assert!(
             matches!(
                 seen.doing,
-                Doing::Life(_) | Doing::Dancing(..) | Doing::Eating(_) | Doing::Cooking(..) | Doing::Drinking(..)
+                Doing::Life(_)
+                    | Doing::Dancing(..)
+                    | Doing::Eating(_)
+                    | Doing::Cooking(..)
+                    | Doing::Drinking(..)
+                    | Doing::Kafe(..)
+                    | Doing::Park(..)
+                    | Doing::Music(..)
+                    | Doing::Galeri(..)
+                    | Doing::Plaj(..)
+                    | Doing::Kamp(..)
             ),
             "{at} at {now}: the body plays {}, the facts say {:?}",
             p.id,

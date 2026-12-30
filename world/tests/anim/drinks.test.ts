@@ -138,7 +138,8 @@ describe("the vessel goes down cleanly", () => {
       const end = run.actor.at(run.end);
       expect(end.held.filter((h) => h.opacity > 0.02), id).toEqual([]);
       const mid = run.actor.at(m.enter + m.loop + SIP.exit.turn + SIP.exit.down + SIP.exit.swap * 0.5 + 0.05);
-      expect(mid.held.some((h) => h.kind === `bev.${id}` && h.hand === null), id).toBe(true);
+      // Put back at the level the sips left (`bev.<id>.f<n>`).
+      expect(mid.held.some((h) => (h.kind === `bev.${id}` || h.kind.startsWith(`bev.${id}.f`)) && h.hand === null), id).toBe(true);
       const cut = runFor(m, item, { stop: m.enter + SIP.marks[3], cut: true });
       const after = cut.actor.at(cut.end);
       expect(after.held.filter((h) => h.opacity > 0.02), id).toEqual([]);

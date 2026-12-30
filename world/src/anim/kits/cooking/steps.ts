@@ -1,6 +1,7 @@
 import type { Vec3 } from "../../../character/pose";
 import { COUNTER, FRIDGE_STUDIO, FRYER_UNIT, OVEN, PANTRY, SINK, STOVE, TOP } from "../../../items/mutfak/dims";
 import { BAR_BOTTLE } from "../../../items/bar";
+import { DRAIN_STEPS, drainKind } from "../../../fx/props/beverages";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { bump, clamp01, held, lerp3 } from "../kit";
@@ -44,6 +45,11 @@ export const POURERS: Record<string, Pourer> = {
   "bar.bottle": { tip: [0, BAR_BOTTLE.lip, 0], grip: [0, BAR_BOTTLE.body * 0.55, 0], scale: 1 },
   "bev.jug": { tip: [0.0306, 0.11, 0], grip: [-0.044, 0.06, 0], scale: 1.6 },
 };
+// The jug at every level it drains to (beverages.ts drainKind) pours from the same spout.
+for (let n = 1; n < DRAIN_STEPS; n++) POURERS[drainKind("bev.jug", n / DRAIN_STEPS)] = POURERS["bev.jug"];
+
+// How much of the jug the pot's water takes.
+const JUG_POURED = 0.6;
 
 export const POUR_TILT = 2.1;
 
@@ -206,7 +212,9 @@ const vesselOn: StepFrame = (sc, t, s, o) => {
   const items: Held[] = [];
   if (k < 1) items.push(place(f, kind, pos, cy(), { scale: kind === "cook.pot" ? POT_SCALE : kind === "cook.pan" ? PAN_SCALE : 1 }));
   else items.push(...vesselHeld(f, sc, v, at, cy(), 0, 0, ease(t, 2.4, 3.3)));
-  if (pour > 0) items.push(pourHeld(f, pk, pp, tilt, pour));
+  // The jug's own water goes down while it pours (the bottle's oil does not show).
+  const shown = pk === "bev.jug" ? drainKind(pk, 1 - JUG_POURED * ease(t, 2.75, 3.1)) : pk;
+  if (pour > 0) items.push(pourHeld(f, shown, pp, tilt, pour));
   items.push(...stream(f, pp.tip, at[1] + 0.02, load === "water" ? "#bfd9e6" : "#e2b542", ease(t, 2.75, 2.85) * (1 - ease(t, 3.0, 3.1))));
   return finish(f, [...items, ...drawScene(f, sc, { ...s, vessel: null })]);
 };

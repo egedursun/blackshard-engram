@@ -145,6 +145,8 @@ const AT_BEACH: Record<string, Phrase> = Object.fromEntries([
 ]);
 
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
+  // A board game on the tablet at a station seat (the tablet's own line is status.tsx's tabletLine).
+  ...Object.fromEntries(["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench", "kamp_chair", "cafe_table", "restoran_table", "bar_stool"].map((s) => [`tablet_seat.${s}`, { tr: "Tablette seninle oyun oynuyor", en: "On the tablet, playing a game with you" }])),
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
   walk: { tr: "Yürüyor", en: "Walking" },
   stretch: { tr: "Esniyor", en: "Stretching" },
@@ -183,7 +185,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   lounge: { tr: "Koltukta dinleniyor", en: "Lounging on the sofa" },
   spin: { tr: "Döner koltukta dönüyor", en: "Spinning in the swivel chair" },
   puzzle: { tr: "Küp bulmaca çözüyor", en: "Solving a cube puzzle" },
-  music: { tr: "Müzik açıp dans ediyor", en: "Dancing to some music" },
+  listen_music: { tr: "Müzik açıp dans ediyor", en: "Dancing to some music" },
   stargaze: { tr: "Yıldızları izliyor", en: "Watching the stars" },
   plants: { tr: "Bitkilere bakıyor", en: "Tending the plants" },
   handheld: { tr: "El konsolunda oynuyor", en: "Playing a handheld game" },
@@ -232,7 +234,7 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   garden: { tr: "İç bahçede geziniyor", en: "Strolling in the garden" },
   water_wall: { tr: "Su duvarını izliyor", en: "Watching the water wall" },
   showcase: { tr: "Vitrine bakıyor", en: "Browsing the showcase" },
-  sculpture: { tr: "Heykeli inceliyor", en: "Admiring the sculpture" },
+  view_sculpture: { tr: "Heykeli inceliyor", en: "Admiring the sculpture" },
   window_seat: { tr: "Pencereden dışarı bakıyor", en: "Gazing out of the window" },
   bench: { tr: "Bankta mola veriyor", en: "Taking a break on the bench" },
   console: { tr: "Konsol masasını düzenliyor", en: "Tidying the console table" },
@@ -251,9 +253,9 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   park_sketch: { tr: "Parkta manzarayı çiziyor", en: "Sketching the view in the park" },
   park_yoga: { tr: "Parkta yoga yapıyor", en: "Doing yoga in the park" },
   park_meditation: { tr: "Parkta meditasyon yapıyor", en: "Meditating in the park" },
-  park_music: { tr: "Parkta kulaklıkla müzik dinliyor", en: "Listening to music on headphones in the park" },
-  "park_music.park_bench": { tr: "Bankta kulaklıkla müzik dinliyor", en: "Listening to music on headphones on a bench" },
-  "park_music.park_lawn": { tr: "Çimende kulaklıkla müzik dinliyor", en: "Listening to music on headphones on the grass" },
+  park_listen_music: { tr: "Parkta kulaklıkla müzik dinliyor", en: "Listening to music on headphones in the park" },
+  "park_listen_music.park_bench": { tr: "Bankta kulaklıkla müzik dinliyor", en: "Listening to music on headphones on a bench" },
+  "park_listen_music.park_lawn": { tr: "Çimende kulaklıkla müzik dinliyor", en: "Listening to music on headphones on the grass" },
   park_pond: { tr: "İskelede oturup suyu izliyor", en: "Sitting on the jetty, watching the water" },
   "read.plaj_lounger": { tr: "Plajda şezlongda kitap okuyor", en: "Reading a book on a beach lounger" },
   "exercise.plaj_swim": { tr: "Plajda kulvarlı havuzda yüzüyor", en: "Swimming lengths in the beach's lane pool" },
@@ -262,8 +264,8 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   plaj_sandcastle: { tr: "Kumdan kale yapıyor", en: "Building a sandcastle" },
   plaj_sunset: { tr: "Banktan gün batımını izliyor", en: "Watching the sunset from a bench" },
   plaj_skip: { tr: "Lagünde taş sektiriyor", en: "Skipping stones across the lagoon" },
-  "music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
-  "music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
+  "listen_music.record_shelf": { tr: "Müzik odasında plak dinliyor", en: "Listening to a record in the music room" },
+  "listen_music.jukebox": { tr: "Karaoke lobisinde müzik kutusuyla dans ediyor", en: "Dancing to the jukebox in the karaoke lobby" },
   "cook.pan": { tr: "Mutfak atölyesinde tavada yemek pişiriyor", en: "Cooking in the pan in the cooking studio" },
   "cook.pot": { tr: "Mutfak atölyesinde tencerede yemek pişiriyor", en: "Cooking in the pot in the cooking studio" },
   "cook.oven": { tr: "Mutfak atölyesinde fırında yemek pişiriyor", en: "Baking in the oven in the cooking studio" },
@@ -323,11 +325,11 @@ export const ACTIVITY_PHRASES: Record<string, Phrase> = {
   massage: { tr: "Spa merkezinde masaj masasında masaj yaptırıyor", en: "Having a massage on the massage table in the spa center" },
   "massage.chair": { tr: "Spa merkezinde masaj koltuğunda masaj yaptırıyor", en: "Having a massage in the massage chair in the spa center" },
   "massage.robot": { tr: "Spa merkezinde masaj yapıyor", en: "Giving a massage in the spa center" },
-  galeri_painting: { tr: "Galeride koleksiyondan bir esere bakıyor", en: "Looking at a work of the collection in the gallery" },
-  galeri_drawing: { tr: "Galeride kendi çizimlerinden birine bakıyor", en: "Looking at one of its own drawings in the gallery" },
-  galeri_sculpture: { tr: "Heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyor", en: "Walking slowly round a sculpture in the sculpture garden" },
-  galeri_bench: { tr: "Galeri salonunda bankta oturup duvarlara bakıyor", en: "Sitting on a bench in the gallery hall, looking at the walls" },
-  galeri_pool: { tr: "Yansıma havuzunun kenarında oturup heykel bahçesini izliyor", en: "Sitting at the edge of the reflection pool, watching the sculpture garden" },
+  galeri_view_artwork: { tr: "Galeride koleksiyondan bir esere bakıyor", en: "Looking at a work of the collection in the gallery" },
+  galeri_view_own_drawing: { tr: "Galeride kendi çizimlerinden birine bakıyor", en: "Looking at one of its own drawings in the gallery" },
+  galeri_view_sculpture: { tr: "Heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyor", en: "Walking slowly round a sculpture in the sculpture garden" },
+  galeri_sit_bench: { tr: "Galeri salonunda bankta oturup duvarlara bakıyor", en: "Sitting on a bench in the gallery hall, looking at the walls" },
+  galeri_sit_pool: { tr: "Yansıma havuzunun kenarında oturup heykel bahçesini izliyor", en: "Sitting at the edge of the reflection pool, watching the sculpture garden" },
   "cinema.robot": { tr: "Sinemada engramın yanında izliyor", en: "Watching beside the engram in the cinema" },
   darts: { tr: "Dart atıyor", en: "Throwing darts" },
   pool: { tr: "Tek başına bilardo çalışıyor", en: "Practising pool alone" },
@@ -383,6 +385,22 @@ export function phraseOf(animation: string | null, lang: Lang): string | null {
   if (group) return TOOL_GROUPS[group][lang];
   if (TOOLS[base] || ACTIVITIES[base]) return STATES.working[lang];
   return null;
+}
+
+// A phrase's first letter in lower case, as it follows "Tablette" or "On the tablet,", unless it starts an acronym
+// ("DNA'sını inceliyor").
+function lowered(text: string, lang: Lang): string {
+  if (text.length > 1 && text[1] === text[1].toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") && /\p{L}/u.test(text[1])) return text;
+  return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+/// The status line while the engram uses its tablet outside (TABLET.md, the lead's decision): the tool group's phrase
+/// after "Tablette" / "On the tablet,"; its answer being written, a game on the tablet, or its thinking between tools.
+export function tabletLine(tool: string | null, game: boolean, answering: boolean, lang: Lang): string {
+  const group = tool && tool !== "typing" ? toolGroup(tool) : null;
+  const inner = group ? TOOL_GROUPS[group] : tool === "typing" || (answering && !game) ? STATES.writing : game ? TOOL_GROUPS.games : STATES.thinking;
+  const text = lowered(inner[lang], lang);
+  return lang === "tr" ? `Tablette ${text}` : `On the tablet, ${text}`;
 }
 
 export function robotsWaitLine(n: number, lang: Lang): string {

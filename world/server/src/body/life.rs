@@ -72,6 +72,9 @@ pub struct Act {
     pub walk_mms: Option<u64>,
     /// The act this one follows seated at the same served seat (a second order asked while the engram sits there).
     pub chain: Option<i64>,
+    /// When the act was paused for the tablet outside (body/tablet.rs): its clock stands still until the tablet is put
+    /// away, and then it goes on from where it stopped.
+    pub held: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1602,6 +1605,13 @@ impl Stage {
         if act.kind.name == life::READ {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
+        // What a gallery pastime looks at, fixed when it starts so its facts, told line and record name the same thing:
+        // the work or sculpture by its copy, the engram's own drawing by the drawing that hangs in the slot now.
+        match act.kind.name {
+            crate::galeri::PAINTING | crate::galeri::SCULPTURE => act.variant = Some(copy.id.as_str()),
+            crate::galeri::DRAWING => act.variant = crate::galeri::drawing_at(&self.life.hung, copy).map(crate::karaoke::intern),
+            _ => {}
+        }
         act.stops = crate::kamp::stops(act.kind.name, act.variant, copy)
             .or_else(|| life::cook_stops(act.kind.name, act.variant, copy))
             .unwrap_or_else(|| life::stops(act.kind.name, copy));
@@ -1761,6 +1771,7 @@ impl Stage {
                 dress: dress.clone(),
                 track,
                 dish,
+                tablet: None,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(crate::protocol::AnimationStop {
@@ -1786,6 +1797,8 @@ impl Stage {
             track: track.map(str::to_string),
             dish: dish.map(str::to_string),
             walk_mms: act.walk_mms.map(|v| v as u32),
+            tablet: None,
+            resumed: None,
         })));
         if robot_side(&act) {
             if let Some(copy) = act.copy {
@@ -1933,6 +1946,10 @@ impl Stage {
         self.dress_due(now, out);
         self.dance_at(now);
         loop {
+            // Held for the tablet outside: its clock stands still until the tablet is put away.
+            if self.life.running.as_ref().is_some_and(|a| a.held.is_some()) {
+                return;
+            }
             let Some(phase) = self.life.running.as_ref().map(|a| a.phase) else { return };
             match phase {
                 Phase::Walking { arrive } if now >= arrive => self.life_arrive(arrive, out),
@@ -1972,6 +1989,21 @@ impl Stage {
     }
 
     pub(super) fn life_cut(&mut self, now: i64, by: Option<&str>, reason: Reason, out: &mut Out) {
+        self.life_cut_with(now, by, reason, false, out);
+    }
+
+    /// A cut that leaves the body where it is, still in the act's play (the tablet's woken tent sleep).
+    fn life_cut_kept(&mut self, now: i64, by: Option<&str>, out: &mut Out) {
+        self.life_cut_with(now, by, Reason::Cut, true, out);
+    }
+
+    /// The tablet was put away and the held act goes on: its row is told running again, with its new end.
+    pub(super) fn life_resumed(&mut self, at: i64, out: &mut Out) {
+        let Some(act) = self.life.running.clone() else { return };
+        self.tell(&act, status_of(act.phase), at, None, None, out);
+    }
+
+    fn life_cut_with(&mut self, now: i64, by: Option<&str>, reason: Reason, keep: bool, out: &mut Out) {
         self.rebase(now);
         self.dress_due(now, out);
         let values = self.life_values(now);
@@ -1994,7 +2026,7 @@ impl Stage {
                 };
                 // A started camp coffee meets thirst in full, as every started drink does when cut.
                 self.kamp_quench(&act);
-                self.life.free_at = if act.engine { now } else { now + self.exit_of(&act, true) };
+                self.life.free_at = if act.engine || keep { now } else { now + self.exit_of(&act, true) };
                 // A cut move that walks out with stops (the camp's trips to the cooler, the grill, the stove or the
                 // chests, the park's and the beach's to the shelf, the rack or the buffet) plays its whole exit back to
                 // its last stop, where the screen's body ends: the server puts it there too.
@@ -2004,11 +2036,13 @@ impl Stage {
                     .or_else(|| self.halt_of(&act, now))
                     .or_else(|| self.cook_stop(&act, now))
                     .unwrap_or_else(|| Self::stop_at(&act, now));
-                if let Some(a) = self.actors.get_mut(AGENT) {
-                    a.at = at;
+                if !keep {
+                    if let Some(a) = self.actors.get_mut(AGENT) {
+                        a.at = at;
+                    }
+                    self.cut(AGENT, now, out);
+                    self.play(AGENT, IDLE, None, None, now, out);
                 }
-                self.cut(AGENT, now, out);
-                self.play(AGENT, IDLE, None, None, now, out);
                 self.chore_cut(act.kind.name, start, now, out);
                 self.tell_ended(&act, LifeStatus::Cut, now, self.life.free_at, gained, by.map(str::to_string), out);
             }
@@ -2047,9 +2081,21 @@ impl Stage {
         let wake = Arc::clone(&actor.wake);
         let step = actor.steps.front()?;
         let (job, seq) = (step.job.clone(), step.seq);
+        let tablet = matches!(step.target, super::Target::Tablet { .. });
         if let Some(act) = &self.life.running {
             let mine = act.by_job.as_deref() == Some(job.as_str());
-            if act.engine || (!mine && !act.kind.short) {
+            if act.held.is_some() {
+                // Held for the tablet already: the tablet's steps go on over it.
+                return None;
+            }
+            if tablet && (act.engine || (!mine && !act.kind.short)) {
+                // Outside: a long activity is held for the tablet once its enter is over (body/tablet.rs).
+                if let Some(at) = self.tablet_ready_at(now).filter(|_| hold) {
+                    return Some(Next::Sleep(at, wake));
+                } else {
+                    return None;
+                }
+            } else if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
             } else if !hold {
                 return None;
@@ -2317,6 +2363,7 @@ impl Stage {
             watch: None,
             tended: None,
             walk_mms: None,
+            held: None,
             chain: None,
         }
     }
@@ -2348,7 +2395,7 @@ impl Stage {
 
     /// The gallery's drawing slots no drawing hangs in: never offered, never walked to.
     fn unhung(&self) -> impl Iterator<Item = &'static Item> + '_ {
-        life::copies(crate::galeri::DRAWING).into_iter().filter(|c| !self.life.hung.shows(c))
+        life::copies(crate::galeri::DRAWING_ITEM).into_iter().filter(|c| !self.life.hung.shows(c))
     }
 
     fn choose_made(&mut self, act: &mut Act) {
@@ -2795,7 +2842,16 @@ impl Stage {
         if act.by_job.as_deref() == Some(job) {
             return;
         }
-        if act.engine || WOKEN_BY_A_JOB.contains(&act.kind.name) {
+        let outside = self.actors.get(AGENT).is_some_and(|a| super::tablet::outside(a.position(now)));
+        if outside && WOKEN_BY_A_JOB.contains(&act.kind.name) && matches!(act.phase, Phase::Running { .. }) {
+            // Woken outside (the camp's tent): counted and cut as at home, but the engram stays lying in its bag for
+            // the tablet and crawls out when the job ends.
+            self.life_cut_kept(now, Some(job), out);
+            self.tablet_woke(job);
+            return;
+        }
+        // Outside, a pastime the engine chose is held for the tablet like any other and goes on afterwards.
+        if (act.engine && !outside) || WOKEN_BY_A_JOB.contains(&act.kind.name) {
             self.life_cut(now, Some(job), Reason::Cut, out);
             return;
         }
@@ -3042,6 +3098,7 @@ impl Stage {
         }
         self.life_cut(now, None, Reason::Closed, out);
         self.life_cancel_queue(now, Reason::Closed, out);
+        self.tablet = Default::default();
     }
 
     fn life_close(&mut self, now: i64, needs_at: i64, walk: bool, out: &mut Out) {
@@ -3057,6 +3114,8 @@ impl Stage {
         self.life.credit_until = Some(now.min(needs_at - self.life.skew));
         self.life_cut(now, None, Reason::Closed, out);
         self.life_cancel_queue(now, Reason::Closed, out);
+        // The tablet goes with the body into the cryo pod: nothing it held goes on.
+        self.tablet = Default::default();
         self.life.awaited_by = None;
         self.life.leisure_at = None;
         self.rest_beats();
@@ -3208,7 +3267,8 @@ impl Stage {
     }
 
     pub(crate) fn life_living(&self) -> bool {
-        self.life.running.is_some()
+        // Woken in the camp's tent, the engram still lies in its bag (body/tablet.rs): its body is the sleep's.
+        self.life.running.is_some() || self.tablet.woken.is_some()
     }
 }
 
@@ -3274,6 +3334,10 @@ mod spa_center;
 #[cfg(test)]
 #[path = "life_plaj.rs"]
 mod beach;
+
+#[cfg(test)]
+#[path = "life_tablet.rs"]
+mod tablet_outside;
 
 #[cfg(test)]
 #[path = "life_pace.rs"]
@@ -4803,8 +4867,10 @@ mod tests {
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
     // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
     // the walking grid), then the park's laps halting where they stop and the fitness corner's walks in from the east
-    // path and the loop (the park's equipment fix).
-    const SEEDED_DAY: u64 = 0x1a6e_05b9_13f9_a711;
+    // path and the loop (the park's equipment fix), then the place registry: the gallery's, the park's and three house
+    // kinds renamed to say what the body does (view_sculpture, listen_music, run_model_train), a gallery pastime fixing
+    // what it looks at when it starts.
+    const SEEDED_DAY: u64 = 0x8b96_a18d_131f_bf13;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

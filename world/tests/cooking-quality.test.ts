@@ -119,7 +119,8 @@ describe("held props sit the right way round and food sits on what it rests on",
       const step = steps(m.id, dish).find((s) => s.move === (m.id === "prep" ? "pour" : "vessel_on"))!;
       const peak = m.id === "prep" ? 1.6 : 2.95;
       const f = frameAt(m.move, dish, step.at + peak);
-      const h = f.held.find((x) => x.kind === "bar.bottle" || x.kind === "bev.jug")!;
+      // The jug at whatever level it has drained to (fx/props/beverages.ts drainKind).
+      const h = f.held.find((x) => x.kind === "bar.bottle" || /^bev\.jug(\.d\d+)?$/.test(x.kind))!;
       expect(h, "a pourer is held").toBeDefined();
       const o = objectOf(f, h);
       const P = POURERS[h.kind];

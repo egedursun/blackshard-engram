@@ -33,6 +33,27 @@ export function tallGlass(name: string, level: number): THREE.Group {
   return o;
 }
 
+// The espresso cup with its coffee `level` (0..1) deep: the surface lowers inside the cup's wall as it is sipped.
+function espressoCup(name: string, level: number): THREE.Group {
+  const o = g(name);
+  const C = SALON_PROPS.cup;
+  put(o, G.lathe("salon.cup", [[0, 0], [0.034, 0], [0.04, 0.02], [C.r, C.h], [C.lip, C.h], [0.036, 0.022], [0, 0.014]], 20), M.white(), [0, -C.base, 0], { name: "prop.vessel" });
+  put(o, G.torus(0.012, 0.004, 14), M.white(), [0.054, 0.005, 0]);
+  // The cup's inside, in the lathe's own heights: its floor dips to 0.014 at the middle, rises to 0.022 at the wall,
+  // and the wall flares to the lip.
+  const yl = 0.0165 + (0.022 + C.base - 0.0165) * level;
+  const inner = yl < 0.022 ? (0.036 * (yl - 0.014)) / 0.008 : 0.036 + ((C.lip - 0.036) * (yl - 0.022)) / (C.h - 0.022);
+  put(o, G.cyl(Math.max(0.004, inner - 0.0016), Math.max(0.004, inner - 0.0016), 0.004, 20), mat("#5a3a26", { rough: 0.3 }), [0, yl - C.base, 0], { name: "prop.fill" });
+  return o;
+}
+
+export const ESPRESSO_STEPS = 10;
+
+export function espressoKind(level: number): string {
+  const n = Math.max(1, Math.min(ESPRESSO_STEPS, Math.round(level * ESPRESSO_STEPS)));
+  return n >= ESPRESSO_STEPS ? "espresso" : `espresso.f${n}`;
+}
+
 export const PROPS: Record<string, PropBuild> = {
   remote: () => {
     const o = g("remote");
@@ -40,27 +61,8 @@ export const PROPS: Record<string, PropBuild> = {
     return o;
   },
   tall_glass: () => tallGlass("tall_glass", 1),
-  espresso: () => {
-    const o = g("espresso");
-    put(
-      o,
-      G.lathe("salon.cup", [
-        [0, 0],
-        [0.034, 0],
-        [0.04, 0.02],
-        [SALON_PROPS.cup.r, SALON_PROPS.cup.h],
-        [SALON_PROPS.cup.lip, SALON_PROPS.cup.h],
-        [0.036, 0.022],
-        [0, 0.014],
-      ], 20),
-      M.white(),
-      [0, -SALON_PROPS.cup.base, 0],
-      { name: "prop.vessel" },
-    );
-    put(o, G.torus(0.012, 0.004, 14), M.white(), [0.054, 0.005, 0]);
-    put(o, G.cyl(0.036, 0.036, 0.004, 20), mat("#5a3a26", { rough: 0.3 }), [0, 0.022, 0], { name: "prop.fill" });
-    return o;
-  },
+  espresso: () => espressoCup("espresso", 1),
+  ...Object.fromEntries(Array.from({ length: ESPRESSO_STEPS - 1 }, (_, i) => [espressoKind((i + 1) / ESPRESSO_STEPS), () => espressoCup(espressoKind((i + 1) / ESPRESSO_STEPS), (i + 1) / ESPRESSO_STEPS)])),
   meal: () => {
     const o = g("meal");
     const q = SALON_PROPS.plate;

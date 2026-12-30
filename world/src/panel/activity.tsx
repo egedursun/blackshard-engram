@@ -86,6 +86,7 @@ import {
   Boxes,
   Waypoints,
   Wrench,
+  Tablet,
 } from "lucide-react";
 
 import type { ActivityPage, ActivityRecord } from "../protocol";
@@ -129,6 +130,7 @@ const TONE: Record<string, string> = {
 };
 
 const ITEM_ICON: Record<string, LucideIcon> = {
+  tablet: Tablet,
   orb_cabinet: Brain,
   orb_bench: Brain,
   hologram: Users,
@@ -169,7 +171,7 @@ const NAME_ICON: Record<string, LucideIcon> = {
   wine: Wine,
   bar: Martini,
   read: BookOpen,
-  music: Music,
+  listen_music: Music,
   telescope: Telescope,
   stargaze: Telescope,
   aquarium: Fish,
@@ -210,7 +212,7 @@ const NAME_ICON: Record<string, LucideIcon> = {
   scale_model: Wrench,
   wood_carving: Box,
   painting: Palette,
-  model_train: Waypoints,
+  run_model_train: Waypoints,
   jigsaw: Image,
   block_building: Boxes,
   juggling: CircleDot,

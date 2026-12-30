@@ -711,6 +711,7 @@ async fn a_key_given_to_another_person_opens_that_persons_world_and_the_old_worl
     let kept = first["event"]["conversation_id"].as_i64().unwrap();
     let kept_messages = store::messages(&w.app.db(), kept).unwrap().len();
     fake.reassign("k1", Some("p2"));
+    let from = s.mark();
     let done = answered(&mut s, "yeni kişi").await;
     assert_eq!(done["event"]["status"], "done");
     let new = w.session_world(&cookie).unwrap();
@@ -718,7 +719,7 @@ async fn a_key_given_to_another_person_opens_that_persons_world_and_the_old_worl
     assert_eq!(w.world(new).unwrap().person_id.as_deref(), Some("p2"));
     let moved = done["event"]["conversation_id"].as_i64().unwrap();
     assert_eq!(store::conversation(&w.app.db(), moved).unwrap().unwrap().0, new);
-    s.until("the screen switches to the new world", |v| {
+    s.until_from(from, "the screen switches to the new world", |v| {
         v["event"]["type"] == "snapshot" && v["event"]["world"]["world_id"] == new
     })
     .await;
@@ -912,8 +913,9 @@ async fn a_request_that_ends_in_an_error_raises_no_reconnect_warning() {
         silent_hooks: true,
         ..Turn::default()
     });
+    let from = s.mark();
     assert_eq!(answered(&mut s, "kancasız ama başarılı").await["event"]["status"], "done");
-    s.until("the reconnect warning", |v| {
+    s.until_from(from, "the reconnect warning", |v| {
         v["event"]["type"] == "connection" && v["event"]["warning"]["code"] == "hooks_reconnect"
     })
     .await;

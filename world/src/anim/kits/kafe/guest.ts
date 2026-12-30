@@ -1,5 +1,6 @@
 import type { Vec3 } from "../../../character/pose";
-import { vesselOrigin } from "../../../fx/props/beverages";
+import { fillKind, vesselOrigin } from "../../../fx/props/beverages";
+import { sipLevel } from "../drinks/level";
 import { BEVERAGES, type Poured } from "../../../items/beverages";
 import { SERVED, type Meal } from "../../../items/meals";
 import { blend, dirToWorld, type Frame, type Held } from "../../frame";
@@ -89,7 +90,7 @@ export function settledCut(k: number, span: number): number {
   return CUT.side + (1 - CUT.side) * ((k - b) / (1 - b));
 }
 
-function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
+export function cutFrame(s: Spot, plan: ChairPlan, k: number, t: number): Frame {
   const front = standing(s.pose.x, s.pose.y, plan.work.heading, t);
   const side = standing(plan.side.x, plan.side.y, plan.side.heading, t);
   const stand = atStand(s, t);
@@ -124,16 +125,29 @@ function waiting(T: Times, f: Frame, s: Spot, plan: ChairPlan, t: number): Frame
   return f;
 }
 
+/// Seated at a café or restaurant table with nothing served: the forearms rest on the table's edge (the tablet's
+/// seat move sits so, kits/tablet.ts).
+export function tableRest(f: Frame, s: Spot, plan: ChairPlan): Frame {
+  const plate = platePoint(s);
+  const h = plan.work.heading;
+  f.hands.L = { p: add3(plate, dirToWorld(h, WAIT.hands.L)), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
+  f.hands.R = { p: add3(plate, dirToWorld(h, WAIT.hands.R)), w: 1, elbow: [-0.8, -1, -0.3], wrist: [-0.4, 0, 0.3] };
+  return f;
+}
+
 function waitFrame(T: Times, s: Spot, plan: ChairPlan, t: number): Frame {
   return waiting(T, seated(seatOf(plan), t), s, plan, t);
 }
 
-type Work = (f: Frame, t: number, plan: ChairPlan) => Frame;
+type Work = (f: Frame, t: number, plan: ChairPlan, cycle: number) => Frame;
 type Serving = {
   times: Times;
   work: Work;
-  laid: (f: Frame, s: Spot, q: number) => Held[];
-  left: (s: Spot) => Held[];
+  // `level`: how full a drink is (the level the sips left, at the exit).
+  laid: (f: Frame, s: Spot, q: number, level?: number) => Held[];
+  left: (s: Spot, level?: number) => Held[];
+  // How full the order is when the guest is stopped (a drink: the level its sips left).
+  levelAt?: (info: Info) => number;
   settle?: (f: Frame, s: Spot, from: Frame | null, k: number, span: number) => void;
   // Whether the guest was stopped with the order lifted off the table (a cup on its way to or at the lips).
   lifted?: (s: Spot, from: Frame | null) => boolean;
@@ -145,8 +159,8 @@ function guestFrame(o: Serving) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const s = spotOf(ctx);
     const plan = kafePlan(s);
-    const work = (f: Frame, lt: number) => o.work(f, lt, plan);
-    if (phase === "loop") return deskFrame(s, plan, "loop", t, SERVE.sit, SERVE.exit, info, work);
+    const work = (f: Frame, lt: number, cycle = 0) => o.work(f, lt, plan, cycle);
+    if (phase === "loop") return deskFrame(s, plan, "loop", t, SERVE.sit, SERVE.exit, info, (f, lt) => work(f, lt, info.cycle ?? 0));
     if (phase === "enter") {
       if (t < SERVE.sit) return deskFrame(s, plan, "enter", t, SERVE.sit, SERVE.exit, info, (f) => waiting(T, f, s, plan, t));
       if (t < T.set) return waitFrame(T, s, plan, t);
@@ -171,9 +185,10 @@ function guestFrame(o: Serving) {
     }
     const k = t / SERVE.exit;
     const fade = 1 - sm(k, 0, WAIT.out);
-    const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1);
+    const level = o.levelAt?.(info) ?? 1;
+    const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1, level);
     const show = shownAt(T, stopped, k);
-    const kept = o.left(s).map((h) => ({ ...h, opacity: h.opacity * show }));
+    const kept = o.left(s, level).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
     o.settle?.(f, s, info.from, k, span);
@@ -199,15 +214,38 @@ function mealOrder(m: Meal, reach: number): Serving {
 
 // Drinks: the vessel stands on the table; the right hand holds it the house way (vesselGrip), lifts it to the
 // lips (lipsOf) and sets it down again each sip, so the hand never leaves the vessel during the loop.
-export function standingVessel(b: Poured, base: Vec3, heading: number): Held {
+export function standingVessel(b: Poured, base: Vec3, heading: number, level = 1): Held {
   const at = offsetBy(base, vesselOrigin(b.vessel), heading);
-  return { kind: `bev.${b.id}`, hand: null, opacity: 1, at, rot: [0, 0, 0] };
+  return { kind: fillKind(b.id, level), hand: null, opacity: 1, at, rot: [0, 0, 0] };
+}
+
+// The guest's drink through a loop: down by a sip as the vessel comes away from the lips (the end of SIP_K.lips to
+// the cup back on the table), one vessel at one level all the while it touches the lips.
+export function guestLevel(cycle: number, t: number): number {
+  return sipLevel(cycle, sm(t, SIP_K.lips[1], SIP_K.marks[3]));
+}
+
+// The level a stop left: its own loop time in its cycle, full before any sip (the café's waiter clears the glass at
+// that level: station/kafe/service.ts).
+export function drinkLeft(st: Stopped | null, cycle: number): number {
+  const end = SIP_K.marks[SIP_K.marks.length - 1];
+  if (!st) return guestLevel(cycle, end);
+  return st.phase === "loop" ? guestLevel(cycle, st.t) : st.phase === "enter" ? 1 : guestLevel(cycle, end);
+}
+
+function guestStopLevel(info: Info): number {
+  return drinkLeft(info.stopped, info.cycle ?? 0);
+}
+
+// A held prop that is this drink's vessel, at any level.
+function isVessel(b: Poured, kind: string): boolean {
+  return kind === `bev.${b.id}` || kind.startsWith(`bev.${b.id}.f`);
 }
 
 function sipWork(b: Poured): Work {
   const g = vesselGrip(b.vessel);
   const lips = lipsOf(b.vessel);
-  return (f, t, plan) => {
+  return (f, t, plan, cycle) => {
     const h = plan.work.heading;
     const base = cupAt(plan);
     const rest = inHand(g, offsetBy(base, vesselOrigin(b.vessel), h), h, [0, 0, 0]);
@@ -221,7 +259,7 @@ function sipWork(b: Poured): Work {
     f.hands.R = { p: hold.grip, w: 1, elbow: [-0.8 + (e[0] + 0.8) * up, -1, -0.3 + (e[2] + 0.3) * up], wrist: [-0.3, 0, 0.3] };
     f.hands.L = { p: add3([base[0], base[1], base[2]], dirToWorld(h, [0.42, 0.04, -0.12])), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
     f.look = { p: base, w: 0.4 * (1 - up) };
-    f.held = [{ kind: `bev.${b.id}`, hand: null, opacity: 1, at: hold.at, rot: bodyRot(hold, h) }];
+    f.held = [{ kind: fillKind(b.id, guestLevel(cycle, t)), hand: null, opacity: 1, at: hold.at, rot: bodyRot(hold, h) }];
     return f;
   };
 }
@@ -230,24 +268,25 @@ function drinkOrder(b: Poured, reach: number): Serving {
   const work = sipWork(b);
   return {
     times: timesOf({ kind: "drink", drink: b }, reach),
-    work: (f, t, plan) => work(f, t, plan),
-    laid: (_f, s) => [standingVessel(b, cupBase(s), guestHeading(s))],
-    left: (s) => [standingVessel(b, cupBase(s), guestHeading(s))],
+    work: (f, t, plan, cycle) => work(f, t, plan, cycle),
+    laid: (_f, s, _q, level = 1) => [standingVessel(b, cupBase(s), guestHeading(s), level)],
+    left: (s, level = 1) => [standingVessel(b, cupBase(s), guestHeading(s), level)],
+    levelAt: guestStopLevel,
     lifted: (s, from) => {
-      const cup = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
+      const cup = from?.held.find((h) => isVessel(b, h.kind) && h.at);
       const rest = standingVessel(b, cupBase(s), guestHeading(s));
       return !!cup?.at && !!rest.at && cup.at[1] - rest.at[1] > SETTLE.lifted;
     },
     settle: (f, s, from, k, span) => {
       const S = settleSpans(span);
-      const lifted = from?.held.find((h) => h.kind === `bev.${b.id}` && h.at);
+      const lifted = from?.held.find((h) => isVessel(b, h.kind) && h.at);
       const rest = standingVessel(b, cupBase(s), guestHeading(s));
       if (!lifted?.at || !rest.at) return;
       const q = sm(k, 0, S.down);
       const at: Vec3 = [lifted.at[0] + (rest.at[0] - lifted.at[0]) * q, lifted.at[1] + (rest.at[1] - lifted.at[1]) * q, lifted.at[2] + (rest.at[2] - lifted.at[2]) * q];
       const r = lifted.rot ?? [0, 0, 0];
       const rot: Vec3 = [r[0] * (1 - q), r[1] * (1 - q), r[2] * (1 - q)];
-      f.held = f.held.map((h) => (h.kind === rest.kind ? { ...h, at, rot } : h));
+      f.held = f.held.map((h) => (isVessel(b, h.kind) ? { ...h, at, rot } : h));
       const under = f.hands.R;
       const let_go = sm(k, S.down, S.down + S.release);
       const w = 1 + ((under?.w ?? 0) - 1) * let_go;

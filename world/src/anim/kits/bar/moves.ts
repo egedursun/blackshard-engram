@@ -62,7 +62,7 @@ export function enterSeconds(d: Drink): number {
 
 export const BAR_EXIT = BAR_MOVE.place + BAR_MOVE.rise + BAR_MOVE.back;
 
-export const BAR_SIP = { per: 0.2, low: 0.4, away: 0.25 };
+export const BAR_SIP = { per: 0.2, low: 0.1, away: 0.25 };
 
 export function barLevel(t: number, cycle: number): number {
   const q = seg(t, BAR_MOVE.loopMarks);

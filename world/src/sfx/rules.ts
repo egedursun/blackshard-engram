@@ -56,7 +56,7 @@ const pick = (base: string, n: number): string[] => Array.from({ length: n }, (_
 export const STEPS = {
   // Moves whose sound is their footsteps (the director hears every planted foot, on the floor's surface): the park's
   // walking lap and run, the gallery's steps in to a label and back and its slow walk round a sculpture.
-  moves: ["walk", "park_walk", "exercise.park_run", "galeri_painting", "galeri_drawing", "galeri_sculpture"],
+  moves: ["walk", "park_walk", "exercise.park_run", "galeri_view_artwork", "galeri_view_own_drawing", "galeri_view_sculpture"],
   wood: pick("step-wood", 4),
   tile: pick("step-tile", 4),
   carpet: pick("step-carpet", 4),
@@ -220,6 +220,13 @@ const papers = every("paper", [4, 7], 0.3, 1.2);
 const holo = bed("hologram-hum", 0.18, ["enter", "loop", "exit"], 1.2);
 const tapPhone = every("button", [1.6, 3.4], 0.14, 0.6);
 const deskSit = once("chair-sit", "enter", 1.9, 0.3);
+// The tablet outside (anim/kits/tablet.ts): a soft rustle as it comes out and goes away, light taps on its screen and
+// now and then a swipe, all quiet and at the engram, fading with the distance as every cue does.
+const tabletOut = once("cloth", "enter", 0.15, 0.12);
+const tabletTaps = every("button", [1.4, 3.2], 0.11, 1.0);
+const tabletSwipe = every("cloth-wipe", [5, 9], 0.05, 3.4);
+const tabletAway = once("cloth", "exit", 0.2, 0.12);
+const TABLET: Cue[] = [tabletOut, tabletTaps, tabletSwipe, tabletAway];
 const toolOut = once("cup-set", "enter", 1.3, 0.16);
 const toolBack = once("cup-set", "exit", 2.7, 0.16);
 
@@ -237,10 +244,14 @@ export const BUFFET_CUES: Record<string, Cue[]> = Object.fromEntries(BUFFET_LINE
 
 export const MOVE_CUES: Record<string, Cue[]> = {
   ...BUFFET_CUES,
+  tablet: TABLET,
+  // A board game on the tablet at a station seat: the seat's own sitting down and getting up, and the tablet's taps.
+  ...Object.fromEntries(["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench"].map((s) => [`tablet_seat.${s}`, [sitHard, tabletTaps, tabletSwipe, rise]])),
+  ...Object.fromEntries(["kamp_chair", "cafe_table", "restoran_table", "bar_stool"].map((s) => [`tablet_seat.${s}`, [deskSit, tabletTaps, tabletSwipe]])),
   // The gallery (station/galeri/sound.ts has its pool water, its hall's hush and its doors): the hall bench's leather
   // cushion taking the weight and the rise; the pool's teak seat on stone as a hard seat.
-  galeri_bench: [sitSoft, rise],
-  galeri_pool: [sitHard, rise],
+  galeri_sit_bench: [sitSoft, rise],
+  galeri_sit_pool: [sitHard, rise],
   stretch: [once("cloth", "enter", 0.3, 0.25)],
   "sit_brief.bench": [sitHard, rise],
   "sit_brief.sofa": [sitSoft, rise],
@@ -263,8 +274,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   // the listening are quiet under the park's birds.
   park_bench: [sitHard, rise],
   park_lawn: [once("cloth", "enter", 3.6, 0.24), once("cloth", "enter", 5.6, 0.2), once("cloth", "loop", 3.2, 0.12), once("cloth", "exit", 0.3, 0.22), once("cloth", "exit", 3.2, 0.24)],
-  "park_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
-  "park_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
+  "park_listen_music.park_bench": [sitHard, once("cloth", "enter", 3.3, 0.16), once("cloth", "enter", 5.1, 0.2), once("cloth", "exit", 0.8, 0.2), once("cloth", "exit", 2.4, 0.16), once("cloth", "exit", 3.3, 0.24)],
+  "park_listen_music.park_lawn": [once("cloth", "enter", 2.8, 0.24), once("cloth", "enter", 4.3, 0.16), once("cloth", "enter", 6.1, 0.2), once("cloth", "exit", 0.7, 0.2), once("cloth", "exit", 2.3, 0.16), once("cloth", "exit", 3.6, 0.24)],
   park_pond: [once("cloth", "enter", 5.0, 0.24), once("cloth", "enter", 6.8, 0.18), once("cloth", "exit", 0.4, 0.18), once("cloth", "exit", 2.4, 0.24)],
   "exercise.weights": [once("weights", "enter", 5, 0.35), every("weights", [2.6, 4.2], 0.3, 1.4), once("weights", "exit", 5, 0.35)],
   "exercise.jump_rope": [bed("jump-rope", 0.32, ["loop"], 0.3)],
@@ -278,7 +289,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   lounge: [once("cushion-sit", "enter", 1.8, 0.4), rise],
   spin: [once("chair-sit", "enter", 1.6, 0.35), every("chair-sit", [6, 11], 0.16, 4)],
   puzzle: [every("puzzle", [3, 6], 0.3, 1)],
-  music: [once("button", "enter", 1.8, 0.3)],
+  listen_music: [once("button", "enter", 1.8, 0.3)],
   plants: [every("spray-bottle", [3, 5], 0.3, 0.8)],
   handheld: [once("cushion-sit", "enter", 2.2, 0.35), every("handheld-game", [2.8, 5], 0.2, 0.6, "handheld-press")],
   read: [once("cushion-sit", "enter", 5.2, 0.35), pages, close],
@@ -286,8 +297,8 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   dance: [every("cloth", [6, 11], 0.12, 3)],
   dance_practice: [once("cloth", "enter", 0.9, 0.18), every("cloth", [7, 12], 0.1, 4)],
   "dance.robot": [once("cushion-sit", "enter", 2.2, 0.3), once("cloth", "exit", 0.2, 0.22)],
-  "music.jukebox": [once("button", "enter", 0.8, 0.28), once("button", "enter", 1.1, 0.28)],
-  "music.record_shelf": [once("paper", "enter", 1.0, 0.3), once("button", "enter", 3.55, 0.3), once("cushion-sit", "enter", 7.25, 0.35), rise, once("paper", "exit", 5.0, 0.3)],
+  "listen_music.jukebox": [once("button", "enter", 0.8, 0.28), once("button", "enter", 1.1, 0.28)],
+  "listen_music.record_shelf": [once("paper", "enter", 1.0, 0.3), once("button", "enter", 3.55, 0.3), once("cushion-sit", "enter", 7.25, 0.35), rise, once("paper", "exit", 5.0, 0.3)],
   wine: [once("pour-glass", "enter", 4.4, 0.38), sips, once("glass-set", "exit", 6.8, 0.32)],
   wardrobe: [once("wardrobe", "enter", 0.83, 0.38), once("wardrobe", "exit", 1.74, 0.38)],
   "wardrobe.cabin": [once("wardrobe", "enter", 0.83, 0.38), once("wardrobe", "exit", 1.74, 0.38)],
@@ -386,7 +397,7 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   scale_model: [deskSit, every("checker-place", [3, 6], 0.16, 1.2), every("polish-bottle", [14, 22], 0.12, 7), rise],
   wood_carving: [deskSit, every("whittle", [1.8, 3.4], 0.2, 0.8), rise],
   painting: [every("makeup-brush", [2, 4], 0.18, 0.8)],
-  model_train: [bed("toy-train-loop", 0.16, ["loop"], 1), every("switch-click", [20, 30], 0.18, 2)],
+  run_model_train: [bed("toy-train-loop", 0.16, ["loop"], 1), every("switch-click", [20, 30], 0.18, 2)],
   jigsaw: [deskSit, every("checker-place", [2.6, 5], 0.18, 1), every("puzzle", [10, 15], 0.14, 4), rise],
   block_building: [deskSit, every("chess-piece", [2.2, 4.4], 0.18, 1), rise],
   juggling: [every("ball-catch", [0.3, 0.36], 0.12, 0.5)],
@@ -568,7 +579,7 @@ export const SILENT = [
   "gallery",
   "water_wall",
   "showcase",
-  "sculpture",
+  "view_sculpture",
   "yoga",
   "plant_walk",
 ];

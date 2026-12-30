@@ -125,7 +125,7 @@ describe("the karaoke players", () => {
     expect(jukeboxSpot(juke.id)).not.toBeNull();
     expect(jukeboxSpot("music_player_1")).toBeNull();
     const player = new MusicPlayer(engine(), makeMedia, playerSpot(), new FakeClock());
-    player.activity({ ...act(9, "running"), activity: "music", variant: playerTracks("jazz")[0].id, item: juke.id });
+    player.activity({ ...act(9, "running"), activity: "listen_music", variant: playerTracks("jazz")[0].id, item: juke.id });
     expect(player.view().playing).toBe(playerTracks("jazz")[0].id);
   });
 });

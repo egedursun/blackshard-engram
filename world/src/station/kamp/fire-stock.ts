@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { G, mat as kitMat, put } from "../../items/kit";
+import { BANDS, SQUARE, insideOf, squareVessel } from "../../fx/props/vessels";
 import { KAMP_TONES as T } from "./theme";
 
 // The fire pastimes' and the coffee's stock (stock.ts's rule: built once, used as the piece in place and as the prop
@@ -21,7 +22,8 @@ export const FIRE_STOCK = {
   marsh: { s: 0.036 },
   bag: { w: 0.16, h: 0.11, d: 0.1 },
   // The camp cezve: a squared copper pot, a long handle along its -z (the holder's side), the brew inside.
-  cezve: { w: 0.075, h: 0.085, wall: 0.005, floor: 0.006, handle: 0.16, top: 0.068, fill: 0.62 },
+  // Filled high (three quarters), so the coffee and its foam show at the mouth from the default camera.
+  cezve: { ...SQUARE.cezve, handle: 0.16, top: 0.068, fill: 0.75 },
   spoon: { len: 0.13, bowl: 0.022 },
 };
 
@@ -127,23 +129,20 @@ export function bag(): THREE.Group {
   return g;
 }
 
-// The camp cezve, empty: a squared copper pot with a rolled rim and a long flat handle out of its -z side.
+// The camp cezve, empty: the library's squared copper pot (fx/props/vessels.ts), open at the mouth with a rolled rim band
+// round it, and a long flat handle out of its -z side.
 export function cezve(): THREE.Group {
   const g = new THREE.Group();
   const C = FIRE_STOCK.cezve;
   const copper = mat(T.copper, { metal: true });
-  put(g, G.box(C.w, C.floor, C.w), copper, [0, C.floor / 2, 0], { name: "prop.body" });
-  for (const z of [-1, 1]) put(g, G.box(C.w, C.h - C.floor, C.wall), copper, [0, C.floor + (C.h - C.floor) / 2, z * (C.w / 2 - C.wall / 2)], { name: "prop.body" });
-  for (const x of [-1, 1]) put(g, G.box(C.wall, C.h - C.floor, C.w - C.wall * 2), copper, [x * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0], { name: "prop.body" });
-  put(g, G.box(C.w + 0.004, 0.006, C.w + 0.004), copper, [0, C.h - 0.003, 0], { name: "kamp.cezve.rim" });
+  squareVessel(g, C, copper, { name: "prop.body", band: BANDS.cezve });
   put(g, G.box(0.014, 0.006, C.handle), mat(T.woodDeep), [0, C.h * 0.8, -(C.w / 2 + C.handle / 2 - 0.002)], { name: "kamp.cezve.handle", rot: [0.22, 0, 0] });
   return g;
 }
 
 // The cezve's inside, one metre tall (Held.stretch sets the brew's depth), tinted by Held.tint.
 export function brewInside(): number {
-  const C = FIRE_STOCK.cezve;
-  return C.w - C.wall * 2 - 0.002;
+  return insideOf(FIRE_STOCK.cezve, 0.001).w;
 }
 
 // The coffee spoon, along +y from its tip end... the handle end at y 0, the bowl at the top.

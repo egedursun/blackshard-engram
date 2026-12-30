@@ -79,6 +79,7 @@ async fn every_hobby_runs_through_the_live_tool_is_logged_and_a_finished_work_re
             Some(w) => json!({ "work": w }),
             None => json!({}),
         };
+        let from = sc.s.mark();
         let answer = hobby(&mut sc, h.id, extra).await;
         assert_eq!(answer["activities"][0]["type"], h.id);
         assert_eq!(answer["activities"][0]["affects"], "none", "{}", h.id);
@@ -96,7 +97,7 @@ async fn every_hobby_runs_through_the_live_tool_is_logged_and_a_finished_work_re
                 let told = crate::hobby::told(&made);
                 assert!(note.contains(&told[0].0), "{}: {note}", h.id);
                 let seen =
-                    sc.s.until("the work on the screen", |v| {
+                    sc.s.until_from(from, "the work on the screen", |v| {
                         v["event"]["type"] == "hobby"
                             && v["event"]["works"]
                                 .as_array()

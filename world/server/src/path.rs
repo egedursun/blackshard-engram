@@ -309,25 +309,25 @@ impl Grid {
         (i, j)
     }
 
-    fn near(&self, lo: Point, hi: Point) -> Vec<u32> {
+    /// The least of `f` over every blocker in the buckets between `lo` and `hi`. A blocker spanning several buckets is
+    /// measured once per bucket, which leaves the least unchanged and spares the walk grid's build (over a million
+    /// cells, each asked for its clearance and its eight moves) a collected, sorted list per question.
+    fn least_near(&self, lo: Point, hi: Point, f: impl Fn(Rect) -> f64) -> f64 {
         let (i0, j0) = self.bucket_of(lo);
         let (i1, j1) = self.bucket_of(hi);
-        let mut found = Vec::new();
+        let mut least = f64::INFINITY;
         for j in j0..=j1 {
             for i in i0..=i1 {
-                found.extend_from_slice(&self.buckets[j * self.bcols + i]);
+                for &n in &self.buckets[j * self.bcols + i] {
+                    least = least.min(f(self.boxes[n as usize]));
+                }
             }
         }
-        found.sort_unstable();
-        found.dedup();
-        found
+        least
     }
 
     pub fn clearance(&self, p: Point) -> f64 {
-        self.near(p, p)
-            .into_iter()
-            .map(|n| to_rect(p, self.boxes[n as usize]))
-            .fold(f64::INFINITY, f64::min)
+        self.least_near(p, p, |r| to_rect(p, r))
     }
 
     pub fn segment_clearance(&self, a: Point, b: Point) -> f64 {
@@ -339,10 +339,7 @@ impl Grid {
             x: a.x.max(b.x),
             y: a.y.max(b.y),
         };
-        self.near(lo, hi)
-            .into_iter()
-            .map(|n| segment_to_rect(a, b, self.boxes[n as usize]))
-            .fold(f64::INFINITY, f64::min)
+        self.least_near(lo, hi, |r| segment_to_rect(a, b, r))
     }
 
     pub fn segment_clear(&self, a: Point, b: Point) -> bool {

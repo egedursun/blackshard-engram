@@ -25,6 +25,27 @@ fn level_text(lang: Lang) -> String {
     format!("{} {}", lang.pick(game_words(GameWords::LevelField)), each.join("; "))
 }
 
+/// The game tool's description, its games listed from the game kinds with where each is played (places.rs).
+pub fn description(lang: Lang) -> String {
+    let games: Vec<String> = GameKind::ALL
+        .iter()
+        .map(|k| {
+            let item = crate::life::STAGED.iter().find(|(s, _)| *s == crate::life::staged_for(k.as_str())).map(|(_, i)| *i).unwrap_or_default();
+            format!("{} ({}; {})", lang.pick(game_words(k.words())), k.as_str(), crate::places::value_name(item, lang))
+        })
+        .collect();
+    let boards: Vec<String> = GameKind::ALL
+        .iter()
+        .filter(|k| !k.skill())
+        .map(|k| format!("{} ({})", lang.pick(game_words(k.words())), k.as_str()))
+        .collect();
+    let outside = lang
+        .pick(crate::text::minigames::OUTSIDE)
+        .replace("{station}", lang.pick(crate::places::STATION))
+        .replace("{boards}", &boards.join(", "));
+    format!("{} {outside}", lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", ")))
+}
+
 pub fn tool(lang: Lang) -> Tool {
     let kinds: Vec<&str> = GameKind::ALL.iter().map(|k| k.as_str()).collect();
     let levels: Vec<&str> = Level::ALL.iter().map(|l| l.as_str()).collect();
@@ -63,7 +84,7 @@ pub fn tool(lang: Lang) -> Tool {
         "required": ["action"]
     });
     let map: Map<String, Value> = schema.as_object().cloned().unwrap_or_default();
-    Tool::new(TOOL, lang.pick(game_words(GameWords::Description)).to_string(), Arc::new(map))
+    Tool::new(TOOL, description(lang), Arc::new(map))
 }
 
 fn words(lang: Lang, w: GameWords) -> String {

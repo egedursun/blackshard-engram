@@ -4,6 +4,7 @@ import { rootMatrix, type Held, type Solved } from "../anim/frame";
 import { PALM } from "../anim/ik";
 import { cloneMaterials, fade } from "./glow";
 import { buildProp } from "./props";
+import { NIGHT } from "./night";
 
 export const PALM_SIDE = 0.035;
 export const PALM_DOWN = 0.01;
@@ -33,6 +34,12 @@ function tint(o: THREE.Object3D, color: string | null): void {
     const want = color ?? (m.userData.cloth as string);
     if (m.userData.tint !== want) {
       mat.color.set(want);
+      // A liquid lit a little by its own colour (`userData.selfLit`), so it keeps its colour deep in its vessel's
+      // shadow and behind glass.
+      if (typeof m.userData.selfLit === "number") {
+        mat.emissive.set(want);
+        mat.emissiveIntensity = m.userData.selfLit;
+      }
       m.userData.tint = want;
     }
   });
@@ -77,7 +84,8 @@ export function heldLayer(): HeldLayer {
         o.matrix.copy(heldMatrix(s, h));
         if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === Math.round(h.pose ?? 0)));
         o.matrixWorldNeedsUpdate = true;
-        const opacity = Math.min(1, h.opacity) * s.opacity;
+        // A light a prop casts only at night (the tablet's screen on the face) follows the night.
+        const opacity = Math.min(1, h.opacity) * s.opacity * (o.userData.night ? NIGHT.k : 1);
         tint(o, h.tint ?? null);
         fade(o, opacity);
         current.push({ kind: h.kind, opacity, position: new THREE.Vector3().setFromMatrixPosition(o.matrix) });

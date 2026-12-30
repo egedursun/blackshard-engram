@@ -50,7 +50,7 @@ describe("media that loses the network mid-play", () => {
   it("keeps the salon track playing through a short drop and lets it go once it cannot come back", () => {
     const player = new MusicPlayer(engine(), makeMedia, playerSpot(), new FakeClock());
     const track = playerTracks("jazz")[0];
-    const running: ActivityView = { activity_id: 1, activity: "music", variant: track.id, leisure: true, animation: "music", status: "running", item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
+    const running: ActivityView = { activity_id: 1, activity: "listen_music", variant: track.id, leisure: true, animation: "listen_music", status: "running", item: "music_player_1", stops: [], forced: false, engine: false, source: "chat", started_at: 0, ends_at: null, gained: null, at: 0 };
     player.activity(running);
     const media = FakeMedia.made[0];
     media.currentTime = 40;

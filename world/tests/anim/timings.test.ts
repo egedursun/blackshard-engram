@@ -8,6 +8,10 @@ import { MOVES, hasMove, move } from "../../src/anim/kits";
 import { CUT_MAX, cutSeconds } from "../../src/anim/play";
 import { timingJson, type Entry } from "../../src/anim/timings";
 import { house } from "../../src/house";
+import { useStation } from "../station-setup";
+
+// The swim's edges table reads the beach's lanes (kits/tablet/swim.ts), so the station is registered first.
+useStation();
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "animations.json");
 

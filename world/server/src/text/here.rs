@@ -155,7 +155,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("garden_bench", "iç bahçe bankı", "garden bench"),
     ("glass_wall", "cam duvar", "glass wall"),
     ("guitar", "gitar ve sandalye", "guitar and chair"),
-    ("hacker_station", "hacker istasyonu", "hacker station"),
+    ("hacker_station", "hacker konsolu", "hacker console"),
     ("hanging_chair", "asılı koltuk", "hanging chair"),
     ("harp", "arp", "harp"),
     ("hologram", "hologram kaidesi", "hologram pedestal"),
@@ -204,7 +204,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("punch_bag", "kum torbası", "punching bag"),
     ("robot_bay", "robot yuvası", "robot bay"),
     ("mop_dock", "paspas robotu yuvası", "mop robot dock"),
-    ("robot_station", "robot istasyonu", "robot station"),
+    ("robot_station", "robot emir konsolu", "robot order console"),
     ("samovar", "semaver", "samovar"),
     ("sand_stove", "kum ocağı", "hot-sand stove"),
     ("scan_cabin", "tarama kabini", "scan cabin"),
@@ -272,7 +272,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("restoran_table", "restoran masası", "restaurant table"),
     ("bar_stool", "bar taburesi", "bar stool"),
     ("bar_high_table", "bar masası", "high bar table"),
-    ("bar_station", "barmen istasyonu", "bartender's station"),
+    ("bar_station", "barmen köşesi", "bartender's corner"),
     ("park_bench", "park bankı", "park bench"),
     ("park_lawn", "ağaç altında çimen", "lawn under a tree"),
     ("park_picnic", "piknik çimeni", "picnic lawn"),
@@ -353,7 +353,7 @@ pub const DOING: [(&str, &str, &str); 155] = [
         "sehpadaki küp bulmacayla oynuyorum",
         "I am playing with the cube puzzle on the coffee table",
     ),
-    ("music", "müzik açıp dans ediyorum", "I am dancing to music"),
+    ("listen_music", "müzik açıp dans ediyorum", "I am dancing to music"),
     (
         crate::rules::music::RECORD_MOVE,
         "müzik odasında pikaba plak koyup dinliyorum",
@@ -424,7 +424,7 @@ pub const DOING: [(&str, &str, &str); 155] = [
     ("garden", "iç bahçede oturuyorum", "I am sitting in the indoor garden"),
     ("water_wall", "su duvarına dokunuyorum", "I am touching the water wall"),
     ("showcase", "vitrine bakıyorum", "I am looking into the showcase"),
-    ("sculpture", "heykelin çevresinde dolaşıyorum", "I am walking around the sculpture"),
+    ("view_sculpture", "heykelin çevresinde dolaşıyorum", "I am walking around the sculpture"),
     ("window_seat", "seyir koltuğundan uzayı izliyorum", "I am watching space from the window seat"),
     ("bench", "koridor bankında oturuyorum", "I am sitting on a corridor bench"),
     ("console", "konsoldaki çiçekleri düzeltiyorum", "I am tidying the flowers on the console"),
@@ -487,7 +487,7 @@ pub const DOING: [(&str, &str, &str); 155] = [
     ("scale_model", "maket yapıyorum", "I am building a scale model"),
     ("wood_carving", "ahşap oyuyorum", "I am carving wood"),
     ("painting", "şövalede resim yapıyorum", "I am painting at the easel"),
-    ("model_train", "model treni çalıştırıyorum", "I am running the model train"),
+    ("run_model_train", "model treni çalıştırıyorum", "I am running the model train"),
     ("jigsaw", "yapboz yapıyorum", "I am doing a jigsaw"),
     ("block_building", "bloklarla yapı kuruyorum", "I am building with blocks"),
     ("juggling", "hokkabazlık yapıyorum", "I am juggling"),
@@ -585,7 +585,7 @@ pub const DOING: [(&str, &str, &str); 155] = [
         "I am meditating on a mat in the park",
     ),
     (
-        "park_music",
+        "park_listen_music",
         "parkta kulaklıkla müzik dinliyorum",
         "I am listening to music on headphones in the park",
     ),
@@ -594,31 +594,11 @@ pub const DOING: [(&str, &str, &str); 155] = [
         "gölet iskelesinde oturup suyu izliyorum",
         "I am sitting on the pond's jetty, watching the water",
     ),
-    (
-        "galeri_painting",
-        "galeride koleksiyondan bir esere bakıyorum",
-        "I am looking at a work of the collection in the gallery",
-    ),
-    (
-        "galeri_drawing",
-        "galeride kendi çizimlerimden birine bakıyorum",
-        "I am looking at one of my own drawings in the gallery",
-    ),
-    (
-        "galeri_sculpture",
-        "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum",
-        "I am walking slowly round a sculpture in the sculpture garden",
-    ),
-    (
-        "galeri_bench",
-        "galeri salonunda bir bankta oturup duvarlara bakıyorum",
-        "I am sitting on a bench in the gallery hall, looking at the walls",
-    ),
-    (
-        "galeri_pool",
-        "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum",
-        "I am sitting at the edge of the reflection pool, watching the sculpture garden",
-    ),
+    ("galeri_view_artwork", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
+    ("galeri_view_own_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
+    ("galeri_view_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
+    ("galeri_sit_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
+    ("galeri_sit_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -633,6 +613,8 @@ pub enum HereWords {
     Cryo,
     Doing,
     RoomItems,
+    HereItems,
+    OtherParts,
     NearItems,
     Live,
     Many,
@@ -675,9 +657,10 @@ pub enum HereWords {
     PartSoon,
     InPart,
     WayHome,
+    Tablet,
 }
 
-pub const ALL: [HereWords; 49] = [
+pub const ALL: [HereWords; 52] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -688,6 +671,8 @@ pub const ALL: [HereWords; 49] = [
     HereWords::Cryo,
     HereWords::Doing,
     HereWords::RoomItems,
+    HereWords::HereItems,
+    HereWords::OtherParts,
     HereWords::NearItems,
     HereWords::Live,
     HereWords::Many,
@@ -727,6 +712,7 @@ pub const ALL: [HereWords; 49] = [
     HereWords::PartSoon,
     HereWords::InPart,
     HereWords::WayHome,
+    HereWords::Tablet,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -741,6 +727,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::Cryo => ("Şu an kriyo kapsülündeyim.", "Right now I am in the cryo pod."),
         HereWords::Doing => ("Şu an {doing}.", "Right now {doing}."),
         HereWords::RoomItems => ("Odadaki eşyalar: {items}.", "Items in the room: {items}."),
+        HereWords::HereItems => ("Buradaki eşyalar: {items}.", "Items here: {items}."),
+        HereWords::OtherParts => ("Öteki bölümler: {parts}.", "The other parts: {parts}."),
         HereWords::NearItems => ("Yakındaki eşyalar: {items}.", "Items nearby: {items}."),
         HereWords::Live => ("{item} (live: {names})", "{item} (live: {names})"),
         HereWords::Many => ("{item} ×{count}", "{item} ×{count}"),
@@ -771,8 +759,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::OnJobMore => ("{count} robot daha", "{count} more"),
         HereWords::OnJobList => ("Görevdeki robotlar: {robots}.", "Robots on a job: {robots}."),
         HereWords::Helpers => (
-            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur, yuvalar boşken yenileri depodan asansörle çıkar ve hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot istasyonunun başına yürüyüp orada veririm.",
-            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, when the bays are empty new ones come up the lift from storage, and no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot station.",
+            "Başlattığım yardımcılar (agent_run ile başlayan alt ajanlar) bu evin robotlarıdır: her yardımcı yuvasından çıkan bir robottur, yuvalar boşken yenileri depodan asansörle çıkar ve hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm; istasyondayken emri tabletten uzaktan veririm ve robot, konsolda verilen emirdeki gibi yuvasından çıkar.",
+            "The helpers I start (the subagents of agent_run) are the robots of this house: each helper is a robot that leaves its bay, when the bays are empty new ones come up the lift from storage, and no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console; in the station I give it remotely on my tablet, and the robot leaves its bay as for an order at the console.",
         ),
         HereWords::OpponentPlaying => ("Rakibim: “{robot}”, {item} başında benimle oynuyor.", "My opponent: “{robot}”, playing with me at the {item}."),
         HereWords::OpponentComing => ("Rakibim: “{robot}”, {item} başına geliyor.", "My opponent: “{robot}”, on the way to the {item}."),
@@ -788,12 +776,16 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::NoRobotsStation => ("İstasyonda robot yok.", "There are no robots in the station."),
         HereWords::VenueSoon => (
             "Mekân: {venue}; henüz açılmadı, içi şimdilik boş.",
-            "The venue: the {venue}; it is not open yet and stands empty for now.",
+            "The venue: {venue}; it is not open yet and stands empty for now.",
         ),
-        HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: the {venue}."),
-        HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: the {venue}; its parts: {parts}."),
+        HereWords::VenueOpen => ("Mekân: {venue}.", "The venue: {venue}."),
+        HereWords::VenueParts => ("Mekân: {venue}; bölümleri: {parts}.", "The venue: {venue}; its parts: {parts}."),
         HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
-        HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: the {part}."),
+        HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: {part}."),
+        HereWords::Tablet => (
+            "Araçlarım: evin dışındayım ({place}); araçlarımı yanımdaki tablette, olduğum yerde kullanırım ve bir araç için eve dönmem.",
+            "My tools: I am outside the house ({place}); my tools run on the tablet I carry, where I am, and I never walk home for one.",
+        ),
         HereWords::WayHome => (
             "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",
             "The way home: a {metres} m walk through the airlock.",
@@ -820,7 +812,8 @@ pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
     ITEMS.iter().find(|(k, _, _)| *k == kind).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const DOING_NAMED: [(&str, &str, &str); 3] = [
+pub const DOING_NAMED: [(&str, &str, &str); 4] = [
+    ("bar", "barda kendime {drink} hazırlayıp içiyorum", "I am making myself {a_drink} at the bar and drinking it"),
     ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
     (
         "coffee",

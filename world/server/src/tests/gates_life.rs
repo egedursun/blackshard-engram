@@ -30,7 +30,7 @@ const PASTIMES: [(&str, &str, u64); 116] = [
     ("lounge", "sofa", 60),
     ("spin", "swivel_chair", 20),
     ("puzzle", "coffee_table", 60),
-    ("music", "music_player", 45),
+    ("listen_music", "music_player", 45),
     ("stargaze", "glass_wall", 45),
     ("plants", "plant_wall", 30),
     ("handheld", "armchair", 60),
@@ -48,7 +48,7 @@ const PASTIMES: [(&str, &str, u64); 116] = [
     ("garden", "garden_bench", 60),
     ("water_wall", "water_wall", 30),
     ("showcase", "showcase", 30),
-    ("sculpture", "sculpture", 20),
+    ("view_sculpture", "sculpture", 20),
     ("window_seat", "window_seat", 60),
     ("bench", "bench", 30),
     ("console", "console", 20),
@@ -92,7 +92,7 @@ const PASTIMES: [(&str, &str, u64); 116] = [
     ("scale_model", "workbench", 600),
     ("wood_carving", "workbench", 600),
     ("painting", "easel", 600),
-    ("model_train", "train_table", 600),
+    ("run_model_train", "train_table", 600),
     ("jigsaw", "puzzle_table", 600),
     ("block_building", "puzzle_table", 600),
     ("juggling", "juggling_spot", 600),
@@ -125,13 +125,13 @@ const PASTIMES: [(&str, &str, u64); 116] = [
     ("park_sketch", "park_bench", 120),
     ("park_yoga", "park_mat", 120),
     ("park_meditation", "park_mat", 120),
-    ("park_music", "park_bench", 120),
+    ("park_listen_music", "park_bench", 120),
     ("park_pond", "park_jetty", 90),
-    ("galeri_painting", "galeri_artwork", 60),
-    ("galeri_drawing", "galeri_drawing", 60),
-    ("galeri_sculpture", "galeri_sculpture", 90),
-    ("galeri_bench", "galeri_bench", 120),
-    ("galeri_pool", "galeri_pool_seat", 120),
+    ("galeri_view_artwork", "galeri_artwork", 60),
+    ("galeri_view_own_drawing", "galeri_drawing", 60),
+    ("galeri_view_sculpture", "galeri_sculpture", 90),
+    ("galeri_sit_bench", "galeri_bench", 120),
+    ("galeri_sit_pool", "galeri_pool_seat", 120),
     ("plaj_sunbathe", "plaj_lounger", 900),
     ("plaj_towel", "plaj_towel", 900),
     ("plaj_sandcastle", "plaj_sandcastle", 660),
@@ -143,11 +143,11 @@ const PASTIMES: [(&str, &str, u64); 116] = [
 ];
 
 const MANY: [&str; 28] = [
-    "galeri_painting",
-    "galeri_drawing",
-    "galeri_sculpture",
-    "galeri_bench",
-    "galeri_pool",
+    "galeri_view_artwork",
+    "galeri_view_own_drawing",
+    "galeri_view_sculpture",
+    "galeri_sit_bench",
+    "galeri_sit_pool",
     "showcase",
     "gallery",
     "window_seat",
@@ -166,7 +166,7 @@ const MANY: [&str; 28] = [
     "park_sketch",
     "park_yoga",
     "park_meditation",
-    "park_music",
+    "park_listen_music",
     // The beach's loungers, towel places and sunset benches.
     "plaj_sunbathe",
     "plaj_towel",
@@ -1064,12 +1064,13 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         .add_made("songs", super::karaoke::song("3a1b2c3d4e5f60718293a4b5c6d7e8f9", "Uzak", "own", Some(true)));
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
+    let from = sc.s.mark();
     ask(&sc, &job, json!({ "activities": [{ "type": far }, { "type": "eat" }] })).await;
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let walking = sc.s.until("the walk", state(far, "walking")).await;
     let at = walking["event"]["at"].as_i64().unwrap();
     let walk =
-        sc.s.until("the move", |v| {
+        sc.s.until_from(from, "the move", |v| {
             v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT && v["event"]["start"].as_i64().unwrap() >= at - 5
         })
         .await;
@@ -1083,8 +1084,9 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         }],
         ..Turn::default()
     });
+    let asked = sc.s.mark();
     answered(&mut sc.s, "orada mısın").await;
-    let cancelled = sc.s.until("the walk is called off", state(far, "cancelled")).await;
+    let cancelled = sc.s.until_from(asked, "the walk is called off", state(far, "cancelled")).await;
     assert!(cancelled["event"]["at"].as_i64().unwrap() < arrival(&walk), "called off on the way");
     assert!(!sc.s.seen.iter().any(state(far, "running")) && !sc.s.seen.iter().any(state(far, "cut")));
     sc.s.until("the meal goes on", state("eat", "running")).await;
@@ -1102,11 +1104,12 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
         }],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "bir bakar mısın").await;
-    let cut = sc.s.until("the meal is cut", state("eat", "cut")).await;
+    let cut = sc.s.until_from(from, "the meal is cut", state("eat", "cut")).await;
     let gained = cut["event"]["gained"].as_f64().unwrap();
     assert!(gained > 50.0, "the started meal fills hunger in full from about 30: {gained}");
-    sc.s.until("the coffee goes on", state("coffee", "walking")).await;
+    sc.s.until_from(from, "the coffee goes on", state("coffee", "walking")).await;
     assert!(!sc.s.seen.iter().any(state("coffee", "cancelled")) && !sc.s.seen.iter().any(state("shower", "cancelled")));
     assert_eq!(leftovers(&sc.w, sc.world), ["cancelled"]);
 }
@@ -1144,11 +1147,12 @@ async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once
         tools: vec![live_tool(json!({ "activities": [{ "type": "shower" }] }))],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     let done = answered(&mut sc.s, "bir yıkan").await;
     assert_eq!(done["event"]["text"], "Yıkanıyorum");
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["started"], true, "the shower starts at once");
-    let walking = sc.s.until("the shower", state("shower", "walking")).await;
+    let walking = sc.s.until_from(from, "the shower", state("shower", "walking")).await;
     let ends = walking["event"]["ends_at"].as_i64().unwrap();
     assert!(done["server_time"].as_i64().unwrap() < ends, "the answer is done before the shower ends");
     let answered_at = sc.s.seen.iter().position(|v| v == &done).unwrap();
@@ -1158,7 +1162,13 @@ async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_need() {
-    let mut sc = scene(lively(100, 10)).await;
+    // The forced meal comes from the synthesizer, so it is eaten from its first moment. One the studio cooks was
+    // never eaten while still cooking (body::life::cooked covers that boundary on the test clock).
+    let mut sc = scene(Rules {
+        cook_permille: 0,
+        ..lively(100, 10)
+    })
+    .await;
     patch(&sc, json!({ "leisure": false })).await;
     sc.w.app.set_need(sc.world, "hunger", 5.0);
     let first =
@@ -1174,9 +1184,10 @@ async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_ne
         }],
         ..Turn::default()
     });
+    let asked = sc.s.mark();
     answered(&mut sc.s, "gel buraya").await;
     let cut =
-        sc.s.until("the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
+        sc.s.until_from(asked, "the meal is cut", |v| state("eat", "cut")(v) && v["event"]["activity_id"] == first)
             .await;
     assert!(cut["event"]["gained"].as_f64().unwrap() > 90.0, "the started meal meets hunger in full: {cut}");
     assert!(leftovers(&sc.w, sc.world).is_empty(), "a forced activity is never left unfinished");
@@ -1199,6 +1210,7 @@ async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_ne
 #[tokio::test(flavor = "multi_thread")]
 async fn the_engine_idles_between_pastimes_without_writing_the_idling_down() {
     let mut sc = scene(lively(20, 10)).await;
+    let from = sc.s.mark();
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
     let mut done = BTreeSet::new();
     while done.len() < 3 {
@@ -1226,7 +1238,7 @@ async fn the_engine_idles_between_pastimes_without_writing_the_idling_down() {
     assert!(rows.len() >= 3);
     for (id, name, engine) in &rows {
         assert!(*engine && life::is_leisure(name), "{name} is an engine pastime");
-        sc.s.until("its state on the screen", |v| {
+        sc.s.until_from(from, "its state on the screen", |v| {
             v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == *id
         })
         .await;
@@ -1644,6 +1656,7 @@ fn board_of(game: &str) -> crate::protocol::BoardView {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
+    // Outside the house, sitting or lying, the game goes on the tablet instead (checked below).
     let sim = Sim::new(RULES).await;
     sim.on(|st| st.life.settings.leisure = false);
     let games: Vec<&str> = ["chess", "dama", "tavla"]
@@ -1665,6 +1678,43 @@ async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
         };
         let (now, _, _) = sim.until_running(t, id, None, false);
         t = now;
+        // Sitting or lying outside the house, a board game is played on the tablet right there and the activity is held
+        // until it is over (TABLET.md); the board feed keeps syncing while it waits for the tablet to come out (at the
+        // activity's loop seam). A skill game is still played at home, as below.
+        let resting_outside = sim.on(|st| {
+            crate::body::tablet::board_on_tablet(life::staged_for(game))
+                && st.life.running.as_ref().is_some_and(crate::body::tablet::resting)
+                && st.on_tablet(t)
+        });
+        if resting_outside {
+            let game_owner = crate::body::tablet::Owner::Game;
+            let deadline = t + 300_000;
+            while t < deadline && !sim.on(|st| st.tablet_of(&game_owner)) {
+                sim.on(|st| st.board_sync(Some(board_of(game)), true, t, None, false, &mut Out::default()));
+                t += 500;
+                sim.tick(t, None);
+            }
+            if !sim.on(|st| st.tablet_of(&game_owner)) {
+                problems.push(format!("{}: outside, a {game} game did not come up on the tablet", kind.name));
+            }
+            if !sim.running().is_some_and(|a| a.id == id) {
+                problems.push(format!("{}: outside, a {game} game on the tablet did not hold it", kind.name));
+            }
+            sim.on(|st| st.board_sync(None, true, t, None, false, &mut Out::default()));
+            // The game over, the held activity goes on from where it was and ends on its own. This harness only ticks
+            // life; the body's driver resumes the held activity (`advance` calls `tablet_due` first), so it is done here.
+            let mut left = 4 * 3600;
+            while left > 0 && sim.running().is_some_and(|a| a.id == id) {
+                t += 1000;
+                sim.on(|st| st.tablet_due(t, &mut Out::default()));
+                sim.tick(t, None);
+                left -= 1;
+            }
+            if sim.running().is_some_and(|a| a.id == id) {
+                problems.push(format!("{}: outside, after a {game} game on the tablet it never ended", kind.name));
+            }
+            continue;
+        }
         sim.on(|st| st.board_sync(Some(board_of(game)), true, t, None, false, &mut Out::default()));
         if sim.running().is_some_and(|a| a.id == id) {
             problems.push(format!("{}: a {game} game left it running", kind.name));

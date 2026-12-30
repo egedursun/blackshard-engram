@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { STRINGS } from "../../src/panel/strings";
-import { inWorld } from "../collective-terms";
+import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
+import { inWorld, WORLD_ONLY } from "../collective-terms";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -25,6 +26,14 @@ describe("World speaks of its agent, not of BlackShard's digital twin", () => {
 });
 
 const SHARED_WITH_BLACKSHARD = [join(root, "src", "ui", "chat", "collective", "words.ts")];
+
+// A World-only Collective string (WORLD_ONLY, kept exact by collective-words.test.ts) has no BlackShard string to match,
+// so the word-for-word check passes it by; the never-ajan, never-klon check below still reads it.
+function worldOnly(lang: "tr" | "en"): (text: string) => boolean {
+  const values = WORLD_ONLY.map((path) => path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], COLLECTIVE_WORDS[lang]));
+  expect(values.every((v) => typeof v === "string" || typeof v === "function"), "every WORLD_ONLY path names a string").toBe(true);
+  return (text) => values.some((v) => (typeof v === "string" ? v === text : String(v).includes(`\`${text}\``)));
+}
 
 describe("World calls its character the engram everywhere", () => {
   it("never says ajan, the agent or your agent in World's own strings, in either language", () => {
@@ -75,7 +84,8 @@ describe("World's Collective words stay word for word with BlackShard's", () => 
       const strings = [...half[lang].matchAll(/"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => m[1] ?? m[2]);
       const named = strings.filter((l) => /engram|ajan|agent|klon|clone/i.test(l));
       expect(named.length, lang).toBeGreaterThan(5);
-      expect(named.filter((l) => !theirs.includes(l)), lang).toEqual([]);
+      const own = worldOnly(lang);
+      expect(named.filter((l) => !theirs.includes(l) && !own(l)), lang).toEqual([]);
       expect(strings.filter((l) => /(?<![\p{L}])(ajan|klon)|\b(the|your) (agent|clone)\b/iu.test(l)), lang).toEqual([]);
     }
   });

@@ -101,10 +101,10 @@ describe("corridor, general and robot beats", () => {
     const s = spot("sculpture_1");
     const c = s.model(0, 0, 0);
     const ang = (q: Snap) => Math.atan2(q.af.y - c[2], q.af.x - c[0]);
-    const one = snap("sculpture", loopAt("sculpture", 2.2 / 12));
-    const two = snap("sculpture", loopAt("sculpture", 5.2 / 12));
+    const one = snap("view_sculpture", loopAt("view_sculpture", 2.2 / 12));
+    const two = snap("view_sculpture", loopAt("view_sculpture", 5.2 / 12));
     expect(angleGap(ang(one), ang(two))).toBeGreaterThan(2.0);
-    const pose = snap("sculpture", loopAt("sculpture", 9.2 / 12));
+    const pose = snap("view_sculpture", loopAt("view_sculpture", 9.2 / 12));
     expect(palm(pose, "L").y).toBeGreaterThan(head(pose).y + 0.2);
     expect(palm(pose, "R").y).toBeLessThan(1.0);
   });

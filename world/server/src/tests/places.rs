@@ -37,7 +37,7 @@ async fn drained(sc: &mut Scene) {
         .await
         .is_some()
     {}
-    sc.s.seen.clear();
+    sc.s.forget();
 }
 
 async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (String, Value) {
@@ -67,15 +67,13 @@ async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (S
     (row.item.unwrap_or_default(), serde_json::from_str(&row.input).unwrap_or_default())
 }
 
+// The places the live schema offers: the place takes a word (places.rs resolves it), and its description names every
+// value with its whole location.
 fn offered() -> Vec<String> {
     let tools = crate::living::tools(&RULES, Lang::Tr);
     let live = tools.iter().find(|t| t.name == crate::living::LIVE).unwrap();
-    live.input_schema["properties"]["activities"]["items"]["properties"][PLACE_KEY]["enum"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|v| v.as_str().map(str::to_string))
-        .collect()
+    let hint = live.input_schema["properties"]["activities"]["items"]["properties"][PLACE_KEY]["description"].as_str().unwrap().to_string();
+    life::all_places().into_iter().filter(|p| hint.contains(&format!("{} (", crate::places::offer(p)))).map(str::to_string).collect()
 }
 
 #[test]
@@ -106,7 +104,7 @@ fn every_kind_with_more_than_one_spot_offers_places_that_name_every_spot_and_the
             for lang in [Lang::Tr, Lang::En] {
                 let hint = crate::text::place_hint(lang);
                 assert!(
-                    hint.contains(&format!("{p} (")),
+                    hint.contains(&format!("{} (", crate::places::offer(p))),
                     "{}: the {lang:?} place hint does not name {p}: {hint}",
                     k.name
                 );
@@ -130,7 +128,7 @@ async fn a_live_call_naming_each_place_of_a_kind_with_many_spots_lands_there_and
     sc.fake.job_start(&job).await.unwrap();
     for k in life::kinds() {
         for place in life::places(k.name) {
-            let (item, input) = done_at(&mut sc, &mut job, k.name, place).await;
+            let (item, input) = done_at(&mut sc, &mut job, k.name, &crate::places::offer(place)).await;
             let there: Vec<&str> = life::at_place(k.name, None, place).iter().map(|c| c.item.as_str()).collect();
             assert!(there.contains(&item.as_str()), "{} asked at {place} happened at {item}", k.name);
             assert!(

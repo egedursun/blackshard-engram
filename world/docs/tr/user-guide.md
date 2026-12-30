@@ -25,7 +25,7 @@ Beş sıradan oluşan, kareye yakın, tek katlı, 25 odalı bir istasyon; her ik
 |---|---|
 | Kütüphane | Hafıza aramak için küre dolapları, anı kaydetmek için tezgâh, kişiler hologramı ve fotoğraf ışık masası |
 | İnceleme | Gelen dosyalar için posta tüpü, görseller için mıknatıslı pano, belgeler için mikrofilm okuyucu, ses ve video için kurgu masası |
-| Komuta | Kabuk, dosyalar, ekran ve web için hacker istasyonu; görev panosu; tetikleyici şalter paneli; dış MCP araçları için plazma çekirdeği |
+| Komuta | Kabuk, dosyalar, ekran ve web için hacker konsolu; görev panosu; tetikleyici şalter paneli; dış MCP araçları için plazma çekirdeği |
 | Atölye | Yazı ve planlar için daktilo ve beyaz tahta, çizim masası ve şarkılar için synthesizer |
 | Laboratuvar | Kendi yüzüne ve bedenine bakmak için tarama kabinleri ve DNA sarmalı |
 | Görüşme | Obsidian Collective konuşmaları ve odaları için dört obsidyen masa |
@@ -60,11 +60,25 @@ Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel
   <img src="../screenshots/gameroom.jpg" alt="Oyun odası" width="49%" />
 </p>
 
+### Dışarıda tablet
+
+Hava kilidinin dış kapısından sonra (istasyonun yollarında ve mekânlarında) engram bir araç için eve dönmez. Yanında bir tablet taşır ve her aracı olduğu yerde onda kullanır: evin bütün istasyon araçları, belgeler, dış hizmetler, codex, yardımcı robotlar ve telefon araçları (sana soru sormak, yazmak, sessiz kalmak). Hava kilidinin içinde ve evde araçlar odalarındaki istasyonlarda, telefon araçları telefonda kalır. `live` aracı ve World'ün öbür kendi araçları bedenle yapılır.
+
+- **Ne zaman görünür.** Tablet yalnızca kullanılırken çizilir. İşin ilk aracıyla çıkar, o işin bütün araçları boyunca iki elde kalır ve iş bitince kaybolur. Engrama dışarıdayken yazdığında cevap başlarken çıkar ve engram yazdıkça dokunur.
+- **Nasıl tutulur.** Ayakta, otururken ya da uzanırken engram tableti iki eliyle göğüs hizasında tutar, başı ekrana eğiktir. Yürürken olduğu yerde durur, sonra yoluna devam eder. Şezlongda, havluda, çimende, hamakta ya da çadırda uzandığı gibi kalır ve tableti göğsünün üstünde tutar.
+- **Ne yapıyordu.** Kısa bir etkinlik (içecek, tuvalet) önce biter. Uzun bir etkinlik olduğu yerde bekler ve tablet kaldırılınca aynı andan sürer: yemek aynı tabaktan (kafe ya da restoran masasında tabak masada bekler, kimse toplamaz), kitap aynı sayfadan, kale kaldığı yerden. Ellerindeki şey (piknik tabağı, gitar, olta, kürek) önce yanına, kucağına, oturduğu yere ya da yere bırakılır, sonra yeniden alınır. Koşu turu olduğu yerde durur, bardaki egzersiz bardan iner; ikisi de kaldığı yerden sürer. Yüzerken engram havuzun en yakın kenarına yüzer ve kenardan çıkar; sonra oradan yeniden girer ve yüzmeye devam eder. Çadırdaki uyku evdeki gibi uyanır ve sayılır; engram tableti uyku tulumunda uzanarak kullanır, iş bitince çadırdan çıkar.
+- **Ekran.** Her araç türünün kendi ekranı vardır: tarayıcı düzeni, tuval, nota ve dalga, terminal satırları, dönen DNA sarmalı, hafıza küresi, fotoğraf galerisi, robot durum panosu gibi. Aracın okuduğu ya da yazdığı hiçbir şey görünmez. Gece ekranın ışığı yüzüne ve ellerine yumuşak, serin bir parıltı olarak vurur.
+- **Ses.** Çıkarken ve kaldırılırken yumuşak bir hışırtı, kullanırken hafif dokunuşlar ve ara sıra bir kaydırma; uzaklaştıkça azalır.
+- **Robotlar.** Yardımcı robot başlatmak ve bir ev işini robota vermek tabletten uzaktan emirle olur: robot emrin verildiği anda yuvasından çıkar, işe yürür, işi yapar ve döner; robot emir konsolunda verilen emirle birebir aynıdır.
+- **Oyunlar.** Masa oyunları (satranç, dama, tavla, Go) tablette oynanır: engram oturuyor ya da uzanıyorsa olduğu yerde, ayaktaysa en yakın bankta ya da sandalyede. Tahta tabletin ekranında görünür, sen paneldeki gibi oynarsın. Beceri oyunları (dart, bilardo, bowling, okçuluk) için engram eve yürür.
+
+Durum satırı aracın cümlesinin başına "Tablette" ekler.
+
 ## Adım adım bir araç adımı
 
 Engram BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür ve araç oraya varınca çalışır. Yürüyüş cevaba eklenir: genellikle birkaç saniye, evin bir ucundan öbürüne en fazla 30 saniye kadar. **Ayarlar › Hareket ve eşyalar**'da yürüme hızını (0,5-4,8 m/s, varsayılan 2) ayarlayabilir ya da her eşya değişiminin bir saniye sürdüğü ışınlanmaya geçebilirsin. Yeni hız hemen geçerli olur, sürmekte olan bir yürüyüş için de. Hiçbir ekran görünmüyorsa hiçbir şey beklemez.
 
-Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler.
+Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler. Evin dışında araç yürüyüş olmadan engramın tabletinde kullanılır (bkz. [Dışarıda tablet](#dışarıda-tablet)); onay da tabletin ekranında bekler.
 
 ## Engramın günü
 
@@ -173,7 +187,7 @@ Hiçbir dron engramın uyuduğu ya da kestirdiği odaya girmez ve durduğu yerde
 
 ### Paspas robotları
 
-Evin geri kalanını altı küçük, köşeli paspas robotu temiz tutar: yaklaşık 34 cm genişliğinde, alçak, beyaz robotlar; üstlerinde koyu bir lidar kulesi, önde bir tampon, yanda bir fırça, arkanın altında bir paspas pedi vardır. Her biri koridor duvarına gömülü bir yuvada yaşar; evren altı yuvayı ev planından hesaplar: yuvalar koridorlara eşit dağılır, kapılardan, camlardan, kullanım noktalarından ve insanların yürüdüğü yollardan uzak durur, önlerinde geçecek yer bırakır. Her robotun bir bölgesi vardır: yuvasına en yakın koridor parçası ve çevresindeki odalar. Salon, yatak odası, banyo ve yaşam destek odası hiçbir robotun bölgesi değildir: oraların zemini ve lekeleri ev işlerinindir; engram bunları kendisi yapar ya da robot istasyonunda bir robota verir. Böylece süpürme ve yer silme hiçbir zaman iki kez ya da engramın haberi olmadan yapılmaz.
+Evin geri kalanını altı küçük, köşeli paspas robotu temiz tutar: yaklaşık 34 cm genişliğinde, alçak, beyaz robotlar; üstlerinde koyu bir lidar kulesi, önde bir tampon, yanda bir fırça, arkanın altında bir paspas pedi vardır. Her biri koridor duvarına gömülü bir yuvada yaşar; evren altı yuvayı ev planından hesaplar: yuvalar koridorlara eşit dağılır, kapılardan, camlardan, kullanım noktalarından ve insanların yürüdüğü yollardan uzak durur, önlerinde geçecek yer bırakır. Her robotun bir bölgesi vardır: yuvasına en yakın koridor parçası ve çevresindeki odalar. Salon, yatak odası, banyo ve yaşam destek odası hiçbir robotun bölgesi değildir: oraların zemini ve lekeleri ev işlerinindir; engram bunları kendisi yapar ya da robot emir konsolunda bir robota verir. Böylece süpürme ve yer silme hiçbir zaman iki kez ya da engramın haberi olmadan yapılmaz.
 
 Her paspas robotu gece gündüz 30 dakikada bir uyanır ve yaklaşık beş dakika dışarıda kalır; ilk tur evren açıldıktan yaklaşık 40 saniye sonra başlar ve altısı aynı anda çalışabilir. Robot yuvasından çıkar, bölgesindeki odaları ve koridor parçalarını art arda temizler. Her yeni odaya bir lidar taramasıyla başlar: robottan ince bir ışık halkası odanın zemininde duvarlara kadar yayılır, robotun çevresinde bir ışın döner ve halkanın arkasında bir an soluk bir nokta ızgarası kalır. Sonra zemini şeritler hâlinde siler ve yarım dakikada kaybolan hafif, ıslak bir parıltı bırakır. Yürüme hızı ayarınızın 0,15 katıyla (varsayılan ayarda saniyede yaklaşık 30 cm) ilerler, eşyaların içinden asla geçmez. Kapılar engram için açıldığı gibi onun için de açılır ve o geçerken açık kalır. Engrama, robotlara ve diğer paspas robotlarına kenara çekilerek ya da geri çekilerek yol verir, onlar geçene kadar bekler; bir kapının önünde ya da bir eşyanın kullanıldığı yerde asla durmaz, engramın girdiği odadan çıkar ve engramın bulunduğu odaya hiç başlamaz. Durum ışığı ne yaptığını söyler: yuvasında dinlenirken yeşil ve nefes alır gibi, silerken camgöbeği, tararken mor, yol verirken kehribar.
 

@@ -1041,8 +1041,10 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
     assert!(!sc.s.seen[from..]
         .iter()
         .any(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "reach_out"));
-    sc.s.until("the coffee", |v| v["event"]["type"] == "activity_state" && v["event"]["activity"] == "coffee")
-        .await;
+    sc.s.until_from(from, "the coffee", |v| {
+        v["event"]["type"] == "activity_state" && v["event"]["activity"] == "coffee"
+    })
+    .await;
     eventually("the coffee is logged as the wake's", || {
         sc.w.activity(sc.world).iter().any(|r| r.name == "coffee" && r.source == "wake")
     })

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { fade, fxMat } from "../../../fx/glow";
-import { SALON_PROPS } from "../../../fx/props/salon";
+import { SALON_PROPS, espressoKind } from "../../../fx/props/salon";
+import { sipLevel } from "../drinks/level";
 import { levelOf } from "../../../fx/props/beverages";
 import { COUNTER_H } from "../../../items/salon";
 import { dirToWorld, toRoot, type Frame } from "../../frame";
@@ -105,7 +106,7 @@ function drinkEnter(s: Spot, t: number): Frame {
   return f;
 }
 
-export const WATER_SIP = { per: 0.15, low: 0.3, fade: 0.3 };
+export const WATER_SIP = { per: 0.2, low: 0.1, fade: 0.3 };
 
 export function waterLevel(t: number, cycle: number): number {
   const b = DRINK.sip[1];
@@ -177,9 +178,9 @@ function cupOffset(s: Spot): Vec3 {
   return [local[0], COFFEE.origin - COFFEE.handle.y, local[2]];
 }
 
-function cupHeld(s: Spot, f: Pick<Frame, "heading">, palm: Vec3, rot: Vec3 = [0, 0, 0], opacity = 1) {
+function cupHeld(s: Spot, f: Pick<Frame, "heading">, palm: Vec3, rot: Vec3 = [0, 0, 0], opacity = 1, level = 1) {
   const o = cupOffset(s);
-  return held("espresso", null, opacity, { at: add3(palm, dirToWorld(f.heading, o)), rot: [rot[0], s.place.yaw + COFFEE.handleYaw - s.look + rot[1], rot[2]] });
+  return held(espressoKind(level), null, opacity, { at: add3(palm, dirToWorld(f.heading, o)), rot: [rot[0], s.place.yaw + COFFEE.handleYaw - s.look + rot[1], rot[2]] });
 }
 
 function coffeeEnter(s: Spot, t: number): Frame {
@@ -232,7 +233,14 @@ function coffeeEnter(s: Spot, t: number): Frame {
   return f;
 }
 
-function coffeeLoop(s: Spot, t: number): Frame {
+// The espresso left as it is sipped: a sip goes as the cup comes down from the lips (the end of COFFEE.sip, after
+// its window at the lips), so the cup is one cup at one level while it touches them.
+export function espressoLeft(cycle: number, t: number): number {
+  const [, end, ramp] = COFFEE.sip;
+  return sipLevel(cycle, sm(t, end, end + ramp));
+}
+
+function coffeeLoop(s: Spot, t: number, cycle = 0): Frame {
   const C = COFFEE;
   const f = turned(s, s.poseLook, s.poseLook, 1, t);
   const sniff = bump(t, ...C.sniff);
@@ -243,7 +251,7 @@ function coffeeLoop(s: Spot, t: number): Frame {
   const rest = inHand(C.hold, chestHold(f, C.chest), f.heading, [0, s.place.yaw + C.handleYaw - s.look, 0]);
   const h = sniff > 0 ? mixHold(rest, toFace(f, C.hold, C.nose, { face: C.face }), sniff) : sip > 0 ? mixHold(rest, toFace(f, C.hold, C.lips, { face: C.face }), sip) : rest;
   f.hands.R = grip(h.grip, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 * up] });
-  f.held = [held("espresso", null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
+  f.held = [held(espressoKind(espressoLeft(cycle, t)), null, 1, { at: h.at, rot: bodyRot(h, f.heading) })];
   return f;
 }
 
@@ -259,14 +267,16 @@ function coffeeExit(s: Spot, t: number, info: Info): Frame {
   const p = t >= B.put[1] ? lerp3(at, restR(f), off) : lerp3(chestHold(f, C.chest), at, put);
   f.hands.R = grip(p, { w: 1 - off, elbow: [-0.7, -1, -0.1] });
   f.look = { p: cupBase(s, "rest"), w: 0.7 * put * (1 - off) };
-  if (t < B.put[1]) f.held = [cupHeld(s, f, p, [0, 0, 0], 1 - fadeIn(t, B.put[1] - FADE))];
+  // The cup goes back at the level the sips left.
+  const left = info.stopped?.phase === "loop" ? espressoLeft(info.cycle ?? 0, info.stopped.t) : info.stopped?.phase === "enter" ? 1 : espressoLeft(info.cycle ?? 0, COFFEE.loop);
+  if (t < B.put[1]) f.held = [cupHeld(s, f, p, [0, 0, 0], 1 - fadeIn(t, B.put[1] - FADE), left)];
   return f;
 }
 
 function coffeeFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   if (phase === "enter") return coffeeEnter(s, t);
-  if (phase === "loop") return coffeeLoop(s, t);
+  if (phase === "loop") return coffeeLoop(s, t, info.cycle ?? 0);
   return coffeeExit(s, t, info);
 }
 
@@ -326,7 +336,9 @@ export function synthFx(live: Live) {
   return (st: FxState) => {
     const D = DRINK;
     const active = st.move === "drink" && st.phase !== "idle";
-    let fill = 1;
+    // The glass waits under the tap empty, so the pour fills it from nothing (a full glass waiting dropped to empty
+    // as the pour began).
+    let fill = active ? 1 : 0;
     let pour = 0;
     let opacity = 1;
     let shown = true;
@@ -456,7 +468,7 @@ export function coffeeFx(live: Live) {
     const bottom = gy + surface;
     stream.scale.set(pour, top - bottom, pour);
     stream.position.set(C.grate.x, (top + bottom) / 2, C.grate.z);
-    const cupHeld = st.actor?.held.find((h) => h.kind === "espresso" && h.at);
+    const cupHeld = st.actor?.held.find((h) => (h.kind === "espresso" || h.kind.startsWith("espresso.f")) && h.at);
     let base: THREE.Vector3 | null = null;
     if (active && cupHeld?.at && st.phase !== "exit") {
       live.overlay.updateWorldMatrix(true, false);

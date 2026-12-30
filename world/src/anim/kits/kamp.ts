@@ -1,8 +1,10 @@
+import * as THREE from "three";
 import { coolerShown } from "./kamp/drink";
+import { COOLER_DRINK } from "../../station/kamp/stock";
 import { DRINK_MOVES } from "./kamp/drink";
 import { HAMMOCK_MOVES, hammockFx } from "./kamp/hammock";
 import { TENT_MOVES, tentFx } from "./kamp/tent";
-import type { FxState, Kit, Live } from "./types";
+import type { Allow, FxState, Kit, Live } from "./types";
 import { KAMP_DIMS as D } from "../../station/kamp/dims";
 import { FISH_MOVE, FISH_MOVES } from "./kamp/fish";
 import "../../fx/props/kamp";
@@ -41,9 +43,32 @@ function coolerFx(live: Live) {
     for (const s of slots) {
       const slot = s.name.slice("kamp_cooler.slot.".length);
       s.visible = !shown || shown.slot >= 0.5 || !slotTaken(slot, used);
+      // An open vessel's drink: the drink in play's colour, as deep as it is left.
+      const drink = s.getObjectByName(COOLER_DRINK) as THREE.Mesh | undefined;
+      if (drink) {
+        const d = slotTaken(slot, used) ? drinkOf(st.move ?? "") : null;
+        tintStock(drink, d?.b.colour ?? null, slot === "jug" ? (shown?.jug ?? 1) : 1);
+      }
     }
     for (const c of cups) c.visible = !shown || shown.cup >= 0.5 || !c.name.endsWith(".0");
   };
+}
+
+// The stock drink in an open vessel: its colour (null: the one it was built with) and its depth, `left` of full, on
+// the vessel's floor.
+function tintStock(m: THREE.Mesh, colour: string | null, left: number): void {
+  const mat = m.material as THREE.MeshStandardMaterial;
+  if (m.userData.colour === undefined) m.userData.colour = `#${mat.color.getHexString()}`;
+  if (m.userData.y === undefined) m.userData.y = m.position.y;
+  const want = colour ?? (m.userData.colour as string);
+  if (m.userData.tint !== want) {
+    mat.color.set(want);
+    m.userData.tint = want;
+  }
+  const h = (m.geometry as THREE.BoxGeometry).parameters.height;
+  const k = Math.max(0.01, left);
+  m.scale.y = k;
+  m.position.y = (m.userData.y as number) - (h * (1 - k)) / 2;
 }
 
 // Which slot a drink's container stands in (geo.containerOf on the drink's preparation).
@@ -84,5 +109,10 @@ export const KAMP_KITS: Kit[] = [
   { kind: "kamp_tent", moves: [...TENT_MOVES], fx: tentFx },
   ...FIRE_KITS,
 ];
+
+// The camp chair's seat is a canvas sling: a sitting body sinks a little into it, as a café chair's cushion yields,
+// so hips and thighs resting on the sling are its contact, not a clip (every move seated on a camp chair).
+export const SLING: Allow = { body: /^(hips|thigh\.[LR])$/, part: /^chair\.(seat|seam)$/ };
+for (const m of KAMP_KITS.flatMap((k) => k.moves)) if (m.item === "kamp_chair" && !m.allow?.includes(SLING)) m.allow = [...(m.allow ?? []), SLING];
 
 export const KITS: Kit[] = KAMP_KITS;

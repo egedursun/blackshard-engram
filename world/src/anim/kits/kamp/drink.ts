@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { CUP_KIND, LIQUID_KIND, containerKind } from "../../../fx/props/kamp";
+import { CUP_KIND, JUG_LIQUID_KIND, LIDCUP_LIQUID_KIND, LIQUID_KIND, containerKind } from "../../../fx/props/kamp";
 import { streamKind, STREAM_LENGTHS } from "../../../fx/props/beverages";
 import { COLD, type Poured } from "../../../items/beverages";
-import { mouthOf, type Container } from "../../../station/kamp/stock";
+import { STOCK, liquidDepth, liquidInside, mouthOf, type Container } from "../../../station/kamp/stock";
 import { bodyRot, inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
@@ -112,7 +112,7 @@ export function holding(d: Drink, f: Frame, h: Hold, opacity = 1, level = 1): Fr
   reach(f, "R", h.grip);
   const rot = bodyRot(h, f.heading);
   if (!d.poured) {
-    f.held = [{ kind: drinkKind(d, level), hand: "R", opacity, at: h.at, rot }];
+    f.held = [{ kind: drinkKind(d, level), hand: "R", opacity, at: h.at, rot }, ...ownLiquid(d, h.at, h.quat, level, f.heading, opacity)];
     return f;
   }
   f.held = [{ kind: CUP_KIND, hand: "R", opacity, at: h.at, rot }, ...liquidIn(d, h.at, h.quat, level, f.heading, opacity)];
@@ -133,7 +133,8 @@ type At = { s: Spot; d: Drink; hook: number; heading: number };
 
 // The cooler's own state through a drink's making, for the cooler's fx (kamp.ts) and the frames: the lid's angle,
 // whether the container is in its slot and the cup on its hook (1 there, 0 in the hand).
-export type CoolerShown = { lid: number; slot: number; cup: number };
+// `jug`: the level of the jug in its slot (a jug drink leaves it a cup's worth down until the next one).
+export type CoolerShown = { lid: number; slot: number; cup: number; jug: number };
 
 const OPEN = D.cooler.body.open;
 
@@ -166,10 +167,12 @@ export function coolerWork(d: Drink, lt: number): CoolerShown {
     const take = (m[5] + m[6]) / 2;
     const back = (m[13] + m[14]) / 2;
     const cupTake = (m[3] + m[4]) / 2;
-    return { lid: lidAt(d, lt), slot: 1 - handover(take, lt) + handover(back, lt), cup: 1 - handover(cupTake, lt) };
+    const q = seg(lt, m);
+    const jug = d.c === "jug" ? jugLevel(q.i < 9 ? 0 : q.i === 9 ? smooth(q.k) : 1) : 1;
+    return { lid: lidAt(d, lt), slot: 1 - handover(take, lt) + handover(back, lt), cup: 1 - handover(cupTake, lt), jug };
   }
   const m = P.keepMarks;
-  return { lid: lidAt(d, lt), slot: 1 - handover((m[3] + m[4]) / 2, lt), cup: 1 };
+  return { lid: lidAt(d, lt), slot: 1 - handover((m[3] + m[4]) / 2, lt), cup: 1, jug: 1 };
 }
 
 function pourCupBase(a: At): Vec3 {
@@ -193,8 +196,18 @@ function pourBase(a: At, roll: number): Vec3 {
 }
 
 
-function containerHeld(a: At, base: Vec3, roll: number, hand: "L" | "R" | null, cap: boolean, opacity = 1): Held {
-  return heldAt(containerKind(a.d.c, { cap: capped(a.d.c) ? cap : undefined }), hand, base, a.heading, a.heading, 0, roll, opacity);
+function containerHeld(a: At, base: Vec3, roll: number, hand: "L" | "R" | null, cap: boolean, opacity = 1, level = 1): Held[] {
+  return [heldAt(containerKind(a.d.c, { cap: capped(a.d.c) ? cap : undefined }), hand, base, a.heading, a.heading, 0, roll, opacity), ...ownLiquid(a.d, base, quatOf(a.heading, 0, roll), level, a.heading, opacity)];
+}
+
+// How much of the jug one camp cup takes: the cup's drink over the jug's, by the volume of their insides.
+const CUP_INSIDE = liquidInside("cup");
+const JUG_INSIDE = liquidInside("jug");
+export const JUG_POUR = (CUP_INSIDE.w * CUP_INSIDE.d * liquidDepth("cup")) / (JUG_INSIDE.w * JUG_INSIDE.d * liquidDepth("jug"));
+
+// The jug's level as it pours: full until the pour, down by one cup's worth through it (with the cup's level).
+export function jugLevel(cupLevel: number): number {
+  return 1 - JUG_POUR * cupLevel;
 }
 
 function cupHeld(a: At, base: Vec3, level: number, hand: "L" | "R" | null, opacity = 1): Held {
@@ -209,11 +222,26 @@ function quatOf(yaw: number, pitch: number, roll: number): THREE.Quaternion {
 // The drink inside a cup whose base is at `base` turned by `quat`: on the cup's floor, `level` of its fill line deep;
 // it fades in over its first few millimetres and out over its last, so it never pops in or out.
 export function liquidIn(d: Drink, base: Vec3, quat: THREE.Quaternion, level: number, heading: number, opacity = 1): Held[] {
-  if (!d.poured || level <= 0.002) return [];
-  const floor = new THREE.Vector3(0, CUP.floor + 0.0005, 0).applyQuaternion(quat);
+  if (!d.poured) return [];
+  return vesselLiquid(LIQUID_KIND, "cup", d.b.colour, base, quat, level, heading, opacity);
+}
+
+// The drink in its own open container (the jug before and through the pour, the ready-made cup as it is sipped
+// through its straw), `level` of its fill line deep.
+export function ownLiquid(d: Drink, base: Vec3, quat: THREE.Quaternion, level: number, heading: number, opacity = 1): Held[] {
+  if (d.c === "jug") return vesselLiquid(JUG_LIQUID_KIND, "jug", d.b.colour, base, quat, level, heading, opacity);
+  if (d.c === "lidcup") return vesselLiquid(LIDCUP_LIQUID_KIND, "lidcup", d.b.colour, base, quat, level, heading, opacity);
+  return [];
+}
+
+// A vessel's liquid on its floor, its base at `base` turned by `quat`; it fades in over its first few millimetres and
+// out over its last, so it never pops in or out.
+function vesselLiquid(kind: string, c: "cup" | "jug" | "lidcup", colour: string, base: Vec3, quat: THREE.Quaternion, level: number, heading: number, opacity: number): Held[] {
+  if (level <= 0.002) return [];
+  const floor = new THREE.Vector3(0, STOCK[c].floor + 0.0005, 0).applyQuaternion(quat);
   const e = new THREE.Euler().setFromQuaternion(quat, "YXZ");
-  const depth = (CUP.h * CUP.fill - CUP.floor) * Math.min(1, level);
-  return [{ kind: LIQUID_KIND, hand: null, opacity: opacity * clamp01(level / 0.2), at: [base[0] + floor.x, base[1] + floor.y, base[2] + floor.z], rot: [e.x, e.y - heading, e.z], stretch: depth, tint: d.b.colour }];
+  const depth = liquidDepth(c) * Math.min(1, level);
+  return [{ kind, hand: null, opacity: opacity * clamp01(level / 0.2), at: [base[0] + floor.x, base[1] + floor.y, base[2] + floor.z], rot: [e.x, e.y - heading, e.z], stretch: depth, tint: colour }];
 }
 
 // A cup with a drink in it: the empty camp cup and the drink as its own liquid, tinted the drink's colour and as
@@ -276,6 +304,8 @@ function pourMaking(a: At, lt: number, t: number): Frame {
   let wR = 1;
   let wL = 0;
   const cupLevel = q.i < 9 ? 0 : q.i === 9 ? smooth(q.k) : 1;
+  // The jug goes down by the cup's worth as it pours (the closed containers show no drink).
+  const jug = jugLevel(cupLevel);
   // The right hand: lifts the lid, takes the cup off its hook by the handle and holds it over the cooler while it is
   // poured into; at the end it lifts the cup to the carry.
   if (q.i === 0) {
@@ -308,29 +338,29 @@ function pourMaking(a: At, lt: number, t: number): Frame {
     L = slot.hand;
     wL = 1;
     const o = handover((m[5] + m[6]) / 2, lt);
-    if (o > 0) held.push(containerHeld(a, slot.base, 0, "L", true, o));
+    if (o > 0) held.push(...containerHeld(a, slot.base, 0, "L", true, o, jug));
   } else if (q.i === 6) {
     const base = mix3(slot.base, ready, q.k, 0.08);
     L = handFor(base, G, a.heading);
     wL = 1;
-    held.push(containerHeld(a, base, 0, "L", true));
+    held.push(...containerHeld(a, base, 0, "L", true, 1, jug));
   } else if (q.i === 7 || q.i === 11) {
     L = readyHand;
     wL = 1;
     // The thumb flips the cap: the capped and the open container cross over at the flip.
     const mid = (m[q.i] + m[q.i + 1]) / 2;
     const open = capped(a.d.c) ? (q.i === 7 ? handover(mid, lt) : 1 - handover(mid, lt)) : 1;
-    if (capped(a.d.c) && open < 1) held.push(containerHeld(a, ready, 0, "L", true, 1 - open));
-    if (open > 0) held.push(containerHeld(a, ready, 0, "L", false, open));
+    if (capped(a.d.c) && open < 1) held.push(...containerHeld(a, ready, 0, "L", true, 1 - open, jug));
+    if (open > 0) held.push(...containerHeld(a, ready, 0, "L", false, open, jug));
   } else if (q.i === 8 || q.i === 10) {
     const k = q.i === 8 ? smooth(q.k) : 1 - smooth(q.k);
     L = q.i === 8 ? mix3(readyHand, pourHand(1), q.k) : mix3(pourHand(1), readyHand, q.k);
     wL = 1;
-    held.push(containerHeld(a, originFor(L, G, a.heading, 0, roll(k)), roll(k), "L", false));
+    held.push(...containerHeld(a, originFor(L, G, a.heading, 0, roll(k)), roll(k), "L", false, 1, jug));
   } else if (q.i === 9) {
     L = pourHand(1);
     wL = 1;
-    held.push(containerHeld(a, pourBase(a, roll(1)), roll(1), "L", false));
+    held.push(...containerHeld(a, pourBase(a, roll(1)), roll(1), "L", false, 1, jug));
     // The stream starts as the pour begins and stops as it ends, over a few frames each way.
     const alpha = Math.min(1, (lt - m[9]) / 0.15, (m[10] - lt) / 0.15);
     held.push(...streamHeld(a, roll(1), cupLevel, Math.max(0, alpha)));
@@ -338,12 +368,12 @@ function pourMaking(a: At, lt: number, t: number): Frame {
     const base = mix3(ready, slot.base, q.k, 0.08);
     L = handFor(base, G, a.heading);
     wL = 1;
-    held.push(containerHeld(a, base, 0, "L", true));
+    held.push(...containerHeld(a, base, 0, "L", true, 1, jug));
   } else if (q.i === 13) {
     L = slot.hand;
     wL = 1;
     const o = 1 - handover((m[13] + m[14]) / 2, lt);
-    if (o > 0) held.push(containerHeld(a, slot.base, 0, "L", true, o));
+    if (o > 0) held.push(...containerHeld(a, slot.base, 0, "L", true, o, jug));
   } else if (q.i === 14) {
     L = mix3(slot.hand, lidOpen, q.k, 0.05);
     wL = 1;
@@ -418,6 +448,8 @@ function keepMaking(a: At, lt: number, t: number): Frame {
     // The tab pulled: the closed and the opened can cross over.
     if (open < 1) held.push(heldAt(containerKind(a.d.c), "R", base, yaw, a.heading, 0, 0, o * (1 - open)));
     if (open > 0) held.push(heldAt(containerKind(a.d.c, { open: true }), "R", base, yaw, a.heading, 0, 0, o * open));
+    // A ready-made cup's drink comes out of the ice with it, full.
+    held.push(...ownLiquid(a.d, base, quatOf(yaw, 0, 0), 1, a.heading, o));
   }
   reach(f, "R", R, wR);
   reach(f, "L", L, L ? wL : 0);
@@ -463,7 +495,9 @@ export function sipHold(d: Drink, f: Frame, t: number): Hold {
 export function finishFrame(c: TripCtx, d: Drink, lt: number, t: number, info: Info | null): Frame {
   const chair = c.spots[1];
   const f = seatedAt(chair, t);
-  const start = levelAt(info?.stopped?.phase === "loop" ? (info?.cycle ?? 0) : (info?.cycle ?? 0) + 1, 0);
+  // The level the stop left (the stop's own loop time in its cycle), so the last swallow starts where the sips ended.
+  const stopped = info?.stopped;
+  const start = stopped?.phase === "loop" ? levelAt(info?.cycle ?? 0, stopped.t) : levelAt((info?.cycle ?? 0) + 1, 0);
   const tt = clamp01(lt / P.finish) * P.loopMarks[3];
   const q = seg(tt, P.loopMarks);
   const level = q.i < 1 ? start : q.i > 1 ? 0 : start * (1 - clamp01((q.k - 0.2) / 0.65));
@@ -496,7 +530,8 @@ function makeDur(d: Drink): number {
   return m[m.length - 1];
 }
 
-function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
+// `level`: what is left in an open container that goes to the crate unfinished (a cut), drawn with it.
+function returnFrame(c: TripCtx, d: Drink, lt: number, t: number, level = 0): Frame {
   const a = atOf(c, d);
   const dur = d.poured ? P.hang : P.drop;
   const q = clamp01(lt / dur);
@@ -536,13 +571,15 @@ function returnFrame(c: TripCtx, d: Drink, lt: number, t: number): Frame {
     const k = q / 0.45;
     const hand = k < 0.5 ? mix3(carry, front, k / 0.5) : mix3(front, over, (k - 0.5) / 0.5);
     reach(f, "R", hand);
-    f.held = [heldAt(kind, "R", originFor(hand, gripLocal(d.c), a.heading), a.heading, a.heading)];
+    const base = originFor(hand, gripLocal(d.c), a.heading);
+    f.held = [heldAt(kind, "R", base, a.heading, a.heading), ...ownLiquid(d, base, quatOf(a.heading, 0, 0), level, a.heading)];
   } else {
     const fall = clamp01((q - 0.45) / 0.15);
     const base = mix3(originFor(over, gripLocal(d.c), a.heading), into, fall * fall);
     const k = clamp01((q - 0.45) / 0.55);
     reach(f, "R", k < 0.5 ? mix3(over, front, k / 0.5) : mix3(front, carry, (k - 0.5) / 0.5), 1 - smooth((q - 0.7) / 0.3));
-    f.held = q < 0.7 ? [heldAt(kind, null, base, a.heading, a.heading, 0, 0, 1 - clamp01((q - 0.6) / 0.1))] : [];
+    const o = 1 - clamp01((q - 0.6) / 0.1);
+    f.held = q < 0.7 ? [heldAt(kind, null, base, a.heading, a.heading, 0, 0, o), ...ownLiquid(d, base, quatOf(a.heading, 0, 0), level, a.heading, o)] : [];
   }
   lookTo(f, over, 0.6);
   return f;
@@ -638,7 +675,10 @@ function tidyFrame(a: At, from: CutFrom, lt: number, t: number): Frame {
     const after = inBand(lt, [TIDY.container[1], TIDY.container[1] + 0.5]);
     hands[side] = { p: after > 0 ? mix3(slot.hand, rest[side], after) : handFor(base, gripLocal(a.d.c), a.heading), w: 1 - smooth((after - 0.6) / 0.4) };
     const o = fadeOut(TIDY.container);
-    if (o > 0) held.push(containerHeld(a, base, 0, side, true, o));
+    // The jug goes back as full as the stop left it.
+    const liquid = stopped?.held.find((h) => h.kind === JUG_LIQUID_KIND);
+    const left = liquid ? (liquid.stretch ?? 0) / liquidDepth("jug") : 1;
+    if (o > 0) held.push(...containerHeld(a, base, 0, side, true, o, left));
   }
   if (cupH) {
     const k = inBand(lt, TIDY.cup);
@@ -678,6 +718,7 @@ export function coolerTidy(d: Drink, stoppedLt: number, lt: number): CoolerShown
     slot: w.slot >= 1 ? 1 : Math.max(w.slot, fadeIn(TIDY.container)),
     cup: w.cup >= 1 ? 1 : Math.max(w.cup, fadeIn(TIDY.cup)),
     lid: w.lid * (1 - smooth(inBand(lt, TIDY.lid))),
+    jug: w.jug,
   };
 }
 
@@ -724,7 +765,7 @@ export function drinkDef(d: Drink): TripDef {
         const what = inHandAt(from);
         if (what === "drink") {
           if (d.poured && lt < TIP) return tipFrame(c, d, cutLevel(from), lt, t);
-          return returnFrame(c, d, d.poured ? lt - TIP : (lt / CUT_PUT) * P.drop, t);
+          return returnFrame(c, d, d.poured ? lt - TIP : (lt / CUT_PUT) * P.drop, t, d.poured ? 0 : cutLevel(from));
         }
         return tidyFrame(atOf(c, d), from, lt, t);
       },
@@ -737,11 +778,12 @@ export function coolerShown(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "
   const d = drinkOf(st.move);
   if (!d || st.phase === "idle") return null;
   const def = drinkDef(d);
-  if (st.phase === "loop") return { lid: 0, slot: 1, cup: d.poured ? 0 : 1 };
+  const jug = d.c === "jug" ? jugLevel(1) : 1;
+  if (st.phase === "loop") return { lid: 0, slot: 1, cup: d.poured ? 0 : 1, jug };
   if (st.phase === "enter") {
     const { k, lt } = legAt(def.enter, st.t, st.walk);
     if (k === 0) return coolerWork(d, lt);
-    return { lid: 0, slot: 1, cup: d.poured ? 0 : 1 };
+    return { lid: 0, slot: 1, cup: d.poured ? 0 : 1, jug };
   }
   const exit = spanOf(def.exit, st.walk);
   if (st.cut) {
@@ -749,11 +791,11 @@ export function coolerShown(st: Pick<FxState, "move" | "phase" | "t" | "cut" | "
     const making = stopped && stopped.phase === "enter" && legAt(def.enter, stopped.t, st.walk).k === 0;
     if (making) return coolerTidy(d, legAt(def.enter, stopped.t, st.walk).lt, st.t);
     const hangAt = exit - CUT_PUT - 0.3 + TIP + 0.5 * P.hang;
-    return { lid: 0, slot: 1, cup: d.poured ? clamp01((st.t - hangAt) / 0.15) : 1 };
+    return { lid: 0, slot: 1, cup: d.poured ? clamp01((st.t - hangAt) / 0.15) : 1, jug };
   }
   const back = exit - (d.poured ? P.hang : P.drop);
   const hung = d.poured ? clamp01((st.t - (back + 0.5 * P.hang)) / 0.15) : 1;
-  return { lid: 0, slot: 1, cup: d.poured ? hung : 1 };
+  return { lid: 0, slot: 1, cup: d.poured ? hung : 1, jug };
 }
 
 export const DRINK_MOVES = COOLER_DRINKS.map((b) => {

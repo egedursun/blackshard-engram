@@ -285,7 +285,7 @@ async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_i
     let before = sc.s.seen.len();
     let done = answered(&mut sc.s, "hava nasıl").await;
     assert_eq!(done["event"]["status"], "done");
-    let shower = sc.s.until("the shower ends", state("shower", "done")).await;
+    let shower = sc.s.until_from(before, "the shower ends", state("shower", "done")).await;
     let ended = shower["event"]["at"].as_i64().unwrap();
     let ran = sc.fake.answers().last().cloned().unwrap();
     assert_eq!(ran.1, json!({ "decision": "run" }));
@@ -293,7 +293,7 @@ async fn acceptance_8_a_message_during_a_shower_waits_for_the_shower_then_runs_i
     let first_text = sc.s.seen[before..].iter().find(|v| v["event"]["type"] == "chat_delta").unwrap();
     assert!(first_text["server_time"].as_i64().unwrap() >= ended, "the answer waits for the shower too");
     assert!(!sc.s.seen.iter().any(state("shower", "cut")));
-    sc.s.until("the queue goes on", state("coffee", "walking")).await;
+    sc.s.until_from(before, "the queue goes on", state("coffee", "walking")).await;
     assert!(!sc.s.seen.iter().any(state("coffee", "cancelled")));
     assert!((values(&sc)[3] - 100.0).abs() < 1.0);
     assert!(leftovers(&sc).is_empty());
@@ -309,8 +309,9 @@ async fn acceptance_9_eat_then_research_finishes_the_meal_before_the_research_st
         tools: vec![life("live", json!({ "activities": [{ "type": "eat" }] })), tool("web_search")],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "yemek ye, sonra araştır").await;
-    let eaten = sc.s.until("the meal", state("eat", "done")).await;
+    let eaten = sc.s.until_from(from, "the meal", state("eat", "done")).await;
     let ended = eaten["event"]["at"].as_i64().unwrap();
     let ran = sc.fake.answers().last().cloned().unwrap();
     assert_eq!(ran.1, json!({ "decision": "run" }));
@@ -536,6 +537,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         tools: vec![life("live", json!({ "activities": [{ "type": "coffee" }] }))],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     answered(&mut sc.s, "bir kahve yap").await;
     let coffee = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(coffee.2["activities"][0]["type"], "coffee");
@@ -543,7 +545,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     assert_eq!(coffee.2["activities"][0]["started"], true);
     assert_eq!(coffee.2["needs"].as_array().unwrap().len(), 7);
     assert_eq!(coffee.2["needs"][0]["text"], "Pek aç değilim.");
-    sc.s.until("the coffee", state("coffee", "walking")).await;
+    sc.s.until_from(from, "the coffee", state("coffee", "walking")).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
     // The fake BlackShard keeps no drawings: an empty gallery wall refuses looking at one of them, a hung one is looked at.
@@ -605,13 +607,24 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     }
 }
 
+/// Whether an activity's item stands outside the house (past the airlock's outer door), where tools go on the tablet.
+fn outside_item(item: &Value) -> bool {
+    let stand = item.as_str().and_then(|id| crate::layout::house().item(id)).map(|i| i.stand);
+    stand.is_some_and(|s| crate::here::outside(crate::protocol::Point { x: s[0], y: s[1] }))
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished() {
     let mut sc = scene(lively(150, 10)).await;
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
+    // At home a message cuts an engine pastime at once; outside the house it goes on and the tools go on the tablet
+    // (TABLET.md, checked in body::life::tablet_outside), so the message is sent during one at home.
     let running =
-        sc.s.until("an engine pastime", |v| {
-            v["event"]["type"] == "activity_state" && v["event"]["engine"] == true && v["event"]["status"] == "running"
+        sc.s.until("an engine pastime at home", |v| {
+            v["event"]["type"] == "activity_state"
+                && v["event"]["engine"] == true
+                && v["event"]["status"] == "running"
+                && !outside_item(&v["event"]["item"])
         })
         .await;
     let name = running["event"]["activity"].as_str().unwrap().to_string();
@@ -694,13 +707,26 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
     wake["metadata"] = json!({ "world_job": world_job, "world_kind": "wake" });
     let woke = now_ms();
     sc.fake.job_start(&wake).await.unwrap();
-    let cut =
-        sc.s.until("the wake cuts it", |v| {
-            v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
-        })
-        .await;
-    let cut_at = cut["event"]["at"].as_i64().unwrap();
-    assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
+    // Outside the house a job never cuts the activity: its tools go on the tablet, so the engine's outing goes on to its
+    // own end (TABLET.md). At home the wake cuts it at once.
+    if outside_item(&next["event"]["item"]) {
+        let end =
+            sc.s.until("the outing ends on its own", |v| {
+                v["event"]["type"] == "activity_state"
+                    && v["event"]["activity"] == second.as_str()
+                    && (v["event"]["status"] == "cut" || v["event"]["status"] == "done")
+            })
+            .await;
+        assert_eq!(end["event"]["status"], "done", "a job outside does not cut the engine's outing");
+    } else {
+        let cut =
+            sc.s.until("the wake cuts it", |v| {
+                v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
+            })
+            .await;
+        let cut_at = cut["event"]["at"].as_i64().unwrap();
+        assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
+    }
     assert!(leftovers(&sc).is_empty(), "engine pastimes are never left unfinished");
     let rows = sc.w.activity(sc.world);
     assert!(rows.iter().filter(|r| r.kind_is_leisure()).all(|r| r.source == "self"));
@@ -1783,7 +1809,7 @@ async fn asked_in_a_chat_the_pastimes_that_take_a_choice_start_with_that_choice(
     let asked = [
         ("televizyon izle", json!({ "type": "tv", "channel": "belgesel" }), "tv", Some("belgesel")),
         ("biraz kestir", json!({ "type": "nap", "minutes": 10 }), "nap", None),
-        ("müzik dinle", json!({ "type": "music" }), "music", None),
+        ("müzik dinle", json!({ "type": "music" }), "listen_music", None),
         ("kitap oku", json!({ "type": "read", "book": { "title": "Suç ve Ceza" } }), "read", None),
     ];
     for (text, activity, kind, variant) in asked {

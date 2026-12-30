@@ -351,6 +351,64 @@ pub struct AnimationStart {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub walk_mms: Option<u32>,
+    /// The tablet the engram uses its tools on outside the house (body/tablet.rs): set on the `tablet` play only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tablet: Option<TabletView>,
+    /// A play held under the tablet going on from where it stopped, at `start`: how far into its own clock it is
+    /// then (ms), so the screen draws it from there with no enter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub resumed: Option<i64>,
+}
+
+/// What the tablet shows and what it is held over. The screen is representational: it names the tool (and through it
+/// the tool group's screen), never the tool's input or result.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct TabletView {
+    /// The tool on the screen (its move id, as the station's play would name it); none between tools.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tool: Option<String>,
+    /// The play the tablet is held over (a paused activity's, as it was sent), drawn still at `hold_from`; none when
+    /// the engram stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub base: Option<Box<AnimationStart>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub hold_from: Option<i64>,
+    /// What the screen waits for: an approval or the person's answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub waiting: Option<TabletWait>,
+    /// When the tool on the screen started (its taps and swipes run from here).
+    pub since: i64,
+    /// The held play's hands set what they hold down beside the body first, and pick it up again after (TABLET.md
+    /// "Eli doluysa", the owner's decision of 30 Dec 2026).
+    pub set_down: bool,
+    /// The held play is a lap: the body stands where the lap was held instead of keeping its stride.
+    pub standing: bool,
+    /// The held play is a swim: the engram swims to the lane's nearest edge, climbs out there and stands on the deck.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub swim: Option<SwimOut>,
+}
+
+/// Where a swim held for the tablet climbs out: the deck point at the lane's nearest edge, the heading it stands at,
+/// and how long the swim there takes (the swim move's `edges` table, animations.json).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SwimOut {
+    pub at: Point,
+    pub heading: f64,
+    pub swim_ms: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum TabletWait {
+    Approval,
+    Answer,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -1766,6 +1824,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::hobby::export(dir)?;
     crate::rules::snacks::export(dir)?;
     crate::life::export(dir)?;
+    crate::places::export(dir)?;
     crate::body::drones::export(dir)?;
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .map_err(|e| e.to_string())?

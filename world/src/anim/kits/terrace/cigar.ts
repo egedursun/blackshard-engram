@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { buildProp } from "../../../fx/props";
-import { TERRACE_PROPS } from "../../../fx/props/terrace";
+import { TERRACE_PROPS, terraceLevel } from "../../../fx/props/terrace";
 import { TERRACE_ITEMS } from "../../../items/terrace";
 import { blend, type Frame } from "../../frame";
 import { inHand, mixHold, toFace, type Aim, type Grip, type Hold } from "../../face";
@@ -117,7 +117,24 @@ function glassHold(f: Frame, base: Vec3): Hold {
   return { at: base, quat, grip: [grip.x, grip.y, grip.z] };
 }
 
-function sipping(g: Geo, f: Frame, t: number): Frame {
+// The whisky left in the glass: each sip cycle takes a sip as the glass goes back to the table (sipMarks 4), the
+// cycles between keep the level the last sip left.
+// A whisky is sipped every other cycle, so each sip is a good swallow: near empty after two sips.
+export const WHISKY_SIP = { per: 0.45, low: 0.1 };
+
+function whiskyBefore(n: number): number {
+  return Math.max(WHISKY_SIP.low, 1 - WHISKY_SIP.per * n);
+}
+
+export function whiskyLevel(cycle: number, t: number): number {
+  if (!sips(cycle) || t < C.sipMarks[0]) return whiskyBefore(Math.ceil(cycle / C.sipEvery));
+  const q = seg(t, C.sipMarks);
+  const n = cycle / C.sipEvery;
+  const k = q.i < 4 ? 0 : q.i === 4 ? smooth(q.k) : 1;
+  return whiskyBefore(n) + (whiskyBefore(n + 1) - whiskyBefore(n)) * k;
+}
+
+function sipping(g: Geo, f: Frame, t: number, cycle = 0): Frame {
   const q = seg(t, C.sipMarks);
   const rest = restHold(f);
   const laid = inHand(C.grip, [g.rest[0], g.rest[1] + 0.03, g.rest[2]], f.heading, C.lay);
@@ -150,7 +167,7 @@ function sipping(g: Geo, f: Frame, t: number): Frame {
     const mid = glassHold(f, near(f, 0.14, 0.4, 0.98));
     h = q.k < 0.5 ? mixHold(nearH, mid, smooth(q.k * 2)) : mixHold(mid, onTable, smooth((q.k - 0.5) * 2));
   }
-  return hold(f, "R", h, "whisky_glass", 1, C.sipElbow);
+  return hold(f, "R", h, terraceLevel("whisky_glass", whiskyLevel(cycle, t)), 1, C.sipElbow);
 }
 
 export function sips(cycle: number): boolean {
@@ -160,7 +177,7 @@ export function sips(cycle: number): boolean {
 function smoking(g: Geo, t: number, cycle = 0): Frame {
   const f = relaxL(seatedFrame(g, t));
   const q = seg(t, C.loopMarks);
-  if (sips(cycle) && t >= C.sipMarks[0]) return sipping(g, f, t);
+  if (sips(cycle) && t >= C.sipMarks[0]) return sipping(g, f, t, cycle);
   const view = toView(f, 1.5);
   const back = q.i === 4 ? hump(q.k, 0, 1) : 0;
   nudge(f.body, "head", -0.12 * back);
@@ -364,10 +381,11 @@ function cigarFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   return exitFrame(g, t, info);
 }
 
-export type CigarShown = { draw: number; exhale: number; lid: number; cutterDown: boolean; resting: number; half: boolean; smoke: number; glassDown: boolean; burning: boolean };
+// `left`: how full the glass on the table is.
+export type CigarShown = { draw: number; exhale: number; lid: number; cutterDown: boolean; resting: number; half: boolean; smoke: number; glassDown: boolean; burning: boolean; left: number };
 
 export function cigarShown(st: FxState): CigarShown {
-  const idle: CigarShown = { draw: 0, exhale: 0, lid: 0, cutterDown: true, resting: 0, half: false, smoke: 0, glassDown: true, burning: false };
+  const idle: CigarShown = { draw: 0, exhale: 0, lid: 0, cutterDown: true, resting: 0, half: false, smoke: 0, glassDown: true, burning: false, left: 1 };
   if (st.move !== "cigar" || st.phase === "idle") return st.after > 0 && (!st.cut || !st.stopped || st.stopped.phase !== "enter" || st.stopped.t >= C.enterMarks[12]) ? { ...idle, resting: 1, half: st.cut } : idle;
   if (st.phase === "enter") {
     const q = seg(st.t, C.enterMarks);
@@ -377,26 +395,33 @@ export function cigarShown(st: FxState): CigarShown {
   }
   if (st.phase === "loop") {
     const q = seg(st.t, C.loopMarks);
+    const left = whiskyLevel(st.cycle, st.t);
     if (sips(st.cycle) && st.t >= C.sipMarks[0]) {
       const p = seg(st.t, C.sipMarks);
       const laid = (p.i === 0 && p.k > 0.9) || (p.i >= 1 && p.i <= 4) || (p.i === 5 && p.k < 0.35);
-      return { ...idle, resting: laid ? 1 : 0, burning: laid, smoke: 1, glassDown: !((p.i === 1 && p.k >= 0.6) || p.i === 2 || p.i === 3 || p.i === 4) };
+      return { ...idle, resting: laid ? 1 : 0, burning: laid, smoke: 1, glassDown: !((p.i === 1 && p.k >= 0.6) || p.i === 2 || p.i === 3 || p.i === 4), left };
     }
-    return { ...idle, draw: q.i === 1 ? hump(q.k, 0, 1) : 0, exhale: q.i === 3 ? q.k : 0, smoke: 1 };
+    return { ...idle, draw: q.i === 1 ? hump(q.k, 0, 1) : 0, exhale: q.i === 3 ? q.k : 0, smoke: 1, left };
   }
+  // Out of the loop the glass stays at the level the stop left.
+  const left = st.stopped?.phase === "loop" ? whiskyLevel(st.cycle, st.stopped.t) : 1;
   if (st.cut) {
     const q = seg(st.t / C.exit, C.cutMarks);
     const lit = !st.stopped || st.stopped.phase !== "enter" || st.stopped.t >= C.enterMarks[12];
-    return { ...idle, resting: lit && q.i >= 1 ? 1 : 0, half: true, smoke: lit && q.i === 0 ? 1 : 0 };
+    return { ...idle, resting: lit && q.i >= 1 ? 1 : 0, half: true, smoke: lit && q.i === 0 ? 1 : 0, left };
   }
   const q = seg(st.t / C.exit, C.exitMarks);
-  return { ...idle, resting: q.i >= 1 ? 1 : 0, smoke: q.i === 0 ? 1 : 0 };
+  return { ...idle, resting: q.i >= 1 ? 1 : 0, smoke: q.i === 0 ? 1 : 0, left };
 }
 
 function cigarFx(live: Live) {
   const smoke = smokeLayer(live.root, ventOf(live));
   const cutter = live.part("cigar_table.cutter");
   const tumbler = live.part("cigar_table.tumbler");
+  // The table glass's whisky, drawn as deep as is left (its base stays on the glass's floor).
+  const whisky = live.part("cigar_table.whisky") as THREE.Mesh | null;
+  const whiskyY = whisky?.position.y ?? 0;
+  const whiskyH = whisky ? ((whisky.geometry as THREE.CylinderGeometry).parameters?.height ?? 0) : 0;
   const lidMesh = live.part("cigar_table.lid");
   const x = Q.tableX + Q.humidor[0];
   const z = Q.tableZ + Q.humidor[1];
@@ -428,6 +453,10 @@ function cigarFx(live: Live) {
     resting.visible = v.resting > 0;
     resting.scale.set(1, 1, v.burning ? 1 : v.half ? 0.62 : 0.4);
     if (tumbler) tumbler.visible = v.glassDown;
+    if (whisky) {
+      whisky.scale.y = Math.max(0.01, v.left);
+      whisky.position.y = whiskyY - (whiskyH * (1 - whisky.scale.y)) / 2;
+    }
     const a = st.actor;
     const tip = a ? tipOf(a, ["cigar"], EMBER_AT.cigar) : null;
     const mouth = a && v.exhale > 0 ? mouthOf(a) : null;

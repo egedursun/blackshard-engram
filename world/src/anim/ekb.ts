@@ -9,6 +9,9 @@ export type EkbLine = { id: string; group: Group; item: string | null; section: 
 
 export const IN_PLACE = "in_place";
 
+// The station seats a board game is played at on the tablet (the server's body/tablet.rs GAME_SEATS).
+export const TABLET_SEATS = ["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench", "kamp_chair", "cafe_table", "restoran_table", "bar_stool"];
+
 const general: [string, string | null][] = [
   ...["idle", "walk", "stretch", "think", "talk", "queue", "approval", "answer_wait", "error", "denied", "stopped", "engram_reply"].map((id): [string, null] => [id, null]),
   ["yawn", null],
@@ -42,14 +45,14 @@ const leisure: [string, string][] = [
   ["lounge", "sofa"],
   ["spin", "swivel_chair"],
   ["puzzle", "coffee_table"],
-  ["music", "music_player"],
+  ["listen_music", "music_player"],
   ["stargaze", "glass_wall"],
   ["plants", "plant_wall"],
   ["handheld", "armchair"],
   ["read", "bookshelf"],
   ["read.bed", "bed"],
-  ["music.record_shelf", "record_shelf"],
-  ["music.jukebox", "jukebox"],
+  ["listen_music.record_shelf", "record_shelf"],
+  ["listen_music.jukebox", "jukebox"],
   ["wine", "wine_corner"],
   ["wardrobe", "wardrobe"],
   ["mirror", "mirror"],
@@ -62,7 +65,7 @@ const leisure: [string, string][] = [
   ["garden", "garden_bench"],
   ["water_wall", "water_wall"],
   ["showcase", "showcase"],
-  ["sculpture", "sculpture"],
+  ["view_sculpture", "sculpture"],
   ["window_seat", "window_seat"],
   ["bench", "bench"],
   ["console", "console"],
@@ -132,7 +135,7 @@ const leisure: [string, string][] = [
   ["scale_model", "workbench"],
   ["wood_carving", "workbench"],
   ["painting", "easel"],
-  ["model_train", "train_table"],
+  ["run_model_train", "train_table"],
   ["jigsaw", "puzzle_table"],
   ["block_building", "puzzle_table"],
   ["juggling", "juggling_spot"],
@@ -258,8 +261,8 @@ export const PARK_CALM: [string, string][] = [
   ["park_sketch", "park_bench"],
   ["park_yoga", "park_mat"],
   ["park_meditation", "park_mat"],
-  ["park_music.park_bench", "park_bench"],
-  ["park_music.park_lawn", "park_lawn"],
+  ["park_listen_music.park_bench", "park_bench"],
+  ["park_listen_music.park_lawn", "park_lawn"],
   ["park_pond", "park_jetty"],
 ];
 
@@ -290,11 +293,14 @@ export const EXTRA_IDS: EkbLine[] = [
   // The park buffet: a picnic of every house meal, a thermos of every hot tea and black coffee.
   ...BUFFET_LINES.map((l): EkbLine => ({ ...l, group: "activity", section: "B.1" })),
   // The gallery's pastimes (anim/kits/galeri.ts), on the gallery's own items in the station.
-  { id: "galeri_painting", group: "idle_time", item: "galeri_artwork", section: "B.1" },
-  { id: "galeri_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
-  { id: "galeri_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
-  { id: "galeri_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
-  { id: "galeri_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
+  { id: "galeri_view_artwork", group: "idle_time", item: "galeri_artwork", section: "B.1" },
+  { id: "galeri_view_own_drawing", group: "idle_time", item: "galeri_drawing", section: "B.1" },
+  { id: "galeri_view_sculpture", group: "idle_time", item: "galeri_sculpture", section: "B.1" },
+  { id: "galeri_sit_bench", group: "idle_time", item: "galeri_bench", section: "B.1" },
+  { id: "galeri_sit_pool", group: "idle_time", item: "galeri_pool_seat", section: "B.1" },
+  // The tablet outside the house (kits/tablet.ts): held over what the body does, and a board game at a station seat.
+  { id: "tablet", group: "tool", item: IN_PLACE, section: "B.2" },
+  ...TABLET_SEATS.map((item): EkbLine => ({ id: `tablet_seat.${item}`, group: "idle_time", item, section: "B.1" })),
 ];
 
 export const CONTINUES = ["result_page"];
@@ -308,7 +314,7 @@ export const MULTI_STOP: Record<string, string[]> = {
   eat: ["synthesizer_food", "dining_table"],
   read: ["bookshelf", "armchair", "bookshelf"],
   "read.bed": ["bed.alt"],
-  "music.record_shelf": ["record_shelf", "listening_chair", "record_shelf"],
+  "listen_music.record_shelf": ["record_shelf", "listening_chair", "record_shelf"],
   wine: ["wine_corner", "wine_corner.alt"],
   chess: ["chess_table", "chess_table.alt"],
   tea: ["samovar", "samovar.alt", "samovar"],

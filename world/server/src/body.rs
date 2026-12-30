@@ -6,6 +6,7 @@ pub mod life;
 pub mod mops;
 mod pace;
 pub mod robots;
+pub mod tablet;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -95,11 +96,14 @@ struct Playing {
     dress: Option<crate::wardrobe::DressView>,
     track: Option<&'static str>,
     dish: Option<&'static str>,
+    tablet: Option<crate::protocol::TabletView>,
 }
 
 enum Target {
     Item { kind: &'static str, anim: String },
     InPlace { anim: String },
+    /// Outside the house: the tool is used on the tablet where the engram is (body/tablet.rs).
+    Tablet { anim: String },
 }
 
 enum Phase {
@@ -165,6 +169,8 @@ pub struct Stage {
     played: HashMap<String, (Option<EndedPlay>, Option<AnimationStart>)>,
     /// Every actor's last walk as sent, after the walks and halts it took over while they were still under way.
     walked: HashMap<String, Vec<ActorMove>>,
+    /// The engram's tablet outside the house.
+    pub(crate) tablet: tablet::Tablet,
 }
 
 #[derive(Default)]
@@ -240,6 +246,8 @@ pub fn asleep_agent(now: i64) -> ActorView {
             track: None,
             dish: None,
             walk_mms: None,
+            tablet: None,
+            resumed: None,
         }),
         title: None,
         ended: None,
@@ -424,6 +432,7 @@ impl Stage {
             mops: mops::Mops::default(),
             played: HashMap::new(),
             walked: HashMap::new(),
+            tablet: tablet::Tablet::default(),
         }
     }
 
@@ -519,12 +528,18 @@ impl Stage {
                 old.get(i + 1).filter(|next| next.duration_ms == 0).map_or(own, |halt| own.min(halt.start))
             })
             .collect();
-        let mut kept: Vec<ActorMove> = old
-            .into_iter()
-            .zip(ends)
-            .filter(|(_, end)| *end >= m.start || halt.is_some_and(|h| *end >= h))
-            .map(|(w, _)| w)
-            .collect();
+        let mut keep: Vec<bool> = ends.iter().map(|end| *end >= m.start || halt.is_some_and(|h| *end >= h)).collect();
+        // A kept walk that started from a halt keeps that halt and the walk it halted: the screen joined the walk to
+        // where it drew that stop, so a fresh screen needs them to draw the walk from the same place.
+        for i in (1..old.len()).rev() {
+            if keep[i] && old[i].duration_ms > 0 && old[i - 1].duration_ms == 0 && old[i - 1].start <= old[i].start {
+                keep[i - 1] = true;
+                if i >= 2 {
+                    keep[i - 2] = true;
+                }
+            }
+        }
+        let mut kept: Vec<ActorMove> = old.into_iter().zip(keep).filter(|(_, k)| *k).map(|(w, _)| w).collect();
         if kept.len() >= CHAIN_MAX {
             kept.drain(..kept.len() + 1 - CHAIN_MAX);
         }
@@ -595,6 +610,8 @@ impl Stage {
             track: p.track.map(str::to_string),
             dish: p.dish.map(str::to_string),
             walk_mms: None,
+            tablet: p.tablet.clone(),
+            resumed: None,
         }
     }
 
@@ -614,6 +631,8 @@ impl Stage {
             track: None,
             dish: None,
             walk_mms: None,
+            tablet: None,
+            resumed: None,
         };
         let Some(a) = self.actors.get_mut(aid) else { return };
         a.approval = call.map(str::to_string);
@@ -687,6 +706,7 @@ impl Stage {
             dress: None,
             track: None,
             dish: None,
+            tablet: None,
         };
         actor.playing = Some(playing.clone());
         if let Some(old) = old {
@@ -1136,6 +1156,11 @@ impl Stage {
         }
         loop {
             if aid == AGENT {
+                if let Some(at) = self.tablet_due(now, out) {
+                    if let Some(wake) = self.actors.get(aid).map(|a| Arc::clone(&a.wake)) {
+                        return Next::Sleep(at, wake);
+                    }
+                }
                 if let Some(next) = self.life_gate(now, hold, out) {
                     return next;
                 }
@@ -1147,6 +1172,29 @@ impl Stage {
             };
             let hold = hold || step.timed;
             match (&step.target, &step.phase) {
+                (Target::Tablet { anim }, _) => {
+                    let anim = anim.clone();
+                    let (job, call) = (step.job.clone(), step.call_id.clone());
+                    if !self.tablet_open() {
+                        if let Some(at) = self.tablet_ready_at(now).filter(|_| hold) {
+                            return Next::Sleep(at, wake);
+                        }
+                        self.tablet_take_out(tablet::Owner::Job(job.clone()), now, out);
+                    }
+                    let ready = self.tablet.session.as_ref().map_or(now, |s| s.ready);
+                    if hold && now < ready {
+                        return Next::Sleep(ready, wake);
+                    }
+                    let Some(mut step) = self.actors.get_mut(aid).and_then(|a| a.steps.pop_front()) else { continue };
+                    if anim != tablet::TYPING {
+                        self.tablet_turn(&job, &call, &anim, now.max(ready), out);
+                        // A step no tool call waits on (World's own phone tools) has no end to wait for.
+                        if step.reply.is_none() {
+                            let _ = self.tablet_tool_end(&call, now, out);
+                        }
+                    }
+                    Self::reply(&mut step, Reply::Run, out);
+                }
                 (Target::InPlace { anim }, _) => {
                     let anim = anim.clone();
                     if hold && now < self.ready_at(aid, false) {
@@ -1270,6 +1318,12 @@ impl Stage {
             return self.done(aid);
         }
         let Some(p) = actor.playing.clone() else { return self.done(aid) };
+        if p.id == tablet::TABLET {
+            return match self.tablet_home(now, out) {
+                Some(at) => Next::Sleep(at, wake),
+                None => self.done(aid),
+            };
+        }
         let voiced = actor
             .talk_due
             .as_deref()
@@ -1389,7 +1443,9 @@ impl Stage {
     }
 
     fn drop_job(&mut self, aid: &str, job: &str, reply: Reply, anim: Option<&str>, now: i64, out: &mut Out) {
-        let living = aid == AGENT && self.life_living();
+        // The tablet goes away with its job; what it held over (an activity, a walk, the tent) goes on after.
+        let held = aid == AGENT && self.tablet_job_gone(job, now, out);
+        let living = aid == AGENT && (self.life_living() || held);
         let Some(actor) = self.actors.get_mut(aid) else { return };
         let mut kept = VecDeque::new();
         for mut step in std::mem::take(&mut actor.steps) {
@@ -1483,6 +1539,56 @@ impl Stage {
         }
     }
 
+    /// A tool call's step for an actor's body: it walks to the tool's item, plays in place, or, outside the house, is
+    /// used on the tablet (body/tablet.rs). The receiver answers when the tool may run.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn tool_step(
+        &mut self,
+        actor: &str,
+        job: &str,
+        title: Option<&str>,
+        call_id: &str,
+        rule: &Rule,
+        timed: bool,
+        hold: bool,
+        now: i64,
+        out: &mut Out,
+    ) -> Option<oneshot::Receiver<Reply>> {
+        let (target, waits) = match rule {
+            // Outside the house every station tool and every phone tool is used on the tablet, where the engram is.
+            Rule::Item { anim, .. } | Rule::Codex { anim, .. } | Rule::InPlace { anim } if actor == AGENT && self.on_tablet(now) => {
+                (Target::Tablet { anim: anim.clone() }, true)
+            }
+            Rule::Item { kind, anim } => (Target::Item { kind, anim: anim.clone() }, true),
+            Rule::Codex { kind, anim } => (Target::Item { kind, anim: anim.clone() }, false),
+            Rule::InPlace { anim } => (Target::InPlace { anim: anim.clone() }, false),
+            Rule::Continue | Rule::Deny(_) => return None,
+        };
+        let (tx, rx) = oneshot::channel();
+        if actor != AGENT && self.actors.get(actor).is_none_or(|a| a.back.is_some()) {
+            self.robot_out(actor, job, title, now, hold, out);
+        }
+        if actor == AGENT {
+            self.agent_job(job, now, out);
+        } else if let Some(a) = self.actors.get_mut(actor) {
+            a.job = Some(job.to_string());
+        }
+        let seq = self.next_seq();
+        if let Some(a) = self.actors.get_mut(actor) {
+            a.steps.push_back(Step {
+                job: job.to_string(),
+                call_id: call_id.to_string(),
+                seq,
+                target,
+                reply: waits.then_some(tx),
+                phase: Phase::Waiting,
+                timed,
+            });
+        }
+        out.kicks.push(actor.to_string());
+        waits.then_some(rx)
+    }
+
     fn view(&self, now: i64) -> View {
         let mut ids: Vec<&String> = self.actors.keys().collect();
         ids.sort();
@@ -1492,6 +1598,11 @@ impl Stage {
         approvals.sort_by(|a, b| a.job_id.cmp(&b.job_id));
         (actors, items, approvals, self.dock_views(now))
     }
+}
+
+/// The move an act plays.
+pub(crate) fn life_anim(act: &life::Act) -> String {
+    crate::life::act_anim(act.kind.name, act.variant, act.copy)
 }
 
 pub fn path_clearance(path: &[Point], boxes: &[crate::layout::Rect]) -> f64 {
@@ -1608,6 +1719,11 @@ impl App {
         }
     }
 
+    /// Whether the engram's tools are used on its tablet now (it is outside the house, or its tablet is out).
+    pub fn tablet_here(&self, world: i64) -> bool {
+        self.body.guard().get(&world).is_some_and(|st| st.on_tablet(now_ms()))
+    }
+
     pub fn body_artifacts(self: &Arc<Self>, world: i64) -> HashMap<String, String> {
         if !self.has_stage(world) {
             return HashMap::new();
@@ -1626,40 +1742,11 @@ impl App {
         rule: &Rule,
         timed: bool,
     ) -> Option<oneshot::Receiver<Reply>> {
-        let (target, waits) = match rule {
-            Rule::Item { kind, anim } => (Target::Item { kind, anim: anim.clone() }, true),
-            Rule::Codex { kind, anim } => (Target::Item { kind, anim: anim.clone() }, false),
-            Rule::InPlace { anim } => (Target::InPlace { anim: anim.clone() }, false),
-            Rule::Continue | Rule::Deny(_) => return None,
-        };
-        let (tx, rx) = oneshot::channel();
-        let actor = actor.to_string();
+        if matches!(rule, Rule::Continue | Rule::Deny(_)) {
+            return None;
+        }
         let hold = self.holding(world);
-        self.with_stage(world, |st, out| {
-            let now = now_ms();
-            if actor != AGENT && st.actors.get(&actor).is_none_or(|a| a.back.is_some()) {
-                st.robot_out(&actor, job, title, now, hold, out);
-            }
-            if actor == AGENT {
-                st.agent_job(job, now, out);
-            } else if let Some(a) = st.actors.get_mut(&actor) {
-                a.job = Some(job.to_string());
-            }
-            let seq = st.next_seq();
-            if let Some(a) = st.actors.get_mut(&actor) {
-                a.steps.push_back(Step {
-                    job: job.to_string(),
-                    call_id: call_id.to_string(),
-                    seq,
-                    target,
-                    reply: waits.then_some(tx),
-                    phase: Phase::Waiting,
-                    timed,
-                });
-            }
-            out.kicks.push(actor.clone());
-        });
-        waits.then_some(rx)
+        self.with_stage(world, |st, out| st.tool_step(actor, job, title, call_id, rule, timed, hold, now_ms(), out))
     }
 
     pub fn body_seats(self: &Arc<Self>, world: i64, call_id: &str, seats: crate::mirror::Seats) {
@@ -1680,6 +1767,9 @@ impl App {
                 tools::learn_artifacts(result, &mut st.artifacts);
             }
             st.seats.remove(call_id);
+            if st.tablet_tool_end(call_id, now_ms(), out).is_some() {
+                out.kicks.push(AGENT.to_string());
+            }
             let Some(aid) = st.actor_of(job) else { return };
             if let Some(p) = st
                 .actors
@@ -1732,6 +1822,16 @@ impl App {
                 out.kinds.push(st.copies[c].kind);
             }
             let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
+            // On the tablet the approval waits on its screen; the body keeps holding it.
+            if aid == AGENT && st.tablet_open() {
+                let waiting = state == ApprovalState::Waiting;
+                if let Some(a) = st.actors.get_mut(&aid) {
+                    a.approval = waiting.then(|| call_id.unwrap_or(name).to_string());
+                }
+                st.tablet_wait(waiting.then_some(crate::protocol::TabletWait::Approval), out);
+                out.kicks.push(aid);
+                return;
+            }
             match state {
                 ApprovalState::Waiting => {
                     let item = copy.map(|c| st.copies[c].id.to_string());
@@ -1768,6 +1868,22 @@ impl App {
         self.with_stage(world, |st, out| {
             let now = now_ms();
             let Some(aid) = st.actor_of(job) else { return };
+            if aid == AGENT && st.tablet_open() {
+                let ours = st.tablet.session.as_ref().is_some_and(|s| s.call.as_deref() == call_id);
+                if waiting && ours {
+                    if let Some(a) = st.actors.get_mut(&aid) {
+                        a.approval = call_id.map(str::to_string);
+                    }
+                    st.tablet_wait(Some(crate::protocol::TabletWait::Answer), out);
+                } else if !waiting && st.actors.get(&aid).is_some_and(|a| a.approval.is_some() && a.approval.as_deref() == call_id) {
+                    if let Some(a) = st.actors.get_mut(&aid) {
+                        a.approval = None;
+                    }
+                    st.tablet_wait(None, out);
+                }
+                out.kicks.push(aid);
+                return;
+            }
             let playing = st.actors.get(&aid).and_then(|a| a.playing.clone());
             let ours = playing.as_ref().is_some_and(|p| p.tool && p.call_id.as_deref() == call_id);
             if waiting {
@@ -1793,10 +1909,10 @@ impl App {
     }
 
     pub fn body_took(self: &Arc<Self>, world: i64, job: &str, displaced: Option<&str>) {
-        let greeting = crate::store::job(&self.db(), job)
-            .ok()
-            .flatten()
-            .is_some_and(|j| j.kind == crate::protocol::JobKind::EngramReply);
+        let kind = crate::store::job(&self.db(), job).ok().flatten().map(|j| j.kind);
+        let greeting = kind == Some(crate::protocol::JobKind::EngramReply);
+        // The person's chat: outside, the engram writes its answer on the tablet from the start.
+        let typing = matches!(kind, Some(crate::protocol::JobKind::Chat | crate::protocol::JobKind::AppChat));
         if !self.is_open(world) {
             if let Some(old) = displaced {
                 self.body_lost(world, old, Reply::Run, None);
@@ -1811,6 +1927,9 @@ impl App {
             st.life_job_came(job, now, out);
             if greeting {
                 st.greet.insert(job.to_string());
+            }
+            if typing && st.on_tablet(now) {
+                st.tablet_step(job, &format!("typing-{job}"), tablet::TYPING);
             }
             st.agent_job(job, now, out);
             out.kicks.push(AGENT.to_string());
@@ -1862,7 +1981,8 @@ impl App {
         }
         self.with_stage(world, |st, out| {
             let now = now_ms();
-            let living = st.life_living();
+            // On the tablet the engram keeps typing its answer: no talk over it.
+            let living = st.life_living() || st.tablet_open();
             let shrug = st.scaled(anims::SHRUG_MS);
             let talking = !living
                 && st.actors.get(AGENT).is_some_and(|a| {
@@ -1908,6 +2028,12 @@ impl App {
         }
         self.with_stage(world, |st, out| {
             let now = now_ms();
+            let own = st.actors.get(AGENT).is_some_and(|a| a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job)));
+            if own && st.on_tablet(now) {
+                st.tablet_step(job, &format!("{anim}-{}", st.seq), anim);
+                out.kicks.push(AGENT.to_string());
+                return;
+            }
             let living = st.life_living();
             let free = !living
                 && st.actors.get(AGENT).is_some_and(|a| {
@@ -1928,6 +2054,11 @@ impl App {
         self.with_stage(world, |st, out| {
             let now = now_ms();
             let Some(aid) = st.actor_of(job) else { return };
+            if aid == AGENT && st.on_tablet(now) {
+                st.tablet_step(job, &format!("{anim}-{}", st.seq), anim);
+                out.kicks.push(aid);
+                return;
+            }
             let free = (aid != AGENT || !st.life_living()) && st.actors.get(&aid).is_some_and(|a| a.steps.is_empty() && !a.busy(now));
             if free {
                 st.play(&aid, anim, None, None, now, out);

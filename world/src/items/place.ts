@@ -146,7 +146,8 @@ export function placeItem(item: HouseItem, spec: ModelSpec, index: number): Plac
   const exact = spec.facing === "exact";
   const { w, d } = localSize(item.box, yaw, exact);
   const glass = !!spec.board && backToCamera(yaw);
-  const variant = spec.variants ? index % spec.variants : 0;
+  // A recipe that fixes an item's design (the gallery's works and sculptures) gives it as the item's variant.
+  const variant = spec.variants ? (item.variant ?? index) % spec.variants : 0;
   return {
     id: item.id,
     kind: item.item,

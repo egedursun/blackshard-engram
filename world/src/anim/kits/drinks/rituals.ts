@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { STREAM_LENGTHS, streamKind, surfaceY, TOOL, VESSEL } from "../../../fx/props/beverages";
+import { STREAM_LENGTHS, streamKind, surfaceY, TOOL, VESSEL, DRAINS, DRAIN_STEPS, drainKind } from "../../../fx/props/beverages";
 import { CAP, DRINK_TONES, type Capped } from "../../../fx/props/beverages";
 import type { Poured } from "../../../items/beverages";
 import { rightOf } from "../../../layout";
@@ -168,18 +168,44 @@ function fillFrom(k: K, at: Vec3, from: number, to: number, top: Vec3 | null, co
   k.plan.beat({ dur: 0.05 }, (s) => s.delete("stream"));
 }
 
-function pourWith(k: K, side: Side, kind: string, t: Tool, at: Vec3, from: number, to: number, colour: string, dur: number, root?: Root): void {
+// How much of its own drink a pour source gives a glass (a full glass's pour): the bottle a third, the pitcher less,
+// the blender jar nearly all of it, the milk jug most, the matcha bowl all it holds.
+const DRAIN: Partial<Record<Tool, number>> = { bottle: 0.35, pitcher: 0.3, jar: 0.8, jug: 0.6, bowl: 2.2 };
+
+// Pours from the tool in hand into the glass from `from` to `to` of its fill. A source whose drink shows goes down as
+// it pours, in steps (beverages.ts drainKind), and stays down: the kind it is left at is returned, to put it back.
+function pourWith(k: K, side: Side, kind: string, t: Tool, at: Vec3, from: number, to: number, colour: string, dur: number, root?: Root): string {
   const P = RITUAL.pace;
   const tilt = RITUAL.tilt[t];
   const hand = pourHand(k, rimOf(k, at), t, tilt, (root ?? k.plan.root)?.heading);
   const heading = (root ?? k.plan.root)?.heading;
   const ready = pourHand(k, up(sideways(k, rimOf(k, at), RITUAL.aside, heading), RITUAL.ready), t, 0, heading);
+  const drains = DRAINS.has(kind) && DRAIN[t] !== undefined;
+  const left = drains ? Math.max(1 / DRAIN_STEPS, 1 - DRAIN[t]! * (to - from)) : 1;
+  const levelAt = (q: number) => drainKind(kind, 1 - (1 - left) * q);
   k.plan.beat({ dur: P.reach, ...(root ? { root } : {}), ...H(side, ready), look: at });
   k.plan.beat({ dur: 0.4, ...H(side, hand), ...IN(side, toolIn(kind, t, tilt)) });
   void colour;
-  fillFrom(k, at, from, to, null, colour, dur, "pour");
-  k.plan.beat({ dur: 0.4, ...H(side, ready), ...IN(side, toolIn(kind, t, 0)) });
+  if (!drains) fillFrom(k, at, from, to, null, colour, dur, "pour");
+  else {
+    k.plan.beat({ dur: 0.05, tag: "pour" }, (s) => {
+      const g = s.get("glass");
+      if (g) s.set("glass", { ...g, fill: from });
+    });
+    const n = POUR_STEPS;
+    for (let i = 0; i < n; i++)
+      k.plan.beat({ dur: dur / n, tag: "pour", ...IN(side, toolIn(levelAt((i + 1) / n), t, tilt)) }, (s) => {
+        const g = s.get("glass");
+        if (g) s.set("glass", { ...g, fill: from + ((to - from) * (i + 1)) / n });
+      });
+    k.plan.beat({ dur: 0.05 }, (s) => s.delete("stream"));
+  }
+  k.plan.beat({ dur: 0.4, ...H(side, ready), ...IN(side, toolIn(levelAt(1), t, 0)) });
+  return levelAt(1);
 }
+
+// The steps a draining pour is laid in (the glass rises smoothly through each; the source steps down at each).
+const POUR_STEPS = 4;
 
 function takeGlass(k: K, at: Vec3, root?: Root): void {
   const P = RITUAL.pace;
@@ -259,9 +285,9 @@ function coldPour(k: K): void {
   }
   k.plan.beat({ dur: P.reach, root: st.work, R: body, L: steadyOn(k, st.glass), look: st.src });
   k.plan.beat({ dur: P.swap, inR: toolIn(held, c.t) }, (s) => s.delete("box"));
-  pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
-  place(k, "R", "box", held, st.src, toolHand(k, st.src, c.t));
-  if (c.open && c.t !== "can") recap(k, "box", c.kind, st.src, c.t as Capped);
+  const left = pourWith(k, "R", held, c.t, st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.workR);
+  place(k, "R", "box", left, st.src, toolHand(k, st.src, c.t));
+  if (c.open && c.t !== "can") recap(k, "box", left === held ? c.kind : left.replace(/\.open(\.d\d+)$/, "$1"), st.src, c.t as Capped);
   fade(k, "box");
   handOff(k, st.glass, st.pick);
   drop(k, "box");
@@ -428,8 +454,8 @@ function frothAndPour(k: K, jug: string, from: number): void {
   const under: Vec3 = up(st.wand, -J.h * 0.7 + J.grip);
   k.plan.beat({ dur: RITUAL.pace.reach, R: under, look: st.wand });
   k.plan.beat({ dur: RITUAL.froth.dur, tag: "froth", osc: osc("froth") });
-  pourWith(k, "R", jug, "jug", st.glass, from, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
-  place(k, "R", "jug", jug, st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
+  const left = pourWith(k, "R", jug, "jug", st.glass, from, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
+  place(k, "R", "jug", left, st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
   fade(k, "jug");
 }
 
@@ -489,9 +515,9 @@ function hotIced(k: K): void {
     appearBy(k, "brew", closed, st.right);
     uncap(k, "brew", open, st.right, "bottle", st.far);
     grab(k, "R", "brew", toolHand(k, st.right, "bottle", st.far), toolIn(open, "bottle"), st.far);
-    pourWith(k, "R", open, "bottle", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.mid);
-    place(k, "R", "brew", open, st.right, toolHand(k, st.right, "bottle", st.far), undefined, st.far);
-    recap(k, "brew", closed, st.right, "bottle");
+    const left = pourWith(k, "R", open, "bottle", st.glass, 0, 1, k.b.colour, RITUAL.fill.pour, st.mid);
+    place(k, "R", "brew", left, st.right, toolHand(k, st.right, "bottle", st.far), undefined, st.far);
+    recap(k, "brew", left === open ? closed : left.replace(/\.open(\.d\d+)$/, "$1"), st.right, "bottle");
     fade(k, "brew");
   } else {
     machineFill(k, 0, RITUAL.shot, DRINK_TONES.shot, RITUAL.fill.shot);
@@ -502,8 +528,8 @@ function hotIced(k: K): void {
     }
     appearBy(k, "jug", "bev.jug", st.right);
     grab(k, "R", "jug", toolHand(k, st.right, "jug", st.far), toolIn("bev.jug", "jug"), st.far);
-    pourWith(k, "R", "bev.jug", "jug", st.glass, RITUAL.shot, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
-    place(k, "R", "jug", "bev.jug", st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
+    const left = pourWith(k, "R", "bev.jug", "jug", st.glass, RITUAL.shot, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.mid);
+    place(k, "R", "jug", left, st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
     fade(k, "jug");
   }
   hotFinish(k);
@@ -525,8 +551,8 @@ function hotTea(k: K): void {
   if (k.b.prep === "chai") {
     appearBy(k, "jug", "bev.jug", st.right);
     grab(k, "R", "jug", toolHand(k, st.right, "jug", st.far), toolIn("bev.jug", "jug"), st.far);
-    pourWith(k, "R", "bev.jug", "jug", st.src, 0.7, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.low);
-    place(k, "R", "jug", "bev.jug", st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
+    const left = pourWith(k, "R", "bev.jug", "jug", st.src, 0.7, 1, DRINK_TONES.milk, RITUAL.fill.milk, st.low);
+    place(k, "R", "jug", left, st.right, toolHand(k, st.right, "jug", st.far), undefined, st.far);
     fade(k, "jug");
   }
   takeGlass(k, st.src, st.low);
@@ -550,8 +576,8 @@ function hotMatcha(k: K): void {
   k.plan.beat({ dur: RITUAL.pace.back, L: null });
   grab(k, "R", "bowl", toolHand(k, st.src, "bowl", st.low), toolIn("bev.matcha.bowl", "bowl"), st.low);
   drop(k, "whisk");
-  pourWith(k, "R", "bev.matcha.bowl", "bowl", st.glass, 0, 0.4, k.b.colour, RITUAL.fill.pour, st.mid);
-  place(k, "R", "bowl", "bev.matcha.bowl", st.src, toolHand(k, st.src, "bowl", st.low), undefined, st.low);
+  const left = pourWith(k, "R", "bev.matcha.bowl", "bowl", st.glass, 0, 0.4, k.b.colour, RITUAL.fill.pour, st.mid);
+  place(k, "R", "bowl", left, st.src, toolHand(k, st.src, "bowl", st.low), undefined, st.low);
   fade(k, "bowl");
   frothAndPour(k, "bev.jug", 0.4);
   hotFinish(k);

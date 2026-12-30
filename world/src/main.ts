@@ -1,11 +1,12 @@
 import * as THREE from "three";
+import { setNight } from "./fx/night";
 import { evaluate } from "./anim/sequence";
 import { applyPose, poseFor } from "./character/pose";
 import { buildRig } from "./character/rig";
 import { lookFor } from "./character/outfit";
 import { character } from "./settings/character";
 import { house, roomBox, type Box } from "./house";
-import { STATION_VIEW_TOP, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
+import { STATION_VIEW_TOP, announceStation, onStationFloor, onStationLoaded, stationHull, stationLoaded } from "./station/registry";
 import { CAMP, noteCamp } from "./live/camp";
 import { hint, label, show } from "./hud";
 import { loadLateItems, pieces, placements } from "./items/catalog";
@@ -24,7 +25,7 @@ import { mixMoved } from "./scene/seasonal";
 import { planetLook } from "./scene/space";
 import type { CalendarView, ChoreView, SeasonMix } from "./protocol";
 import { RESTING, calendarIn, calendarParam, stationIn } from "./live/calendar";
-import { choresIn, choresParam } from "./live/chores";
+import { choreWork, choresIn, choresParam } from "./live/chores";
 import { mopsIn, mopsParam } from "./live/mops";
 import { doorwayActors, passThroughDoors } from "./scene/doorway";
 import type { MopsView } from "./protocol/MopsView";
@@ -92,10 +93,11 @@ import { postReport, reportAudio, tellShell } from "./audio/report";
 import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
+import { launch as recorder, type Launch } from "./launch";
 
 declare global {
   interface Window {
-    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null };
+    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null; startup: Launch };
   }
 }
 
@@ -112,16 +114,19 @@ const WARM = { under: -40 };
 const REST_LATE = 16;
 const DRONE_STILL_MS = 1000;
 
+const launch = recorder();
+launch.mark("script");
 const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
+launch.panel = panelled;
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
 const quality = qualityFrom(window.location.search, detectQuality());
-const stage = buildStage(canvas, quality);
-const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
+const stage = launch.span("stage", () => buildStage(canvas, quality));
+const building = launch.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
 
 const placed = placements();
@@ -132,7 +137,7 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = buildBatches(itemPieces);
+const items = launch.span("items", () => buildBatches(itemPieces));
 stage.scene.add(items.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
@@ -149,6 +154,7 @@ function sky(dt: number): boolean {
   stage.setLight(l);
   setGlow(l.glow, { material: building.fill, scale: l.wallFill });
   pools.set(l.pools);
+  setNight(l.pools);
   poolLevel = l.pools;
   latePools?.set(l.pools);
   outdoor?.setNight(l.pools);
@@ -168,13 +174,17 @@ const ghosting = new Ghosting(ghostParts);
 let latePieces: Piece[] = [];
 const lateItems = loadLateItems()
   .then((late) => {
-    if (!late.length) return;
-    const lp = pieces(late);
+    if (!late.length) return launch.mark("late");
+    const lp = launch.span("late_build", () => {
+      const lp = pieces(late);
+      items.extend(lp);
+      return lp;
+    });
     latePieces = lp;
-    items.extend(lp);
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
+    launch.mark("late");
     const spots = lampSpots(lp, items.prototype);
     if (spots.length) {
       latePools = buildPools(spots);
@@ -206,15 +216,19 @@ let outdoor: import("./station").StationLayer | null = null;
 let outdoorAt: { x: number; y: number } | null = null;
 const stationDone = lateItems
   .then(() => import("./station"))
-  .then(({ loadStation }) => {
-    const layer = loadStation({ reducedMotion: opts.reducedMotion });
+  .then(async (m) => {
+    // The live screen builds it a step at a time with its pieces hidden and shows it whole (station/stepwise.ts).
+    const { layer, bounds: found, parts, busy, waited } = await m.stationFor(items, (o) => stage.renderer.compileAsync(o, stage.camera, stage.scene), !!live, opts.reducedMotion);
+    launch.spans.station_build = busy;
+    launch.spans.station_wait = waited;
     stage.scene.add(layer.group);
-    items.extend(layer.pieces);
+    m.cullByCells(items.group);
+    announceStation();
     // The house's own walls ghost the same way for an engram outside, behind them.
     layer.walls.register(building.group);
     if (seasonSeen) items.setSeason(seasonSeen);
-    for (const [k, v] of ownerBounds(layer.pieces, items.prototype)) bounds.set(k, v);
-    for (const [k, v] of ownerParts(layer.pieces, items.prototype)) ghostParts.set(k, v);
+    for (const [k, v] of found) bounds.set(k, v);
+    for (const [k, v] of parts) ghostParts.set(k, v);
     layer.setNight(poolLevel);
     layer.sky(daylight.input);
     outdoor = layer;
@@ -222,6 +236,7 @@ const stationDone = lateItems
     layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
+    launch.mark("station");
     if (opts.frozenAt === null) loop.wake();
     else render();
   })
@@ -308,6 +323,7 @@ function warmUp(robots: () => void): Warm {
     .then((targets) => {
       under.settle();
       primer.load(targets);
+      launch.mark("prime");
       loop.wake();
     });
   return {
@@ -333,7 +349,7 @@ if (opts.demo && world)
     if (opts.frozenAt !== null) render();
   });
 const choresFixed = choresParam(window.location.search);
-let neglect: { set(c: ChoreView[], now: number, instant?: boolean): boolean; tick(now: number): boolean; step(dt: number): boolean } | null = null;
+let neglect: import("./scene/neglect").NeglectLayer | null = null;
 if (live || choresFixed) {
   let latest = choresFixed ?? [];
   bus.on((batch) => {
@@ -342,14 +358,18 @@ if (live || choresFixed) {
       const c = choresIn(env);
       if (!c) continue;
       latest = c;
-      if (neglect?.set(latest, bus.clock.now(), env.event.type === "snapshot")) loop.wake();
+      // A snapshot (a reconnect, a re-sync) eases to what it says like any other change while the screen draws; what
+      // changed while the window was hidden shows at once (the layer's catch-up rule).
+      if (neglect?.set(latest, bus.clock.now())) loop.wake();
     }
   });
   void import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
     const layer = new NeglectLayer({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     neglect = layer;
-    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), true)) loop.wake();
+    // Before the first frame (and for a `?chores=` still) it is there at once; once the house is on screen it builds up
+    // in view.
+    if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), !!choresFixed || frameCountSoFar() === 0)) loop.wake();
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
   });
 }
@@ -584,7 +604,7 @@ if (live) {
   }));
 }
 share({ bus, view });
-window.__engram = { bus, view, live };
+window.__engram = { bus, view, live, startup: launch };
 watchVisibility(document, (v) => bus.setVisible(v));
 let teleportMode = false;
 const motion = () =>
@@ -604,6 +624,7 @@ bus.onState((s) => {
 watchVisibility(document, (v) => {
   if (v) returnedAt = performance.now();
   live?.visibility(v);
+  neglect?.visibility(v);
 });
 const sinceMs = (at: number) => (Number.isFinite(at) ? Math.round(performance.now() - at) : -1);
 const motionContext = () => {
@@ -663,10 +684,12 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?
     if (f.kind === "top" && n.length >= 4) return { target: new THREE.Vector3((n[0] + n[2]) / 2, 0, (n[1] + n[3]) / 2), width: Math.max(n[2] - n[0], (n[3] - n[1]) * aspect) * 1.04, direction: new THREE.Vector3(0, 1, 1e-3).normalize() };
     if (f.kind === "eye" && n.length >= 3) {
       const a = (n[2] * Math.PI) / 180;
-      const e = (EYE_TILT * Math.PI) / 180;
+      // An optional tilt (degrees down) and eye height (metres) look down onto something, such as a screen in a hand.
+      const e = ((n[4] ?? EYE_TILT) * Math.PI) / 180;
       const back = new THREE.Vector3(-Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
       const width = n[3] ?? EYE_WIDTH;
-      const target = new THREE.Vector3(n[0], Math.max(EYE_HEIGHT, width / aspect / 2), n[1]).addScaledVector(back, -EYE_AHEAD);
+      const height = n[5] ?? Math.max(EYE_HEIGHT, width / aspect / 2);
+      const target = new THREE.Vector3(n[0], height, n[1]).addScaledVector(back, -EYE_AHEAD);
       return { target, width, direction: back, distance: EYE_AHEAD };
     }
     return null;
@@ -699,7 +722,8 @@ function focusView(f: Focus): { target: THREE.Vector3; width: number; direction?
   return null;
 }
 let focused = opts.focus ? focusView(opts.focus) : null;
-// A still from straight above (`view=top:x0,y0,x1,y1`) or at eye height looking along a heading (`view=eye:x,y,deg[,width]`).
+// A still from straight above (`view=top:x0,y0,x1,y1`) or at eye height looking along a heading
+// (`view=eye:x,y,deg[,width[,tilt[,height]]]`: tilt in degrees down, height in metres).
 function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE.Vector3; distance?: number }): void {
   if (f.direction) stage.frame(f.target, f.width / stage.aspect(), f.direction, f.distance);
   else stage.frameWidth(f.target, f.width);
@@ -708,6 +732,7 @@ function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
   if (startPanel(document, bus)) window.dispatchEvent(new Event("resize"));
+  launch.mark("panel");
 });
 stage.resize();
 
@@ -872,7 +897,9 @@ function stepScreen(time: number): void {
 
 // Draws the frame.
 function draw(_dt: number): void {
-  stage.renderer.render(stage.scene, stage.camera);
+  if (frames === 0) launch.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  else if (outdoor && launch.spans.station_draw === undefined) launch.span("station_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  else stage.renderer.render(stage.scene, stage.camera);
 }
 
 function render(): void {
@@ -885,11 +912,12 @@ function render(): void {
   }
   last = nowMs;
   const lit = sky(dt);
-  const fading = neglect?.step(dt) ?? false;
+  const fading = neglect?.step(dt, frameCountSoFar() === 0) ?? false;
   const time = opts.frozenAt ?? (nowMs - startedAt) / 1000;
   if (live && world) {
     const frames = live.frame(world);
     live.drew();
+    neglect?.working(choreWork(frames.values(), live.time(), bus.clock.smooth()), bus.clock.now());
     board?.update(live.lights());
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
     const lead = frames.get(FEED.agent) ?? null;
@@ -903,19 +931,20 @@ function render(): void {
       for (const h of mops?.heard ?? []) snaps.see(`mop:${h.robot}`, at, h);
       drones?.poses().forEach((p, k) => (p.docked ? snaps.forget(`drone:${k}`) : snaps.see(`drone:${k}`, at, { x: p.x, y: p.z })));
     }
-    if (hitches) {
+    const watch = hitches;
+    if (watch) {
       const at = nowMs / 1000;
       const t = live.time();
       for (const [name, f] of frames)
-        hitches.see(name, at, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, floor: floorAt(f.x, f.y), skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking", slides: { L: !!f.frame.feet.L?.slide, R: !!f.frame.feet.R?.slide }, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
-      for (const h of mops?.heard ?? []) hitches.see(`mop:${h.robot}`, at, h);
-      drones?.poses().forEach((p, k) => (p.docked ? hitches.forget(`drone:${k}`) : hitches.see(`drone:${k}`, at, { x: p.x, y: p.z, heading: p.heading })));
+        watch.see(name, at, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, floor: floorAt(f.x, f.y), skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking", slides: { L: !!f.frame.feet.L?.slide, R: !!f.frame.feet.R?.slide }, trail: () => live.feed.cast.get(name)?.actor.trail(t) ?? null });
+      for (const h of mops?.heard ?? []) watch.see(`mop:${h.robot}`, at, h);
+      drones?.poses().forEach((p, k) => (p.docked ? watch.forget(`drone:${k}`) : watch.see(`drone:${k}`, at, { x: p.x, y: p.z, heading: p.heading })));
     }
     building.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     outdoor?.update(animTime, dt, doorwayActors([...frames.values()].map((f) => ({ x: f.x, y: f.y }))));
     // The venues' robots as drawn this frame (after their update, so a root is never one frame stale).
     if (snaps) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) snaps.see(`venue:${r.id}`, nowMs / 1000, r);
-    if (hitches) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) hitches.see(`venue:${r.id}`, nowMs / 1000, r);
+    if (watch) for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) watch.see(`venue:${r.id}`, nowMs / 1000, r);
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);
@@ -975,6 +1004,7 @@ function render(): void {
       warm.finish();
       warm = null;
       primed = true;
+      launch.mark("warm");
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
@@ -1001,7 +1031,9 @@ function render(): void {
     spa?.update(opts.reducedMotion ? 0 : time);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     const v = opts.view === "house" ? houseView() : opts.view === "portrait" && lead ? fitBox([lead.x - PORTRAIT, lead.y - PORTRAIT, lead.x + PORTRAIT, lead.y + PORTRAIT], stage.aspect(), PORTRAIT_TOP, 1.02) : focused ?? fitBox(demo.focus, stage.aspect(), demo.top, 1.04);
-    stage.frameWidth(v.target, v.width);
+    // A still's own camera direction (`view=top:` or `view=eye:`) holds in a demo too.
+    if (focused?.direction) frameFocus(focused);
+    else stage.frameWidth(v.target, v.width);
     world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(demo.label, lead?.phase ?? "idle")}\n${hint()}`);
     items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
@@ -1085,7 +1117,10 @@ function frameCountSoFar(): number {
 
 function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null, drawn = true): void {
   if (drawn) frames++;
-  if (frames === 1 && drawn) boot.ready("scene");
+  if (frames === 1 && drawn) {
+    boot.ready("scene");
+    launch.mark("first_frame");
+  }
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
@@ -1119,6 +1154,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
 
 watchVisibility(document, (v) => loop.setShown(v));
 watchFocus(document, (f) => loop.setFocused(f));
+void moves.then(() => launch.mark("moves")).catch(() => {});
+launch.info = stage.renderer.info;
+launch.mark("scene");
+if (live) void import("./startup").then((m) => m.watchStartup(launch));
 if (opts.frozenAt === null) loop.next();
 else {
   render();

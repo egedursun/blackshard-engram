@@ -49,7 +49,7 @@ Kural her ev işi için aynıdır. Bir işin birikmesi onun ihmal aşamasıdır:
 
 - **Birikme 1** yalnızca listelenir (burada notunda "Bekleyen ev işleri: …"). Engrama hatırlatılmaz.
 - **Birikme 2'den itibaren** iş engrama hatırlatılır: her işin aldığı burada notunda ve, başka türlü yalnızca kişiye yazıp yazmamayı soran uyanma isteminde. Hatırlatma her işi birikmesi ve ne kadardır beklediğiyle adlandırır ve engramı evi derli toplu tutmaya dürter: işi yapmak ya da `live` içinde `robot: true` ile boştaki bir robota vermek. Uyanma istemi ev işlerinin yazma kararından ayrı olduğunu da söyler. Metinler `ChoreWords::Remind`, `ChoreWords::RemindItem` (`server/src/text/chores.rs`) ve `WakeWords::Chores` (`server/src/text.rs`) içindedir. Test: `chores::tests::a_chore_at_build_up_one_is_not_reminded_and_from_build_up_two_on_the_note_and_the_wake_name_it_with_its_build_up_and_wait`.
-- **Birikme 3'te altı saat** (`AUTO_ROBOT_MS`) kimse işe el atmadıysa (`Stage::chore_taken`: robot işi yok, engramın süren ya da sıradaki etkinliği değil) boştaki bir robot işi devralır. `App::chores_auto`, evren açıkken her `chore_auto_every_ms` (10 sn) bakar, gece gündüz aynı sıklıkta, ve robotu `Stage::hand_on_its_own` ile gönderir. Bu, `hand_chores`'un yaptığı aktarmanın aynısıdır (`robot_chore`, sonra `errand_by`): bölmeden çıkış, eşyadaki hareket, eve dönüş, robot satırı ve robotun durumu aynıdır; yalnızca engramın robot istasyonuna yürüyüşü yoktur, çünkü emri veren yoktur. Satırın işi yoktur, kaynağı `auto`'dur, etkinlik günlüğü onu "Robot kendiliğinden devraldı: …" diye gösterir ve sunucu iş adıyla ve `waited_ms` (birikme 3'te ne kadar durduğu) ile `chore_auto_robot` kaydını yazar. Boşta robot yoksa sonraki bakış yeniden dener; ilk dönen robot işi alır. Burada notu engrama son 12 saatte (`AUTO_TOLD_MS`) robotların kendiliğinden devraldığı işleri ve her birinin durumunu söyler. Testler: `body::chores::tests::a_robot_that_takes_a_chore_over_on_its_own_walks_works_and_reports_exactly_as_one_the_engram_hands`, `body::chores::tests::a_chore_the_engram_handed_or_is_doing_is_never_taken_over_and_with_no_robot_idle_the_takeover_waits_for_one`, `chores::tests::the_note_tells_the_chores_robots_took_over_on_their_own_with_the_latest_state_of_each`.
+- **Birikme 3'te altı saat** (`AUTO_ROBOT_MS`) kimse işe el atmadıysa (`Stage::chore_taken`: robot işi yok, engramın süren ya da sıradaki etkinliği değil) boştaki bir robot işi devralır. `App::chores_auto`, evren açıkken her `chore_auto_every_ms` (10 sn) bakar, gece gündüz aynı sıklıkta, ve robotu `Stage::hand_on_its_own` ile gönderir. Bu, `hand_chores`'un yaptığı aktarmanın aynısıdır (`robot_chore`, sonra `errand_by`): bölmeden çıkış, eşyadaki hareket, eve dönüş, robot satırı ve robotun durumu aynıdır; yalnızca engramın robot emir konsoluna yürüyüşü yoktur, çünkü emri veren yoktur. Satırın işi yoktur, kaynağı `auto`'dur, etkinlik günlüğü onu "Robot kendiliğinden devraldı: …" diye gösterir ve sunucu iş adıyla ve `waited_ms` (birikme 3'te ne kadar durduğu) ile `chore_auto_robot` kaydını yazar. Boşta robot yoksa sonraki bakış yeniden dener; ilk dönen robot işi alır. Burada notu engrama son 12 saatte (`AUTO_TOLD_MS`) robotların kendiliğinden devraldığı işleri ve her birinin durumunu söyler. Testler: `body::chores::tests::a_robot_that_takes_a_chore_over_on_its_own_walks_works_and_reports_exactly_as_one_the_engram_hands`, `body::chores::tests::a_chore_the_engram_handed_or_is_doing_is_never_taken_over_and_with_no_robot_idle_the_takeover_waits_for_one`, `chores::tests::the_note_tells_the_chores_robots_took_over_on_their_own_with_the_latest_state_of_each`.
 - **Devralma saati** işin birikme 3'e vardığı andır. Zamanlı bir iş oraya saklı zaman noktalarının belirlediği anda varır (`since` ya da `done_at` artı `stage_ms[1]`); yığınlı bir iş yığınlarının birikme 3'e vardığı anı `worst_since` sütununda tutar. Bu sütun öteki zaman noktaları gibi kapalı süreyle kayar; böylece yeniden başlatma işi aynı anda devralır ve kapalı zaman sayılmaz. Yapılan bir iş saati baştan başlatır. Testler: `chores::tests::a_chore_is_taken_over_six_hours_after_it_reached_build_up_three_by_its_piles_or_by_its_time_and_doing_it_stops_the_clock`, `chores::tests::the_takeover_clock_is_stored_so_a_restart_takes_the_chore_over_at_the_same_moment_and_a_closed_span_moves_it`.
 
 Engram devralmadan önce bir işi her zaman yine kendisi yapabilir ya da bir robota verebilir.
@@ -61,6 +61,53 @@ Bir kapanış (`Stage::life_shutdown`) ya da çökme (`activity::recover`) bir i
 Üç sütun yalnızca onları ekleyen şema sürümü 30 (`chores::SCHEMA_AUTO`) ile gelir: var olan her satır değerlerini korur ve zaten birikme 3'teki yığınlı bir iş, panelin gösterdiği gibi geldiği andan sayılır. Test: `chores::tests::the_takeover_columns_come_with_an_upgrade_that_keeps_every_chore_and_an_old_stack_counts_from_when_it_came`.
 
 Ses: bir işi devralan ya da işine dönen robot, robota verilen bir işin seslerini çıkarır (bölme, asansör, yürüyüş ve işin kendi hareketi). Yeni bir ses olayı yoktur.
+
+## Evin gösterdiği
+
+Bekleyen bir iş evde, evin bloklu üslubunda, ortada bırakılmış gerçek eşyalar olarak görünür (`src/scene/neglect.ts`). Her aşama bir öncekinden açıkça daha kötüdür:
+
+| İş | 1. birikim | 2. birikim | 3. birikim |
+|---|---|---|---|
+| Bulaşık | Çatalı ve yemeğiyle bırakılmış bir tabak, soğumuş kahveli bir kupa, alçak bir yığın | Tabakların arasında yemekle yığın büyür; yanık artıklı bir tava, kaşıklı kâseler, bir bardak; lavaboda tabaklar ve bir kupa | Eğik üçüncü bir yığın, yemekli başka tabaklar, başka kupalar, her yerde çatal bıçak; lavaboyu bir tencere, dik duran tabaklar, bir kâse ve bir bardak doldurur |
+| Masa | Bir tabak ve çatal, altında halka kalmış bir kupa, kırıntılar | Buruşmuş bir peçete, dökülmüş bir içecek, daha çok kırıntı, ikinci bir halka | İkinci bir tabak, ekmek kabukları, ikinci bir döküntü |
+| Yatak | Geri atılıp toplanmış yorgan, bükülmüş çarşaf, yamuk bir yastık | Daha çok yorgan kıvrımı, üstüne atılmış bir tişört, yandan kayan yorgan | Yerde yorgan ve bir yastık, ayak ucundan sarkan kot, yatağın yanında bir çorap |
+| Çöp | Ağzından taşıp kapağı kaldıran torba, ona sıkışmış bir ambalaj, buruşuk bir kâğıt | Yığının üstünde bir kutu ve bir muz kabuğu, yanlardan taşan torba | Kovanın yanında bağlanmış ikinci bir torba, yerde ambalajlar ve bir kutu |
+| Çamaşır | Çizgili bir havlu, kolu kenardan sarkan bir tişört | Önden iki paçası sarkan kot, çoraplar, ikinci bir tişört | Yığın sepetten taşar; kenardan sarkan bir tişört, yerde bir havlu ve çoraplar |
+| Katlama | Ütü masasında buruşuk bir tişört ve havlu | Yığına iki giysi daha | Temiz çamaşır yığını yediye çıkar |
+| Ütü | İki katlanmış gömlek | Dört | Yedi |
+| Süpürme | Köşelerde, TV ünitesinin ve kanepenin yanında toz yumakları, masanın yanında kırıntı yığını, bir duvar dibinde gri toz çizgisi | Daha büyük yumaklar, kanepenin yanında kırıntı yığını, düşmüş bir ambalaj ve bir kutu, yürüme yollarında gri bir toz tabakası | Kanepenin, duvarların ve köşelerin çevresinde büyük yumaklar, masanın, kanepenin ve adanın çevresinde kırıntı yığınları, cips paketi, pizza kutusu, buruşuk kâğıt, çoraplar, daha çok toz tabakası ve çizgi |
+| Yer silme | Mutfak kapısından adım adım ayakkabı izleri | İzler adaya varır; kurumuş bir döküntü | Holden ikinci bir iz; ikinci bir döküntü |
+| Banyo | Yerde bir havlu, küvette koyu bir kir çizgisi, lavaboda kir halkası, tezgâhta sıkılmış bir diş macunu tüpü, aynada sıçramalar | Kirli bir banyo paspası, duş teknesinin kenarlarında kir ve derzlerinde pislik, bir çorap, boş bir tuvalet kâğıdı rulosu | Yerde bir gömlek ve kot, daha çok havlu, havluyla tıka basa dolu bir çamaşır torbası, tezgâhta sabun birikintisi |
+| Toz | Kitaplıkta, sehpada, TV konsolunda ve gardıropta gri bir toz tabakası | Raf kenarlarında ve TV konsolunda toz topakları | Daha kalın tabaka, sehpada topaklar, oda köşelerinin dibinde ve kitaplığın köşesinde örümcek ağları |
+| Camlar | Camda bir pus, iki el izi | Damla izleri, silme çizgileri, bir el izi daha | Daha çok damla, çizgi ve iz |
+| Arıtıcı filtresi | Kapak ızgarasında hav | Daha çok hav | Izgara tıkanır |
+| Tank kontrolü | Tanktan inen bir damla | Kızakta ıslak bir leke | Yerde bir su birikintisi |
+
+Yaşam destek işleri makine dairesinin lambalarında da görünür: yeşil, kehribar, turuncu, sonra kırmızı. Bir lamba yeni rengine `LAMP_EASE` saniyede yumuşakça geçer; 3. birikimde uyarı olarak yanıp söner (`LAMP_BLINK`; azaltılmış harekette doğrudan geçer ve sabit kalır).
+
+**Nasıl birikir.** Bir işin düzeyi, sunucunun gönderdiği aşama zamanları arasında 0'dan 3'e akar (`levelOf`). Aşamalar tek bir birikimin kilometre taşlarıdır; dağınıklık aralarında birer birer büyür. Her eşyanın geldiği bir düzey vardır; bir yere konan eşya yer açmak için hiç kımıldamaz ya da değişmez. Gösterilen düzey saniyede `NEGLECT.rise` düzey tırmanır; yığınların öne çektiği bir aşamanın (bir yemek, bir atıştırmalık) yeni eşyaları birbiri ardına gelir. Bir eşya, durduğu yerden `NEGLECT.grow` saniyede büyüyerek kısa bir oturmayla gelir; toz tabakası ve camdaki pus belirerek gelir. Hiçbir şey hedefini aşmaz ve katılar hiç yarı saydam çizilmez.
+
+**İş onu nasıl temizler.** Ekran işi aktör karelerinden okur (`choreWork`). Engram, işi verdiği bir robot ve işi kendiliğinden devralan bir robot aynı biçimde okunur. Her eşyanın, işin ona ulaştığı sırada bir yeri vardır:
+- bulaşık, son konan ilk kalkar;
+- masa, bir uçtan öbür uca;
+- yer, süpürgenin ya da paspasın çalıştığı yerden dışarı doğru (süpürmenin toz tabakası da onunla birlikte solar);
+- banyo, önce duş;
+- toz, önce kitaplık;
+- camlar, cam boyunca şerit şerit.
+
+İş bir eşyanın payını geçince eşya `NEGLECT.gone` saniyede gider. İşin ilerlemesi, sunucunun saydığı iş (`ChoreView.done`, birkaç saniyede bir kaydedilir) ile o andan beri geçen döngü süresidir. Bu yüzden ortadan katılan bir ekran, baştan izleyen ekranın gösterdiğini bir kayıt adımı içinde gösterir. İki hareket, temizliği döngüsünde değil girişinde yapar (`NEGLECT_ENTER`): şişmiş çöp torbası kaldırılırken, sepetin yükü kaldırılırken gider. Yarıda kesilen iş temizlediğini korur; yeniden yüklemeden sonra da yarısı yapılmış iş, dağınıklığının yarısını gösterir. Hiç iş görülmeden temizlenen bir iş (hareket kaçırıldıysa) `NEGLECT.unwind` saniyede sırayla çözülür.
+
+**Yetişme.** Ekran çizerken farklı gelen bir anlık görüntüye her değişiklikte olduğu gibi yumuşakça geçilir. Pencere gizliyken ya da ilk kareden önce değişen şey hemen görünür ([yetişme kuralı](architecture.md#parça-sınırı-kuralı)). Tek ileri sarma budur ve yalnızca kimsenin görmediği yerde olur.
+
+**Maliyet.** Her şey üç birleşik ağda (katı, tabaka, cam) çizilir. Her karede yalnızca değişen parçalar yeniden yazılır; üçgen sayısını 3. birikimdeki dağınıklık sınırlar.
+
+**Ses.** SESSİZ. Kimsenin izlemediği bir birikim tıngırdamamalı; temizlik, iş hareketlerinin kendi sesleriyle duyulur. Yeni ses olayı yoktur.
+
+**Testler.**
+- `tests/neglect-motion.test.ts` sıçrama kapısıdır: birikim, yığınlar, iş, kesilme, çözülme, anlık görüntüler, gizlenen pencere, ortadan katılan ekran ve kendiliğinden devralınan bir iş.
+- `tests/neglect.test.ts` bir aşamanın yalnızca eklediğini, düzeyleri ve iş sürelerinin ve giriş işaretlerinin sunucuya ve hareketlere eşit olduğunu denetler.
+- `tests/neglect-sight.test.ts` evdeki her işin her aşamada varsayılan kameradan göründüğünü, tabakanın gerçek yüzeylerde durduğunu ve hiçbir şeyin aynı düzlemi paylaşmadığını denetler.
+- `tests/style.test.ts` her parçanın bloklu olduğunu denetler.
 
 ## Evrenler
 

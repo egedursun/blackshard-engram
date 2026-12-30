@@ -442,6 +442,14 @@ async fn render_error(State(app): State<Arc<App>>, body: Result<Json<RenderError
     StatusCode::NO_CONTENT.into_response()
 }
 
+async fn startup(State(app): State<Arc<App>>, body: Result<Json<crate::startup::StartupReport>, JsonRejection>) -> Response {
+    let Ok(Json(report)) = body else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    crate::startup::note_startup(&app, &report);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn audio_state(State(app): State<Arc<App>>, body: Result<Json<AudioReport>, JsonRejection>) -> Response {
     let Ok(Json(report)) = body else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -456,6 +464,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route(FRAME_STATS_ROUTE, post(frame_stats))
         .route(RENDER_ERROR_ROUTE, post(render_error))
         .route(SNAP_ROUTE, post(snap))
+        .route(crate::startup::STARTUP_ROUTE, post(startup))
         .route(HITCH_ROUTE, post(hitch))
         .with_state(app)
 }
@@ -463,6 +472,7 @@ pub fn router(app: Arc<App>) -> Router {
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     AudioReport::export_all(config).map_err(|e| e.to_string())?;
     FrameReport::export_all(config).map_err(|e| e.to_string())?;
+    crate::startup::StartupReport::export_all(config).map_err(|e| e.to_string())?;
     RenderError::export_all(config).map_err(|e| e.to_string())?;
     SnapReport::export_all(config).map_err(|e| e.to_string())?;
     HitchReport::export_all(config).map_err(|e| e.to_string())
