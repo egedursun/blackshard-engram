@@ -681,6 +681,7 @@ async fn a_key_that_expires_mid_session_ends_it_as_expired_and_works_again_once_
     let mut s = w.screen(&cookie).await;
     s.until("snapshot", crate::testkit::of_type("snapshot")).await;
     fake.expire("k1");
+    let from = s.mark();
     s.say(json!({ "type": "send", "text": "merhaba" })).await;
     let closed = s
         .until("the world closes", |v| v["event"]["type"] == "world_state" && v["event"]["open"] == false)
@@ -689,7 +690,9 @@ async fn a_key_that_expires_mid_session_ends_it_as_expired_and_works_again_once_
     assert!(closed["event"]["reason"]["tr"].as_str().unwrap().contains("BlackShard'da süresini uzat"));
     assert!(closed["event"]["reason"]["en"].as_str().unwrap().contains("“Active for”"));
     let failed = s
-        .until("the refused answer", |v| v["event"]["type"] == "message" && v["event"]["status"] == "error")
+        .until_from(from, "the refused answer", |v| {
+            v["event"]["type"] == "message" && v["event"]["status"] == "error"
+        })
         .await;
     assert_eq!(failed["event"]["error"]["error"]["code"], "key_expired");
     fake.extend("k1");

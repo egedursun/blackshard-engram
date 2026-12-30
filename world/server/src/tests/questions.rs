@@ -45,6 +45,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
         tools: vec![ask_tool()],
         ..Turn::default()
     });
+    let from = sc.s.mark();
     sc.s.say(json!({ "type": "send", "text": "ne içeyim?" })).await;
     let waiting =
         sc.s.until("the question", |v| v["event"]["type"] == "question" && v["event"]["state"] == "waiting")
@@ -56,7 +57,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
     assert_eq!(question["questions"][0]["multi_select"], false);
     assert!(question["conversation_id"].as_i64().is_some(), "{question}");
     let wait =
-        sc.s.until("the body waits for you", |v| {
+        sc.s.until_from(from, "the body waits for you", |v| {
             v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "answer_wait"
         })
         .await;
@@ -93,6 +94,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
     );
     assert!(sc.fake.questions_answered().is_empty());
     assert_eq!(sc.fake.questions_waiting().len(), 1);
+    let answering = sc.s.mark();
     let (status, body) = post(&sc, &path, json!({ "answers": [{ "choices": ["Çay"], "other": null }] })).await;
     assert_eq!((status, body), (200, json!({ "answered": true })));
     assert_eq!(
@@ -110,7 +112,7 @@ async fn a_question_waits_in_the_panel_the_body_waits_for_you_and_the_answer_rea
             .iter()
             .position(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "answer_wait")
             .unwrap();
-    sc.s.until("the phone again once answered", |v| {
+    sc.s.until_from(answering, "the phone again once answered", |v| {
         v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "ask_user"
     })
     .await;

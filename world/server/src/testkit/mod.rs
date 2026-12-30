@@ -51,6 +51,7 @@ pub struct Login {
 pub struct Screen {
     ws: tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
     pub seen: Vec<Value>,
+    cursor: usize,
 }
 
 pub async fn start() -> TestWorld {
@@ -201,7 +202,11 @@ impl TestWorld {
             request.headers_mut().insert("origin", HeaderValue::from_str(origin).unwrap());
         }
         let (ws, _) = tokio_tungstenite::connect_async(request).await.map_err(|e| e.to_string())?;
-        Ok(Screen { ws, seen: Vec::new() })
+        Ok(Screen {
+            ws,
+            seen: Vec::new(),
+            cursor: 0,
+        })
     }
 
     pub fn jobs(&self, world_id: i64) -> Vec<JobRow> {
@@ -260,18 +265,58 @@ impl Screen {
         }
     }
 
+    /// Waits for the next event that matches, after the last one a wait returned. An event read
+    /// before that point is history, even one that matches: a wait for something a later trigger
+    /// causes must never be met by an older copy. Call `mark` before a trigger when the events
+    /// read since the last wait came from before it. For an event that may already be in `seen`,
+    /// because one trigger sends events in either order, use `seen_or_until`.
     pub async fn until(&mut self, what: &str, check: impl Fn(&Value) -> bool) -> Value {
-        if let Some(found) = self.seen.iter().find(|v| check(v)).cloned() {
-            return found;
+        let from = self.cursor.min(self.seen.len());
+        self.wait_from(from, what, check).await
+    }
+
+    /// Returns the first match from `from` on, or waits for one. Take `from` with `mark` just
+    /// before the trigger. Then events that trigger sends in either order are all found, and
+    /// nothing from before it is.
+    pub async fn until_from(&mut self, from: usize, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+        self.wait_from(from.min(self.seen.len()), what, check).await
+    }
+
+    /// Returns the first match anywhere in `seen`, or waits for one. Use it only to look back on
+    /// purpose, such as at the first snapshot. Use `until` or `until_from` for anything a
+    /// trigger causes.
+    pub async fn seen_or_until(&mut self, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+        self.wait_from(0, what, check).await
+    }
+
+    async fn wait_from(&mut self, from: usize, what: &str, check: impl Fn(&Value) -> bool) -> Value {
+        if let Some(k) = self.seen[from..].iter().position(&check) {
+            self.cursor = self.cursor.max(from + k + 1);
+            return self.seen[from + k].clone();
         }
         let deadline = tokio::time::Instant::now() + LONG;
         loop {
             match self.next_before(deadline).await {
-                Some(value) if check(&value) => return value,
+                Some(value) if check(&value) => {
+                    self.cursor = self.seen.len();
+                    return value;
+                }
                 Some(_) => {}
                 None => panic!("the screen closed or went quiet before {what}; saw {:#?}", self.seen),
             }
         }
+    }
+
+    /// Everything read so far is history to the next `until`. Call it just before a trigger.
+    pub fn mark(&mut self) -> usize {
+        self.cursor = self.seen.len();
+        self.cursor
+    }
+
+    /// Drops what was read so far, and its cursor with it. Use it instead of clearing `seen`.
+    pub fn forget(&mut self) {
+        self.seen.clear();
+        self.cursor = 0;
     }
 
     /// Reads `seen` up to a marker instead of waiting for silence, which a living world never
@@ -283,7 +328,10 @@ impl Screen {
         let deadline = tokio::time::Instant::now() + LONG;
         loop {
             match self.next_before(deadline).await {
-                Some(value) if of_type("snapshot")(&value) => return value,
+                Some(value) if of_type("snapshot")(&value) => {
+                    self.cursor = self.seen.len();
+                    return value;
+                }
                 Some(_) => {}
                 None => panic!("the screen closed or went quiet before the marker snapshot"),
             }
@@ -302,6 +350,7 @@ impl Screen {
                 );
             }
         }
+        self.cursor = self.seen.len();
     }
 
     pub async fn closes(&mut self) -> bool {

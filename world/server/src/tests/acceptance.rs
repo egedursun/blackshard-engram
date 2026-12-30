@@ -282,11 +282,12 @@ async fn acceptance_24_blackshard_without_hooks_shows_the_warning_and_chat_still
     let mut s = w.screen(&cookie).await;
     let first = s.until("snapshot", of_type("snapshot")).await;
     assert_eq!(first["event"]["connection"]["hooks"], "unknown");
+    let from = s.mark();
     let done = answered(&mut s, "Merhaba?").await;
     assert_eq!(done["event"]["status"], "done");
     assert_eq!(done["event"]["text"], "Merhaba");
     let warning = s
-        .until("the setup warning", |v| {
+        .until_from(from, "the setup warning", |v| {
             v["event"]["type"] == "connection" && v["event"]["warning"]["code"] == "hooks_setup"
         })
         .await;
@@ -469,13 +470,14 @@ async fn acceptance_40_an_answer_streamed_without_hooks_appears_warns_to_reconne
         }],
         ..Turn::default()
     });
+    let from = s.mark();
     let done = answered(&mut s, "kancasız").await;
     assert_eq!(
         (done["event"]["status"].clone(), done["event"]["text"].clone()),
         (json!("done"), json!("Selam"))
     );
     let warning = s
-        .until("the reconnect warning", |v| {
+        .until_from(from, "the reconnect warning", |v| {
             v["event"]["type"] == "connection" && v["event"]["warning"]["code"] == "hooks_reconnect"
         })
         .await;
@@ -486,8 +488,9 @@ async fn acceptance_40_an_answer_streamed_without_hooks_appears_warns_to_reconne
     assert!(w.activity(w1).is_empty());
     assert_eq!(fake.ran(), 1, "the tool still ran in BlackShard");
     let warned_at = warning["seq"].as_u64().unwrap();
+    let linking = s.mark();
     assert_eq!(answered(&mut s, "kancalı").await["event"]["status"], "done");
-    s.until("the warning to clear", |v| {
+    s.until_from(linking, "the warning to clear", |v| {
         v["event"]["type"] == "connection" && v["event"]["warning"].is_null() && v["event"]["hooks"] == "linked" && v["seq"].as_u64().unwrap() > warned_at
     })
     .await;

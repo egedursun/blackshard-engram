@@ -423,6 +423,7 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
             .all(|v| !(v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOARD_GAME)),
         "a game that is only set up seats nobody"
     );
+    let moving = sc.s.mark();
     post(&sc, "/api/game/move", json!({ "from": 12, "to": 28 })).await;
     let sat =
         sc.s.until("the engram sits at the chess table", |v| {
@@ -437,7 +438,7 @@ async fn a_board_game_seats_the_engram_at_the_chess_table_shows_each_of_its_move
     assert_eq!(sat["event"]["board"]["cells"][28], "wp");
     let start = sat["event"]["start"].clone();
     let moved =
-        sc.s.until("its own move shows on the table", |v| {
+        sc.s.until_from(moving, "its own move shows on the table", |v| {
             v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::BOARD_GAME && !v["event"]["board"]["moved"].is_null()
         })
         .await;
@@ -662,6 +663,7 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
         v["event"]["type"] == "animation_stop" && v["event"]["animation"] == crate::life::DARTS_GAME
     })
     .await;
+    let breaking = sc.s.mark();
     post(&sc, "/api/game", json!({ "kind": "pool", "color": "white" })).await;
     post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 0.0, "power": 0.9 } })).await;
     sc.s.until("the engram goes to the pool table once the break starts the game", |v| {
@@ -669,7 +671,7 @@ async fn darts_and_pool_stand_the_engram_at_the_game_room_equipment_with_every_d
     })
     .await;
     let shot =
-        sc.s.until("the break shows with its frames", |v| {
+        sc.s.until_from(breaking, "the break shows with its frames", |v| {
             v["event"]["type"] == "animation_start"
                 && v["event"]["animation"] == crate::life::POOL_GAME
                 && !v["event"]["board"]["skill"]["pool"]["shot"].is_null()
@@ -718,6 +720,7 @@ async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house
             ..Turn::default()
         });
     }
+    let shooting = sc.s.mark();
     post(&sc, "/api/game", json!({ "kind": "archery", "color": "white" })).await;
     let owner = json!({ "aim": { "x": 4.0, "y": -3.0, "power": 1.0 } });
     let (status, first) = post(&sc, "/api/game/move", owner.clone()).await;
@@ -739,7 +742,7 @@ async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house
             post(&sc, "/api/game/move", owner.clone()).await;
         }
         let seen =
-            sc.s.until("each arrow reaches the house target", |v| {
+            sc.s.until_from(shooting, "each arrow reaches the house target", |v| {
                 v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) >= want
             })
             .await;
@@ -749,7 +752,7 @@ async fn archery_sends_the_engram_to_the_range_and_puts_every_arrow_on_the_house
     let shots = pane_arrows(&game);
     assert_eq!(shots.len(), 7);
     let last =
-        sc.s.until("the seventh arrow is staged", |v| {
+        sc.s.until_from(shooting, "the seventh arrow is staged", |v| {
             v["event"]["type"] == "animation_start" && v["event"]["animation"] == crate::life::ARCHERY_GAME && pane_count(v) == 7
         })
         .await;

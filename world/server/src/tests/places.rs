@@ -37,7 +37,7 @@ async fn drained(sc: &mut Scene) {
         .await
         .is_some()
     {}
-    sc.s.seen.clear();
+    sc.s.forget();
 }
 
 async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (String, Value) {
