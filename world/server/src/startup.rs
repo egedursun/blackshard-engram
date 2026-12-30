@@ -40,6 +40,7 @@ pub enum Mark {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
+    Layout,
     Vault,
     DbOpen,
     DbCheck,
@@ -51,6 +52,7 @@ pub struct Marks {
     pub app: Option<i64>,
     pub window: Option<i64>,
     pub shown: Option<i64>,
+    pub layout: Option<i64>,
     pub vault: Option<i64>,
     pub db_open: Option<i64>,
     pub db_check: Option<i64>,
@@ -63,6 +65,7 @@ impl Marks {
             app: None,
             window: None,
             shown: None,
+            layout: None,
             vault: None,
             db_open: None,
             db_check: None,
@@ -120,6 +123,7 @@ pub fn span<T>(s: Span, step: impl FnOnce() -> T) -> T {
     let took = from.elapsed().as_millis() as i64;
     let mut all = marks();
     let slot = match s {
+        Span::Layout => &mut all.layout,
         Span::Vault => &mut all.vault,
         Span::DbOpen => &mut all.db_open,
         Span::DbCheck => &mut all.db_check,
@@ -239,6 +243,7 @@ pub fn fields(r: &StartupReport, process: Marks, began_epoch: i64, first: bool) 
         ("first", i64::from(first)),
         ("bind_ms", opt(process.bind)),
         ("app_ms", opt(process.app)),
+        ("layout_ms", opt(process.layout)),
         ("vault_ms", opt(process.vault)),
         ("db_open_ms", opt(process.db_open)),
         ("db_check_ms", opt(process.db_check)),
@@ -332,6 +337,7 @@ mod tests {
             app: Some(90),
             window: Some(120),
             shown: Some(1800),
+            layout: Some(30),
             vault: Some(5),
             db_open: Some(8),
             db_check: Some(3),

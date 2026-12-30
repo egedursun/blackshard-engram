@@ -307,8 +307,15 @@ impl App {
 impl App {
     pub fn new(conn: Connection, vault: &dyn Vault, rules: Rules, log: Arc<dyn Sink>) -> Result<Arc<App>, String> {
         let now = Instant::now();
-        let _ = crate::layout::house();
-        let _ = crate::anims::all();
+        // The house's layout and its walk grid (over a million cells, about half a second) are built on their own
+        // thread, so the server listens and the desktop window opens without waiting for them; the first caller of
+        // layout::house() waits for that build to finish.
+        let _ = std::thread::Builder::new().name("engram-world-layout".into()).spawn(|| {
+            crate::startup::span(crate::startup::Span::Layout, || {
+                let _ = crate::layout::house();
+                let _ = crate::anims::all();
+            })
+        });
         let db_path = conn.path().filter(|p| !p.is_empty()).map(std::path::PathBuf::from);
         let data_dir = conn
             .path()
