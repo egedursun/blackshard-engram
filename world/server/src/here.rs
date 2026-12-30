@@ -1260,11 +1260,11 @@ pub(crate) mod tests {
         let l = lines(&s, &male(), &today(), &RULES);
         assert_eq!(
             l.tr.iter().rev().nth(2).unwrap(),
-            "Odadaki robotlar: “adsız robot”: hacker istasyonu başında çalışıyor; “Kodu yaz”: onay bekliyor."
+            "Odadaki robotlar: “adsız robot”: hacker konsolu başında çalışıyor; “Kodu yaz”: onay bekliyor."
         );
         assert_eq!(
             l.en.iter().rev().nth(2).unwrap(),
-            "Robots in the room: “unnamed robot”: working at the hacker station; “Kodu yaz”: waiting for approval."
+            "Robots in the room: “unnamed robot”: working at the hacker console; “Kodu yaz”: waiting for approval."
         );
     }
 
@@ -1569,9 +1569,9 @@ pub(crate) mod tests {
         has(&l.tr, w(Lang::Tr, HereWords::Helpers));
         assert!(w(Lang::Tr, HereWords::Helpers).contains("alt ajanlar") && w(Lang::En, HereWords::Helpers).contains("subagents"));
         assert!(
-            w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot istasyonunun başına yürüyüp orada veririm.")
+            w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm.")
         );
-        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot station."));
+        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console."));
         has(&l.tr, "Rakibim: “Robot 3”, langırt başında benimle oynuyor.");
         has(&l.en, "My opponent: “Robot 3”, playing with me at the foosball table.");
         seen.fleet = duel(false);

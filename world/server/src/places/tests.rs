@@ -366,7 +366,7 @@ fn the_hand_written_rules_name_no_room_venue_or_item_where_anything_happens() {
         ));
         assert!(rules.contains(rule), "{lang:?}");
         assert!(!rules.contains("Kafe sokaktaki kafedeyken") && !rules.contains("While you are at the café"));
-        let chores = lang.pick(("3. aşamada 6 saattir kimse yapmadan bekleyen bir işi boştaki bir yardımcı robot", "waited at stage 3 for 6 hours with nobody on it is taken over by an idle helper robot"));
+        let chores = lang.pick(("6 saattir birikme 3/3'te kimse yapmadan bekleyen bir işi boştaki bir yardımcı robot", "waited at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot"));
         assert!(rules.contains(chores), "{lang:?}");
         assert!(!rules.contains("World onları kendiliğinden yapmaz") && !rules.contains("the World never does them on its own"));
     }
@@ -416,4 +416,49 @@ fn the_life_support_is_named_so_and_station_names_only_the_station() {
         }
     }
     assert!(collisions().iter().any(|(w, _)| w == "istasyon") && RESOLVE.iter().any(|(w, _)| *w == "istasyon"));
+}
+
+// A chore's state is its build-up (birikme), as the chore reminder and the screen say; "aşama / stage" is a plant's.
+#[test]
+fn chore_text_says_build_up_and_never_stage() {
+    for lang in [Lang::Tr, Lang::En] {
+        let rules = lang.pick(crate::text::words(crate::text::Code::LiveDescription));
+        for sentence in rules.split(". ").filter(|s| lower(s).contains(lang.pick(("ev iş", "chore")))) {
+            assert!(!lower(sentence).contains(lang.pick(("aşama", "stage"))), "{lang:?}: {sentence}");
+        }
+        for w in crate::text::chores::ALL {
+            // The words said, without the placeholders the values go into.
+            let said = lower(lang.pick(crate::text::chores::chore_words(w)));
+            let said: String = said.split('{').map(|part| part.split_once('}').map_or(part, |(_, rest)| rest)).collect();
+            assert!(!said.contains(lang.pick(("aşama", "stage"))), "{lang:?} {w:?}: {said}");
+        }
+        assert!(rules.contains(lang.pick(("birikme 3/3", "build-up 3 of 3"))));
+    }
+}
+
+// No item or place is named with a location's root word ("istasyon", "station", "house"): those name where a place
+// is, so an item called "robot istasyonu" would read as a place in the station.
+#[test]
+fn no_item_or_place_name_carries_a_location_root() {
+    let roots = ["istasyon", "station", "house"];
+    for (k, tr, en) in here::ITEMS.iter() {
+        for word in name_words((tr, en)) {
+            assert!(!roots.iter().any(|r| word.starts_with(r)), "{k} is named with “{word}”");
+        }
+    }
+    for p in all().iter().filter(|p| p.region != here::ROAD) {
+        for word in name_words(p.name) {
+            assert!(!roots.iter().any(|r| word.starts_with(r)), "{} is named with “{word}”", p.key);
+        }
+    }
+    // The plans name every item too, and the house plan's names are what the owner reads on the About plan.
+    for source in [crate::layout::SOURCE, crate::layout::OUTDOOR_SOURCE] {
+        let plan: Value = serde_json::from_str(source).unwrap();
+        for item in plan["items"].as_array().unwrap() {
+            let (kind, name) = (item["item"].as_str().unwrap(), item["name"].as_str().unwrap());
+            for word in name_words((name, "")) {
+                assert!(!roots.iter().any(|r| word.starts_with(r)), "the plan names {kind} “{name}”");
+            }
+        }
+    }
 }
