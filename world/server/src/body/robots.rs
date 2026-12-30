@@ -1081,18 +1081,18 @@ mod tests {
         let sweep = crate::life::kind("sweep").unwrap();
         let aid = st.robot_chore(sweep, 0, true, &mut out).unwrap();
         assert!(errands(&out).is_empty(), "nothing is written for a robot nobody asked");
-        st.errand_by(&aid, "job-1", "chat", &mut out);
+        st.errand_by(&aid, Some("job-1"), "chat", &mut out);
         let told = errands(&out);
         assert_eq!(told.len(), 1);
         assert_eq!(
             (
-                told[0].job.as_str(),
+                told[0].job.as_deref(),
                 told[0].source.as_str(),
                 told[0].chore,
                 told[0].item.as_str(),
                 told[0].status
             ),
-            ("job-1", "chat", "sweep", "cleaning_closet", "running")
+            (Some("job-1"), "chat", "sweep", "cleaning_closet", "running")
         );
         assert_eq!((told[0].started_at, told[0].ended_at, told[0].result.as_deref()), (0, None, None));
         let arrive = match st.life.errands[0].phase {
@@ -1109,7 +1109,7 @@ mod tests {
         assert!(result["work"]["done_ms"].as_u64().is_some_and(|d| d > 0), "{result}");
         let mut st = stage(RULES);
         let aid = st.robot_chore(sweep, 0, true, &mut Out::default()).unwrap();
-        st.errand_by(&aid, "job-2", "chat", &mut Out::default());
+        st.errand_by(&aid, Some("job-2"), "chat", &mut Out::default());
         let mut out = Out::default();
         st.robots_close(true, 10, &mut out);
         assert_eq!(

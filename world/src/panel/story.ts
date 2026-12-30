@@ -1001,7 +1001,7 @@ function personLine(r: Pick<ActivityRecord, "name" | "input">, lang: Lang): stri
   return text.charAt(0).toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
 }
 
-export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null; robot_title?: string | null }, lang: Lang): string {
+export function storyOf(r: Pick<ActivityRecord, "kind" | "name" | "input" | "actor"> & { status?: string; result?: string | null; item?: string | null; robot_title?: string | null; source?: string }, lang: Lang): string {
   if (r.actor === "person") return personLine(r, lang);
   const robot = robotOf(r, lang);
   const handed = r.actor === "robot" && r.kind === "chore" ? handedLine(r, lang, robot ?? UNNAMED[lang]) : null;

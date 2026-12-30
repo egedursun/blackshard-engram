@@ -4,9 +4,12 @@ use serde::{Deserialize, Serialize};
 use crate::activity::LifeRow;
 use crate::life::Told;
 use crate::protocol::{ChoreView, ChoresView, LifeStatus};
-use crate::rules::chores::{self as rules, Chore, Comes, CHORES, CHORE_MS, DAYS_FROM_MS, FRESH_MS, HOURS_FROM_MS, HOUR_MS, MINUTE_MS, MIN_SLICE_MS};
+use crate::rules::chores::{
+    self as rules, Chore, Comes, AUTO_ROBOT_MS, AUTO_SOURCE, CHORES, CHORE_MS, DAYS_FROM_MS, FRESH_MS, HOURS_FROM_MS, HOUR_MS, MINUTE_MS, MIN_SLICE_MS,
+    REMIND_STAGE,
+};
 use crate::text::chores::{chore_part, chore_text, chore_words, part_words, ChoreWords, Part};
-use crate::text::{fill, Lang, LifeWords};
+use crate::text::{fill, wake_words, Lang, LifeWords, WakeWords};
 
 pub const SCHEMA_WORK: &str = "
 ALTER TABLE chores ADD COLUMN worked_ms INTEGER NOT NULL DEFAULT 0;
@@ -15,6 +18,15 @@ ALTER TABLE chores ADD COLUMN worked_ms INTEGER NOT NULL DEFAULT 0;
 pub const SCHEMA_BEGAN: &str = "
 ALTER TABLE chores ADD COLUMN began_tally INTEGER;
 ALTER TABLE chores ADD COLUMN late_since INTEGER;
+";
+
+/// `worst_since`: when the pile count brought the chore to build-up 3 (the takeover clock of a piled chore; a timed
+/// one reaches build-up 3 at a time its other anchors already fix). `resume_job` and `resume_source`: who had a robot
+/// on the chore when the server stopped, so the restart sends a robot back to it.
+pub const SCHEMA_AUTO: &str = "
+ALTER TABLE chores ADD COLUMN worst_since INTEGER;
+ALTER TABLE chores ADD COLUMN resume_job TEXT;
+ALTER TABLE chores ADD COLUMN resume_source TEXT;
 ";
 
 type Sql<T> = rusqlite::Result<T>;
@@ -29,6 +41,7 @@ pub struct State {
     pub worked_ms: u64,
     pub began: Option<u32>,
     pub late_since: Option<i64>,
+    pub worst_since: Option<i64>,
 }
 
 impl State {
@@ -40,6 +53,7 @@ impl State {
             worked_ms,
             began,
             late_since,
+            worst_since,
         } = self;
         State {
             tally,
@@ -48,6 +62,7 @@ impl State {
             worked_ms,
             began,
             late_since: late_since.map(|t| t.saturating_add(ms)),
+            worst_since: worst_since.map(|t| t.saturating_add(ms)),
         }
     }
 }
@@ -200,6 +215,43 @@ pub fn stage_at(stages: &[i64; 3], now: i64) -> u8 {
     stages.iter().filter(|at| **at <= now).count() as u8
 }
 
+fn worst_piles(c: &Chore, s: &State) -> bool {
+    c.stage_piles[1] > 0 && piles(c, s) >= c.stage_piles[1]
+}
+
+/// When the chore reached build-up 3: by its time, or by its piles when they came first. A piled chore from before
+/// the takeover clock was kept counts from when it came due, as the panel shows it.
+pub fn worst_at(c: &Chore, s: &State) -> Option<i64> {
+    let since = due_at(c, s)?;
+    let by_time = since.saturating_add(c.stage_ms[1] as i64);
+    Some(match worst_piles(c, s).then(|| s.worst_since.unwrap_or(since)) {
+        Some(by_piles) => by_piles.min(by_time),
+        None => by_time,
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Takeover {
+    pub chore: &'static Chore,
+    /// How long the chore has stood at build-up 3.
+    pub worst_ms: i64,
+}
+
+/// The chores that have stood at build-up 3 for the takeover time, the longest first. Whether a worker is on one is
+/// the body's to say.
+pub fn takeovers(states: &States, now: i64) -> Vec<Takeover> {
+    let mut out: Vec<Takeover> = CHORES
+        .iter()
+        .zip(states.iter())
+        .filter_map(|(c, s)| {
+            let worst_ms = now - worst_at(c, s)?;
+            (worst_ms >= AUTO_ROBOT_MS as i64).then_some(Takeover { chore: c, worst_ms })
+        })
+        .collect();
+    out.sort_by(|a, b| b.worst_ms.cmp(&a.worst_ms).then_with(|| a.chore.id.cmp(b.chore.id)));
+    out
+}
+
 pub fn event_of(row: &LifeRow) -> Option<Event> {
     let done = row.status == LifeStatus::Done;
     let happened = done || (row.status == LifeStatus::Cut && row.started_at.is_some() && !is_chore(row.activity));
@@ -236,6 +288,9 @@ pub fn record(states: &mut States, e: &Event, now: i64) -> Vec<usize> {
             if piles(&CHORES[n], &next) > 0 {
                 next.since = Some(s.late_since.unwrap_or(now));
             }
+            if worst_piles(&CHORES[n], &next) {
+                next.worst_since = Some(now);
+            }
             states[n] = next;
             changed.push(n);
         }
@@ -263,6 +318,9 @@ pub fn record(states: &mut States, e: &Event, now: i64) -> Vec<usize> {
         }
         if late_before == 0 && late(c, s) > 0 {
             s.late_since = Some(now);
+        }
+        if s.worst_since.is_none() && worst_piles(c, s) {
+            s.worst_since = Some(now);
         }
         if !changed.contains(&n) {
             changed.push(n);
@@ -313,7 +371,8 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
         .optional()?;
     let created = found.unwrap_or(0);
     let mut states = fresh(created);
-    let mut stmt = conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms, began_tally, late_since FROM chores WHERE world_id = ?1")?;
+    let mut stmt =
+        conn.prepare_cached("SELECT chore, tally, since, done_at, worked_ms, began_tally, late_since, worst_since FROM chores WHERE world_id = ?1")?;
     let rows = stmt.query_map([world], |r| {
         Ok((
             r.get::<_, String>(0)?,
@@ -323,12 +382,13 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
             r.get::<_, i64>(4)?,
             r.get::<_, Option<i64>>(5)?,
             r.get::<_, Option<i64>>(6)?,
+            r.get::<_, Option<i64>>(7)?,
         ))
     })?;
     let count = |n: i64| u32::try_from(n.max(0)).unwrap_or(u32::MAX);
     let mut stored = [false; COUNT];
     for row in rows {
-        let (id, tally, since, done_at, worked, began, late_since) = row?;
+        let (id, tally, since, done_at, worked, began, late_since, worst_since) = row?;
         if let Some(n) = index(&id) {
             stored[n] = true;
             states[n] = State {
@@ -338,6 +398,7 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
                 worked_ms: u64::try_from(worked.max(0)).unwrap_or(0),
                 began: began.map(count),
                 late_since,
+                worst_since,
             };
         }
     }
@@ -358,13 +419,23 @@ pub fn load(conn: &Connection, world: i64) -> Sql<States> {
 
 pub fn save(conn: &Connection, world: i64, states: &States, which: &[usize]) -> Sql<()> {
     let mut stmt = conn.prepare_cached(
-        "INSERT INTO chores (world_id, chore, tally, since, done_at, worked_ms, began_tally, late_since) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at, worked_ms = excluded.worked_ms, began_tally = excluded.began_tally, late_since = excluded.late_since",
+        "INSERT INTO chores (world_id, chore, tally, since, done_at, worked_ms, began_tally, late_since, worst_since) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT(world_id, chore) DO UPDATE SET tally = excluded.tally, since = excluded.since, done_at = excluded.done_at, worked_ms = excluded.worked_ms, began_tally = excluded.began_tally, late_since = excluded.late_since, worst_since = excluded.worst_since",
     )?;
     for n in which {
         let s = &states[*n];
         let worked = i64::try_from(s.worked_ms).unwrap_or(i64::MAX);
-        stmt.execute(params![world, CHORES[*n].id, s.tally, s.since, s.done_at, worked, s.began, s.late_since])?;
+        stmt.execute(params![
+            world,
+            CHORES[*n].id,
+            s.tally,
+            s.since,
+            s.done_at,
+            worked,
+            s.began,
+            s.late_since,
+            s.worst_since
+        ])?;
     }
     Ok(())
 }
@@ -403,7 +474,167 @@ pub fn apply_kept(conn: &Connection, world: i64, events: &[Event], now: i64) -> 
         return Ok(None);
     }
     save(conn, world, &states, &changed)?;
+    for e in events.iter().filter(|e| e.done) {
+        if let Some(n) = index(e.activity) {
+            clear_resume(conn, world, CHORES[n].id)?;
+        }
+    }
     Ok(Some(states))
+}
+
+/// A robot that was on a chore when the server stopped: the restart sends a robot back to it for the same asker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Resume {
+    pub chore: &'static str,
+    pub job: Option<String>,
+    pub source: String,
+}
+
+pub fn set_resume(conn: &Connection, world: i64, r: &Resume) -> Sql<()> {
+    let Some(n) = index(r.chore) else { return Ok(()) };
+    let stored: bool = conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM chores WHERE world_id = ?1 AND chore = ?2)",
+        params![world, r.chore],
+        |row| row.get(0),
+    )?;
+    if !stored {
+        save(conn, world, &load(conn, world)?, &[n])?;
+    }
+    conn.execute(
+        "UPDATE chores SET resume_job = ?3, resume_source = ?4 WHERE world_id = ?1 AND chore = ?2",
+        params![world, r.chore, r.job, r.source],
+    )?;
+    Ok(())
+}
+
+pub fn clear_resume(conn: &Connection, world: i64, chore: &str) -> Sql<()> {
+    conn.execute(
+        "UPDATE chores SET resume_job = NULL, resume_source = NULL WHERE world_id = ?1 AND chore = ?2 AND resume_source IS NOT NULL",
+        params![world, chore],
+    )?;
+    Ok(())
+}
+
+pub fn resumes(conn: &Connection, world: i64) -> Sql<Vec<Resume>> {
+    let mut stmt =
+        conn.prepare_cached("SELECT chore, resume_job, resume_source FROM chores WHERE world_id = ?1 AND resume_source IS NOT NULL ORDER BY chore")?;
+    let rows = stmt.query_map([world], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, String>(2)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (chore, job, source) = row?;
+        if let Some(n) = index(&chore) {
+            out.push(Resume {
+                chore: CHORES[n].id,
+                job,
+                source,
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenState {
+    Running,
+    Done,
+    Cut,
+}
+
+/// A chore a robot took over on its own, as its latest robot row tells it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken {
+    pub chore: &'static str,
+    pub state: TakenState,
+}
+
+/// The chores robots took over on their own since `since` (or still at), from their rows, one per chore.
+pub fn taken(conn: &Connection, world: i64, since: i64) -> Sql<Vec<Taken>> {
+    let mut stmt = conn.prepare_cached(&format!(
+        "SELECT name, status FROM activity_log WHERE world_id = ?1 AND {} AND source = ?2 AND (status = 'running' OR started_at >= ?3) ORDER BY id",
+        crate::activity::ROBOT_CHORE
+    ))?;
+    let rows = stmt.query_map(params![world, AUTO_SOURCE, since], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out: Vec<Taken> = Vec::new();
+    for row in rows {
+        let (name, status) = row?;
+        let Some(n) = index(&name) else { continue };
+        let state = match status.as_str() {
+            "running" => TakenState::Running,
+            "done" => TakenState::Done,
+            _ => TakenState::Cut,
+        };
+        out.retain(|t| t.chore != CHORES[n].id);
+        out.push(Taken { chore: CHORES[n].id, state });
+    }
+    Ok(out)
+}
+
+fn hours_of_takeover() -> String {
+    (AUTO_ROBOT_MS / HOUR_MS).to_string()
+}
+
+fn remind_items(due: &[Due], lang: Lang) -> Option<String> {
+    let listed: Vec<String> = due
+        .iter()
+        .filter(|d| d.stage >= REMIND_STAGE)
+        .filter_map(|d| {
+            let t = chore_text(d.chore.id)?;
+            Some(fill(
+                lang.pick(chore_words(ChoreWords::RemindItem)),
+                &[
+                    ("name", lang.pick(t.name)),
+                    ("stage", &d.stage.to_string()),
+                    ("waited", &waited(d.waited_ms, lang)),
+                ],
+            ))
+        })
+        .collect();
+    (!listed.is_empty()).then(|| listed.join(", "))
+}
+
+/// The here note's reminder: the chores at build-up 2 or 3, how far and how long, and what keeps the house up.
+pub fn remind_line(due: &[Due], lang: Lang) -> Option<String> {
+    let chores = remind_items(due, lang)?;
+    Some(fill(
+        lang.pick(chore_words(ChoreWords::Remind)),
+        &[("chores", &chores), ("hours", &hours_of_takeover())],
+    ))
+}
+
+/// The wake prompt's reminder, said to the engram; empty when nothing is at build-up 2 or 3.
+pub fn wake_line(due: &[Due], lang: Lang) -> String {
+    remind_items(due, lang).map_or_else(String::new, |chores| {
+        fill(
+            lang.pick(wake_words(WakeWords::Chores)),
+            &[("chores", &chores), ("hours", &hours_of_takeover())],
+        )
+    })
+}
+
+pub fn taken_line(taken: &[Taken], lang: Lang) -> Option<String> {
+    let listed: Vec<String> = taken
+        .iter()
+        .filter_map(|t| {
+            let text = chore_text(t.chore)?;
+            let state = match t.state {
+                TakenState::Running => ChoreWords::TakenRunning,
+                TakenState::Done => ChoreWords::TakenDone,
+                TakenState::Cut => ChoreWords::TakenCut,
+            };
+            Some(fill(
+                lang.pick(chore_words(ChoreWords::TakenItem)),
+                &[("name", lang.pick(text.name)), ("state", lang.pick(chore_words(state)))],
+            ))
+        })
+        .collect();
+    (!listed.is_empty()).then(|| {
+        fill(
+            lang.pick(chore_words(ChoreWords::Taken)),
+            &[("chores", &listed.join(", ")), ("hours", &hours_of_takeover())],
+        )
+    })
 }
 
 pub fn waited(ms: i64, lang: Lang) -> String {
@@ -442,6 +673,7 @@ pub fn lines(due: &[Due], room: &str, lang: Lang) -> Vec<String> {
         })
         .collect();
     let mut out = vec![fill(lang.pick(chore_words(ChoreWords::Waiting)), &[("chores", &listed.join(", "))])];
+    out.extend(remind_line(due, lang));
     let seen: Vec<&str> = due
         .iter()
         .filter(|d| d.chore.rooms.contains(&room))
@@ -867,6 +1099,7 @@ mod tests {
             lines(&d, "salon", Lang::Tr),
             [
                 "Bekleyen ev işleri: bulaşık (5 saattir), masa silme (5 saattir), çöp atma (4 saattir), yatak toplama (3 saattir).",
+                "İhmal ettiğim ev işleri: bulaşık (birikme 2/3, 5 saattir), masa silme (birikme 2/3, 5 saattir). Evi derli toplu tutmak bana düşüyor: her birini ya kendim yaparım ya da live'da o işe robot: true vererek boştaki bir yardımcı robota veririm. Evin kuralı: birikmesi 3/3'te 6 saat duran ve kimsenin el atmadığı bir işi boştaki bir yardımcı robot kendiliğinden devralır.",
                 "Burada gördüklerim: tezgâhta bulaşıklar birikmiş; yemek masasında kırıntılar ve lekeler var; mutfaktaki çöp kutusu dolu."
             ]
         );
@@ -874,10 +1107,11 @@ mod tests {
             lines(&d, "yatak", Lang::En),
             [
                 "Chores waiting: the dishes (for 5 hours), wiping the table (for 5 hours), taking out the trash (for 4 hours), making the bed (for 3 hours).",
+                "Chores I am neglecting: the dishes (build-up 2 of 3, for 5 hours), wiping the table (build-up 2 of 3, for 5 hours). Keeping the house tidy is up to me: I do each one myself or hand it to an idle helper robot with robot: true on it in live. The house rule: a chore that has stood at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot on its own.",
                 "What I see here: the bed is unmade."
             ]
         );
-        assert_eq!(lines(&d, "koridor", Lang::Tr).len(), 1);
+        assert_eq!(lines(&d, "koridor", Lang::Tr).len(), 2, "the list and the reminder, nothing seen");
         assert!(lines(&[], "salon", Lang::Tr).is_empty());
         assert_eq!(waited(30_000, Lang::Tr), "yeni");
         assert_eq!(waited(60_000, Lang::En), "for a minute");
@@ -1262,8 +1496,8 @@ mod tests {
         }
     }
 
-    const TIME_COLUMNS: [&str; 3] = ["since", "done_at", "late_since"];
-    const OTHER_COLUMNS: [&str; 5] = ["world_id", "chore", "tally", "worked_ms", "began_tally"];
+    const TIME_COLUMNS: [&str; 4] = ["since", "done_at", "late_since", "worst_since"];
+    const OTHER_COLUMNS: [&str; 7] = ["world_id", "chore", "tally", "worked_ms", "began_tally", "resume_job", "resume_source"];
 
     #[test]
     fn every_time_anchor_of_a_chore_moves_by_the_closed_span_and_nothing_else_does() {
@@ -1274,6 +1508,7 @@ mod tests {
             worked_ms: 4_000,
             began: Some(1),
             late_since: Some(11 * H),
+            worst_since: Some(12 * H),
         };
         let State {
             tally,
@@ -1282,10 +1517,11 @@ mod tests {
             worked_ms,
             began,
             late_since,
+            worst_since,
         } = s.shifted(2 * D);
         assert_eq!(
-            [since, Some(done_at), late_since],
-            [Some(10 * H + 2 * D), Some(7 * H + 2 * D), Some(11 * H + 2 * D)]
+            [since, Some(done_at), late_since, worst_since],
+            [Some(10 * H + 2 * D), Some(7 * H + 2 * D), Some(11 * H + 2 * D), Some(12 * H + 2 * D)]
         );
         assert_eq!((tally, worked_ms, began), (3, 4_000, Some(1)));
         let empty = State {
@@ -1294,8 +1530,8 @@ mod tests {
         }
         .shifted(D);
         assert_eq!(
-            (empty.since, empty.late_since, empty.done_at),
-            (None, None, 5 + D),
+            (empty.since, empty.late_since, empty.worst_since, empty.done_at),
+            (None, None, None, 5 + D),
             "an unset anchor stays unset"
         );
         let conn = Connection::open_in_memory().unwrap();
@@ -1342,5 +1578,273 @@ mod tests {
         }
         assert_eq!(stages(&after, closed + 2 * D), waiting, "every chore resumes at its stage");
         assert_eq!(load(&conn, other).unwrap(), elsewhere, "another home is untouched");
+    }
+
+    const MIN: i64 = MINUTE_MS as i64;
+
+    fn meals(at: &[i64]) -> States {
+        let mut s = fresh(0);
+        for t in at {
+            did(&mut s, "eat", *t);
+        }
+        s
+    }
+
+    #[test]
+    fn a_chore_at_build_up_one_is_not_reminded_and_from_build_up_two_on_the_note_and_the_wake_name_it_with_its_build_up_and_wait() {
+        let one = due(&meals(&[0]), 5 * H);
+        assert!(one.iter().all(|d| d.stage == 1), "{one:?}");
+        assert_eq!(remind_line(&one, Lang::Tr), None);
+        assert_eq!(wake_line(&one, Lang::En), "");
+        assert_eq!(lines(&one, "salon", Lang::Tr).len(), 2, "the waiting list and what I see, no reminder");
+        let two = due(&meals(&[0, H]), 5 * H);
+        assert_eq!(
+            remind_line(&two, Lang::Tr).unwrap(),
+            "İhmal ettiğim ev işleri: bulaşık (birikme 2/3, 5 saattir), masa silme (birikme 2/3, 5 saattir). Evi derli toplu tutmak bana düşüyor: her birini ya kendim yaparım ya da live'da o işe robot: true vererek boştaki bir yardımcı robota veririm. Evin kuralı: birikmesi 3/3'te 6 saat duran ve kimsenin el atmadığı bir işi boştaki bir yardımcı robot kendiliğinden devralır."
+        );
+        assert_eq!(
+            remind_line(&two, Lang::En).unwrap(),
+            "Chores I am neglecting: the dishes (build-up 2 of 3, for 5 hours), wiping the table (build-up 2 of 3, for 5 hours). Keeping the house tidy is up to me: I do each one myself or hand it to an idle helper robot with robot: true on it in live. The house rule: a chore that has stood at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot on its own."
+        );
+        assert_eq!(
+            lines(&two, "salon", Lang::Tr)[1],
+            remind_line(&two, Lang::Tr).unwrap(),
+            "the reminder follows the waiting list"
+        );
+        let three = due(&meals(&[0, H, 2 * H]), 9 * H);
+        assert_eq!(
+            wake_line(&three, Lang::Tr),
+            "\n\nEvde ihmal edilen ev işleri var: bulaşık (birikme 3/3, 9 saattir), masa silme (birikme 3/3, 9 saattir). Evi derli toplu tut: her birini ya kendin yap ya da live çağrısında o işe robot: true ekleyerek boştaki bir yardımcı robota ver. Birikmesi 3/3'te 6 saat duran ve kimsenin el atmadığı bir işi boştaki bir yardımcı robot kendiliğinden devralır. Ev işleri araçlarla yapılır; ona yazıp yazmama kararın bundan ayrıdır."
+        );
+        assert_eq!(
+            wake_line(&three, Lang::En),
+            "\n\nSome chores in the house are being neglected: the dishes (build-up 3 of 3, for 9 hours), wiping the table (build-up 3 of 3, for 9 hours). Keep up the house: do each one yourself, or hand it to an idle helper robot by adding robot: true to that chore in a live call. A chore that has stood at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot on its own. Chores are done with tools; whether you write to them is a separate decision."
+        );
+        let mixed = due(&meals(&[0, H, 2 * H, 3 * H]), 9 * H);
+        let tr = remind_line(&mixed, Lang::Tr).unwrap();
+        assert!(
+            tr.starts_with(
+                "İhmal ettiğim ev işleri: bulaşık (birikme 3/3, 9 saattir), masa silme (birikme 3/3, 9 saattir), çöp atma (birikme 2/3, 8 saattir). "
+            ),
+            "each at its own build-up, the longest wait first: {tr}"
+        );
+    }
+
+    #[test]
+    fn a_chore_is_taken_over_six_hours_after_it_reached_build_up_three_by_its_piles_or_by_its_time_and_doing_it_stops_the_clock() {
+        let mut s = meals(&[0, H, 2 * H]);
+        let ids = |s: &States, now| takeovers(s, now).iter().map(|t| t.chore.id).collect::<Vec<_>>();
+        assert_eq!(of(&s, "dishes").worst_since, Some(2 * H), "the third meal brought the third pile");
+        assert_eq!(worst_at(rules::chore("dishes").unwrap(), &of(&s, "dishes")), Some(2 * H));
+        assert!(ids(&s, 8 * H - MIN).is_empty(), "six hours less a minute at build-up 3: nobody takes it");
+        assert_eq!(ids(&s, 8 * H), ["dishes", "wipe_table"], "six hours: a robot takes each");
+        assert!(takeovers(&s, 8 * H).iter().all(|t| t.worst_ms == 6 * H));
+        let sweep = rules::chore("sweep").unwrap();
+        assert_eq!(worst_at(sweep, &of(&s, "sweep")), Some(36 * H), "a timed chore reaches build-up 3 by its time");
+        assert!(!ids(&s, 42 * H - MIN).contains(&"sweep") && ids(&s, 42 * H).contains(&"sweep"));
+        did(&mut s, "dishes", 9 * H);
+        assert_eq!(of(&s, "dishes").worst_since, None);
+        assert!(!ids(&s, 9 * H).contains(&"dishes"), "a done chore starts its clock again");
+        let mut late = meals(&[0, H]);
+        began(&mut late, "dishes", 2 * H);
+        for t in [3 * H, 4 * H, 5 * H] {
+            did(&mut late, "eat", t);
+        }
+        did(&mut late, "dishes", 6 * H);
+        assert_eq!(
+            (of(&late, "dishes").tally, of(&late, "dishes").worst_since),
+            (3, Some(6 * H)),
+            "three meals while it was washed leave a stack at build-up 3 from the end of the washing"
+        );
+        let bites = {
+            let mut s = fresh(0);
+            for k in 0..6 {
+                did(&mut s, "snack", k * H);
+            }
+            s
+        };
+        assert_eq!(of(&bites, "trash").worst_since, Some(5 * H), "the third bag");
+        assert!(ids(&bites, 11 * H - MIN).is_empty() && ids(&bites, 11 * H) == ["trash"]);
+    }
+
+    fn home() -> (Connection, i64) {
+        let conn = Connection::open_in_memory().unwrap();
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let world = crate::store::add_world(&conn, c, Some("p")).unwrap();
+        (conn, world)
+    }
+
+    fn meal() -> Event {
+        Event {
+            activity: "eat",
+            happened: true,
+            done: true,
+            worked: None,
+            began: false,
+        }
+    }
+
+    #[test]
+    fn the_takeover_clock_is_stored_so_a_restart_takes_the_chore_over_at_the_same_moment_and_a_closed_span_moves_it() {
+        let (conn, world) = home();
+        let start = load(&conn, world).unwrap()[0].done_at;
+        for k in 0..3 {
+            apply(&conn, world, &[meal()], start + k * H).unwrap();
+        }
+        let then = start + 8 * H;
+        let before = takeovers(&load(&conn, world).unwrap(), then);
+        let reopened = load(&conn, world).unwrap();
+        assert_eq!(of(&reopened, "dishes").worst_since, Some(start + 2 * H), "kept in the chores table");
+        assert_eq!(takeovers(&reopened, then), before);
+        assert!(takeovers(&reopened, then - MIN).is_empty());
+        assert!(freeze(&conn, world, 3 * H).unwrap());
+        let moved = load(&conn, world).unwrap();
+        assert!(takeovers(&moved, then).is_empty(), "closed time does not count");
+        assert_eq!(takeovers(&moved, then + 3 * H), before);
+    }
+
+    #[test]
+    fn the_takeover_columns_come_with_an_upgrade_that_keeps_every_chore_and_an_old_stack_counts_from_when_it_came() {
+        let conn = Connection::open_in_memory().unwrap();
+        let at = crate::db::MIGRATIONS.iter().position(|m| m.sql == SCHEMA_AUTO).unwrap();
+        assert_eq!(crate::db::MIGRATIONS[at].version, 30);
+        crate::db::migrate(&conn, None, &crate::db::MIGRATIONS[..at]).unwrap();
+        let c = crate::store::add_connection(&conn, "a", "http://a", "h").unwrap();
+        let world = crate::store::add_world(&conn, c, None).unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO chores (world_id, chore, tally, since, done_at, worked_ms, began_tally, late_since) VALUES (?1, 'dishes', 3, 500, 100, 4000, 1, 700)",
+            [world],
+        )
+        .unwrap();
+        let old = load_before_auto(&conn, world);
+        crate::db::migrate(&conn, None, crate::db::MIGRATIONS).unwrap();
+        assert_eq!(load_before_auto(&conn, world), old, "every old column is as it was");
+        let s = load(&conn, world).unwrap();
+        assert_eq!(
+            of(&s, "dishes"),
+            State {
+                tally: 3,
+                since: Some(500),
+                done_at: 100,
+                worked_ms: 4_000,
+                began: Some(1),
+                late_since: Some(700),
+                worst_since: None,
+            }
+        );
+        assert!(resumes(&conn, world).unwrap().is_empty(), "nothing waits to resume");
+        assert_eq!(worst_at(rules::chore("dishes").unwrap(), &of(&s, "dishes")), Some(500));
+    }
+
+    type OldRow = (String, i64, Option<i64>, i64, i64, Option<i64>, Option<i64>);
+
+    fn load_before_auto(conn: &Connection, world: i64) -> Vec<OldRow> {
+        let mut stmt = conn
+            .prepare("SELECT chore, tally, since, done_at, worked_ms, began_tally, late_since FROM chores WHERE world_id = ?1 ORDER BY chore")
+            .unwrap();
+        stmt.query_map([world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    }
+
+    #[test]
+    fn a_robot_left_at_a_chore_by_a_stop_is_noted_for_its_asker_until_the_chore_is_done_and_a_timed_chore_keeps_its_time() {
+        let (conn, world) = home();
+        let sweep_before = of(&load(&conn, world).unwrap(), "sweep");
+        let chat = Resume {
+            chore: "dishes",
+            job: Some("job-1".into()),
+            source: "chat".into(),
+        };
+        let own = Resume {
+            chore: "sweep",
+            job: None,
+            source: AUTO_SOURCE.into(),
+        };
+        set_resume(&conn, world, &chat).unwrap();
+        set_resume(&conn, world, &own).unwrap();
+        assert_eq!(resumes(&conn, world).unwrap(), [chat.clone(), own.clone()]);
+        assert_eq!(of(&load(&conn, world).unwrap(), "sweep"), sweep_before, "noting a chore never moves its time");
+        apply(&conn, world, &[Event { activity: "sweep", ..meal() }], 5).unwrap();
+        assert_eq!(resumes(&conn, world).unwrap(), [chat], "a done chore has nothing to resume");
+        clear_resume(&conn, world, "dishes").unwrap();
+        assert!(resumes(&conn, world).unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_note_tells_the_chores_robots_took_over_on_their_own_with_the_latest_state_of_each() {
+        let (conn, world) = home();
+        let row = |key: &str, chore: &'static str, status: &'static str, started_at: i64, source: &str| crate::body::chores::ErrandRow {
+            job: (source != AUTO_SOURCE).then(|| "job-1".to_string()),
+            key: key.into(),
+            source: source.into(),
+            chore,
+            item: "kitchen_sink".into(),
+            bay: 0,
+            status,
+            started_at,
+            ended_at: (status != "running").then_some(started_at + 1),
+            result: None,
+        };
+        conn.execute(
+            "INSERT INTO jobs (id, world_id, connection_id, kind, status, started_at) VALUES ('job-1', ?1, (SELECT connection_id FROM worlds WHERE id = ?1), 'chat', 'done', 0)",
+            [world],
+        )
+        .unwrap();
+        for r in [
+            row("a", "dishes", "running", 10, AUTO_SOURCE),
+            row("a", "dishes", "cut", 10, AUTO_SOURCE),
+            row("b", "dishes", "running", 20, AUTO_SOURCE),
+            row("c", "trash", "running", 30, AUTO_SOURCE),
+            row("c", "trash", "done", 30, AUTO_SOURCE),
+            row("d", "sweep", "running", 40, "chat"),
+            row("e", "mop", "running", 1, AUTO_SOURCE),
+            row("e", "mop", "done", 1, AUTO_SOURCE),
+        ] {
+            crate::activity::save_errand(&conn, world, &r).unwrap();
+        }
+        let robot_rows: i64 = conn
+            .query_row("SELECT count(*) FROM activity_log WHERE world_id = ?1 AND actor = 'robot'", [world], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(robot_rows, 5, "a row with no job is written once and ended in place");
+        let taken = taken(&conn, world, 5).unwrap();
+        assert_eq!(
+            taken,
+            [
+                Taken {
+                    chore: "dishes",
+                    state: TakenState::Running
+                },
+                Taken {
+                    chore: "trash",
+                    state: TakenState::Done
+                }
+            ],
+            "the mop ended before the window and the sweep was the engram's"
+        );
+        assert_eq!(
+            taken_line(&taken, Lang::Tr).unwrap(),
+            "Robotların kendiliğinden devraldığı ev işleri (birikmesi 3/3'te 6 saat durdukları için): bulaşık (bir robot yapıyor), çöp atma (bitti)."
+        );
+        assert_eq!(
+            taken_line(&taken, Lang::En).unwrap(),
+            "Chores the robots took over on their own (after 6 hours at build-up 3 of 3): the dishes (a robot is on it), taking out the trash (done)."
+        );
+        assert_eq!(
+            taken_line(
+                &[Taken {
+                    chore: "dishes",
+                    state: TakenState::Cut
+                }],
+                Lang::Tr
+            )
+            .unwrap(),
+            "Robotların kendiliğinden devraldığı ev işleri (birikmesi 3/3'te 6 saat durdukları için): bulaşık (yarım kaldı)."
+        );
+        assert_eq!(taken_line(&[], Lang::En), None);
     }
 }
