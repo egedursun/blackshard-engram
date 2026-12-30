@@ -25,40 +25,20 @@ import { setGeometry } from "./geometry";
 // the order the work reaches it (`key`) and goes over `gone` seconds when the work's progress passes its share.
 export const NEGLECT = {
   tick: 30_000,
-  counterBag: { x: 0.3, z: 0.02 },
   plates: [5, 8, 8],
-  sidePlates: [0, 3, 6],
   leanPlates: 4,
   pot: { r: 0.11, h: 0.1 },
   plateR: 0.12,
   plateH: 0.018,
-  crumbs: [16, 28, 44],
   crumb: 0.026,
-  rings: [2, 4, 6],
-  dirt: [18, 36, 60],
   speck: 0.044,
-  smudge: 0.15,
-  smudgeEvery: 3,
   spread: 1.3,
-  clear: 0.06,
-  tries: 8,
-  zoneOrder: [0, 1, 0, 2, 0, 3],
-  marks: [3, 6, 10],
-  steps: [4, 7, 14],
-  stains: [6, 10, 16],
-  stain: 0.1,
-  bunnies: [3, 5, 7],
   bunny: 0.11,
   dust: [0.55, 0.68, 0.8],
-  mist: [0.22, 0.34, 0.46],
+  mist: [0.3, 0.45, 0.6],
   wet: [0.55, 0.6, 0.65],
   mistStrips: 8,
-  drips: [0, 6, 14],
-  pile: [6, 11, 16],
-  spill: [0, 0, 3],
   folded: [2, 4, 7],
-  lumps: [3, 6, 9],
-  folds: [4, 6, 8],
   lift: 0.004,
   floor: RUG_STYLE.inner + RUG_STYLE.t + FLUSH,
   fallen: { drape: 0.35, duvet: 0.5, pillow: 1.2 },
@@ -101,32 +81,6 @@ export const NEGLECT_ZONES = {
       [0.69, -0.26],
     ],
   },
-  litter: [
-    [-0.66, 0.62],
-    [-0.84, 0.42],
-    [-0.58, 0.76],
-    [-0.98, 0.56],
-  ],
-  sweep: {
-    salon: [
-      [0.4, 5.39, 4.3, 6.19],
-      [1.5, 0.54, 3.0, 1.04],
-      [3.4, 6.54, 4.8, 7.14],
-      [0.7, 2.44, 1.5, 3.34],
-    ],
-    yatak: [
-      [2.6, 1.23, 7.6, 2.18],
-      [0.3, 0.63, 7.0, 1.03],
-      [0.3, 2.43, 4.2, 3.58],
-      [0.2, 4.83, 2.2, 5.78],
-    ],
-  },
-  mop: { area: [5.6, 1.14, 9.2, 5.24], from: [8.9, 1.74], to: [8.4, 5.04] },
-  bath: [
-    [0.14, 1.63, 2.54, 3.03],
-    [0.14, 0.78, 1.54, 1.58],
-  ],
-  tray: [0.8, 0.06, 0.3, 0.34],
   bunnies: {
     salon: [
       [0.15, 5.9],
@@ -1050,11 +1004,11 @@ function mist(): Piece[] {
   const face = (dx: number, y: number, z: number) => new THREE.Vector3(x + dx, y, z);
   const hand = (z: number, y: number, tilt: number) =>
     out.thing(null, [x + 0.003, y, z], [0, Math.PI / 2, tilt], (part) => {
-      part(NEGLECT_GEO.pane, C.plate, [0, 0, 0], [0, 0, 0], [0.085, 0.09, 1]);
-      [-0.03, -0.01, 0.01, 0.03].forEach((fx, k) => part(NEGLECT_GEO.pane, C.plate, [fx, 0.08 + (k === 1 || k === 2 ? 0.008 : 0), 0], [0, 0, 0], [0.016, 0.06 + (k === 1 || k === 2 ? 0.015 : 0), 1]));
-      part(NEGLECT_GEO.pane, C.plate, [-0.06, 0.01, 0], [0, 0, 0.7], [0.018, 0.05, 1]);
+      part(NEGLECT_GEO.pane, C.dustFilm, [0, 0, 0], [0, 0, 0], [0.085, 0.09, 1]);
+      [-0.03, -0.01, 0.01, 0.03].forEach((fx, k) => part(NEGLECT_GEO.pane, C.dustFilm, [fx, 0.08 + (k === 1 || k === 2 ? 0.008 : 0), 0], [0, 0, 0], [0.016, 0.06 + (k === 1 || k === 2 ? 0.015 : 0), 1]));
+      part(NEGLECT_GEO.pane, C.dustFilm, [-0.06, 0.01, 0], [0, 0, 0.7], [0.018, 0.05, 1]);
     }, { ...glass, key: z });
-  const streak = (z: number, y: number, k: number) => out.add(NEGLECT_GEO.pane, C.plate, face(0.005, y, z), new THREE.Euler(0, Math.PI / 2, 0.5 + (k % 3) * 0.2), new THREE.Vector3(0.035, 0.55, 1), { ...glass, key: z });
+  const streak = (z: number, y: number, k: number) => out.add(NEGLECT_GEO.pane, C.dust, face(0.005, y, z), new THREE.Euler(0, Math.PI / 2, 0.5 + (k % 3) * 0.2), new THREE.Vector3(0.035, 0.55, 1), { ...glass, key: z });
   const r = rng(101);
   const drip = () => {
     const h = 0.3 + r() * 0.9;
