@@ -5,6 +5,8 @@ import { JOINTS } from "../../src/character/rig";
 import { stationFloorAt } from "../../src/station/registry";
 import { rule } from "../rules";
 import { SLIDES } from "./pending";
+import { Motion, type Trail } from "../../src/live/hitch";
+import { knownHitch } from "./hitches";
 
 export const SNAP = { fps: rule("FRAME_HZ"), root: rule("ROOT_FRAME_MM") / 1000, rootSpeed: 3, joint: 0.12, jointSpeed: 7, heading: (17 * Math.PI) / 180, alpha: 0.25, slip: 0.002, contact: 0.004 };
 
@@ -24,7 +26,10 @@ export function soles(f: ActorFrame): THREE.Vector3[] {
   return (["L", "R"] as const).flatMap((s) => POINTS.map((z) => new THREE.Vector3(0, -0.061, z).applyMatrix4(f.skeleton[`foot.${s}`]).applyMatrix4(m)));
 }
 
-export function snapSampler(): { push(f: ActorFrame, t: number): void; reset(): void; out: string[] } {
+// Each frame also goes through the screen's hitch detector (src/live/hitch.ts): a start or stop with no ease, a
+// speed spike, a sharp corner or turn, a pose pop, a sliding planted sole or a missing play-walk blend fails as
+// `hitch <kind> <part>`, with the same limits the running screen logs at, unless the ratchet lists it (hitches.ts).
+export function snapSampler(): { push(f: ActorFrame, t: number, trail?: Trail | null): void; reset(): void; out: string[] } {
   const held = heldLayer();
   const dt = 1 / SNAP.fps;
   const out: string[] = [];
@@ -32,12 +37,17 @@ export function snapSampler(): { push(f: ActorFrame, t: number): void; reset(): 
     if (!out.some((x) => x.startsWith(key))) out.push(`${key} ${msg}`);
   };
   let prev: { f: ActorFrame; j: THREE.Vector3[]; s: THREE.Vector3[]; a: Map<string, number> } | null = null;
+  const motion = new Motion();
   return {
     out,
     reset() {
       prev = null;
+      motion.reset();
     },
-    push(f: ActorFrame, t: number) {
+    push(f: ActorFrame, t: number, trail?: Trail | null) {
+      const slides = { L: !!SLIDES[f.move ?? ""] && !!f.frame.feet.L?.slide, R: !!SLIDES[f.move ?? ""] && !!f.frame.feet.R?.slide };
+      for (const h of motion.push(t, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking", slides }, trail))
+        if (!knownHitch(`hitch ${h.kind} ${h.part}`)) once(`hitch ${h.kind} ${h.part}`, `${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${t.toFixed(3)} (${f.phase}${f.move ? ` ${f.move}` : ""})`);
       held.update(f);
       const a = new Map<string, number>();
       for (const h of held.shown()) a.set(h.kind, Math.max(a.get(h.kind) ?? 0, h.opacity));
@@ -77,7 +87,7 @@ export function actorProblems(actor: Actor, end: number, from = 0): string[] {
   const n = Math.ceil(end * SNAP.fps);
   for (let i = Math.floor(from * SNAP.fps); i <= n; i++) {
     const t = i / SNAP.fps;
-    s.push(actor.at(t), t);
+    s.push(actor.at(t), t, actor.trail(t));
   }
   return s.out;
 }

@@ -118,6 +118,7 @@ export type { GreenhouseView } from "./GreenhouseView";
 export type { Group } from "./Group";
 export type { Hair } from "./Hair";
 export type { Hand } from "./Hand";
+export type { HitchReport } from "./HitchReport";
 export type { HobbyView } from "./HobbyView";
 export type { HookState } from "./HookState";
 export type { HopView } from "./HopView";

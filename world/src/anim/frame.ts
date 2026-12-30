@@ -15,7 +15,9 @@ export const ARC_MAX = 0.22;
 export const ARC_UP = 0.75;
 export const ARC_AHEAD = 0.66;
 
-export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean };
+// `arm`: how far the reach turns the wrist and the forearm's twist in from the pose's own (solve, armFrom); `w` when
+// unset. A blend between a frame with a reach and one without sets it, so they hand over as smoothly as the palm does.
+export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean; arm?: number };
 export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number; slide?: boolean };
 
 export type HeldKind = string;
@@ -130,6 +132,10 @@ export function restHands(f: Frame): Record<Side, Hand> {
   return out;
 }
 
+function armOf(h: Hand | undefined): number {
+  return h ? clamp01(h.arm ?? h.w) : 0;
+}
+
 function fullHand(f: Frame, side: Side, rest: Record<Side, Hand> | null): Hand {
   const h = f.hands[side];
   const r = rest ? rest[side] : restHands(f)[side];
@@ -195,6 +201,7 @@ export function blend(a: Frame, b: Frame, k: number): Frame {
       twist: (ha.twist ?? 0) + ((hb.twist ?? 0) - (ha.twist ?? 0)) * k,
       wrist: lerp3(ha.wrist ?? [0, 0, 0], hb.wrist ?? [0, 0, 0], k),
       blended: true,
+      arm: armOf(a.hands[side]) + (armOf(b.hands[side]) - armOf(a.hands[side])) * k,
     };
   }
   const x = a.x + (b.x - a.x) * k;
@@ -358,6 +365,19 @@ export function posture(f: Frame): Pose {
   return pose;
 }
 
+const ARM = ["upperArm", "forearm", "hand"] as const;
+
+// The reach's wrist and forearm twist turn in from the pose's own by the weight `w` (the solver alone set them outright
+// at any weight, and a reach that began at weight 0 turned the wrist up to 75° in one frame); the upper arm and the
+// elbow are solved in full, the palm on its straight path from rest to hold, as every reach always was.
+function armFrom(pose: Pose, side: Side, own: Vec3[], w: number): void {
+  const hand = `hand.${side}` as const;
+  const fore = `forearm.${side}` as const;
+  pose.joints[hand] = lerp3(own[2], pose.joints[hand], w);
+  const f = pose.joints[fore];
+  pose.joints[fore] = [f[0], own[1][1] + (f[1] - own[1][1]) * w, f[2]];
+}
+
 export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: number } | null = null): Solved {
   const pose = posture(f);
   const reach: Partial<Record<Side, number>> = {};
@@ -370,7 +390,10 @@ export function solve(f: Frame, fit: Fit | null = null, bent: { bend: Bend; w: n
       const local = toRoot(f, h.p);
       const target = rest.clone().lerp(new THREE.Vector3(local[0], local[1], local[2]), Math.min(1, Math.max(0, h.w)));
       const e = h.elbow ?? elbowDefault(side);
+      const w = Math.min(1, Math.max(0, h.arm ?? h.w));
+      const own = w < 1 ? ARM.map((j) => [...pose.joints[`${j}.${side}`]] as Vec3) : null;
       reach[side] = solveArm(pose, sk, side, { target, elbow: new THREE.Vector3(e[0], e[1], e[2]), twist: h.twist, wrist: h.wrist });
+      if (own) armFrom(pose, side, own, w);
     }
   }
   if (fit) fitBody(pose, fit, { L: (f.hands.L?.w ?? 0) >= 0.5, R: (f.hands.R?.w ?? 0) >= 0.5 });

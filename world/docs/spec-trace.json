@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:913",
+     "at": "src/main.ts:917",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:913",
+     "at": "src/main.ts:917",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:913",
+     "at": "src/main.ts:917",
      "has": "if (live && world) {"
     }
    ],
@@ -1960,7 +1960,7 @@
      "has": "if grouped {"
     },
     {
-     "at": "src/anim/actor.ts:629",
+     "at": "src/anim/actor.ts:634",
      "has": "const same"
     }
    ],
@@ -2018,7 +2018,7 @@
      "has": "self.finish("
     },
     {
-     "at": "src/anim/actor.ts:629",
+     "at": "src/anim/actor.ts:634",
      "has": "const same"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:1037",
+     "at": "src/main.ts:1051",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:913",
+     "at": "src/main.ts:917",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:917",
+     "at": "src/main.ts:921",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -7127,7 +7127,7 @@
    "text": "On a cut the loop ends at once and a sped-up exit plays in at most 1 s.",
    "impl": [
     {
-     "at": "src/anim/play.ts:17",
+     "at": "src/anim/play.ts:20",
      "has": "export function cutSeconds"
     },
     {
@@ -7176,11 +7176,11 @@
      "has": "let stand"
     },
     {
-     "at": "src/anim/kits/kit.ts:112",
+     "at": "src/anim/kits/kit.ts:113",
      "has": "export function atPose"
     },
     {
-     "at": "src/anim/kits/kit.ts:116",
+     "at": "src/anim/kits/kit.ts:117",
      "has": "export function atStand"
     },
     {
@@ -7204,11 +7204,11 @@
    "text": "Only during that stand/pose transition does the character enter the item box.",
    "impl": [
     {
-     "at": "src/anim/kits/kit.ts:112",
+     "at": "src/anim/kits/kit.ts:113",
      "has": "export function atPose"
     },
     {
-     "at": "src/anim/kits/kit.ts:116",
+     "at": "src/anim/kits/kit.ts:117",
      "has": "export function atStand"
     }
    ],
@@ -7230,7 +7230,7 @@
      "has": "export function heldLayer"
     },
     {
-     "at": "src/anim/kits/kit.ts:80",
+     "at": "src/anim/kits/kit.ts:81",
      "has": "export function held"
     }
    ],
@@ -13222,7 +13222,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:1070",
+     "at": "src/main.ts:1084",
      "has": "if (controls.follow) {"
     },
     {
@@ -13230,7 +13230,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:947",
+     "at": "src/main.ts:961",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13300,7 +13300,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:658",
+     "at": "src/main.ts:662",
      "has": "const houseView"
     }
    ],
@@ -13558,7 +13558,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:1113",
+     "at": "src/main.ts:1127",
      "has": "const hook"
     }
    ],
@@ -13592,7 +13592,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:124",
+     "at": "src/main.ts:125",
      "has": "const media"
     },
     {
@@ -13608,7 +13608,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:609",
+     "at": "src/main.ts:610",
      "has": "const motion"
     }
    ],
@@ -14369,7 +14369,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:930",
+     "at": "src/main.ts:943",
      "has": "building.update("
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:866",
+     "at": "src/main.ts:870",
      "has": "const live"
     },
     {
@@ -14576,7 +14576,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:939",
+     "at": "src/main.ts:953",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -16401,7 +16401,7 @@
      "has": "fn play"
     },
     {
-     "at": "src/anim/actor.ts:629",
+     "at": "src/anim/actor.ts:634",
      "has": "const same"
     }
    ],
@@ -17531,7 +17531,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:947",
+     "at": "src/main.ts:961",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17922,7 +17922,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:913",
+     "at": "src/main.ts:917",
      "has": "if (live && world) {"
     }
    ],
@@ -18536,11 +18536,11 @@
    "text": "The general moves are the same for the agent and the robots.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:386",
+     "at": "src/anim/actor.ts:379",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:839",
+     "at": "src/anim/actor.ts:846",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18826,7 +18826,7 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/anim/actor.ts:862",
+     "at": "src/anim/actor.ts:869",
      "has": "const lock"
     },
     {
@@ -18871,7 +18871,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:861",
+     "at": "src/anim/actor.ts:868",
      "has": "const flash"
     }
    ],
@@ -20504,11 +20504,11 @@
    "text": "Robots use the same tool animations as the agent.",
    "impl": [
     {
-     "at": "src/anim/actor.ts:386",
+     "at": "src/anim/actor.ts:379",
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:649",
+     "at": "src/anim/actor.ts:654",
      "has": "let ctx"
     },
     {

@@ -14,6 +14,7 @@ import { IN_PLACE } from "./ekb";
 import { handoff as handoffOf, move } from "./moves";
 import { footPlants, pathOf, pathTrack, standing, walkAlong, WALK } from "./kits/kit";
 import { BOUNDARY } from "./boundary";
+import { roundCorners } from "./corners";
 import { CATCH_UP } from "../live/catchup";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
 import { EXIT_BLEND, keepsHeld, playAt, playEnd, type Play } from "./play";
@@ -46,6 +47,7 @@ export const FLASH_SECONDS = 0.9;
 export const AFTER_LIVE = 1.2;
 export const MIN_WALK = 0.2;
 export const TURN_MIN = 0.02;
+export const BRIDGE_TURN_SETTLE = 0.2;
 
 // The tablet's state on its play (the server's TabletView, in the screen's seconds): the play it is held over, as it
 // was sent, and the moment it is drawn still at.
@@ -72,9 +74,9 @@ export type ActorFrame = Solved & { phase: Phase | "done" | "walking" | "idle"; 
 
 type Segment =
   | { kind: "idle"; t0: number; origin: Origin }
-  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean; carry: Carry | null; brisk?: boolean; bridge?: boolean }
+  | { kind: "walk"; t0: number; t1: number; points: Point[]; teleport: boolean; carry: Carry | null; brisk?: boolean; bridge?: boolean; halt?: boolean }
   | { kind: "play"; t0: number; play: Play; spot: Spot | null; turn: Turn }
-  | { kind: "turn"; t0: number; t1: number; x: number; y: number; heading: number; turn: Turn; base: { seg: Segment; from: Frame | null } | null };
+  | { kind: "turn"; t0: number; t1: number; x: number; y: number; heading: number; turn: Turn; base: { seg: Segment; from: Frame | null } | null; halt?: boolean };
 
 type Entry = { seg: Segment; from: Frame | null };
 
@@ -178,42 +180,22 @@ type Turn = { by: number; lead: 0 | 1 };
 
 type Walk = Extract<Segment, { kind: "walk" }>;
 
-export const ROUND = { from: 2.0, per: 0.8, most: 1.0, least: 0.05, turn: (10 * Math.PI) / 180, share: 0.45, samples: 4, tries: 3 };
+// Every walk's path corners are rounded (anim/corners.ts) at `ROUND.radius`, whatever the speed: a walk at the
+// default pace turns at under 7 rad/s on it, and a walk the server re-times mid-stride (a new speed, the same route)
+// keeps the same curve, so the feet it carries over land where the new walk expects them (a wider arc made the swing
+// foot of a re-timed stride overshoot the one-frame joint limit). An arc that would cut a wall of the house grid is
+// shrunk, or the corner stays sharp.
+export const ROUND = { radius: 0.3 };
 
 const roundings = new Map<string, Point[]>();
 
-function fillet(a: Point, v: Point, b: Point, radius: number): Point[] | null {
-  const la = Math.hypot(a.x - v.x, a.y - v.y);
-  const lb = Math.hypot(b.x - v.x, b.y - v.y);
-  if (la < 1e-6 || lb < 1e-6) return null;
-  const ua = { x: (a.x - v.x) / la, y: (a.y - v.y) / la };
-  const ub = { x: (b.x - v.x) / lb, y: (b.y - v.y) / lb };
-  const turn = Math.PI - Math.acos(Math.max(-1, Math.min(1, ua.x * ub.x + ua.y * ub.y)));
-  if (turn < ROUND.turn) return null;
-  const g = houseGrid();
-  let cut = Math.min(radius * Math.tan(turn / 2), ROUND.share * la, ROUND.share * lb);
-  for (let k = 0; k < ROUND.tries && cut >= ROUND.least; k++, cut /= 2) {
-    const p = { x: v.x + ua.x * cut, y: v.y + ua.y * cut };
-    const q = { x: v.x + ub.x * cut, y: v.y + ub.y * cut };
-    const arc = Array.from({ length: ROUND.samples + 1 }, (_, i) => {
-      const t = i / ROUND.samples;
-      const u = 1 - t;
-      return { x: u * u * p.x + 2 * u * t * v.x + t * t * q.x, y: u * u * p.y + 2 * u * t * v.y + t * t * q.y };
-    });
-    if (arc.every((c, i) => i === 0 || lineClear(g, arc[i - 1], c))) return arc;
-  }
-  return null;
-}
-
-function rounded(points: Point[], speed: number): Point[] {
-  const radius = Math.min(ROUND.most, Math.max(0, (speed - ROUND.from) * ROUND.per));
-  if (radius < ROUND.least || points.length < 3) return points;
-  const key = `${radius.toFixed(3)}|${points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(";")}`;
+function rounded(points: Point[]): Point[] {
+  if (points.length < 3) return points;
+  const key = points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(";");
   const hit = roundings.get(key);
   if (hit) return hit;
-  const out: Point[] = [points[0]];
-  for (let i = 1; i + 1 < points.length; i++) out.push(...(fillet(points[i - 1], points[i], points[i + 1], radius) ?? [points[i]]));
-  out.push(points[points.length - 1]);
+  const g = houseGrid();
+  const out = roundCorners(points, ROUND.radius, (a, b) => lineClear(g, a, b));
   if (roundings.size > 256) roundings.clear();
   roundings.set(key, out);
   return out;
@@ -221,10 +203,21 @@ function rounded(points: Point[], speed: number): Point[] {
 
 function plan(seg: Walk): { path: ReturnType<typeof pathOf>; speed: Speed; at(k: number): number } {
   const total = seg.t1 - seg.t0;
-  const path = pathOf(rounded(seg.points, pathOf(seg.points).length / Math.max(total, 1e-6)));
+  const path = pathOf(rounded(seg.points));
   const kept = seg.carry ? carried(total, path.length, seg.carry.speed, seg.carry.pivot) : null;
   const least = seg.brisk ? GAIT_IK.rampBrisk : undefined;
   return { path, speed: kept ? kept.speed : trapezoidSpeed(total, path.length, least), at: (k) => (kept ? kept.at(k) : trapezoid(k, total, path.length, least)) * path.length };
+}
+
+// The rest of `seg`'s rounded path from where it has the body at `t`, when `path` is the rest of the same route
+// (its points after the first are the last points of the walk's own).
+function restOf(seg: Walk, t: number, path: Point[]): Point[] | null {
+  if (seg.teleport || seg.bridge || path.length < 3 || seg.points.length < path.length || t <= seg.t0 || t >= seg.t1) return null;
+  const tail = seg.points.slice(seg.points.length - (path.length - 1));
+  if (!tail.every((p, i) => Math.hypot(p.x - path[i + 1].x, p.y - path[i + 1].y) < 1e-6)) return null;
+  const p = plan(seg);
+  const d = p.at((t - seg.t0) / (seg.t1 - seg.t0));
+  return d < p.path.length - 1e-3 ? slice(p.path, d, p.path.length) : null;
 }
 
 export const JOIN = { near: 0.6, within: 3, reach: 1.2 };
@@ -539,6 +532,14 @@ export class Actor {
         segs.push({ seg: { kind: "idle", t0: at, origin: { x: e.x, y: e.y, heading: e.heading } }, from: null });
       } else if (e.type === "actor_move") {
         unstarted(e.start);
+        // A halt the server replaces with a new walk at the same instant (it re-plans a walk under way as a halt
+        // and a walk from where the body is) never stops the body: the new walk carries on from the walk it halted.
+        const halting = e.path.length < 2 || pathOf(e.path).length < CARRY.halt;
+        while (!halting && segs.length > 1) {
+          const last = segs[segs.length - 1].seg;
+          if ((last.kind === "walk" || last.kind === "turn") && last.halt && Math.abs(last.t0 - e.start) < 1e-6) segs.pop();
+          else break;
+        }
         const prev = segs[segs.length - 1].seg;
         const t1 = e.start + Math.max(e.duration, 1e-3);
         let t0 = (e.hold ?? 0) > 0 ? Math.max(e.start, Math.min(e.start + (e.hold ?? 0), t1 - MIN_WALK)) : e.start;
@@ -569,7 +570,10 @@ export class Actor {
           from = this.rawFrame(segs[segs.length - 1], t0);
           this.memo.set(i, from);
         }
-        const pts = e.path.length ? e.path : [{ x: from.x, y: from.y }];
+        // A walk that re-times the rest of the walk under way (the same route ahead, a new pace) follows the curve the
+        // body is already on: the rest of that walk's rounded path, not the same corners rounded afresh from where the
+        // body now is, so the feet it carries over still land on the path.
+        const pts = e.path.length ? (prev.kind === "walk" ? (restOf(prev, t0, e.path) ?? e.path) : e.path) : [{ x: from.x, y: from.y }];
         const walk: Walk = { kind: "walk", t0, t1: Math.max(t1, t0 + MIN_WALK), points: e.teleport ? [{ x: from.x, y: from.y }, ...pts.slice(1)] : this.join(i, from, pts), teleport: !!e.teleport, carry: null, brisk };
         // The catch-up rule: a walk squeezed behind an exit that ends late, or told late, never plays faster than
         // CATCH_UP.squeeze times the pace the server planned (and never above the fastest walk); it ends late instead.
@@ -590,7 +594,7 @@ export class Actor {
             segs.push({ seg: { ...walk, t0: r.finish, points: this.join(-1 - i, after, pts) }, from: after });
           }
         } else if (r?.stop && r.halt) {
-          segs.push({ seg: r.stop, from });
+          segs.push({ seg: { ...r.stop, halt: true }, from });
         } else if (r?.stop) {
           segs.push({ seg: r.stop, from });
           let after = this.memo.get(-1 - i);
@@ -601,6 +605,7 @@ export class Actor {
           segs.push({ seg: { ...walk, t0: r.stop.t1, points: this.join(-1 - i, after, pts), brisk: r.stop.kind === "turn" }, from: after });
         } else {
           walk.carry = r?.carry ?? null;
+          if (halting) walk.halt = true;
           segs.push({ seg: walk, from });
         }
       } else if (e.type === "animation_start") {
@@ -670,7 +675,9 @@ export class Actor {
             const at = { x: from.x, y: from.y };
             const to = { x: first.x, y: first.y };
             b = gap <= BOUNDARY.start ? null : gap <= BOUNDARY.walk ? { points: bridge(at, to), seconds: 0, fade: false } : { points: [at, to], seconds: TELEPORT_FADE, fade: true };
-            if (b && !b.fade) b.seconds = bridgeSeconds(pathOf(b.points).length);
+            // A bridge that must also turn the body round to the play's facing gets the time a turn takes (as a walk's
+            // own turn-in does), so its first step never whips the feet round a half turn in a few frames.
+            if (b && !b.fade) b.seconds = Math.max(bridgeSeconds(pathOf(b.points).length), SEGMENT_BLEND + TURN_PER_RAD * Math.abs(wrap(first.heading - from.heading)) + BRIDGE_TURN_SETTLE);
             this.bridges.set(i, b);
           }
           if (b) {

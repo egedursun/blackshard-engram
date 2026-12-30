@@ -6,6 +6,9 @@ import { spot } from "../../src/anim/spots";
 import { BEVERAGES } from "../../src/items/beverages";
 import { SERVED } from "../../src/items/meals";
 import { SnapWatch } from "../../src/live/snaps";
+import { HitchWatch } from "../../src/live/hitch";
+import { knownHitch } from "../anim/hitches";
+import type { HitchReport } from "../../src/protocol/HitchReport";
 import type { SnapReport } from "../../src/protocol/SnapReport";
 import { kafeScene } from "../../src/station/kafe";
 import { station } from "../../src/station/layout";
@@ -22,7 +25,7 @@ const MEAL = kafeMealMove(SERVED.find((m) => m.id === "omelette")!);
 const COLD = kafeDrinkMove(BEVERAGES.find((b) => b.served === "cold")!);
 const base = { cycle: 0, k: 0, after: 0, lit: 0, flash: 0, lock: 0, actor: null, robot: false, stopped: null, cut: false };
 
-describe("café robots in the snap log", () => {
+describe("café robots in the snap and hitch logs", () => {
   it("names every Kafe sokak robot in the venue layer's roots: the café's, the restaurant's and the bar's", () => {
     const layer = kafeScene(station.venues.find((v) => v.id === "kafe")!);
     layer.update?.(0, 0, []);
@@ -43,7 +46,7 @@ describe("café robots in the snap log", () => {
     ]);
   });
 
-  it("never sees a café robot jump through chained orders, a cut and the clearing", () => {
+  it("never sees a café robot jump or hitch through chained orders, a cut and the clearing", () => {
     TABLE_STATES.clear();
     KAFE_ORDERS.clear();
     const service = buildService(recipe.service, { zone });
@@ -51,6 +54,8 @@ describe("café robots in the snap log", () => {
     const walked = new Map<string, number>();
     const last = new Map<string, { x: number; y: number }>();
     const snaps = new SnapWatch((r) => reports.push(r), () => ({ teleport: false, activity: "eat", reconnectMs: 1e9, returnMs: 1e9 }));
+    const hitched: HitchReport[] = [];
+    const hitches = new HitchWatch((r) => hitched.push(r), () => ({ teleport: false, activity: "eat", reconnectMs: 1e9, returnMs: 1e9 }));
     const a = { table: "kafe_table_6", start: 1, end: 1 + timesOfMove(HOT).enter + 30 };
     const asked = a.start + timesOfMove(HOT).enter + 4;
     const seated = move(MEAL).seated!;
@@ -77,6 +82,7 @@ describe("café robots in the snap log", () => {
       service.update(time, [guest]);
       for (const r of service.roots()) {
         snaps.see(`venue:${r.id}`, time, r);
+        hitches.see(`venue:${r.id}`, time, r);
         const p = last.get(r.id);
         if (p) walked.set(r.id, (walked.get(r.id) ?? 0) + Math.hypot(r.x - p.x, r.y - p.y));
         last.set(r.id, r);
@@ -84,9 +90,11 @@ describe("café robots in the snap log", () => {
     }
     // Every episode still open is logged too (the detector logs an episode once it ends).
     snaps.settle(Infinity);
+    hitches.settle(Infinity);
     // The visits really moved them: the cook, the barista and both tables' service robots.
     for (const id of ["kafe_chef", "kafe_barista", "kafe_robot_west", "kafe_robot_terrace"]) expect(walked.get(id) ?? 0, id).toBeGreaterThan(5);
     expect(reports.slice(0, 5).map((r) => `${r.actor} ${r.kind} ${r.distance_m.toFixed(3)} m`)).toEqual([]);
+    expect(hitched.filter((r) => !knownHitch(`hitch ${r.kind} ${r.part}`, r.actor)).slice(0, 8).map((r) => `${r.actor} ${r.kind} ${r.part} ${r.value.toFixed(1)} over ${r.limit.toFixed(1)}`)).toEqual([]);
     KAFE_ORDERS.clear();
   });
 });

@@ -10,6 +10,7 @@ import { greenhouseShell } from "../src/scene/greenhouse";
 import { gardenLayer } from "../src/garden/layer";
 import { PLANTS, STAGES } from "../src/garden/catalog";
 import { nonSolid } from "../src/scene/occlusion";
+import { Motion } from "../src/live/hitch";
 
 type Fixed = { kind: string; drone: number; points: [number, number, number][]; times: number[]; works: { kind: DroneFlight["works"][number]["kind"]; start: number; end: number; aim: [number, number, number] }[] };
 
@@ -176,6 +177,20 @@ describe("every drone flight the server plans, against the house as it is drawn"
         last = p;
       }
     }
+  });
+
+  it("flies without a hitch: no turn of its travel or its facing sharper than a body turns, no start or stop at full speed", () => {
+    const problems: string[] = [];
+    for (const f of FLIGHTS) {
+      const view = { dock: f.drone, docked_at: 0, flight: flightOf(f) };
+      const m = new Motion();
+      for (let t = f.times[0]; t <= f.times[f.times.length - 1]; t += 1000 / 60) {
+        const p = poseAt(view, t);
+        if (p.docked) m.reset();
+        else for (const h of m.push(t / 1000, { x: p.x, y: p.z, heading: p.heading })) problems.push(`${f.kind} ${f.drone}: ${h.kind} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${(t / 1000).toFixed(2)} s`);
+      }
+    }
+    expect(problems.slice(0, 10)).toEqual([]);
   });
 
   it("crosses doorways only once the door has opened for it", () => {

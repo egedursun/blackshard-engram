@@ -319,12 +319,9 @@ export const PACED = { families: (id: string) => id.split(".")[0], enter: [0.3, 
 // The root (the snap the owner saw) is checked for every family; every other check holds for every family not here.
 // Remove an entry once its family passes in full.
 export const PACED_OPEN: Record<string, string> = {
-  eat: "At 4.8 m/s the kit walk to and from the synthesizer swings the feet faster than the joint limit (shin and foot): the kit walks' own gait, not the actor's, which the motion-design PR moves onto the shared locomotion.",
   sauna: "At 4.8 m/s the walk into and out of the cabin swings the feet faster than the joint limit: the kit walk gait (motion-design PR).",
   steam_room: "At 4.8 m/s the walk into and out of the cabin swings the feet faster than the joint limit: the kit walk gait (motion-design PR).",
   cook: "At 4.8 m/s the studio walks swing the feet faster than the joint limit, and the pan's enter turns 22° in a frame at its first stop: the kit walk gait and its turn (motion-design PR).",
-  park_picnic: "At 4.8 m/s the walk to the kiosk and back swings the feet faster than the joint limit: the kit walk gait (motion-design PR).",
-  park_thermos: "At 4.8 m/s the walk to the kiosk and back swings the feet faster than the joint limit: the kit walk gait (motion-design PR).",
   read: "At 4.8 m/s the walk to and from the shelf swings the feet faster than the joint limit (motion-design PR); at 0.5 m/s the book's page fades in a step at the put (alpha 0.26).",
   park_sketch: "At 4.8 m/s the walk to and from the shelf swings the feet faster than the joint limit (motion-design PR); at 0.5 m/s the sketch's lines fade in a step at the put (alpha 0.47).",
   park_yoga: "At 4.8 m/s the walk to and from the mat rack swings the feet faster than the joint limit: the kit walk gait (motion-design PR).",
