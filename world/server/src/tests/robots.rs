@@ -11,7 +11,7 @@ use crate::protocol::{Body, JobKind, MessageStatus, Role};
 use crate::robots::{AGENT_MESSAGE, AGENT_STATUS, AGENT_WAIT};
 use crate::rules::AGENT;
 use crate::store;
-use crate::testkit::{eventually, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn, SOON, WAIT};
+use crate::testkit::{eventually, hold_screens, Fake, FakeRobot, FakeRun, FakeTool, Screen, Turn, SOON, WAIT};
 use crate::text::{text, Code};
 
 fn robot(title: &str, report: &str) -> FakeRobot {
@@ -138,9 +138,13 @@ fn robot_of(sc: &Scene, wire: &Value) -> String {
 }
 
 fn dock_moves(s: &Screen, kind: &str) -> Vec<Value> {
+    dock_moves_in(&s.seen, kind)
+}
+
+fn dock_moves_in(stream: &[Value], kind: &str) -> Vec<Value> {
     let mut seen = HashSet::new();
     let mut all = Vec::new();
-    for v in events(s, "robot_state") {
+    for v in stream.iter().filter(|v| v["event"]["type"] == "robot_state") {
         for m in v["event"]["moves"].as_array().unwrap() {
             if m["kind"] == kind && seen.insert((v["event"]["index"].as_i64(), m["actor"].clone(), m["start"].as_i64())) {
                 let mut m = m.clone();
@@ -478,13 +482,23 @@ async fn a_robot_thinks_on_the_middle_path_and_its_dock_exit_is_added_to_the_fir
     let asked = Instant::now();
     sc.fake.job_start(&bot).await.unwrap();
     let id = robot_of(&sc, &bot);
+    let paused = hold_screens(&sc.w.app);
     let (answer, held) = {
         let started = Instant::now();
         let a = sc.fake.tool_start(&bot, "w1", "web_search", json!({})).await.unwrap();
         (a, started.elapsed().as_millis() as i64)
     };
     assert_eq!(answer, json!({ "decision": "run" }));
-    while tokio::time::timeout(Duration::from_millis(100), sc.s.next()).await.is_ok() {}
+    paused.release_in(300);
+    let mine = |v: &&Value| v["event"]["actor"] == id.as_str();
+    sc.s.until_seen(0, "the exit, the first walk and the think", |seen| {
+        seen.iter().filter(|v| v["event"]["type"] == "actor_move").filter(mine).count() >= 2
+            && seen
+                .iter()
+                .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "think")
+                .any(|v| mine(&v))
+    })
+    .await;
     let moves: Vec<Value> = events(&sc.s, "actor_move").filter(|v| v["event"]["actor"] == id.as_str()).cloned().collect();
     let (exit, walk) = (&moves[0]["event"], &moves[1]["event"]);
     let out = crate::anims::whole_ms(crate::anims::DOCK_OUT);
@@ -631,6 +645,7 @@ async fn when_blackshard_drops_the_robots_go_home_and_come_out_again_with_their_
     sc.fake.silence_models(false);
     eventually("blackshard is back", || sc.w.app.is_open(sc.world)).await;
     let exits_before = dock_moves(&sc.s, "exit").iter().filter(|m| m["actor"] == id.as_str()).count();
+    let paused = hold_screens(&sc.w.app);
     assert_eq!(
         sc.fake.tool_start(&bot, "d2", "SearchIndexTool", json!({})).await.unwrap(),
         json!({ "decision": "run" })
@@ -641,7 +656,10 @@ async fn when_blackshard_drops_the_robots_go_home_and_come_out_again_with_their_
         ("running", Body::Robot),
         "the running robot is picked up again"
     );
-    while tokio::time::timeout(Duration::from_millis(100), sc.s.next()).await.is_ok() {}
+    paused.release_in(300);
+    let exits_of = |seen: &[Value]| dock_moves_in(seen, "exit").iter().filter(|m| m["actor"] == id.as_str()).count();
+    sc.s.until_seen(0, "the second exit", |seen| exits_of(seen) >= 2).await;
+    sc.s.caught_up().await;
     let exits = dock_moves(&sc.s, "exit").iter().filter(|m| m["actor"] == id.as_str()).count();
     assert_eq!((exits_before, exits), (1, 2), "it leaves its dock again");
     assert!(sc.w.logs.all().contains("robot_back"));
@@ -687,9 +705,17 @@ async fn capsules_fly_blue_from_the_tube_to_a_robot_and_green_back_for_messages_
         (green["event"]["from"].as_str(), green["event"]["to"].as_str()),
         (Some(id.as_str()), Some(AGENT))
     );
+    let paused = hold_screens(&sc.w.app);
     hold.notify_one();
     sc.fake.until_robots_done("r-cap", Duration::from_secs(5)).await;
-    while tokio::time::timeout(Duration::from_millis(150), sc.s.next()).await.is_ok() {}
+    paused.release_in(300);
+    let green_count = |seen: &[Value]| {
+        seen.iter()
+            .filter(|v| v["event"]["type"] == "capsule" && v["event"]["color"] == "green")
+            .count()
+    };
+    sc.s.until_seen(0, "the report's green capsule", |seen| green_count(seen) >= 2).await;
+    sc.s.caught_up().await;
     let greens = events(&sc.s, "capsule").filter(|v| v["event"]["color"] == "green").count();
     assert_eq!(greens, 2, "one for the message and one for the report");
     let tools: Vec<String> = sc.w.activity(sc.world).into_iter().filter(|a| a.actor == "agent").map(|a| a.name).collect();
