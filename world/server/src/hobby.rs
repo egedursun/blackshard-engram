@@ -351,7 +351,7 @@ mod tests {
                 "scale_model",
                 "wood_carving",
                 "painting",
-                "model_train",
+                "run_model_train",
                 "jigsaw",
                 "block_building",
                 "juggling",

@@ -28,9 +28,9 @@ const WALL =
   "A gallery bench faces the wall of works it is there for, on the hall's far side, so while the sitter looks along those works and leans in to them the face is turned from the camera; before and after, the sitter sits three-quarter and looks out across the room toward the glass and the terrace, the face toward the camera.";
 
 export const FACE_PHASES: Record<string, FacePhase> = {
-  galeri_painting: { reason: WORK, during: facingWork },
-  galeri_drawing: { reason: WORK, during: facingWork },
-  galeri_bench: { reason: WALL, during: (t) => t >= BENCH_WALL[0] && t < BENCH_WALL[1] },
+  galeri_view_artwork: { reason: WORK, during: facingWork },
+  galeri_view_own_drawing: { reason: WORK, during: facingWork },
+  galeri_sit_bench: { reason: WALL, during: (t) => t >= BENCH_WALL[0] && t < BENCH_WALL[1] },
   yoga: { reason: FOLD, during: (t) => YOGA_DOWN.some(([a, b]) => t >= a && t < b) },
   pool: { reason: CUE, during: (t) => sighting("pool", t) },
   "pool.duel": { reason: CUE, during: (t) => sighting("pool.duel", t) },

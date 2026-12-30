@@ -28,14 +28,14 @@ async fn quiet(sc: &Scene) {
 }
 
 async fn listen(sc: &Scene, job: &Value, activity: Value) -> String {
-    let before = sc.w.activity(sc.world).iter().filter(|a| a.name == "music").count();
+    let before = sc.w.activity(sc.world).iter().filter(|a| a.name == crate::life::MUSIC).count();
     let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [activity], "now": true }), job).await;
     assert!(!failed, "{answer}");
     eventually("the music ends", || {
-        sc.w.activity(sc.world).iter().filter(|a| a.name == "music" && a.status == "done").count() > before
+        sc.w.activity(sc.world).iter().filter(|a| a.name == crate::life::MUSIC && a.status == "done").count() > before
     })
     .await;
-    let row = sc.w.activity(sc.world).into_iter().rfind(|a| a.name == "music" && a.status == "done").unwrap();
+    let row = sc.w.activity(sc.world).into_iter().rfind(|a| a.name == crate::life::MUSIC && a.status == "done").unwrap();
     row.item.unwrap_or_default()
 }
 
@@ -82,7 +82,7 @@ async fn music_named_for_the_record_shelf_or_the_music_room_plays_a_record_there
     let row =
         sc.w.activity(sc.world)
             .into_iter()
-            .rfind(|a| a.name == "music" && a.item.as_deref() == Some(RECORD))
+            .rfind(|a| a.name == crate::life::MUSIC && a.item.as_deref() == Some(RECORD))
             .unwrap();
     let input: Value = serde_json::from_str(&row.input).unwrap();
     assert_eq!(input["place"], RECORD);

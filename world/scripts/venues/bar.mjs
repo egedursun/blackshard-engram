@@ -118,7 +118,7 @@ export function bar(v, at, out) {
     id: "barsokak_station",
     item: "bar_station",
     room: v.id,
-    name: "bar istasyonu",
+    name: "barmen köşesi",
     box: bx(B.station),
     stand: pt([cx - 1.1, s1 - 0.34]),
     look: pt([cx - 1.1, (s1 + s3) / 2]),

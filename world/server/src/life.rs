@@ -11,7 +11,7 @@ use crate::text::{left_half, life_words, music_words, named_of, nap_place, phras
 pub const CRYO_IN: &str = "cryo_in";
 pub const CRYO_OUT: &str = "cryo_out";
 pub const EXERCISE: &str = "exercise";
-pub const MUSIC: &str = "music";
+pub const MUSIC: &str = "listen_music";
 pub const NAP: &str = "nap";
 pub const READ: &str = "read";
 pub const SLEEP: &str = "sleep";
@@ -49,7 +49,7 @@ pub const LEISURE: [(&str, &str); 116] = [
     ("lounge", "sofa"),
     ("spin", "swivel_chair"),
     ("puzzle", "coffee_table"),
-    ("music", "music_player"),
+    ("listen_music", "music_player"),
     ("stargaze", "glass_wall"),
     ("plants", "plant_wall"),
     ("handheld", "armchair"),
@@ -67,7 +67,7 @@ pub const LEISURE: [(&str, &str); 116] = [
     ("garden", "garden_bench"),
     ("water_wall", "water_wall"),
     ("showcase", "showcase"),
-    ("sculpture", "sculpture"),
+    ("view_sculpture", "sculpture"),
     ("window_seat", "window_seat"),
     ("bench", "bench"),
     ("console", "console"),
@@ -111,7 +111,7 @@ pub const LEISURE: [(&str, &str); 116] = [
     ("scale_model", "workbench"),
     ("wood_carving", "workbench"),
     ("painting", "easel"),
-    ("model_train", "train_table"),
+    ("run_model_train", "train_table"),
     ("jigsaw", "puzzle_table"),
     ("block_building", "puzzle_table"),
     ("juggling", "juggling_spot"),
@@ -144,14 +144,15 @@ pub const LEISURE: [(&str, &str); 116] = [
     ("park_sketch", "park_bench"),
     ("park_yoga", "park_mat"),
     ("park_meditation", "park_mat"),
-    ("park_music", "park_bench"),
+    ("park_listen_music", "park_bench"),
     ("park_pond", "park_jetty"),
     // The gallery, named in galeri.rs: only the gallery has these copies, so they always happen there.
-    ("galeri_painting", "galeri_artwork"),
-    ("galeri_drawing", "galeri_drawing"),
-    ("galeri_sculpture", "galeri_sculpture"),
-    ("galeri_bench", "galeri_bench"),
-    ("galeri_pool", "galeri_pool_seat"),
+    ("galeri_view_artwork", "galeri_artwork"),
+    ("galeri_view_own_drawing", "galeri_drawing"),
+    ("galeri_view_sculpture", "galeri_sculpture"),
+    ("galeri_sit_bench", "galeri_bench"),
+    ("galeri_sit_pool", "galeri_pool_seat"),
+    // The beach, named in plaj.rs: only the beach has these copies, so they always happen there.
     ("plaj_sunbathe", "plaj_lounger"),
     ("plaj_towel", "plaj_towel"),
     ("plaj_sandcastle", "plaj_sandcastle"),
@@ -313,6 +314,27 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
         short: false,
     });
     life.chain(leisure).chain(asked).chain(staged).chain(chores)
+}
+
+/// Kinds renamed so their ids say what the engram does there, not what it might make: the gallery's pastimes look and
+/// sit, they make no painting or drawing, the park's headphones and the house's music system are listened to, the
+/// corridor's sculpture is looked at and the model train is run. An old id still reads as its new
+/// one in a live call, and migration 31 (db.rs `SCHEMA_RENAMED_KINDS`) moves stored rows to the new id.
+pub const RENAMED: [(&str, &str); 9] = [
+    ("galeri_painting", "galeri_view_artwork"),
+    ("galeri_drawing", "galeri_view_own_drawing"),
+    ("galeri_sculpture", "galeri_view_sculpture"),
+    ("galeri_bench", "galeri_sit_bench"),
+    ("galeri_pool", "galeri_sit_pool"),
+    ("park_music", "park_listen_music"),
+    ("sculpture", "view_sculpture"),
+    ("music", "listen_music"),
+    ("model_train", "run_model_train"),
+];
+
+/// The current id of a kind asked for by an id it had before.
+pub fn renamed(old: &str) -> Option<&'static str> {
+    RENAMED.iter().find(|(o, _)| *o == old).map(|(_, n)| *n)
 }
 
 pub fn kind(name: &str) -> Option<Kind> {
@@ -1366,14 +1388,20 @@ fn told_line(t: &Told, words: Option<LifeWords>) -> Option<(String, String)> {
         .then(|| t.variant.as_deref().map(|v| crate::dance::played(v, t.ran_ms)))
         .flatten()
         .and_then(|songs| crate::text::dance_words(&t.kind, &songs));
-    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced) {
-        (Some(((ptr, pen), (ntr, nen))), _) | (None, Some(((ptr, pen), (ntr, nen), _))) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
-        (None, None) => (past, p.noun),
+    // A gallery pastime names what it looked at: the work, the sculpture or the engram's own drawing (galeri.rs).
+    let looked = crate::galeri::object_line(&t.kind, t.variant.as_deref(), false, crate::text::Lang::Tr)
+        .zip(crate::galeri::object_line(&t.kind, t.variant.as_deref(), false, crate::text::Lang::En))
+        .filter(|_| t.status != "cancelled");
+    let (past, noun) = match (heard.as_ref().or(karaoke.as_ref()), &danced, &looked) {
+        (Some(((ptr, pen), (ntr, nen))), _, _) | (None, Some(((ptr, pen), (ntr, nen), _)), _) => ((ptr.as_str(), pen.as_str()), (ntr.as_str(), nen.as_str())),
+        (None, None, Some((ltr, len))) => ((ltr.as_str(), len.as_str()), p.noun),
+        (None, None, None) => (past, p.noun),
     };
     let doing = match (track, &danced, &sung) {
         (Some(m), _, _) => crate::text::music_doing(&m.title, spot),
         (None, Some((_, _, d)), _) => d.clone(),
         (None, None, Some(s)) => crate::karaoke::doing(s).0,
+        (None, None, None) if looked.is_some() => crate::galeri::object_line(&t.kind, t.variant.as_deref(), true, crate::text::Lang::Tr).unwrap_or_default(),
         (None, None, None) => match t
             .variant
             .as_deref()
@@ -1799,7 +1827,7 @@ mod tests {
         assert_eq!(variant_key(MUSIC), "track");
         assert_eq!(variant_key(EXERCISE), "exercise");
         assert_eq!(item_of(MUSIC, Some(&t.id)), Some("music_player"));
-        assert_eq!(anim_of(MUSIC, Some(&t.id)), "music");
+        assert_eq!(anim_of(MUSIC, Some(&t.id)), MUSIC);
     }
 
     #[test]
@@ -1814,8 +1842,8 @@ mod tests {
         let spots: Vec<&str> = spots_of(MUSIC, Some(&t.id)).iter().map(|c| c.item.as_str()).collect();
         assert_eq!(spots, vec![PLAYER, RECORD, crate::rules::karaoke::JUKEBOX]);
         assert_eq!(act_anim(MUSIC, Some(&t.id), Some(shelf)), RECORD_MOVE);
-        assert_eq!(act_anim(MUSIC, Some(&t.id), Some(player)), "music");
-        assert_eq!(act_anim(MUSIC, Some(&t.id), None), "music");
+        assert_eq!(act_anim(MUSIC, Some(&t.id), Some(player)), MUSIC);
+        assert_eq!(act_anim(MUSIC, Some(&t.id), None), MUSIC);
         assert!(crate::anims::get(RECORD_MOVE).is_some());
         assert_eq!(stops(MUSIC, shelf), vec![point(shelf.stand), point(chair.stand), point(shelf.stand)]);
         assert_eq!(stops(MUSIC, player), vec![point(player.stand)]);
