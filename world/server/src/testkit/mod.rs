@@ -274,6 +274,36 @@ impl Screen {
         }
     }
 
+    /// Reads `seen` up to a marker instead of waiting for silence, which a living world never
+    /// gives. It asks for a fresh snapshot and reads until that snapshot arrives. The server
+    /// builds and queues it under the same lock and on the same queue as every event, so
+    /// everything sent before the request is in `seen` when this returns.
+    pub async fn caught_up(&mut self) -> Value {
+        self.say(serde_json::json!({ "type": "snapshot" })).await;
+        let deadline = tokio::time::Instant::now() + LONG;
+        loop {
+            match self.next_before(deadline).await {
+                Some(value) if of_type("snapshot")(&value) => return value,
+                Some(_) => {}
+                None => panic!("the screen closed or went quiet before the marker snapshot"),
+            }
+        }
+    }
+
+    /// Reads until `check` holds over everything seen from `from` on. Use it for events that the
+    /// body's own tasks send later. `LONG` is only a guard against a hang.
+    pub async fn until_seen(&mut self, from: usize, what: &str, check: impl Fn(&[Value]) -> bool) {
+        let deadline = tokio::time::Instant::now() + LONG;
+        while !check(&self.seen[from.min(self.seen.len())..]) {
+            if self.next_before(deadline).await.is_none() {
+                panic!(
+                    "the screen closed or went quiet before {what}; saw {:#?}",
+                    &self.seen[from.min(self.seen.len())..]
+                );
+            }
+        }
+    }
+
     pub async fn closes(&mut self) -> bool {
         loop {
             match tokio::time::timeout(WAIT, self.ws.next()).await {
@@ -303,6 +333,47 @@ impl Screen {
                 Ok(Some(Ok(_))) => {}
                 _ => return false,
             }
+        }
+    }
+}
+
+/// Makes events late, as a loaded machine does. It holds every world's body for `ms` on a thread
+/// of its own, so the body's tasks send later, and it holds the screen writer for as long, so
+/// what is already queued is delivered later. Tests call it right after a trigger, so the
+/// late-event case runs on every pass.
+pub fn lag(app: &Arc<App>, ms: u64) {
+    *crate::app::lock(&app.screen_gap) = Some(std::time::Instant::now() + Duration::from_millis(ms));
+    let app = Arc::clone(app);
+    let (held, holding) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let stages = app.body.guard();
+        let _ = held.send(());
+        std::thread::sleep(Duration::from_millis(ms));
+        drop(stages);
+    });
+    let _ = holding.recv();
+}
+
+/// Holds the screen writer from now until `release_in` lets it go, as a writer starved through a
+/// whole trigger is. Every event the trigger sends is then still queued when the trigger returns.
+pub struct HeldScreens(Arc<App>);
+
+pub fn hold_screens(app: &Arc<App>) -> HeldScreens {
+    *crate::app::lock(&app.screen_gap) = Some(std::time::Instant::now() + Duration::from_secs(3_600));
+    HeldScreens(Arc::clone(app))
+}
+
+impl HeldScreens {
+    pub fn release_in(self, ms: u64) {
+        *crate::app::lock(&self.0.screen_gap) = Some(std::time::Instant::now() + Duration::from_millis(ms));
+    }
+}
+
+impl Drop for HeldScreens {
+    fn drop(&mut self) {
+        let mut gap = crate::app::lock(&self.0.screen_gap);
+        if gap.is_some_and(|until| until > std::time::Instant::now() + Duration::from_secs(60)) {
+            *gap = None;
         }
     }
 }

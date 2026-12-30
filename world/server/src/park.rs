@@ -62,6 +62,16 @@ pub fn thermos_drinks() -> Vec<&'static str> {
     crate::rules::beverages::hot_ids().into_iter().filter(|b| thermos_drink(b)).collect()
 }
 
+/// The variants a served kind takes only in the park: a thermos of tea or coffee for thirst, which is no house drink
+/// (the house's drink variants are cold), so the kinds table lists the park's thirst moves too.
+pub fn park_variants(kind: &str) -> Vec<&'static str> {
+    if THERMOS_KINDS.contains(&kind) {
+        thermos_drinks()
+    } else {
+        Vec::new()
+    }
+}
+
 pub fn serves(kind: &str) -> bool {
     kind == crate::choices::EAT || THERMOS_KINDS.contains(&kind)
 }

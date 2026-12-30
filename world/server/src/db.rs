@@ -525,6 +525,10 @@ pub const MIGRATIONS: &[Migration] = &[
     },
     Migration {
         version: 30,
+        sql: crate::chores::SCHEMA_AUTO,
+    },
+    Migration {
+        version: 31,
         sql: SCHEMA_RENAMED_KINDS,
     },
 ];

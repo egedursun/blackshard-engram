@@ -1397,13 +1397,14 @@ pub enum WakeWords {
     TalksTail,
     TalksMore,
     NothingYet,
+    Chores,
 }
 
 pub fn wake_words(words: WakeWords) -> (&'static str, &'static str) {
     match words {
         WakeWords::Prompt => (
-            "Şu an {now}. Sana kimse yazmadı; kendi başınasın.{person}\n\n{last}{talks}\n\n{question}{rule}\n\nDaha önce ona kendiliğinden gönderdiklerin:\n{earlier}",
-            "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}{talks}\n\n{question}{rule}\n\nWhat you already sent them on your own:\n{earlier}",
+            "Şu an {now}. Sana kimse yazmadı; kendi başınasın.{person}\n\n{last}{talks}\n\n{question}{rule}{chores}\n\nDaha önce ona kendiliğinden gönderdiklerin:\n{earlier}",
+            "It is {now}. Nobody has written to you; you are on your own.{person}\n\n{last}{talks}\n\n{question}{rule}{chores}\n\nWhat you already sent them on your own:\n{earlier}",
         ),
         WakeWords::Question => (
             "Evdesin. Hafızan, görevlerin ve evdeki her şey yerinde.",
@@ -1436,6 +1437,10 @@ pub fn wake_words(words: WakeWords) -> (&'static str, &'static str) {
             "\nYou have {count} more conversations with them; chat_history reads them.",
         ),
         WakeWords::NothingYet => ("(henüz yok)", "(nothing yet)"),
+        WakeWords::Chores => (
+            "\n\nEvde ihmal edilen ev işleri var: {chores}. Evi derli toplu tut: her birini ya kendin yap ya da live çağrısında o işe robot: true ekleyerek boştaki bir yardımcı robota ver. Birikmesi 3/3'te {hours} saat duran ve kimsenin el atmadığı bir işi boştaki bir yardımcı robot kendiliğinden devralır. Ev işleri araçlarla yapılır; ona yazıp yazmama kararın bundan ayrıdır.",
+            "\n\nSome chores in the house are being neglected: {chores}. Keep up the house: do each one yourself, or hand it to an idle helper robot by adding robot: true to that chore in a live call. A chore that has stood at build-up 3 of 3 for {hours} hours with nobody on it is taken over by an idle helper robot on its own. Chores are done with tools; whether you write to them is a separate decision.",
+        ),
     }
 }
 
@@ -1767,6 +1772,7 @@ mod tests {
             WakeWords::TalksTail,
             WakeWords::TalksMore,
             WakeWords::NothingYet,
+            WakeWords::Chores,
         ] {
             let (tr, en) = wake_words(w);
             assert!(!tr.is_empty() && tr != en && slots(tr) == slots(en), "{w:?}");
@@ -2022,6 +2028,7 @@ mod tests {
             WakeWords::TalksTail,
             WakeWords::TalksMore,
             WakeWords::NothingYet,
+            WakeWords::Chores,
         ] {
             let (tr, en) = wake_words(w);
             all.push((format!("WakeWords::{w:?}"), tr, en));

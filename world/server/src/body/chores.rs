@@ -35,15 +35,27 @@ pub struct Handed {
     pub started: bool,
 }
 
+/// Who a robot works for: the job that handed it the chore, or no job for a robot that took a neglected chore over on
+/// its own (`rules::chores::AUTO_SOURCE`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Asker {
-    pub job: String,
+    pub job: Option<String>,
     pub source: String,
+}
+
+/// What became of a chore the house hands to a robot by itself (`Stage::hand_on_its_own`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnItsOwn {
+    Sent,
+    /// The engram or a robot is already on it, or it waits in the engram's queue.
+    Taken,
+    /// No robot is idle (or none can reach it): the house asks again later.
+    NoRobot,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ErrandRow {
-    pub job: String,
+    pub job: Option<String>,
     pub key: String,
     pub source: String,
     pub chore: &'static str,
@@ -171,6 +183,15 @@ impl Stage {
     }
 
     pub(crate) fn life_shutdown(&mut self, now: i64, out: &mut Out) {
+        for e in &self.life.errands {
+            if let Some(by) = &e.by {
+                out.life.push(LifeWrite::Resume(Box::new(crate::chores::Resume {
+                    chore: e.kind.name,
+                    job: by.job.clone(),
+                    source: by.source.clone(),
+                })));
+            }
+        }
         let aids: Vec<String> = self.life.errands.iter().map(|e| e.aid.clone()).collect();
         for aid in aids {
             self.errand_cut(&aid, now, out);
@@ -179,12 +200,12 @@ impl Stage {
         self.life_shut(now, out);
     }
 
-    pub(crate) fn errand_by(&mut self, aid: &str, job: &str, source: &str, out: &mut Out) {
+    pub(crate) fn errand_by(&mut self, aid: &str, job: Option<&str>, source: &str, out: &mut Out) {
         let Some(e) = self.life.errands.iter_mut().find(|e| e.aid == aid) else {
             return;
         };
         e.by = Some(Asker {
-            job: job.to_string(),
+            job: job.map(str::to_string),
             source: source.to_string(),
         });
         let e = e.clone();
@@ -272,7 +293,7 @@ impl Stage {
                     && !mine.contains(&k.name)
                     && match self.robot_chore(*k, now, hold, out) {
                         Some(aid) => {
-                            self.errand_by(&aid, job, source, out);
+                            self.errand_by(&aid, Some(job), source, out);
                             true
                         }
                         None => false,
@@ -280,6 +301,26 @@ impl Stage {
                 Handed { chore: k.name, work, started }
             })
             .collect())
+    }
+
+    /// The house sends an idle robot to a chore by itself: a chore that stood too long at build-up 3, or one a robot
+    /// was doing when the server stopped. It is the hand-off `hand_chores` makes for the engram (`robot_chore`, then
+    /// `errand_by`), so the walk, the move, the robot row and the robot's status are the same; only the engram's walk
+    /// to the station is left out, as nobody gives the order there.
+    pub(crate) fn hand_on_its_own(&mut self, name: &str, job: Option<&str>, source: &str, now: i64, hold: bool, out: &mut Out) -> OnItsOwn {
+        let Some(kind) = life::kind(name).filter(|k| work::is_chore(k.name)) else {
+            return OnItsOwn::Taken;
+        };
+        if self.chore_taken(kind.name) {
+            return OnItsOwn::Taken;
+        }
+        match self.robot_chore(kind, now, hold, out) {
+            Some(aid) => {
+                self.errand_by(&aid, job, source, out);
+                OnItsOwn::Sent
+            }
+            None => OnItsOwn::NoRobot,
+        }
     }
 
     pub(super) fn robot_chore(&mut self, kind: Kind, now: i64, hold: bool, out: &mut Out) -> Option<String> {
@@ -780,7 +821,7 @@ mod tests {
     fn running_chores_keep_their_progress_while_they_run_and_a_shutdown_stores_it_with_a_cut_row() {
         let mut st = stage();
         let (aid, a) = working(&mut st, "dishes");
-        st.errand_by(&aid, "job-1", "chat", &mut Out::default());
+        st.errand_by(&aid, Some("job-1"), "chat", &mut Out::default());
         let mut out = Out::default();
         st.chores_keep(a.start + st.scaled(10_000), &mut out);
         assert_eq!(out.life[0], LifeWrite::Worked { chore: "dishes", ms: 7_800 });
@@ -853,7 +894,7 @@ mod tests {
     fn working_live(st: &mut Stage, name: &str, now: i64) -> (String, AnimationStart) {
         let mut out = Out::default();
         let aid = st.robot_chore(life::kind(name).unwrap(), now, true, &mut out).unwrap();
-        st.errand_by(&aid, JOB, "chat", &mut out);
+        st.errand_by(&aid, Some(JOB), "chat", &mut out);
         let (a, _) = until_started(st, out, now + 1_000, &aid, name);
         (aid, a)
     }
@@ -994,8 +1035,8 @@ mod tests {
         let mut st = stage();
         let (busy, a) = working(&mut st, "dishes");
         let walking = st.robot_chore(life::kind("trash").unwrap(), a.start, true, &mut Out::default()).unwrap();
-        st.errand_by(&busy, JOB, "chat", &mut Out::default());
-        st.errand_by(&walking, JOB, "chat", &mut Out::default());
+        st.errand_by(&busy, Some(JOB), "chat", &mut Out::default());
+        st.errand_by(&walking, Some(JOB), "chat", &mut Out::default());
         let mut out = Out::default();
         st.life_shutdown(a.start + 12_200, &mut out);
         let mut told: Vec<(&str, &str)> = rows_of(&out).iter().map(|r| (r.chore, r.status)).collect();
@@ -1170,5 +1211,159 @@ mod tests {
         assert!(out.life.is_empty(), "a robot sent home early did not do the chore");
         assert!(st.life.errands.is_empty());
         let _ = aid;
+    }
+
+    fn at_station(st: &mut Stage) {
+        let station = st
+            .copies
+            .iter()
+            .position(|c| c.kind == crate::tools::item_of(crate::robots::AGENT_RUN).unwrap())
+            .unwrap();
+        st.actors.get_mut(crate::rules::AGENT).unwrap().copy = Some(station);
+    }
+
+    fn robot_events(out: &Out) -> Vec<String> {
+        out.events
+            .iter()
+            .filter_map(|e| match e {
+                ServerEvent::ActorMove(m) if m.actor.starts_with(ROBOT_PREFIX) => Some(format!("move {} {:?} {} {}", m.actor, m.path, m.start, m.duration_ms)),
+                ServerEvent::AnimationStart(a) if a.actor.starts_with(ROBOT_PREFIX) => {
+                    Some(format!("play {} {} {:?} {} {}", a.actor, a.animation, a.item, a.start, a.first_cycle_ms))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_robot_that_takes_a_chore_over_on_its_own_walks_works_and_reports_exactly_as_one_the_engram_hands() {
+        let run = |own: bool| {
+            let mut st = living();
+            let mut out = Out::default();
+            if own {
+                let sent = st.hand_on_its_own("dishes", None, crate::rules::chores::AUTO_SOURCE, 1_000, true, &mut out);
+                assert_eq!(sent, OnItsOwn::Sent);
+            } else {
+                at_station(&mut st);
+                let handed = st
+                    .hand_chores(&[life::kind("dishes").unwrap()], &[], JOB, "chat", 1_000, true, &mut out)
+                    .unwrap();
+                assert!(handed[0].started);
+            }
+            let mut t = 2_000;
+            while !st.life.errands.is_empty() {
+                assert!(t < 600_000, "the robot never finished");
+                st.life_tick(&tick(t), &mut out);
+                t += 1_000;
+            }
+            let rows: Vec<(Option<String>, String, &'static str, &'static str)> =
+                rows_of(&out).into_iter().map(|r| (r.job, r.source, r.chore, r.status)).collect();
+            (robot_events(&out), rows, out.life.contains(&LifeWrite::Chore("dishes")))
+        };
+        let (handed_moves, handed_rows, handed_done) = run(false);
+        let (own_moves, own_rows, own_done) = run(true);
+        assert!(!handed_moves.is_empty());
+        assert_eq!(
+            own_moves, handed_moves,
+            "the same walk out of the bay, the same move at the sink and the same way home"
+        );
+        assert!(handed_done && own_done, "both finish the dishes");
+        assert_eq!(
+            handed_rows.iter().map(|r| (r.2, r.3)).collect::<Vec<_>>(),
+            own_rows.iter().map(|r| (r.2, r.3)).collect::<Vec<_>>(),
+            "the same robot row from running to done"
+        );
+        assert!(handed_rows.iter().all(|r| r.0.as_deref() == Some(JOB) && r.1 == "chat"));
+        assert!(
+            own_rows.iter().all(|r| r.0.is_none() && r.1 == crate::rules::chores::AUTO_SOURCE),
+            "nobody asked: the row has no job and says the robot took it over on its own: {own_rows:?}"
+        );
+    }
+
+    #[test]
+    fn a_chore_the_engram_handed_or_is_doing_is_never_taken_over_and_with_no_robot_idle_the_takeover_waits_for_one() {
+        let mut st = living();
+        at_station(&mut st);
+        st.hand_chores(&[life::kind("dishes").unwrap()], &[], JOB, "chat", 0, true, &mut Out::default())
+            .unwrap();
+        let idle = st.idle_robots(0);
+        let auto = crate::rules::chores::AUTO_SOURCE;
+        assert_eq!(
+            st.hand_on_its_own("dishes", None, auto, 0, true, &mut Out::default()),
+            OnItsOwn::Taken,
+            "the engram's hand-off keeps it"
+        );
+        ask(&mut st, "trash", 1_000, &mut Out::default());
+        assert_eq!(
+            st.hand_on_its_own("trash", None, auto, 1_000, true, &mut Out::default()),
+            OnItsOwn::Taken,
+            "the engram is on it"
+        );
+        assert_eq!(st.idle_robots(1_000), idle, "no second robot left");
+        let mut st = living();
+        let docks = st.docks.len();
+        for c in CHORES_ALL.iter().take(docks) {
+            assert!(st.robot_chore(life::kind(c).unwrap(), 0, true, &mut Out::default()).is_some(), "{c}");
+        }
+        let waiting = CHORES_ALL[docks];
+        let mut out = Out::default();
+        assert_eq!(st.hand_on_its_own(waiting, None, auto, 0, true, &mut out), OnItsOwn::NoRobot);
+        assert!(
+            rows_of(&out).is_empty() && robot_events(&out).is_empty(),
+            "nothing leaves and nothing is written"
+        );
+        let mut t = 1_000;
+        let sent = loop {
+            assert!(t < 3_600_000, "no robot ever came back");
+            st.life_tick(&tick(t), &mut Out::default());
+            let mut out = Out::default();
+            if st.hand_on_its_own(waiting, None, auto, t, true, &mut out) == OnItsOwn::Sent {
+                break out;
+            }
+            t += 5_000;
+        };
+        assert_eq!(rows_of(&sent).len(), 1, "the first robot back takes it");
+        assert!(st.life.errands.iter().any(|e| e.kind.name == waiting));
+    }
+
+    #[test]
+    fn a_shutdown_leaves_a_note_to_send_a_robot_back_for_every_robot_at_a_chore_with_who_had_asked_for_it() {
+        let mut st = living();
+        let (aid, _) = working_live(&mut st, "dishes", 0);
+        let mut out = Out::default();
+        let own = st.hand_on_its_own("trash", None, crate::rules::chores::AUTO_SOURCE, 1_000, true, &mut out);
+        assert_eq!(own, OnItsOwn::Sent);
+        let nobody = st.robot_chore(life::kind("sweep").unwrap(), 1_000, true, &mut out).unwrap();
+        let mut out = Out::default();
+        st.life_shutdown(2_000, &mut out);
+        let resumes: Vec<crate::chores::Resume> = out
+            .life
+            .iter()
+            .filter_map(|w| match w {
+                LifeWrite::Resume(r) => Some((**r).clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            resumes,
+            [
+                crate::chores::Resume {
+                    chore: "dishes",
+                    job: Some(JOB.to_string()),
+                    source: "chat".into()
+                },
+                crate::chores::Resume {
+                    chore: "trash",
+                    job: None,
+                    source: crate::rules::chores::AUTO_SOURCE.into()
+                },
+            ],
+            "a robot nobody asked for ({nobody}) leaves no note"
+        );
+        assert_eq!(
+            ended(&out),
+            ["cut", "cancelled"],
+            "the rows still end as before: {aid} cut with its work, the walking one cancelled"
+        );
     }
 }

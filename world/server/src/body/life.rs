@@ -110,14 +110,26 @@ pub struct Behind {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LifeWrite {
     Row(Box<LifeRow>),
-    Needs { values: [f64; COUNT], at: i64, frozen: i64 },
-    Leftover { id: i64, reason: &'static str },
+    Needs {
+        values: [f64; COUNT],
+        at: i64,
+        frozen: i64,
+    },
+    Leftover {
+        id: i64,
+        reason: &'static str,
+    },
     Book(Box<Shelved>),
     Screening(Box<crate::cinema::Watched>),
     Chore(&'static str),
     Began(&'static str),
-    Worked { chore: &'static str, ms: u64 },
+    Worked {
+        chore: &'static str,
+        ms: u64,
+    },
     Errand(Box<super::chores::ErrandRow>),
+    /// A robot was on this chore when the server stopped: the restart sends one back to it.
+    Resume(Box<crate::chores::Resume>),
     Look(Box<crate::wardrobe::Look>),
     Dry(Option<Box<crate::wardrobe::Look>>),
     Work(Box<crate::hobby::Work>),
@@ -131,6 +143,8 @@ pub struct Life {
     pub errands: Vec<super::chores::RobotChore>,
     /// When the errands pass last ran (the life tick's `now`): the clock a robot's errand is judged stuck against.
     pub errands_at: Option<i64>,
+    /// When the app next looks for chores to resume or for a robot to take one over (`App::chores_auto`).
+    pub auto_at: Option<i64>,
     pub worked: crate::chores::Worked,
     pub kept: crate::chores::Worked,
     pub credit_until: Option<i64>,
@@ -1379,7 +1393,8 @@ impl Stage {
 
     /// The act's move from its start to the end of its first whole loop (its enter and one loop).
     pub(crate) fn one_cycle_ms(&self, act: &Act) -> i64 {
-        anims::get(&life::act_anim(act.kind.name, act.variant, act.copy)).map_or(0, |a| self.scaled(((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64))
+        anims::get(&life::act_anim(act.kind.name, act.variant, act.copy))
+            .map_or(0, |a| self.scaled(((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64))
     }
 
     pub(crate) fn cook_end(&self, act: &Act) -> Option<i64> {
@@ -1992,7 +2007,10 @@ impl Stage {
                 // its last stop, where the screen's body ends: the server puts it there too.
                 let walked_back =
                     (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
-                let at = walked_back.or_else(|| self.halt_of(&act, now)).or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
+                let at = walked_back
+                    .or_else(|| self.halt_of(&act, now))
+                    .or_else(|| self.cook_stop(&act, now))
+                    .unwrap_or_else(|| Self::stop_at(&act, now));
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = at;
                 }
@@ -3522,7 +3540,8 @@ mod tests {
                 let done = views.iter().find(|a| a.status == LifeStatus::Done).expect("it ends on its own");
                 let start = running.started_at.unwrap();
                 // From a nearly full need the activity still plays its move's enter and one whole loop.
-                let cycle = anims::get(&life::anim_of(name, variant)).map_or(0, |a| ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64);
+                let cycle =
+                    anims::get(&life::anim_of(name, variant)).map_or(0, |a| ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64);
                 let ran = ran.max(cycle.min(60_000));
                 assert!(
                     (running.ends_at.unwrap() - start - ran).abs() <= 1,

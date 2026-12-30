@@ -90,6 +90,9 @@ pub struct Rules {
     pub tool_turn_min_ms: u64,
     pub tool_turn_max_ms: u64,
     pub body_sweep_every_ms: u64,
+    /// How often the house looks for a chore to resume after a restart or for a neglected one an idle robot takes
+    /// over (`App::chores_auto`). Day and night alike.
+    pub chore_auto_every_ms: u64,
     pub body_wake_slack_ms: i64,
     pub settle_keep_ms: i64,
     pub pace_permille: u64,
@@ -318,6 +321,7 @@ pub const RULES: Rules = Rules {
     tool_turn_min_ms: 2000,
     tool_turn_max_ms: 4000,
     body_sweep_every_ms: 60_000,
+    chore_auto_every_ms: 10_000,
     body_wake_slack_ms: 50,
     settle_keep_ms: 60_000,
     pace_permille: 1000,

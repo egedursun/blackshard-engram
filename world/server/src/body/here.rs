@@ -215,6 +215,7 @@ impl Stage {
             showing: self.showing(),
             singing: self.singing(),
             chores: Vec::new(),
+            taken: Vec::new(),
             fleet: self.fleet(now),
             waiting: self.waiting(),
         }
@@ -237,6 +238,7 @@ pub fn asleep(now: i64) -> Seen {
         showing: None,
         singing: None,
         chores: Vec::new(),
+        taken: Vec::new(),
         fleet: docked(),
         waiting: Waiting::default(),
     }

@@ -319,7 +319,7 @@ pub fn kinds() -> impl Iterator<Item = Kind> {
 /// Kinds renamed so their ids say what the engram does there, not what it might make: the gallery's pastimes look and
 /// sit, they make no painting or drawing, the park's headphones and the house's music system are listened to, the
 /// corridor's sculpture is looked at and the model train is run. An old id still reads as its new
-/// one in a live call, and migration 30 (db.rs `SCHEMA_RENAMED_KINDS`) moves stored rows to the new id.
+/// one in a live call, and migration 31 (db.rs `SCHEMA_RENAMED_KINDS`) moves stored rows to the new id.
 pub const RENAMED: [(&str, &str); 9] = [
     ("galeri_painting", "galeri_view_artwork"),
     ("galeri_drawing", "galeri_view_own_drawing"),
@@ -387,7 +387,13 @@ pub fn variants(name: &str) -> Vec<Option<&'static str>> {
 
 pub fn moves(name: &str) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
-    for variant in variants(name) {
+    let mut every = variants(name);
+    for v in crate::park::park_variants(name) {
+        if !every.contains(&Some(v)) {
+            every.push(Some(v));
+        }
+    }
+    for variant in every {
         for copy in spots_of(name, variant) {
             let id = act_anim(name, variant, Some(copy));
             if crate::anims::get(&id).is_some() && !all.contains(&id) {
@@ -1702,6 +1708,7 @@ mod tests {
                     singing: None,
                     fleet: crate::here::Fleet::default(),
                     chores: Vec::new(),
+                    taken: Vec::new(),
                     waiting: crate::here::Waiting {
                         since: Some(at - 60_000),
                         queue: vec![(k.name, *v)],

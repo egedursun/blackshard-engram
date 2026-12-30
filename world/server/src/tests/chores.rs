@@ -466,7 +466,7 @@ async fn a_robot_chore_keeps_its_progress_while_it_runs_and_a_shutdown_midway_st
 
 fn errand(key: &str, chore: &'static str, status: &'static str, result: Option<Value>) -> crate::body::chores::ErrandRow {
     crate::body::chores::ErrandRow {
-        job: "job-1".into(),
+        job: Some("job-1".into()),
         key: key.into(),
         source: "chat".into(),
         chore,
@@ -548,6 +548,22 @@ fn a_crash_recovers_chore_rows_with_saved_progress_as_cut_with_their_work_and_on
     let result = result.unwrap();
     assert_eq!((result["status"].as_str(), &result["work"]), (Some("cut"), &work));
     assert_eq!(logged(&conn, "walking").0, "cancelled", "a robot that never started its loop is cancelled");
+    assert_eq!(
+        crate::chores::resumes(&conn, world).unwrap(),
+        [
+            crate::chores::Resume {
+                chore: "dishes",
+                job: Some("job-1".into()),
+                source: "chat".into()
+            },
+            crate::chores::Resume {
+                chore: "trash",
+                job: Some("job-1".into()),
+                source: "chat".into()
+            },
+        ],
+        "both robots the crash stopped are sent back for their job once the world opens"
+    );
     let (status, result) = logged(&conn, "901");
     assert_eq!(status, "cut");
     assert_eq!(
@@ -902,6 +918,206 @@ async fn after_a_crash_mid_meal_the_restart_ends_it_when_the_world_was_last_aliv
     drop(conn);
     assert!(waiting(&w.app, world).contains(&"dishes".to_string()), "the meal leaves its dishes");
     drop(w);
+    tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
+}
+
+const MIN: i64 = crate::rules::chores::MINUTE_MS as i64;
+const SIX_HOURS: i64 = crate::rules::chores::AUTO_ROBOT_MS as i64;
+
+fn robot_sources(sc: &Scene) -> Vec<(String, Option<String>, String, String)> {
+    let db = sc.w.app.db();
+    let mut stmt = db
+        .prepare("SELECT name, job_id, source, status FROM activity_log WHERE world_id = ?1 AND kind = 'chore' AND actor = 'robot' ORDER BY id")
+        .unwrap();
+    stmt.query_map([sc.world], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chore_left_six_hours_at_build_up_three_goes_to_an_idle_robot_unless_the_engram_handed_it_first_and_the_note_says_so() {
+    // The test clock moves ten minutes on: wide enough a gap allowance that the jump counts as time the world saw.
+    let sc = scene(Rules {
+        clock_gap_ms: 3 * DAY_MS as i64,
+        ..lively()
+    })
+    .await;
+    quiet(&sc).await;
+    let app = sc.w.app.clone();
+    let start = app.chores_now() - SIX_HOURS + 10 * MIN;
+    for k in 0..3 {
+        crate::chores::apply(
+            &app.db(),
+            sc.world,
+            &[crate::chores::Event {
+                activity: "eat",
+                happened: true,
+                done: true,
+                worked: None,
+                began: false,
+            }],
+            start - (2 - k) * 10 * MIN,
+        )
+        .unwrap();
+    }
+    let told = note(&sc).await;
+    assert!(
+        told.contains("İhmal ettiğim ev işleri: bulaşık (birikme 3/3, 6 saattir), masa silme (birikme 3/3, 6 saattir)."),
+        "{told}"
+    );
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "wipe_table", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    app.chores_auto(sc.world);
+    assert_eq!(
+        robot_sources(&sc).iter().map(|r| (r.0.as_str(), r.2.as_str())).collect::<Vec<_>>(),
+        [("wipe_table", "app_chat")],
+        "short of six hours at build-up 3: only the engram's hand-off went"
+    );
+    assert!(!sc.w.logs.all().contains("chore_auto_robot"));
+    app.advance_clock(10 * MIN);
+    app.chores_auto(sc.world);
+    let rows = robot_sources(&sc);
+    let auto: Vec<_> = rows.iter().filter(|r| r.2 == crate::rules::chores::AUTO_SOURCE).collect();
+    assert_eq!(auto.len(), 1, "{rows:?}");
+    assert_eq!((auto[0].0.as_str(), auto[0].1.as_deref()), ("dishes", None), "the dishes, asked by nobody");
+    assert!(
+        rows.iter().filter(|r| r.0 == "wipe_table").all(|r| r.2 == "app_chat"),
+        "the table the engram handed is never taken over: {rows:?}"
+    );
+    let logs = sc.w.logs.all();
+    let line: Value = logs
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .find(|v| v["event"] == "chore_auto_robot")
+        .unwrap_or_else(|| panic!("{logs}"));
+    assert_eq!(line["chore"], "dishes", "{line}");
+    assert!(
+        line["waited_ms"].as_i64().is_some_and(|ms| (SIX_HOURS..SIX_HOURS + 10 * MIN).contains(&ms)),
+        "the log tells how long it stood at build-up 3: {line}"
+    );
+    app.chores_auto(sc.world);
+    assert_eq!(robot_sources(&sc).len(), rows.len(), "one robot per chore, however often the house looks");
+    let told = note(&sc).await;
+    assert!(
+        told.contains("Robotların kendiliğinden devraldığı ev işleri (birikmesi 3/3'te 6 saat durdukları için): bulaşık ("),
+        "{told}"
+    );
+    eventually("the robot finishes the dishes", || {
+        robot_sources(&sc).iter().any(|r| r.0 == "dishes" && r.3 == "done")
+    })
+    .await;
+    eventually("both chores cleared", || {
+        let left = waiting(&app, sc.world);
+        !left.contains(&"dishes".to_string()) && !left.contains(&"wipe_table".to_string())
+    })
+    .await;
+    let told = note(&sc).await;
+    assert!(told.contains("bulaşık (bitti)"), "{told}");
+    assert!(!told.contains("İhmal ettiğim"), "{told}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_robot_stopped_by_a_restart_goes_back_to_its_chore_for_the_same_job_and_finishes_only_what_was_left() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(crate::rules::DB_FILE);
+    let rules = Rules {
+        pace_permille: 50,
+        life_write_ms: 50,
+        ..lively()
+    };
+    let first = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &first).await;
+    let (fake, c, token) = w.unhooked("ev").await;
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let key = fake.key("k1", Some("p1"));
+    let (cookie, world) = w.signed_in(c, &key).await;
+    let mut s = w.screen(&cookie).await;
+    super::answered(&mut s, "tanış").await;
+    eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    let sc = Scene { w, fake, c, world, cookie, s };
+    quiet(&sc).await;
+    let meal = crate::chores::Event {
+        activity: "eat",
+        happened: true,
+        done: true,
+        worked: None,
+        began: false,
+    };
+    crate::chores::apply(&sc.w.app.db(), world, &[meal], sc.w.app.chores_now()).unwrap();
+    let job = Fake::job("chat", owner());
+    sc.fake.job_start(&job).await.unwrap();
+    let (failed, answer) = sc
+        .fake
+        .world_tool("live", json!({ "activities": [{ "type": "dishes", "robot": true }] }), &job)
+        .await;
+    assert!(!failed, "{answer}");
+    sc.fake.job_end(&job, "done", "").await.unwrap();
+    eventually("the robot is at work", || worked(&sc, "dishes") > 0).await;
+    sc.w.app.life_shutdown();
+    let kept = worked(&sc, "dishes");
+    let asked = robot_sources(&sc)[0].1.clone();
+    assert!(asked.is_some());
+    assert_eq!(
+        crate::chores::resumes(&sc.w.app.db(), world).unwrap(),
+        [crate::chores::Resume {
+            chore: "dishes",
+            job: asked.clone(),
+            source: "app_chat".into()
+        }],
+        "the stop leaves a note to send a robot back for the chat that asked"
+    );
+    let percent = crate::chores::work_of("dishes", u64::try_from(kept).unwrap()).unwrap().percent();
+    let Scene { w, fake, .. } = sc;
+    tokio::task::spawn_blocking(move || first.shutdown_timeout(std::time::Duration::from_millis(100)))
+        .await
+        .unwrap();
+    drop(w);
+    let second = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+    let w = crate::testkit::start_on(rules, path.clone(), &second).await;
+    let shown = w.app.chores_of(world).chores.into_iter().find(|c| c.chore == "dishes").and_then(|c| c.done);
+    assert_eq!(shown, Some(percent), "the panel shows it unfinished with its share until a robot is back on it");
+    fake.connect(&w.mcp(), &token).await.unwrap();
+    let (cookie, again) = w.signed_in(c, &key).await;
+    assert_eq!(again, world);
+    let mut s = w.screen(&cookie).await;
+    let back = s
+        .until("a robot back at the sink", |v| {
+            v["event"]["type"] == "animation_start"
+                && v["event"]["animation"] == "dishes"
+                && v["event"]["actor"].as_str().is_some_and(|a| a.starts_with(crate::rules::ROBOT_PREFIX))
+        })
+        .await;
+    let planned = crate::chores::plan_ms("dishes", u64::try_from(kept).unwrap()) as i64 * 50 / 1000;
+    assert_eq!(back["event"]["first_cycle_ms"].as_i64(), Some(planned), "only the work left: {back}");
+    let sc = Scene { w, fake, c, world, cookie, s };
+    eventually("the dishes done", || robot_sources(&sc).iter().any(|r| r.3 == "done")).await;
+    let rows = robot_sources(&sc);
+    assert_eq!(
+        rows.iter()
+            .map(|r| (r.0.as_str(), r.1.as_deref(), r.2.as_str(), r.3.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("dishes", asked.as_deref(), "app_chat", "cut"),
+            ("dishes", asked.as_deref(), "app_chat", "done")
+        ],
+        "the cut row keeps its status and a new row for the same job finishes it"
+    );
+    assert!(sc.w.logs.all().contains("chore_resumed"));
+    assert!(crate::chores::resumes(&sc.w.app.db(), world).unwrap().is_empty());
+    eventually("the dishes cleared", || !waiting(&sc.w.app, world).contains(&"dishes".to_string())).await;
+    assert_eq!(worked(&sc, "dishes"), 0);
+    let Scene { w, fake, .. } = sc;
+    drop(w);
+    drop(fake);
     tokio::task::spawn_blocking(move || second.shutdown_timeout(std::time::Duration::from_millis(100)))
         .await
         .unwrap();
