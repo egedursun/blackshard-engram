@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { COLLECTIVE_WORDS } from "../src/ui/chat/collective/words";
 import { ROOM_WORDS } from "../src/ui/chat/collective/room-words";
 import { formatCredits, formatDateTime } from "../src/ui/chat/collective/shared";
-import { inWorld } from "./collective-terms";
+import { inWorld, WORLD_ONLY } from "./collective-terms";
 
 type Module = Record<string, unknown>;
 
@@ -40,8 +40,6 @@ const HOME: [string, string][] = [
   ["credits", "collective.credits"],
   ["specters.kinds.", "collective.specters.kinds."],
 ];
-
-const WORLD_ONLY = ["world.emptyAgents", "world.reply", "world.typed", "world.decided.accepted", "world.decided.declined", "world.notice", "world.files", "world.fileNote", "world.waitingApproval", "world.payLimit.where"];
 
 const ROOM_HOME: [string, string][] = [
   ["frame.", "chat.talk.room.frame."],
