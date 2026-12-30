@@ -1,16 +1,17 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { house, roomBox, type Box } from "../house";
-import { itemPlacements, placementsVersion } from "../items/catalog";
+import { itemPlacements, placements, placementsVersion } from "../items/catalog";
 import { BASKET, BIN, BOARD, basketBody, boardRestX } from "../items/chores";
 import { FACET } from "../items/blocky-rules";
 import { FLUSH, G } from "../items/kit";
-import { CUP, MIRROR_BOTTOM, SHOWER_TRAY, VANITY_TOP } from "../items/private/bath";
+import { COUNTER_T, MIRROR_BOTTOM, SHOWER_INSET, SHOWER_TRAY, TUB_H, VANITY_TOP } from "../items/private/bath";
 import { MATTRESS_TOP, WARDROBE_H } from "../items/private/bedroom";
 import { COUNTER_H, LOUNGE_TABLE_H, SHELF, SHELF_LOW, TABLE_H, shelfTops } from "../items/salon";
 
 const SHELF_SIDE = SHELF.side;
 import type { Placement } from "../items/spec";
+import { TV } from "../items/tv";
 import { CHORE_MS, type ChoreWork } from "../live/chores";
 import type { ChoreView } from "../protocol";
 import { RUG_STYLE, TONES } from "./theme";
@@ -33,9 +34,10 @@ export const NEGLECT = {
   speck: 0.044,
   spread: 1.3,
   bunny: 0.11,
-  dust: [0.55, 0.68, 0.8],
+  dust: [0.6, 0.75, 0.9],
   mist: [0.3, 0.45, 0.6],
   wet: [0.55, 0.6, 0.65],
+  haze: [0.2, 0.28, 0.36],
   mistStrips: 8,
   folded: [2, 4, 7],
   lift: 0.004,
@@ -751,66 +753,135 @@ function board(chore: "fold" | "iron"): Piece[] {
   return out.list;
 }
 
-// A floor nobody swept: dust bunnies gather along the walls and by the furniture, crumbs collect where people eat
-// and sit, and things get dropped (a wrapper, a crumpled paper, a sock). The broom reaches the ones near the dining
-// table first.
+// A floor nobody swept, so it reads dirty at a glance: dust bunnies grow in the corners, by the walls and round the
+// sofa and the TV unit, grey dust lines gather along the wall bases, crumbs drift round the dining table and the sofa,
+// and things get dropped (a wrapper, a can, a crisp packet, a crumpled paper, a sock). Each stage adds bigger ones.
+// The broom reaches the ones near the dining table first.
+export const NEGLECT_SWEEP = {
+  // World spots in the living room (x, z) and the bunny size there, by the stage they come at.
+  bunnies: [
+    [
+      [0.35, 12.45, 0.18],
+      [0.66, 16.52, 0.17],
+      [5.06, 14.48, 0.17],
+      [2.3, 13.47, 0.16],
+    ],
+    [
+      [0.34, 20.82, 0.24],
+      [3.68, 17.66, 0.22],
+      [0.66, 14.2, 0.22],
+      [9.6, 20.82, 0.24],
+      [6.3, 19.78, 0.22],
+    ],
+    [
+      [5.08, 17.3, 0.32],
+      [1.78, 19.22, 0.28],
+      [2.65, 20.52, 0.3],
+      [5.22, 12.47, 0.26],
+      [9.62, 17.3, 0.3],
+      [9.65, 14.82, 0.28],
+      [5.1, 15.9, 0.26],
+    ],
+  ],
+  // Bedroom spots (room-local) by stage.
+  bedroom: [[[0.3, 0.32, 0.18]], [[5.0, 0.3, 0.22], [0.3, 6.66, 0.24]], [[8.56, 6.66, 0.3], [2.2, 0.38, 0.28]]],
+};
+
 function floorDirt(): Piece[] {
   const out = new Pieces("sweep");
   const C = TONES.chores;
   const y = NEGLECT.floor;
   const key = (x: number, z: number, room: string) => from("dining_table", x, z) + (room === "salon" ? 0 : 100);
-  const bunny = (room: "salon" | "yatak", k: number) => {
-    const o = roomBox(room);
-    const [lx, lz] = NEGLECT_ZONES.bunnies[room][k];
-    const x = o[0] + lx;
-    const z = o[1] + lz;
-    const r = rng((room === "salon" ? 9100 : 9700) + k);
-    const s = NEGLECT.bunny * (0.8 + r() * 0.4);
+  const bunny = (room: string, x: number, z: number, s: number) => {
+    const r = rng(Math.round(x * 1000 + z * 37));
     out.thing(null, [x, y, z], [0, r() * 3, 0], (part) => {
-      part(SOFT, C.bunny, [0, s * 0.28, 0], [0, 0, 0], [s, s * 0.55, s * 0.8]);
-      part(SOFT, C.dustFilm, [s * 0.45, s * 0.2, s * 0.25], [0, 0.6, 0], [s * 0.6, s * 0.4, s * 0.5]);
-      part(SOFT, C.dust, [-s * 0.4, s * 0.16, -s * 0.2], [0, 1.3, 0], [s * 0.45, s * 0.32, s * 0.4]);
+      part(SOFT, C.bunny, [0, 0.003 + s * 0.27, 0], [0, 0, 0], [s, s * 0.54, s * 0.82]);
+      part(SOFT, C.dustFilm, [s * 0.5, 0.006 + s * 0.2, s * 0.28], [0, 0.6, 0], [s * 0.62, s * 0.4, s * 0.52]);
+      part(SOFT, C.dust, [-s * 0.45, 0.009 + s * 0.16, -s * 0.22], [0, 1.3, 0], [s * 0.5, s * 0.32, s * 0.42]);
+      part(SOFT, C.dustFilm, [s * 0.1, s * 0.5, -s * 0.05], [0.2, 0.4, 0.1], [s * 0.45, s * 0.25, s * 0.4]);
     }, { key: key(x, z, room) });
   };
-  const crumbs = (room: string, cx: number, cz: number, n: number, seed: number) =>
+  // A grey line of dust along a wall base, a low lumpy strip.
+  const line = (x0: number, z0: number, x1: number, z1: number) => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const yaw = Math.atan2(x1 - x0, z1 - z0);
+    out.thing(null, [(x0 + x1) / 2, y, (z0 + z1) / 2], [0, yaw, 0], (part) => {
+      const n = Math.max(2, Math.round(len / 0.35));
+      for (let k = 0; k < n; k++) part(SOFT, k % 2 ? C.dust : C.dustFilm, [(k % 3) * 0.012, 0.0085 + (k % 2) * FLUSH * 2, -len / 2 + (k + 0.5) * (len / n)], [0, (k % 3) * 0.2, 0], [0.07 + (k % 2) * 0.02, 0.014, (len / n) * 1.05]);
+    }, { key: key((x0 + x1) / 2, (z0 + z1) / 2, "salon") });
+  };
+  const crumbs = (room: string, cx: number, cz: number, n: number, seed: number, w = 0.6, d = 0.5) =>
     out.thing(null, [cx, y, cz], [0, 0, 0], (part) =>
       each(seed, n, (r, k) => {
-        const sz = NEGLECT.speck * (0.5 + r() * 0.6);
-        const h = (k % 2 ? 0.014 : 0.018) + r() * 0.004;
-        part(NEGLECT_GEO.crumb, k % 3 === 0 ? C.soot : k % 3 === 1 ? C.grime : C.food[3], [(r() - 0.5) * 0.5, h / 2 + (k % 2) * FLUSH, (r() - 0.5) * 0.4], [0, r() * 3, 0], [sz, h, sz * 0.8]);
+        const sz = 0.028 + r() * 0.035;
+        const h = (k % 2 ? 0.014 : 0.019) + r() * 0.006;
+        part(NEGLECT_GEO.crumb, k % 4 === 0 ? C.soot : k % 4 === 1 ? C.grime : k % 4 === 2 ? C.food[3] : C.food[0], [(r() - 0.5) * w, h / 2 + (k % 4) * FLUSH * 1.5, (r() - 0.5) * d], [0, r() * 3, 0], [sz, h + (k % 4) * 0.0011, sz * 0.8]);
       }),
     { key: key(cx, cz, room) });
   const dropped = (room: string, x: number, z: number, yaw: number, draw: (part: Part) => void) => out.thing(null, [x, y, z], [0, yaw, 0], draw, { key: key(x, z, room), settle: NEGLECT.settle });
-  const so = roomBox("salon");
+  // A grey haze of dust over a walkway: a few stepped, overlapping blocks of film, fading in like the dust film.
+  const haze = (cx: number, cz: number, w: number, d: number, seed: number) => {
+    const r = rng(seed);
+    out.thing(null, [cx, y + 0.0006, cz], [0, 0, 0], (part) => {
+      for (let k = 0; k < 4; k++) part(NEGLECT_GEO.quad, C.dustLayer, [(r() - 0.5) * w * 0.4, k * 0.0004, (r() - 0.5) * d * 0.4], [0, 0, 0], [w * (0.55 + r() * 0.35), 1, d * (0.55 + r() * 0.35)]);
+    }, { layer: "film", key: key(cx, cz, "salon") });
+  };
   const yo = roomBox("yatak");
-  const table = centreOf("dining_table") ?? [so[0] + 8, so[1] + 6];
-  const sofa = boxOf("sofa");
+  const table = centreOf("dining_table") ?? [8, 18.1];
+  const S = NEGLECT_SWEEP;
   out.stage(1, () => {
-    bunny("salon", 0);
-    crumbs("salon", table[0] - 1.2, table[1] - 0.9, 8, 61);
-    bunny("yatak", 0);
-    bunny("salon", 1);
+    S.bunnies[0].forEach(([x, z, s]) => bunny("salon", x, z, s));
+    crumbs("salon", table[0] - 1.25, table[1], 22, 61, 0.7, 0.6);
+    line(0.12, 17.1, 0.12, 18.7);
+    S.bedroom[0].forEach(([x, z, s]) => bunny("yatak", yo[0] + x, yo[1] + z, s));
   });
   out.stage(2, () => {
-    bunny("salon", 2);
-    if (sofa) crumbs("salon", sofa[0] - 0.3, (sofa[1] + sofa[3]) / 2, 9, 67);
-    dropped("salon", so[0] + 3.4, so[1] + 4.9, 0.6, (part) => {
-      part(NEGLECT_GEO.slab, C.wrappers[0], [0, 0.008, 0], [0.05, 0, 0.04], [0.11, 0.016, 0.07]);
-      part(NEGLECT_GEO.slab, C.wrappers[1], [0.02, 0.017, 0], [0.05, 0, 0.04], [0.05, 0.004, 0.04]);
+    S.bunnies[1].forEach(([x, z, s]) => bunny("salon", x, z, s));
+    crumbs("salon", 3.5, 16.2, 30, 67, 0.55, 1.0);
+    dropped("salon", 5.45, 16.4, 0.6, (part) => {
+      part(NEGLECT_GEO.slab, C.wrappers[0], [0, 0.01, 0], [0.05, 0, 0.04], [0.2, 0.02, 0.14]);
+      part(NEGLECT_GEO.slab, C.wrappers[1], [0.03, 0.021, 0], [0.05, 0, 0.04], [0.09, 0.004, 0.07]);
     });
-    bunny("yatak", 1);
-    bunny("salon", 3);
-    bunny("yatak", 2);
+    dropped("salon", 5.2, 19.05, 1.2, (part) => part(NEGLECT_GEO.can, C.can, [0, 0.034, 0], [0, 0, Math.PI / 2]));
+    line(2.0, 20.6, 4.5, 20.6);
+    haze(6.0, 16.9, 1.6, 1.4, 5);
+    haze(2.6, 18.4, 1.8, 1.2, 6);
+    S.bedroom[1].forEach(([x, z, s]) => bunny("yatak", yo[0] + x, yo[1] + z, s));
   });
   out.stage(3, () => {
-    bunny("salon", 4);
-    crumbs("salon", table[0] + 0.3, table[1] + 0.9, 10, 71);
-    dropped("salon", so[0] + 1.2, so[1] + 6.6, 1.1, (part) => part(SOFT, C.wrappers[3], [0, 0.035, 0], [0.4, 0, 0.3], [0.08, 0.07, 0.08]));
-    bunny("yatak", 3);
-    dropped("yatak", yo[0] + 2.4, yo[1] + 3.7, 0.9, (part) => sock(part, C.laundry[1]));
-    bunny("salon", 5);
-    bunny("yatak", 4);
-    crumbs("yatak", yo[0] + 1.0, yo[1] + 3.0, 6, 73);
+    S.bunnies[2].forEach(([x, z, s]) => bunny("salon", x, z, s));
+    crumbs("salon", table[0] - 1.2, table[1] + 0.2, 40, 71, 1.0, 1.1);
+    crumbs("salon", table[0] + 0.4, table[1] + 0.9, 30, 73, 1.4, 0.4);
+    crumbs("salon", 5.3, 16.9, 26, 79, 0.5, 0.9);
+    dropped("salon", 5.75, 18.45, 0.3, (part) => {
+      part(NEGLECT_GEO.slab, C.food[3], [0, 0.02, 0], [0, 0, 0], [0.36, 0.04, 0.36]);
+      part(NEGLECT_GEO.slab, C.food[3], [0, 0.07, -0.19], [-1.1, 0, 0], [0.36, 0.012, 0.36]);
+      part(NEGLECT_GEO.slab, C.residue, [0.05, 0.0405, 0.03], [0, 0.4, 0], [0.12, 0.002, 0.08]);
+    });
+    dropped("salon", 3.25, 17.0, 2.0, (part) => {
+      part(SOFT, C.wrappers[1], [0, 0.02, 0], [0, 0, 0.03], [0.22, 0.04, 0.3]);
+      part(NEGLECT_GEO.slab, C.wrappers[0], [0, 0.0415, 0.03], [0, 0, 0.03], [0.15, 0.004, 0.1]);
+      part(SOFT, C.wrappers[1], [0, 0.015, -0.16], [0, 0, 0.03], [0.19, 0.026, 0.04]);
+      for (let k = 0; k < 4; k++) part(NEGLECT_GEO.crumb, C.food[3], [0.1 + k * 0.03, 0.006, 0.12 + (k % 2) * 0.03], [0, k, 0], [0.025, 0.01, 0.02]);
+    });
+    dropped("salon", 1.35, 18.35, 1.1, (part) => part(SOFT, C.wrappers[3], [0, 0.065, 0], [0.4, 0, 0.3], [0.14, 0.13, 0.14]));
+    dropped("salon", 4.3, 18.6, 2.4, (part) => sock(part, C.laundry[5]));
+    dropped("salon", 2.05, 17.6, 0.4, (part) => sock(part, C.laundry[1]));
+    line(9.86, 16.4, 9.86, 19.9);
+    haze(7.2, 16.4, 1.8, 1.1, 7);
+    haze(1.8, 13.2, 1.6, 0.8, 8);
+    haze(4.4, 19.6, 2.0, 1.0, 9);
+    haze(8.3, 19.5, 1.4, 0.9, 10);
+    crumbs("salon", 2.3, 17.5, 24, 83, 0.9, 0.5);
+    crumbs("salon", 6.9, 15.5, 20, 89, 0.9, 0.4);
+    dropped("salon", 6.6, 17.0, 0.9, (part) => part(SOFT, C.wrappers[3], [0, 0.05, 0], [0.5, 0, 0.2], [0.11, 0.1, 0.11]));
+    dropped("salon", 2.9, 19.3, 2.2, (part) => {
+      part(NEGLECT_GEO.slab, C.wrappers[4], [0, 0.01, 0], [0.05, 0, 0.04], [0.2, 0.02, 0.14]);
+      part(NEGLECT_GEO.slab, C.wrappers[2], [0.03, 0.021, 0], [0.05, 0, 0.04], [0.09, 0.004, 0.07]);
+    });
+    line(0.12, 18.95, 0.12, 20.7);
+    S.bedroom[2].forEach(([x, z, s]) => bunny("yatak", yo[0] + x, yo[1] + z, s));
+    dropped("yatak", yo[0] + 2.4, yo[1] + 3.7, 0.9, (part) => sock(part, C.laundry[2]));
   });
   return out.list;
 }
@@ -878,8 +949,10 @@ function floorMarks(): Piece[] {
   return out.list;
 }
 
-// A bathroom nobody cleaned: a grime ring in the basin and toothpaste spattered on the mirror, a towel dropped on the
-// floor, grime in the shower tray's joints; at the end more of it and a second towel. The brush does the shower first.
+// A bathroom nobody cleaned, readable from the house camera: a towel dropped on the floor, a dark grime ring in the
+// basin and a squeezed toothpaste tube and blobs on the counter, spatter on the mirror; then a dirty bath mat, scum
+// round the shower tray and grime in its joints, socks and a used toilet-roll tube on the floor; at the end clothes and
+// a third towel on the floor and a soap puddle on the counter. The brush does the shower first.
 function bathStains(): Piece[] {
   const out = new Pieces("clean_bathroom");
   const C = TONES.chores;
@@ -887,44 +960,114 @@ function bathStains(): Piece[] {
   const basin = placementOf("washbasin");
   const shower = boxOf("shower");
   const o = roomBox("banyo");
-  const top = VANITY_TOP;
+  const top = VANITY_TOP + COUNTER_T;
+  const y = NEGLECT.floor;
+  const settle = NEGLECT.settle;
   const sw = basin ? basin.w : 1;
   const mirror = basin ? -basin.d / 2 + 0.035 + 0.0135 + 0.003 : 0;
   const flecks = (n: number, seed: number) => {
     if (!basin) return;
     out.thing(basin, [0, 0, mirror], [0, 0, 0], (part) =>
       each(seed, n, (r, k) => {
-        const sz = 0.012 + r() * 0.014;
-        part(NEGLECT_GEO.slab, k % 3 ? C.plate : C.spray, [(r() - 0.5) * (sw - 0.4), MIRROR_BOTTOM + 0.08 + r() * 0.35, 0], [0, 0, r() * 3], [sz, sz * 0.8, 0.003]);
+        const sz = 0.016 + r() * 0.018;
+        part(NEGLECT_GEO.slab, k % 3 ? C.plate : C.spray, [(r() - 0.5) * (sw - 0.4), MIRROR_BOTTOM + 0.06 + r() * 0.3, 0], [0, 0, r() * 3], [sz, sz * 0.8, 0.003]);
       }),
     { key: 50 + seed });
   };
   const grout = (k: number) => {
     if (!shower) return;
     const w = shower[2] - shower[0];
-    out.thing(null, [shower[0] + 0.12 + ((k * 0.37) % 1) * (w - 0.24), SHOWER_TRAY + 0.002 + (k % 2) * FLUSH, (shower[1] + shower[3]) / 2], [0, k % 2 ? Math.PI / 2 : 0, 0], (part) => part(NEGLECT_GEO.slab, k % 2 ? C.grime : C.soot, [0, 0.002, 0], [0, 0, 0], [0.012, 0.004, Math.min(1.1, shower[3] - shower[1] - 0.3)]), { key: k });
+    out.thing(null, [shower[0] + 0.14 + ((k * 0.37) % 1) * (w - 0.28), SHOWER_TRAY + 0.002 + (k % 2) * FLUSH, (shower[1] + shower[3]) / 2], [0, k % 2 ? Math.PI / 2 : 0, 0], (part) => part(NEGLECT_GEO.slab, k % 2 ? C.grime : C.soot, [0, 0.0025, 0], [0, 0, 0], [0.018, 0.005, Math.min(1.1, shower[3] - shower[1] - 0.32)]), { key: k });
+  };
+  // Dark scum along the shower tray's inner edges.
+  const scum = (side: number) => {
+    if (!shower) return;
+    const inset = SHOWER_INSET + 0.06;
+    const [x0, z0, x1, z1] = [shower[0] + inset, shower[1] + inset, shower[2] - inset, shower[3] - inset];
+    const along = side % 2 === 0;
+    const at: [number, number, number] = along ? [(x0 + x1) / 2, SHOWER_TRAY + 0.008 + side * FLUSH, side === 0 ? z0 : z1] : [side === 1 ? x0 : x1, SHOWER_TRAY + 0.008 + side * FLUSH, (z0 + z1) / 2];
+    out.thing(null, at, [0, along ? 0 : Math.PI / 2, 0], (part) => {
+      const len = along ? x1 - x0 : z1 - z0;
+      part(SOFT, C.residue, [0, 0, 0], [0, 0, 0], [len, 0.006, 0.05]);
+      part(SOFT, C.grime, [len * 0.2, 0.003, 0.012], [0, 0.1, 0], [len * 0.35, 0.006, 0.04]);
+    }, { key: -10 + side });
   };
   out.stage(1, () => {
-    if (basin) out.thing(basin, [0, top + 0.039, 0.04], [0, 0, 0], (part) => part(NEGLECT_GEO.ring, C.grime, [0, 0, 0], [0, 0, 0], [1.5, 1, 1.5]), { key: 40 });
-    out.thing(null, [o[0] + 1.4, NEGLECT.floor, o[1] + 2.4], [0.02, 0.5, 0.01], (part) => towel(part, L[0], L[2]), { key: 30, settle: NEGLECT.settle });
-    flecks(5, 1);
-    grout(0);
+    out.thing(null, [o[0] + 1.4, y, o[1] + 2.4], [0.02, 0.5, 0.01], (part) => towel(part, L[0], L[2]), { key: 30, settle });
+    if (basin) {
+      out.thing(basin, [0, top + 0.037, 0.04], [0, 0, 0], (part) => part(NEGLECT_GEO.ring, C.residue, [0, 0, 0], [0, 0, 0], [3.2, 1.6, 3.2]), { key: 40 });
+      out.thing(basin, [-0.3, top + 0.001, 0.13], [0, 0.5, 0], (part) => {
+        part(SOFT, C.plate, [0, 0.012, 0], [0, 0, 0.06], [0.13, 0.024, 0.038]);
+        part(NEGLECT_GEO.slab, C.spray, [0.075, 0.012, 0], [0, 0, 0.06], [0.022, 0.02, 0.022]);
+        part(SOFT, C.spray, [0.13, 0.005, 0.03], [0, 0.4, 0], [0.05, 0.01, 0.035]);
+      }, { key: 41, settle });
+    }
+    flecks(6, 1);
+    // A dark scum line round the tub at its waterline.
+    const tub = placements().find((p) => p.kind === "kuvet");
+    if (tub) {
+      const ix = tub.w / 2 - 0.07 - 0.004;
+      const iz = tub.d / 2 - 0.07 - 0.004;
+      out.thing(tub, [0, TUB_H - 0.135, 0], [0, 0, 0], (part) => {
+        for (const sz of [-1, 1]) part(NEGLECT_GEO.slab, C.residue, [0, 0, sz * iz], [0, 0, 0], [2 * ix, 0.022, 0.006]);
+        for (const sx of [-1, 1]) part(NEGLECT_GEO.slab, C.residue, [sx * ix, 0, 0], [0, 0, 0], [0.006, 0.022, 2 * iz - 0.014]);
+      }, { key: -20 });
+    }
   });
   out.stage(2, () => {
+    scum(0);
+    out.thing(null, [14.4, y, 27.6], [0, 0.08, 0], (part) => {
+      part(SOFT, C.dustFilm, [0, 0.006, 0], [0, 0, 0], [0.58, 0.012, 0.38]);
+      part(SOFT, C.residue, [0.12, 0.0135, 0.06], [0, 0.4, 0], [0.16, 0.004, 0.11]);
+      part(SOFT, C.grime, [-0.14, 0.0135, -0.05], [0, 1.1, 0], [0.12, 0.004, 0.08]);
+      for (const [dx, dz] of [
+        [-0.05, 0.1],
+        [0.05, -0.1],
+      ])
+        part(SOFT, C.soot, [dx, 0.0135, dz], [0, 0.2, 0], [0.07, 0.004, 0.13]);
+    }, { key: 0, settle });
+    scum(1);
+    grout(0);
+    out.thing(null, [o[0] + 0.95, y, o[1] + 3.9], [0, 0.6, 0], (part) => sock(part, L[3]), { key: 32, settle });
+    out.thing(null, [14.3, y, 26.3], [0, 0.9, 0], (part) => {
+      part(NEGLECT_GEO.can, C.wrappers[3], [0, 0.034, 0], [0, 0, Math.PI / 2], [0.7, 0.9, 0.7]);
+      part(SOFT, C.sheet, [0.12, 0.003, 0.05], [0, 0.3, 0], [0.24, 0.004, 0.1]);
+    }, { key: 33, settle });
+    scum(2);
     grout(1);
-    flecks(6, 2);
-    grout(2);
-    if (basin) out.thing(basin, [CUP.paste + 0.04, top + 0.002, CUP.pasteZ - 0.06], [0, 0.4, 0], (part) => part(SOFT, C.spray, [0, 0.006, 0], [0, 0, 0], [0.05, 0.012, 0.03]), { key: 41 });
   });
   out.stage(3, () => {
+    scum(3);
+    out.thing(null, [o[0] + 1.1, y, o[1] + 3.3], [0.02, 2.2, 0.01], (part) => shirt(part, C.shirt[1], L[2]), { key: 34, settle });
+    out.thing(null, [o[0] + 1.75, y, o[1] + 1.75], [0.02, -0.4, 0], (part) => jeans(part), { key: 35, settle });
+    grout(2);
+    out.thing(null, [o[0] + 0.8, y, o[1] + 1.2], [0.02, -0.7, 0.02], (part) => towel(part, L[3], L[1]), { key: 31, settle });
+    if (basin)
+      out.thing(basin, [0.3, top + 0.001, 0.02], [0, 0.3, 0], (part) => {
+        part(SOFT, C.glass, [0, 0.003, 0], [0, 0, 0], [0.12, 0.006, 0.09]);
+        part(SOFT, C.spray, [-0.08, 0.005, 0.06], [0, 0.7, 0], [0.04, 0.01, 0.03]);
+      }, { key: 42 });
+    flecks(8, 3);
+    out.thing(null, [o[0] + 2.15, y, o[1] + 4.6], [0.02, 1.1, 0.02], (part) => towel(part, L[5], L[2]), { key: 36, settle });
+    // A laundry sack by the washing machine, stuffed past its mouth with towels.
+    out.thing(null, [o[0] + 0.55, y, o[1] + 1.15], [0, 0.3, 0], (part) => {
+      part(SOFT, C.wicker, [0, 0.2, 0], [0, 0, 0], [0.34, 0.4, 0.3]);
+      part(SOFT, C.wickerDeep, [0, 0.41, 0], [0, 0, 0], [0.36, 0.03, 0.32]);
+      part(SOFT, L[0], [0.02, 0.46, 0.01], [0.15, 0.4, 0.1], [0.3, 0.08, 0.24]);
+      part(SOFT, L[4], [-0.06, 0.5, -0.03], [-0.2, 1.1, 0.15], [0.22, 0.07, 0.18]);
+      part(SOFT, L[0], [0.16, 0.3, 0.06], [0, 0.2, -1.2], [0.22, 0.03, 0.16]);
+    }, { key: 37, settle });
     grout(3);
-    flecks(7, 3);
-    grout(4);
-    out.thing(null, [o[0] + 0.8, NEGLECT.floor, o[1] + 1.2], [0.02, -0.7, 0.02], (part) => towel(part, L[3], L[1]), { key: 31, settle: NEGLECT.settle });
-    grout(5);
   });
   return out.list;
 }
+
+// The room corners a cobweb hangs in at build-up 3: the corner (x, z) and the way into the room from it.
+export const NEGLECT_WEBS: [number, number, number, number][] = [
+  [0, 21.16, Math.SQRT1_2, -Math.SQRT1_2],
+  [10, 21.16, -Math.SQRT1_2, -Math.SQRT1_2],
+  [8.9, 31.32, -Math.SQRT1_2, -Math.SQRT1_2],
+];
 
 // Dust settles as a grey film on the tops the duster reaches (the bookshelf first, then the coffee table and the
 // wardrobe), fluff gathers on the shelf edges, and at the end a cobweb hangs in the bookshelf's corner.
@@ -936,17 +1079,18 @@ function dust(): Piece[] {
   for (const p of shelf)
     for (const t of shelfTops(p.w)) {
       const c = new THREE.Vector3((t.x0 + t.x1) / 2, 0, 0).applyAxisAngle(Y, p.yaw).add(new THREE.Vector3(p.x, 0, p.z));
-      films.push(() => out.addLocal(p, NEGLECT_GEO.quad, T.dustFilm, [(t.x0 + t.x1) / 2, t.h + NEGLECT.lift, 0], new THREE.Euler(), new THREE.Vector3(t.x1 - t.x0 - 0.04, 1, p.d - 0.04), { layer: "film", key: from("bookshelf", c.x, c.z) }));
+      films.push(() => out.addLocal(p, NEGLECT_GEO.quad, T.dustLayer, [(t.x0 + t.x1) / 2, t.h + NEGLECT.lift, 0], new THREE.Euler(), new THREE.Vector3(t.x1 - t.x0 - 0.04, 1, p.d - 0.04), { layer: "film", key: from("bookshelf", c.x, c.z) }));
     }
   for (const [kind, h, m] of [
     ["coffee_table", LOUNGE_TABLE_H, 0.06],
     ["wardrobe", WARDROBE_H, 0.02],
+    ["tv", TV.console.h, 0.04],
   ] as [string, number, number][])
     for (const i of house.items.filter((x) => x.item === kind)) {
       const b = inset(i.box, m);
       const x = (b[0] + b[2]) / 2;
       const z = (b[1] + b[3]) / 2;
-      films.push(() => out.add(NEGLECT_GEO.quad, T.dustFilm, new THREE.Vector3(x, h + NEGLECT.lift, z), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]), { layer: "film", key: from("bookshelf", x, z) }));
+      films.push(() => out.add(NEGLECT_GEO.quad, T.dustLayer, new THREE.Vector3(x, h + NEGLECT.lift, z), new THREE.Euler(), new THREE.Vector3(b[2] - b[0], 1, b[3] - b[1]), { layer: "film", key: from("bookshelf", x, z) }));
     }
   const fluff = (p: Placement, t: { x0: number; x1: number; h: number }, k: number) => {
     const r = rng(9300 + k);
@@ -958,6 +1102,17 @@ function dust(): Piece[] {
   out.stage(1, () => films.forEach((draw) => draw()));
   out.stage(2, () => {
     for (const p of shelf) shelfTops(p.w).forEach((t, n) => [0, 1, 2].forEach((k) => fluff(p, t, n * 3 + k)));
+    // Fluff gathers on the TV console's top along its edge.
+    for (const i of house.items.filter((x) => x.item === "tv")) {
+      const b = inset(i.box, 0.06);
+      [0, 1, 2].forEach((k) => {
+        const r = rng(9700 + k);
+        out.thing(null, [(b[0] + b[2]) / 2 + (r() - 0.5) * (b[2] - b[0]) * 0.6, TV.console.h + NEGLECT.lift + 0.002, b[1] + 0.1 + k * ((b[3] - b[1] - 0.2) / 2)], [0, r() * 3, 0], (part) => {
+          part(SOFT, C.dust, [0, 0.01, 0], [0, 0, 0], [0.07, 0.02, 0.05]);
+          part(SOFT, C.bunny, [0.035, 0.008, 0.015], [0, 0.7, 0], [0.04, 0.016, 0.035]);
+        }, { key: 0.8 + k * 0.01 });
+      });
+    }
   });
   out.stage(3, () => {
     for (const i of house.items.filter((x) => x.item === "coffee_table")) {
@@ -965,10 +1120,20 @@ function dust(): Piece[] {
       [0, 1, 2, 3].forEach((k) => {
         const r = rng(9500 + k);
         out.thing(null, [b[0] + r() * (b[2] - b[0]), LOUNGE_TABLE_H + NEGLECT.lift + 0.002, b[1] + r() * (b[3] - b[1])], [0, r() * 3, 0], (part) => {
-          part(SOFT, C.dust, [0, 0.009, 0], [0, 0, 0], [0.06, 0.018, 0.04]);
-          part(SOFT, C.dustFilm, [0.03, 0.007, 0.012], [0, 0.7, 0], [0.035, 0.014, 0.03]);
+          part(SOFT, C.dust, [0, 0.011, 0], [0, 0, 0], [0.08, 0.022, 0.055]);
+          part(SOFT, C.bunny, [0.04, 0.009, 0.015], [0, 0.7, 0], [0.045, 0.018, 0.04]);
         }, { key: 1 + k * 0.01 });
       });
+    }
+    // Cobwebs low in the room corners, under the cut height of the walls, where the house camera sees them.
+    for (const [cx, cz, ix, iz] of NEGLECT_WEBS) {
+      const yaw = Math.atan2(ix, iz);
+      out.thing(null, [cx + ix * 0.12, 0.17, cz + iz * 0.12], [0, yaw, 0], (part) => {
+        part(NEGLECT_GEO.pane, C.mist, [0, 0, 0], [0, 0, 0], [0.34, 0.28, 1]);
+        part(NEGLECT_GEO.pane, C.dustFilm, [0, 0.02, 0.012], [0, 0, 0.6], [0.005, 0.3, 1]);
+        part(NEGLECT_GEO.pane, C.dustFilm, [0, -0.01, 0.014], [0, 0, -0.7], [0.005, 0.28, 1]);
+        part(NEGLECT_GEO.pane, C.dustFilm, [0, 0.03, 0.016], [0, 0, Math.PI / 2], [0.005, 0.3, 1]);
+      }, { layer: "glass", key: 3 });
     }
     for (const p of shelf) {
       const tops = shelfTops(p.w);
@@ -1126,7 +1291,7 @@ function at(p: Piece, level: number): Piece {
 /** The dust film's and the window mist's strength at `level`. */
 export function filmAt(chore: string, level: number): number {
   if (level <= 0) return 0;
-  return byLevel(chore === "windows" ? NEGLECT.mist : chore === "dust" ? NEGLECT.dust : NEGLECT.wet, level);
+  return byLevel(chore === "windows" ? NEGLECT.mist : chore === "dust" ? NEGLECT.dust : chore === "sweep" ? NEGLECT.haze : NEGLECT.wet, level);
 }
 
 export type NeglectParts = { solid: Piece[]; film: Piece[]; glass: Piece[]; dust: number; mist: number };

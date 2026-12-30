@@ -1338,6 +1338,7 @@ export const TONES = {
     sheet: "#f3efe6",
     wrappers: ["#f4d35e", "#e85d4a", "#5ab3d6", "#f3f0e8", "#7fc29b"],
     peel: "#f2cf4a",
+    dustLayer: "#6f747d",
     shirt: ["#e0795f", "#4f9fa3"],
     can: "#d9463b",
   },
