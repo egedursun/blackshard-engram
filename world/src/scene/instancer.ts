@@ -76,6 +76,11 @@ export function setGlow(scale: number, fill?: { material: THREE.Material; scale:
   for (const c of glowing) c.emissive.setScalar(c === fill?.material ? fill.scale : scale);
 }
 
+/// Every shared class material made so far: the materials the house's item batches draw with.
+export function classMaterials(): THREE.MeshStandardMaterial[] {
+  return [...classes.values()];
+}
+
 export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | null {
   const std = m as THREE.MeshStandardMaterial;
   if (!std.isMeshStandardMaterial || (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial || m.transparent || std.map || std.vertexColors) return null;

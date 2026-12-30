@@ -13,6 +13,16 @@ function standingAt(f: { pose: { hips: number[] }; phase: string }): boolean {
   return f.pose.hips[1] > -0.12;
 }
 const TURN = 0.12;
+
+// The server's reading of a halt table (server/src/anims.rs halt_at).
+function haltOf(h: { step: number; points: [number, number][] }, enter: number, loop: number, seconds: number): { x: number; y: number } {
+  const t = seconds < enter ? seconds : enter + ((seconds - enter) % loop);
+  const k = t / h.step;
+  const i = Math.min(Math.floor(k), h.points.length - 1);
+  const j = Math.min(i + 1, h.points.length - 1);
+  const f = Math.min(1, Math.max(0, k - i));
+  return { x: h.points[i][0] + (h.points[j][0] - h.points[i][0]) * f, y: h.points[i][1] + (h.points[j][1] - h.points[i][1]) * f };
+}
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
 describe("an interrupted animation ends where its normal exit ends", () => {
@@ -30,10 +40,20 @@ describe("an interrupted animation ends where its normal exit ends", () => {
         const run = runFor(m, item, { stop: at, cut: true });
         const got = run.actor.at(at + exitSeconds(m, true) + 0.02);
         const here = run.actor.at(at);
-        const want = points.length ? (() => {
+        // A move that halts where it was stopped (the park's laps) ends where the same stop without the cut ends, at
+        // the halt the server reads from its table (animations.json `halts`), not back at its stand.
+        const halted = m.halts ? (() => {
+          const stopped = runFor(m, item, { stop: at, cut: false });
+          return stopped.actor.at(at + exitSeconds(m, false) + 0.02);
+        })() : null;
+        if (halted && m.halts) {
+          const h = haltOf(m.halts(), m.enter, m.loop, at);
+          if (Math.hypot(halted.x - h.x, halted.y - h.y) > PLACE) problems.push(`stop ${at.toFixed(2)} halts ${Math.hypot(halted.x - h.x, halted.y - h.y).toFixed(2)} m from the server's halt`);
+        }
+        const want = halted ?? (points.length ? (() => {
           const p = points.reduce((a, b) => (Math.hypot(b.x - here.x, b.y - here.y) < Math.hypot(a.x - here.x, a.y - here.y) ? b : a));
           return { x: p.x, y: p.y, heading: got.heading };
-        })() : end;
+        })() : end);
         const d = Math.min(Math.hypot(got.x - want.x, got.y - want.y), points.length ? Math.hypot(got.x - here.x, got.y - here.y) + (standingAt(here) ? 0 : Infinity) : Infinity);
         if (d > PLACE) problems.push(`cut ${at.toFixed(2)} ends ${d.toFixed(2)} m from the normal end`);
         if (angleGap(got.heading, want.heading) > TURN) problems.push(`cut ${at.toFixed(2)} ends facing ${got.heading.toFixed(2)} not ${want.heading.toFixed(2)}`);

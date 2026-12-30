@@ -45,15 +45,18 @@ export const BENCH_REST = { enter: 2.6, loop: 16, exit: 2.4, settle: [0.55, 1] a
 // The loop's looks (radians off the seat's heading, toward the camera at the loop's start and end) and its two
 // weight shifts: a lean onto the left hand on the slats, then a stretch back with the hands clasped behind the head.
 function benchLook(s: Spot, f: Frame, t: number): Frame {
+  // The view is taken in on the camera's side of the seat's heading: from a seat facing south or east the camera is
+  // already 55° off the face, so a look the other way would turn the face from the live camera (faces.test.ts).
   const cam = cameraTurn(f.heading);
+  const side = Math.sign(cam) || 1;
   const dir = num(t, [
     [0, cam],
-    [2.6, 0.05],
-    [5.0, 0.62],
-    [7.4, 0.3],
-    [9.6, -0.55],
-    [12.0, -0.2],
-    [14.0, 0.1],
+    [2.6, 0.12 * side],
+    [5.0, 0.62 * side],
+    [7.4, 0.3 * side],
+    [9.6, 0.05 * side],
+    [12.0, 0.45 * side],
+    [14.0, 0.15 * side],
     [16, cam],
   ]);
   const up = num(t, [
@@ -339,22 +342,26 @@ function legsOut(s: Spot, q: number, t: number): Frame {
 
 export function pondWatch(s: Spot, t: number): Frame {
   const f = jettySit(s, t, bump(t, 1.5, 12.5, 7));
+  // The eyes follow the water out across the pond on the camera's side, a few metres off, where the ripples run: the
+  // face stays turned to the live camera (faces.test.ts) instead of down at the planks.
+  const cam = cameraTurn(f.heading);
+  const side = Math.sign(cam) || 1;
   const dir = num(t, [
-    [0, 0],
-    [3, -0.45],
-    [6, 0.1],
-    [9, 0.5],
-    [12, 0.2],
-    [14, 0],
+    [0, 0.35 * side],
+    [3, 0.15 * side],
+    [6, 0.5 * side],
+    [9, cam],
+    [12, 0.3 * side],
+    [14, 0.35 * side],
   ]);
   const down = num(t, [
-    [0, 0.15],
-    [3, 0.08],
-    [6, 0.3],
-    [9, 0.1],
-    [14, 0.15],
+    [0, 0.35],
+    [3, 0.25],
+    [6, 0.4],
+    [9, 0.3],
+    [14, 0.35],
   ]);
-  f.look = { p: gaze(f, dir, 2.4, down), w: 0.8 };
+  f.look = { p: gaze(f, dir, 4.5, down), w: 0.8 };
   return f;
 }
 
