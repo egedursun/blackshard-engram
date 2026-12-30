@@ -839,6 +839,7 @@ async fn without_hooks_a_tool_plays_no_animation_and_no_note_is_given() {
     );
     assert_eq!(fake.ran(), 1, "the tool still runs in BlackShard");
     tokio::time::sleep(Duration::from_millis(300)).await;
+    s.caught_up().await;
     let seen = &s.seen[from..];
     assert!(!seen
         .iter()
@@ -899,6 +900,7 @@ async fn a_request_that_ends_in_an_error_raises_no_reconnect_warning() {
         assert_eq!(failed["event"]["status"], "error", "{status}");
     }
     tokio::time::sleep(Duration::from_millis(300)).await;
+    s.caught_up().await;
     assert!(
         !s.seen.iter().any(|v| v["event"]["type"] == "connection" && !v["event"]["warning"].is_null()),
         "no warning after a refused request"
@@ -937,6 +939,7 @@ async fn an_unwritable_database_refuses_new_messages_holds_nothing_and_tells_the
     assert!(held.contains(&say(Code::Storage, Lang::Tr)), "{held}");
     assert!(sc.w.holds(sc.c, &job).is_empty(), "nothing is held");
     tokio::time::sleep(Duration::from_millis(300)).await;
+    sc.s.caught_up().await;
     assert_eq!(sc.fake.chats().len(), chats, "the refused message is never sent");
     assert!(!sc.s.seen[from..]
         .iter()

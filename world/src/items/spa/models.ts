@@ -218,6 +218,16 @@ function cabinShell(g: THREE.Group, s: Size, back: THREE.Material, glass: THREE.
   g.add(door);
   slab(door, 0.01, 0.07, -gt / 2, CABIN.door.w - 0.01, CABIN.door.h - 0.01, gt / 2, glass, `${prefix}.door.glass`);
   slab(door, 0.0, 0.06, -0.016, 0.03, CABIN.door.h, 0.016, fr, `${prefix}.door.hinge`);
+  // The changing cabin's door is a framed leaf: the cabin's dark frame runs round its free edge, top and foot, so the
+  // swing reads from any side. Clear glass with only the hinge bar (hidden behind the jamb) showed no change when it
+  // opened or shut; the handle was the only thing that moved.
+  if (prefix === "changing") {
+    const e = 0.045;
+    const dw = CABIN.door.w;
+    slab(door, dw - e, 0.064, -0.016, dw, CABIN.door.h - 0.004, 0.016, fr, `${prefix}.door.frame`);
+    slab(door, 0.025, CABIN.door.h - 0.05, -0.014, dw - e + 0.005, CABIN.door.h - 0.008, 0.014, fr, `${prefix}.door.frame`);
+    slab(door, 0.025, 0.068, -0.014, dw - e + 0.005, 0.12, 0.014, fr, `${prefix}.door.frame`);
+  }
   const grip = prefix === "sauna" ? P.cedarDeep() : P.steel();
   const fix = prefix === "sauna" ? P.brass() : P.steel();
   for (const sgn of [-1, 1]) {

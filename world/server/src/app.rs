@@ -234,6 +234,9 @@ pub struct App {
     pub fail_ticks: Mutex<Option<(&'static str, usize)>>,
     #[cfg(test)]
     pub snapshot_gap: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// The screen writer sends no line before this moment, as a loaded machine delays it.
+    #[cfg(test)]
+    pub screen_gap: Mutex<Option<Instant>>,
     pub sends: Mutex<HashMap<(i64, String), SendSeen>>,
     boot: String,
     pub profiles: crate::profile::Profiles,
@@ -379,6 +382,8 @@ impl App {
             fail_ticks: Mutex::new(None),
             #[cfg(test)]
             snapshot_gap: Mutex::new(None),
+            #[cfg(test)]
+            screen_gap: Mutex::new(None),
             sends: Mutex::new(HashMap::new()),
             boot: secret(),
             profiles,

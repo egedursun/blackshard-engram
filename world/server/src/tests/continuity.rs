@@ -1027,6 +1027,7 @@ async fn acceptance_17_a_wake_in_quiet_hours_runs_its_tools_and_live_but_its_tex
         "the tool ran"
     );
     tokio::time::sleep(Duration::from_millis(200)).await;
+    sc.s.caught_up().await;
     assert!(
         !sc.s.seen[from..]
             .iter()
