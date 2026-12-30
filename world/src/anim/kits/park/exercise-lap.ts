@@ -2,21 +2,22 @@ import type { Vec3 } from "../../../character/pose";
 import { DIM } from "../../../character/rig";
 import type { Point } from "../../../layout";
 import { clonePose, toRoot, toWorld, type Frame } from "../../frame";
-import { carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type PhaseMap, type Track } from "../../gait";
+import { carryAt, GAIT_IK, type PhaseMap, type Track } from "../../gait";
 import { ANKLE } from "../../ik";
 import { angleLerp, makePath } from "../../path";
 import { smooth } from "../../sequence";
 import { calmBody, leanBody, nudge } from "../../stance";
-import { footPlants, pathTrack, spotOf, standing, walkTrack, WALK } from "../kit";
+import { footPlants, pathTrack, spotOf, standing, walkTrack } from "../kit";
 import type { Ctx, Info, MoveDef, Phase, Spot, Stopped } from "../types";
-import { stepBlend } from "./exercise-steps";
-import { buildCourse, COURSE, GAITS, lapSlice, MIXED, parkLoop, type Course, type Gait, type Profile } from "./exercise-course";
+import { buildCourse, GAITS, MIXED, parkLoop, type Course, type Gait, type Profile } from "./exercise-course";
 
 // The walking lap (park_walk, a pastime) and the running laps (exercise.park_run) on the park's rubber loop.
 // enter: from the item's stand (facing the trail board or the start post) the body turns onto the lane on planted
 // feet and sets off, speeding up to its pace; loop: one lap that closes on itself (same place, same gait phase);
-// exit: wherever it was stopped the body slows to a halt on its lane, walks back the shorter way round to the stand
-// and turns to the board or post, then waits there (the exit lasts as long as the farthest way back).
+// exit: wherever it was stopped the body carries on for a stride, brakes to a halt on its lane and gets its breath
+// back there (the exit lasts as long as the longest halt plus the breather). It does not walk back to the board or
+// post: whatever comes next walks from where it stopped (the server puts the body at the same halt, from the halt
+// table this file writes into animations.json, so a run cut for the pull-up bar walks straight to the bar).
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -28,9 +29,8 @@ export type LapMove = {
   cruise: number;
   radius: number;
   gait: Gait;
-  // Braking to a halt on the lane (m/s²), the walk back's pace, and the cool-down after the halt.
+  // Braking to a halt on the lane (m/s²).
   brake: number;
-  back: number;
 };
 
 export const LAP = {
@@ -49,8 +49,9 @@ export const LAP = {
   gaze: { ahead: 6, height: 1.45, side: 3.2, runAhead: 9, runHeight: 1.3 },
   margin: 0.3,
   least: 0.6,
-  near: 1.0,
-  slow: 0.9,
+  // The breather on the lane after the halt, and the halt table's step (seconds of the move between two rows).
+  cool: 2.0,
+  step: 0.1,
 };
 
 export const WALK_LAP: LapMove = {
@@ -62,7 +63,6 @@ export const WALK_LAP: LapMove = {
   radius: 1.0,
   gait: { stride: (v) => GAITS.walkStride(v), duty: () => GAIT_IK.stance },
   brake: 1.2,
-  back: WALK,
 };
 
 export const RUN_LAP: LapMove = {
@@ -74,7 +74,6 @@ export const RUN_LAP: LapMove = {
   radius: 1.0,
   gait: MIXED,
   brake: 1.6,
-  back: WALK,
 };
 
 const courses = new Map<string, Course>();
@@ -226,11 +225,6 @@ function stopOf(c: Course, loop: number, st: Stopped): Stop | null {
   return { d, v, u: ((u % c.lap.length) + c.lap.length) % c.lap.length, glance: st.phase === "loop" ? glanceAt(st.t / loop, loop) : { w: 0, side: 1 } };
 }
 
-// The stand's place on the lap: its projection, `along` metres before the lap's start.
-function standU(c: Course): number {
-  return c.lap.length - (c.enterLength - Math.hypot(c.enterPath.points[1].x - c.enterPath.points[0].x, c.enterPath.points[1].y - c.enterPath.points[0].y) + COURSE.merge);
-}
-
 // A speed that eases from v0 toward `pace` (braking or speeding up at `a`), and comes to rest at `length` braking at
 // `stop`; the run share follows the speed down to a walk.
 function tailSpeed(v0: number, pace: number, a: number, stop: number, length: number, x: number): number {
@@ -343,14 +337,10 @@ function tailFrame(m: LapMove, tail: Tail, x: number, t: number, glance: { w: nu
   return gaze(f, m, glance);
 }
 
-// How long a walk back of `len` metres takes at the house pace with the house's ramps.
-function backSeconds(len: number, pace: number): number {
-  return Math.ceil((len / pace + GAIT_IK.ramp) * 100) / 100;
-}
-
-function restFrame(m: LapMove, s: Place, t: number, k: number, span: number): Frame {
-  const f = standing(s.stand.x, s.stand.y, s.look, t);
-  // After a run the hands go to the hips and the chest heaves for a while; the walker simply reads the board.
+// Standing where the body came to rest: after a run the hands go to the hips and the chest heaves for a while; the
+// walker simply stands. A body stopped while still turning onto the lane stands at the board or post and looks at it.
+function restFrame(m: LapMove, rest: Rest, t: number, k: number, span: number): Frame {
+  const f = standing(rest.x, rest.y, rest.heading, t);
   const w = m.kind === "run" ? Math.min(smooth(clamp01(k / LAP.rest)), smooth(clamp01((span - k) / LAP.rest))) * clamp01((span - 0.4) / (2 * LAP.rest)) : 0;
   if (w > 0) {
     for (const side of ["L", "R"] as const) {
@@ -362,70 +352,40 @@ function restFrame(m: LapMove, s: Place, t: number, k: number, span: number): Fr
     nudge(f.body, "chest", -0.03 * breath * w);
     nudge(f.body, "neck", 0.02 * breath * w);
   }
-  const look = s.lookAt;
-  f.look = { p: [look.x, m.kind === "run" ? 1.0 : 1.4, look.y], w: 0.4 };
+  const ahead = rest.look ?? { x: rest.x + Math.sin(rest.heading) * LAP.gaze.ahead, y: rest.y + Math.cos(rest.heading) * LAP.gaze.ahead };
+  f.look = { p: [ahead.x, m.kind === "run" ? 1.0 : LAP.gaze.height, ahead.y], w: 0.4 };
   return f;
 }
 
-export function exitLegs(m: LapMove, s: Place, c: Course, loop: number, info: Info): Leg[] {
+// Where the exit leaves the body: its place and heading (and what it looks at, the board or post when it never left).
+export type Rest = { x: number; y: number; heading: number; look: Point | null };
+type Plan = { legs: Leg[]; rest: Rest };
+
+export function exitLegs(m: LapMove, s: Place, c: Course, loop: number, info: Info): Plan {
   const st = info.stopped ?? { phase: "loop" as const, t: loop };
   const stop = stopOf(c, loop, st);
   if (!stop) {
     // Stopped while still turning toward the lane: turn back to the board or post.
     const k0 = st.t / LAP.turn;
     const h1 = c.at(0).heading;
-    return [{ dur: LAP.turn * k0, frame: (q, t) => turnInPlace(s.stand, s.look, h1, k0 * (1 - q), t) }];
+    return { legs: [{ dur: LAP.turn * k0, frame: (q, t) => turnInPlace(s.stand, s.look, h1, k0 * (1 - q), t) }], rest: { x: s.stand.x, y: s.stand.y, heading: s.look, look: s.lookAt } };
   }
-  const L = c.lap.length;
-  const uS = standU(c);
-  const end = s.stand;
-  // Barely under way, a step or two from the stand: step back onto it on planted feet.
-  const here = c.at(stop.d);
-  const gap = Math.hypot(here.x - end.x, here.y - end.y);
-  if (gap < LAP.near && stop.v < LAP.slow) {
-    const from = gaitFrame(courseTrack(c, startFeet(s, c)), c.map, stop.d, 0, m.profile.run);
-    const dur = Math.max(LAP.least * 1.5, gap / 0.5);
-    return [{ dur, frame: (q, t) => stepBlend(from, standing(end.x, end.y, s.look, t), q) }];
-  }
-  // Forward: slow to the walking pace and walk on round the lap to the stand.
-  const mod = (x: number) => ((x % L) + L) % L;
-  // The lane run before the stand: up to `approach` short of its projection, then a diagonal step onto it.
-  const run = (gap: number) => Math.max(0, gap - Math.min(LAP.approach, gap / 2));
-  const fwdLen = run(mod(uS - stop.u));
-  const forward = (): Leg[] => {
-    const pts = [...(fwdLen > 0.05 ? lapSlice(c.lap, stop.u, stop.u + fwdLen).slice(1) : []), end];
-    const tail = tailOf(m, s, c, stop, pts, m.back, s.look);
-    return [{ dur: tail.seconds, frame: (q, t) => tailFrame(m, tail, tail.at(q), t, fade(stop.glance, q * tail.seconds)) }];
-  };
-  // Backward: brake to a halt, turn round on the spot, walk back to the stand.
+  // On along the course for a gait cycle (the steps already set up land where they would), then braking to a halt.
   const hold = holdOf(m, c, stop);
   const vh = c.speedAt(stop.d + hold);
-  const brakeLen = hold + (vh * vh) / (2 * m.brake) + 0.05 * Math.min(1, vh / 0.5);
-  const backward = (): Leg[] => {
-    const pts = lapSlice(c.lap, stop.u, stop.u + brakeLen).slice(1);
-    const tail = tailOf(m, s, c, stop, pts, 0, null);
-    const halt = tail.track.at(tail.track.length);
-    const haltAt = { x: halt.x, y: halt.y };
-    const turned = halt.heading + Math.PI;
-    const u1 = stop.u + brakeLen;
-    const backLen = run(mod(u1 - uS));
-    const path = makePath([...(backLen > 0.05 ? lapSlice(c.lap, u1, u1 - backLen) : [haltAt]), end]);
-    const T = backSeconds(path.length, m.back);
-    const speed = trapezoidSpeed(T, path.length);
-    const tw = turnInPlace(haltAt, halt.heading, turned, 1, 0);
-    const feet = footPlants(tw);
-    const track = pathTrack(path, s.look, turned, feet);
-    const map = phaseMap(track.length, 0, speed);
-    return [
-      { dur: tail.seconds, frame: (q, t) => tailFrame(m, tail, tail.at(q), t, fade(stop.glance, q * tail.seconds)) },
-      { dur: LAP.uturn, frame: (q, t) => turnInPlace(haltAt, halt.heading, turned, q, t) },
-      { dur: T, frame: (q, t) => walkTrack(track, trapezoid(q, T, path.length) * path.length, t, map) },
-    ];
+  const len = hold + (vh * vh) / (2 * m.brake) + 0.05 * Math.min(1, vh / 0.5);
+  const n = Math.max(1, Math.ceil(len / 0.1));
+  const pts: Point[] = [];
+  for (let i = 1; i <= n; i++) {
+    const p = c.at(stop.d + (len * i) / n);
+    pts.push({ x: p.x, y: p.y });
+  }
+  const tail = tailOf(m, s, c, stop, pts, 0, null);
+  const halt = tail.track.at(tail.track.length);
+  return {
+    legs: [{ dur: tail.seconds, frame: (q, t) => tailFrame(m, tail, tail.at(q), t, fade(stop.glance, q * tail.seconds)) }],
+    rest: { x: halt.x, y: halt.y, heading: halt.heading, look: null },
   };
-  const fLegs = forward();
-  const bLegs = backward();
-  const total = (l: Leg[]) => l.reduce((a, b) => a + b.dur, 0);
-  return total(fLegs) <= total(bLegs) ? fLegs : bLegs;
 }
 
 function fade(g: { w: number; side: number }, t: number): { w: number; side: number } {
@@ -444,46 +404,67 @@ export function lapFrameOf(m: LapMove, exit: number) {
       return lapFrame(m, s, c, c.sAt(t - LAP.turn), t, { w: 0, side: 1 });
     }
     if (phase === "loop") return lapFrame(m, s, c, loopDistance(c, t), t, glanceAt(t / loop, loop));
-    const legs = exitPlan(m, s, c, loop, info);
+    const plan = exitPlan(m, s, c, loop, info);
     let left = t;
-    for (const l of legs) {
+    for (const l of plan.legs) {
       if (left <= l.dur) return l.frame(l.dur > 0 ? left / l.dur : 1, t);
       left -= l.dur;
     }
-    return restFrame(m, s, t, left, exit - (t - left));
+    return restFrame(m, plan.rest, t, left, exit - (t - left));
   };
 }
 
-const plans = new Map<string, Leg[]>();
+const plans = new Map<string, Plan>();
 
-function exitPlan(m: LapMove, s: Place, c: Course, loop: number, info: Info): Leg[] {
+function exitPlan(m: LapMove, s: Place, c: Course, loop: number, info: Info): Plan {
   const st = info.stopped;
   const key = `${m.id}|${s.id}|${st ? `${st.phase}:${st.t.toFixed(6)}` : "end"}`;
-  let legs = plans.get(key);
-  if (!legs) {
-    legs = exitLegs(m, s, c, loop, info);
+  let plan = plans.get(key);
+  if (!plan) {
+    plan = exitLegs(m, s, c, loop, info);
     if (plans.size > 64) plans.clear();
-    plans.set(key, legs);
+    plans.set(key, plan);
   }
-  return legs;
+  return plan;
 }
 
-// The longest way back over every place the body can be stopped (every 0.25 m of the walk-in and the lap).
+// The longest halt over every moment the body can be stopped (every 0.1 s of the enter and the lap), plus the breather.
 export function exitSeconds(m: LapMove, s: Place): number {
   const c = courseOf(m, s);
   const loop = c.lapSeconds;
   let worst = LAP.turn;
   const probe = (st: Stopped) => {
-    const legs = exitLegs(m, s, c, loop, { cycle: 0, cut: false, from: null, stopped: st });
-    worst = Math.max(worst, legs.reduce((a, b) => a + b.dur, 0));
+    const plan = exitLegs(m, s, c, loop, { cycle: 0, cut: false, from: null, stopped: st });
+    worst = Math.max(worst, plan.legs.reduce((a, b) => a + b.dur, 0));
   };
   for (let t = 0; t <= LAP.turn + c.enterSeconds; t += 0.1) probe({ phase: "enter", t });
   for (let t = 0; t <= loop; t += 0.1) probe({ phase: "loop", t });
-  return Math.ceil((worst + LAP.margin) * 10) / 10;
+  return Math.ceil((worst + LAP.cool) * 10) / 10;
+}
+
+// What the move's stop at `t` seconds after its start reads as (play.ts playAt: the enter, or a time in the loop).
+export function stoppedAt(enter: number, loop: number, t: number): Stopped {
+  return t < enter ? { phase: "enter", t } : { phase: "loop", t: (t - enter) % loop };
+}
+
+// Where the body rests after a stop at every LAP.step seconds of the enter and the first lap (a later lap stops where
+// the first does at the same loop time): the server reads this table (animations.json `halts`) to put the body where
+// the screen leaves it, so the next walk starts there.
+export function haltTable(m: LapMove, s: Place, enter: number): { step: number; points: [number, number][] } {
+  const c = courseOf(m, s);
+  const loop = c.lapSeconds;
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const points: [number, number][] = [];
+  const n = Math.round((enter + loop) / LAP.step);
+  for (let i = 0; i <= n; i++) {
+    const rest = exitLegs(m, s, c, loop, { cycle: 0, cut: true, from: null, stopped: stoppedAt(enter, loop, i * LAP.step) }).rest;
+    points.push([r3(rest.x), r3(rest.y)]);
+  }
+  return { step: LAP.step, points };
 }
 
 // The move at its item (the park has one trail board and one start post): enter and loop come from the course, the
-// exit is the given constant, which tests/anim/park-exercise.test.ts holds equal to exitSeconds (the longest way back).
+// exit is the given constant, which tests/anim/park-exercise.test.ts holds equal to exitSeconds (the longest halt).
 export function lapMove(m: LapMove, item: string, group: MoveDef["group"], place: Place, exit: number): MoveDef {
   const c = courseOf(m, place);
   return {
@@ -494,6 +475,7 @@ export function lapMove(m: LapMove, item: string, group: MoveDef["group"], place
     enter: Math.round((LAP.turn + c.enterSeconds) * 100) / 100,
     loop: c.lapSeconds,
     exit,
+    halts: () => haltTable(m, place, Math.round((LAP.turn + c.enterSeconds) * 100) / 100),
     facing: "free",
     walkOut: true,
     // The exit takes up the lap exactly where it was stopped, so there is nothing to blend (the blend window must stay

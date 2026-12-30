@@ -1245,7 +1245,7 @@ impl Stage {
                     Class::Need(n) => self.life_values(arrive)[n],
                     Class::Leisure | Class::Chore => 0.0,
                 };
-                (None, Some(arrive + self.duration_from(act.kind, act.planned_ms, value)))
+                (None, Some(arrive + self.act_duration(act, act.planned_ms, value)))
             }
             Phase::Planned => (None, None),
         };
@@ -1365,6 +1365,23 @@ impl Stage {
         }
     }
 
+    /// How long a started activity runs: `duration_from`, except that a paced need activity (a workout, a sleep) that
+    /// starts on a need already full or nearly full still plays its move's settling in and one whole cycle (a pull-up
+    /// hangs and pulls, a dip dips) instead of ending the moment it began, never past the asked minutes. A started
+    /// workout counts in full (`life::cut_gain`), so a second workout asked right after the first starts on a full need.
+    fn act_duration(&self, act: &Act, planned: i64, value: f64) -> i64 {
+        let d = self.duration_from(act.kind, planned, value);
+        if !matches!(act.kind.class, Class::Need(_)) || life::gain_ms(act.kind.name, &self.rules).is_none() {
+            return d;
+        }
+        d.max(self.one_cycle_ms(act).min(planned))
+    }
+
+    /// The act's move from its start to the end of its first whole loop (its enter and one loop).
+    pub(crate) fn one_cycle_ms(&self, act: &Act) -> i64 {
+        anims::get(&life::act_anim(act.kind.name, act.variant, act.copy)).map_or(0, |a| self.scaled(((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64))
+    }
+
     pub(crate) fn cook_end(&self, act: &Act) -> Option<i64> {
         let Phase::Running { start, .. } = act.phase else { return None };
         if !crate::cooking::is_meal(act.kind.name) || !crate::cooking::studio_copy(act.copy) {
@@ -1445,6 +1462,14 @@ impl Stage {
         let pace = self.rules.pace_permille.max(1) as i64;
         let k = crate::cooking::stop_index(m, (t - start) * 1000 / pace, self.walk_of(act));
         act.stops.get(k.min(act.stops.len().saturating_sub(2))).copied()
+    }
+
+    /// Where a move that halts where it was stopped (the park's laps) leaves the body when its act ends at `t`: the
+    /// screen brakes to a halt on the lane and stays there, so the next walk starts there, not back at the start post.
+    pub(crate) fn halt_of(&self, act: &Act, t: i64) -> Option<Point> {
+        let Phase::Running { start, .. } = act.phase else { return None };
+        let seconds = (t - start).max(0) as f64 * 1000.0 / self.rules.pace_permille.max(1) as f64 / 1000.0;
+        anims::halt_at(&life::act_anim(act.kind.name, act.variant, act.copy), seconds).map(|(x, y)| Point { x, y })
     }
 
     fn stop_at(act: &Act, t: i64) -> Point {
@@ -1650,7 +1675,7 @@ impl Stage {
             Class::Need(n) => values[n],
             Class::Leisure | Class::Chore => 0.0,
         };
-        let end = at + self.duration_from(act.kind, act.planned_ms, value);
+        let end = at + self.act_duration(&act, act.planned_ms, value);
         act.phase = Phase::Running { start: at, end };
         self.kamp_started(&act, at, out);
         if act.kind.class == Class::Chore {
@@ -1836,8 +1861,9 @@ impl Stage {
         self.life.free_at = if seated { end } else { end + self.exit_of(&act, false) };
         self.after_water(&act, end, out);
         self.chore_done(act.kind.name);
+        let halt = self.halt_of(&act, end);
         if let Some(a) = self.actors.get_mut(AGENT) {
-            a.at = act.stops.last().copied().unwrap_or(a.at);
+            a.at = halt.or_else(|| act.stops.last().copied()).unwrap_or(a.at);
         }
         if !seated {
             self.play(AGENT, IDLE, None, None, end, out);
@@ -1959,7 +1985,7 @@ impl Stage {
                 // its last stop, where the screen's body ends: the server puts it there too.
                 let walked_back =
                     (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
-                let at = walked_back.or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
+                let at = walked_back.or_else(|| self.halt_of(&act, now)).or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = at;
                 }
@@ -2938,13 +2964,13 @@ impl Stage {
                         Class::Need(n) => values[n],
                         Class::Leisure | Class::Chore => 0.0,
                     };
-                    arrive + self.duration_from(act.kind, act.planned_ms, v)
+                    arrive + self.act_duration(act, act.planned_ms, v)
                 }
                 Phase::Planned => now,
             };
             found.push((act.id, Some(end)));
             t = end + self.exit_of(act, false);
-            pos = act.stops.last().copied().unwrap_or(pos);
+            pos = self.halt_of(act, end).or_else(|| act.stops.last().copied()).unwrap_or(pos);
         }
         let mut known = true;
         for act in &self.life.queue {
@@ -2984,7 +3010,7 @@ impl Stage {
                 Class::Leisure | Class::Chore => 0.0,
             };
             let cooking = self.meal_enter_delta(act.kind.name, act.variant, copy, self.speed_of(AGENT, now));
-            let end = t + self.duration_from(act.kind, act.planned_ms + cooking, v);
+            let end = t + self.act_duration(act, act.planned_ms + cooking, v);
             found.push((act.id, Some(end)));
             t = end + self.exit_of(act, false);
             pos = stops.last().copied().unwrap_or(pos);
@@ -3488,6 +3514,9 @@ mod tests {
                     .unwrap_or_else(|| panic!("{name} from {value} runs: {:?}", views.iter().map(|a| a.status).collect::<Vec<_>>()));
                 let done = views.iter().find(|a| a.status == LifeStatus::Done).expect("it ends on its own");
                 let start = running.started_at.unwrap();
+                // From a nearly full need the activity still plays its move's enter and one whole loop.
+                let cycle = anims::get(&life::anim_of(name, variant)).map_or(0, |a| ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64);
+                let ran = ran.max(cycle.min(60_000));
                 assert!(
                     (running.ends_at.unwrap() - start - ran).abs() <= 1,
                     "{name} from {value}: {} ms, not {ran}",
@@ -4754,8 +4783,9 @@ mod tests {
     // its walk-around (#596; mop_dock_2 follows them 0.1 m), then the park's pastimes (#613) and the gallery's five pastimes
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
     // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
-    // the walking grid).
-    const SEEDED_DAY: u64 = 0x2b2c_45ff_5b9c_d1b3;
+    // the walking grid), then the park's laps halting where they stop and the fitness corner's walks in from the east
+    // path and the loop (the park's equipment fix).
+    const SEEDED_DAY: u64 = 0x1a6e_05b9_13f9_a711;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

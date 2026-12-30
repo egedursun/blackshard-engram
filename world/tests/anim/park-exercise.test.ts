@@ -32,6 +32,9 @@ import { shrink } from "../models";
 
 const FPS = rule("FRAME_HZ");
 const ROOT = rule("ROOT_FRAME_MM") / 1000;
+// The most a stopped lap goes on: a running gait cycle (two strides) and braking from the running pace (~6.3 m),
+// against the tens of metres of a walk back round the loop.
+const HALT_MAX = 7;
 const LAPS: [LapMove, string, string, string][] = [
   [WALK_LAP, "park_walk", "park_trail_1", "park yuruyus seridi"],
   [RUN_LAP, "exercise.park_run", "park_track_1", "park kosu seridi"],
@@ -78,13 +81,36 @@ describe("the park's exercise moves keep client and server timings in one table"
     }
   });
 
-  it("gives each lap the exit of its farthest way back, and lets an interrupted lap walk all of it", () => {
+  it("gives each lap the exit of its longest halt plus the breather, and lets an interrupted lap play all of it", () => {
     for (const [m, id, item] of LAPS) {
       expect(LAP_EXIT[m.kind], id).toBe(exitSeconds(m, spot(item)));
       expect(playExit(move(id), true), id).toBe(move(id).exit);
     }
   });
+
+  it("writes each lap's halt table, every row of it where the kit's exit leaves the body", () => {
+    for (const [, id] of LAPS) {
+      const row = halts.find((a) => a.id === id)?.halts;
+      expect(row, id).toBeTruthy();
+      expect(row!).toEqual(move(id).halts!());
+      expect(row!.points.length, id).toBe(Math.round((move(id).enter + move(id).loop) / row!.step) + 1);
+    }
+  });
 });
+
+// The server's reading of a lap's halt table (server/src/anims.rs halt_at): the stop's time in the enter or the
+// first loop, and a straight line between the two rows round it.
+const halts = (JSON.parse(readFileSync(join(__dirname, "..", "..", "assets", "animations.json"), "utf8")) as { animations: { id: string; enter: number; loop: number; halts?: { step: number; points: [number, number][] } }[] }).animations;
+function serverHalt(id: string, seconds: number): { x: number; y: number } {
+  const a = halts.find((r) => r.id === id)!;
+  const h = a.halts!;
+  const t = seconds < a.enter ? seconds : a.enter + ((seconds - a.enter) % a.loop);
+  const k = t / h.step;
+  const i = Math.min(Math.floor(k), h.points.length - 1);
+  const j = Math.min(i + 1, h.points.length - 1);
+  const f = Math.min(1, Math.max(0, k - i));
+  return { x: h.points[i][0] + (h.points[j][0] - h.points[i][0]) * f, y: h.points[i][1] + (h.points[j][1] - h.points[i][1]) * f };
+}
 
 describe("the laps: one lap a loop on the lane, closing on itself", () => {
   for (const [m, id, item, laneName] of LAPS) {
@@ -115,8 +141,15 @@ describe("the laps: one lap a loop on the lane, closing on itself", () => {
           let rootWorst = 0;
           for (let i = 1; i < list.length; i++) rootWorst = Math.max(rootWorst, Math.hypot(list[i].f.x - list[i - 1].f.x, list[i].f.y - list[i - 1].f.y, list[i].f.rootY - list[i - 1].f.rootY));
           if (rootWorst > ROOT) problems.push(`${cut ? "cut" : "stopped"} ${stop.toFixed(1)}: root steps ${rootWorst.toFixed(3)} m in a frame`);
+          // It comes to rest where it stopped, a stride and its braking on, never walking back round to the board or
+          // post, and exactly where the server's halt table puts the body (the next walk starts there).
           const end = r.actor.at(r.end);
-          if (Math.hypot(end.x - s.stand.x, end.y - s.stand.y) > 0.02 || angleGap(end.heading, s.look) > 0.05) problems.push(`${cut ? "cut" : "stopped"} ${stop.toFixed(1)}: ends at ${end.x.toFixed(2)},${end.y.toFixed(2)} facing ${end.heading.toFixed(2)}, not on the stand`);
+          const want = serverHalt(id, stop);
+          if (Math.hypot(end.x - want.x, end.y - want.y) > 0.02) problems.push(`${cut ? "cut" : "stopped"} ${stop.toFixed(1)}: ends at ${end.x.toFixed(2)},${end.y.toFixed(2)}, not at the server's halt ${want.x.toFixed(2)},${want.y.toFixed(2)}`);
+          let after = 0;
+          const tail = list.filter((x) => x.t >= stop);
+          for (let i = 1; i < tail.length; i++) after += Math.hypot(tail[i].f.x - tail[i - 1].f.x, tail[i].f.y - tail[i - 1].f.y);
+          if (after > HALT_MAX) problems.push(`${cut ? "cut" : "stopped"} ${stop.toFixed(1)}: goes ${after.toFixed(2)} m after the stop, more than a stride and its braking`);
         }
       expect(problems.slice(0, 12)).toEqual([]);
     });
