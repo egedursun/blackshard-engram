@@ -108,7 +108,8 @@ describe("the house batches cull by floor cells", () => {
 
   it("is applied to the house's batches when the station loads, from the station's own chunk", () => {
     const main = readFileSync(join(__dirname, "..", "src", "main.ts"), "utf8");
-    expect(main).toMatch(/items\.extend\(layer\.pieces\);\n\s+cullByCells\(items\.group\);/);
+    // stationFor (station/stepwise.ts) has extended the batches with the station's pieces when it resolves.
+    expect(main).toMatch(/= await m\.stationFor\(items, [^\n]+\n(\s+.+\n){0,4}?\s+m\.cullByCells\(items\.group\);/);
     expect(readFileSync(join(__dirname, "..", "src", "station", "index.ts"), "utf8")).toMatch(/export \{ cullByCells \} from "\.\/cells";/);
   });
 });
