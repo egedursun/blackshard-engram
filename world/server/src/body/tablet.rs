@@ -180,7 +180,10 @@ impl Stage {
             return;
         }
         let here = self.actors.get(AGENT).map(|a| a.position(now)).unwrap_or(Point { x: 0.0, y: 0.0 });
-        let walking = self.actors.get(AGENT).is_some_and(|a| a.walk.as_ref().is_some_and(|w| now < w.start + w.duration));
+        let walking = self
+            .actors
+            .get(AGENT)
+            .is_some_and(|a| a.walk.as_ref().is_some_and(|w| now < w.start + w.duration));
         // The play as the screen was sent it (its paced walk, its show and track kept), else as it runs now.
         let running = self.actors.get(AGENT).and_then(|a| a.playing.clone());
         let shown = self
@@ -316,7 +319,11 @@ impl Stage {
     /// Sends the tablet's play again with what its screen shows now (the same start: the screen updates it in place).
     pub(crate) fn tablet_shown(&mut self, out: &mut Out) {
         let view = self.tablet_view();
-        let board = self.life.board.clone().filter(|_| self.tablet.session.as_ref().is_some_and(|s| s.owner == Owner::Game));
+        let board = self
+            .life
+            .board
+            .clone()
+            .filter(|_| self.tablet.session.as_ref().is_some_and(|s| s.owner == Owner::Game));
         let Some(p) = self.actors.get_mut(AGENT).and_then(|a| a.playing.as_mut()).filter(|p| p.id == TABLET) else {
             return;
         };
@@ -444,12 +451,17 @@ impl Stage {
     }
 
     fn tablet_resume(&mut self, due: &Due, at: i64, out: &mut Out) {
-        let (Some(base), Some(from)) = (due.base.clone(), due.hold_from) else { return };
+        let (Some(base), Some(from)) = (due.base.clone(), due.hold_from) else {
+            return;
+        };
         let shift = at - from;
         let Some(act) = self.life.running.as_mut() else { return };
         act.held = None;
         if let ActPhase::Running { start, end } = act.phase {
-            act.phase = ActPhase::Running { start: start + shift, end: end + shift };
+            act.phase = ActPhase::Running {
+                start: start + shift,
+                end: end + shift,
+            };
         }
         let act = act.clone();
         // A lap or a swim stood elsewhere under the tablet: the act's own stand again, as it laps or swims on.
@@ -497,7 +509,9 @@ impl Stage {
 
     /// A bar exercise gets back on its bar with the time it had left: its move again from its enter.
     fn tablet_reenter(&mut self, due: &Due, at: i64, out: &mut Out) {
-        let Some(anim) = self.life.running.as_ref().map(super::life_anim) else { return };
+        let Some(anim) = self.life.running.as_ref().map(super::life_anim) else {
+            return;
+        };
         let enter = self.scaled(ms(anims::get(&anim).and_then(|a| a.enter)));
         let end = at + enter + due.rest.unwrap_or(0);
         let Some(act) = self.life.running.as_mut() else { return };
@@ -540,7 +554,9 @@ impl Stage {
     }
 
     fn tablet_walk_on(&mut self, at: i64, out: &mut Out) {
-        let Some(to) = self.life.running.as_ref().and_then(|a| a.stops.first().copied()) else { return };
+        let Some(to) = self.life.running.as_ref().and_then(|a| a.stops.first().copied()) else {
+            return;
+        };
         let here = self.actors.get(AGENT).map(|a| a.position(at)).unwrap_or(to);
         let path = self.route(here, to);
         let arrive = self.walk(AGENT, path, at, out);
@@ -553,7 +569,9 @@ impl Stage {
 
     fn tablet_crawl_out(&mut self, due: &Due, at: i64, out: &mut Out) {
         self.tablet.woken = None;
-        let (Some(base), Some(from)) = (due.base.clone(), due.hold_from) else { return };
+        let (Some(base), Some(from)) = (due.base.clone(), due.hold_from) else {
+            return;
+        };
         let mut shown = base;
         shown.resumed = Some(from - shown.start);
         shown.first_cycle_ms -= from - shown.start;
@@ -586,7 +604,9 @@ impl Stage {
             return;
         }
         self.tablet.woken = None;
-        let Some(p) = self.actors.get(AGENT).and_then(|a| a.playing.clone()) else { return };
+        let Some(p) = self.actors.get(AGENT).and_then(|a| a.playing.clone()) else {
+            return;
+        };
         let exit = self.scaled(anims::timing(&p.id).exit_ms);
         self.stop(AGENT, now, out);
         self.life.free_at = self.life.free_at.max(now + exit);
@@ -634,7 +654,6 @@ impl Stage {
         }
         None
     }
-
 }
 
 /// Props a move wears rather than holds: the hands stay free for the tablet.
@@ -663,7 +682,15 @@ pub const GAME_SEATS: [&str; 8] = [
 ];
 
 /// Where the engram sits or lies outside: a board game is played there in place, on the tablet.
-pub const REST_SPOTS: [&str; 7] = ["park_lawn", "plaj_lounger", "plaj_towel", "kamp_hammock", "kamp_tent", "park_jetty", "park_picnic"];
+pub const REST_SPOTS: [&str; 7] = [
+    "park_lawn",
+    "plaj_lounger",
+    "plaj_towel",
+    "kamp_hammock",
+    "kamp_tent",
+    "park_jetty",
+    "park_picnic",
+];
 
 /// The move of a board game played on the tablet at a station seat: the engram sits there with the tablet.
 pub const SEAT_MOVE: &str = "tablet_seat";
@@ -693,10 +720,10 @@ pub(crate) fn nearest_seat(here: Point) -> Option<&'static crate::layout::Item> 
     h.grid.nearest(here, &stands).and_then(|(k, _)| seats.get(k).copied())
 }
 
-
 /// Whether the engram sits or lies in this activity (a board game is then played in place).
 pub(crate) fn resting(act: &super::life::Act) -> bool {
-    act.copy.is_some_and(|c| GAME_SEATS.contains(&c.item.as_str()) || REST_SPOTS.contains(&c.item.as_str()))
+    act.copy
+        .is_some_and(|c| GAME_SEATS.contains(&c.item.as_str()) || REST_SPOTS.contains(&c.item.as_str()))
 }
 
 impl Stage {

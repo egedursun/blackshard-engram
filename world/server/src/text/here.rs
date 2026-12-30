@@ -783,8 +783,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::PartSoon => ("{part} (henüz açılmadı)", "{part} (not open yet)"),
         HereWords::InPart => ("Bulunduğum bölüm: {part}.", "The part I am in: {part}."),
         HereWords::Tablet => (
-            "Evin dışındayım ({place}): araçlarımı yanımdaki tablette, olduğum yerde kullanırım; bir araç için eve dönmem.",
-            "I am outside the house ({place}): I use my tools on the tablet I carry, where I am, and never walk home for one.",
+            "Araçlarım: evin dışındayım ({place}); araçlarımı yanımdaki tablette, olduğum yerde kullanırım ve bir araç için eve dönmem.",
+            "My tools: I am outside the house ({place}); my tools run on the tablet I carry, where I am, and I never walk home for one.",
         ),
         HereWords::WayHome => (
             "Eve uzaklık: hava kilidinden geçerek {metres} m yürüyüş.",

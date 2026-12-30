@@ -1369,7 +1369,7 @@ pub(crate) mod tests {
         "should", "must", "consider", "remember", "try", "please", "tell", "need", "needs", "you", "your", "might", "could", "ought", "better", "suggest",
         "advice", "don't", "can", "let's", "may", "want", "go", "use",
     ];
-    const TR_OPENERS: [&str; 42] = [
+    const TR_OPENERS: [&str; 43] = [
         "Buradaki eşyalar:",
         "Öteki bölümler:",
         "Bulunduğum bölüm:",
@@ -1412,8 +1412,9 @@ pub(crate) mod tests {
         "İstasyonda robot yok",
         "Mekân:",
         "Eve uzaklık:",
+        "Araçlarım:",
     ];
-    const EN_OPENERS: [&str; 41] = [
+    const EN_OPENERS: [&str; 42] = [
         "Items here:",
         "The other parts:",
         "The part I am in:",
@@ -1455,6 +1456,7 @@ pub(crate) mod tests {
         "The rooms of the house:",
         "The venue:",
         "The way home:",
+        "My tools:",
     ];
 
     fn unquoted(text: &str) -> String {
@@ -1583,7 +1585,7 @@ pub(crate) mod tests {
         assert!(
             w(Lang::Tr, HereWords::Helpers).contains("hiçbiri ev işi yapmaz; bir ev işini boştaki bir robota live'da o işe robot: true vererek ben veririm, emri de agent_run'daki gibi robot emir konsolunun başına yürüyüp orada veririm; istasyondayken emri tabletten uzaktan veririm")
         );
-        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console."));
+        assert!(w(Lang::En, HereWords::Helpers).contains("no helper does a chore; I hand a chore to an idle robot myself, with robot: true on it in live, and I give that order as with agent_run, after walking to the robot order console; in the station I give it remotely on my tablet"));
         has(&l.tr, "Rakibim: “Robot 3”, langırt başında benimle oynuyor.");
         has(&l.en, "My opponent: “Robot 3”, playing with me at the foosball table.");
         seen.fleet = duel(false);
