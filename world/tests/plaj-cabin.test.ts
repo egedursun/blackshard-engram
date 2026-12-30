@@ -1,10 +1,12 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Actor } from "../src/anim/actor";
 import { move } from "../src/anim/kits";
 import { spot } from "../src/anim/spots";
 import { house } from "../src/house";
+import { compactLive } from "../src/fx/compact";
 import { buildLive, emptyFx } from "../src/fx/live";
-import { CHANGING } from "../src/items/spa/dims";
+import { CABIN, CHANGING } from "../src/items/spa/dims";
 import { station } from "../src/station/layout";
 import { useStation } from "./station-setup";
 
@@ -42,6 +44,26 @@ function swing(id: string): { t: number; door: number }[] {
   return out;
 }
 
+// The door's opaque meshes, each as a box in the door leaf's own frame (x from the hinge, y up), on a live model compacted
+// as the world compacts it, plus where the leaf's free edge stands in the world at a door angle. Glass is left out: a
+// clear pane that turns shows nothing on screen, so only opaque meshes count as a visible door.
+function opaqueDoor(id: string, angle: number): { boxes: THREE.Box3[]; edge: THREE.Vector3 } {
+  const live = buildLive(spot(id).place);
+  compactLive(live);
+  const door = live.part("changing.door")!;
+  door.rotation.y = angle;
+  live.root.updateMatrixWorld(true);
+  const toDoor = door.matrixWorld.clone().invert();
+  const boxes: THREE.Box3[] = [];
+  door.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m.material as THREE.Material).transparent) return;
+    m.geometry.computeBoundingBox();
+    boxes.push(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(toDoor, m.matrixWorld)));
+  });
+  return { boxes, edge: door.localToWorld(new THREE.Vector3(CABIN.door.w, 0, 0)) };
+}
+
 describe("the beach's changing cabins are the spa's", () => {
   it("are two more copies of the spa's cabin, sized, used and placed relative to their box as the spa's is", () => {
     expect(BEACH.sort()).toEqual(["plaj_cabin_1", "plaj_cabin_2"]);
@@ -64,6 +86,24 @@ describe("the beach's changing cabins are the spa's", () => {
       const beach = swing(id);
       expect(beach.length).toBe(spa.length);
       for (let k = 0; k < spa.length; k++) expect(Math.abs(beach[k].door - spa[k].door), `${id} at ${spa[k].t.toFixed(1)} s`).toBeLessThan(1e-6);
+    }
+  });
+
+  // The owner saw the beach door neither open nor shut: it turned, but it was clear glass whose opaque parts, the hinge
+  // bar (it stays in the jamb) and the handle, do not outline it. The leaf's opaque body has to run up its free edge
+  // and along its top and foot, and the free edge has to sweep across the doorway as the door swings.
+  it("have a door whose opaque frame outlines the leaf's free edge, top and foot, and sweeps across the doorway", () => {
+    const W = CABIN.door.w;
+    const H = CABIN.door.h;
+    for (const id of [SPA, "plaj_cabin_1", "plaj_cabin_2"]) {
+      const { boxes } = opaqueDoor(id, 0);
+      const tall = (b: THREE.Box3) => b.max.y - b.min.y > 0.9 * H;
+      const wide = (b: THREE.Box3) => b.max.x - b.min.x > 0.8 * W;
+      expect(boxes.some((b) => b.min.x > W - 0.1 && tall(b)), `${id}: an opaque stile up the free edge`).toBe(true);
+      expect(boxes.some((b) => b.min.y > H - 0.1 && wide(b)), `${id}: an opaque rail along the top`).toBe(true);
+      expect(boxes.some((b) => b.max.y < 0.2 && wide(b)), `${id}: an opaque rail along the foot`).toBe(true);
+      const moved = opaqueDoor(id, 0).edge.distanceTo(opaqueDoor(id, Math.PI / 2).edge);
+      expect(moved, `${id}: the free edge sweeps across the doorway as the door opens`).toBeGreaterThan(0.8 * W);
     }
   });
 });
