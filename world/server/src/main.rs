@@ -19,6 +19,7 @@ fn stop(code: Code, detail: Option<String>) -> ! {
 
 #[tokio::main]
 async fn main() {
+    engram_world_server::startup::begin();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let host = value_of(&args, "--host").unwrap_or_else(|| RULES.listen_host.to_string());
     let port: u16 = value_of(&args, "--port").and_then(|p| p.parse().ok()).unwrap_or(RULES.listen_port);

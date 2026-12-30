@@ -313,8 +313,9 @@ impl App {
             .and_then(|p| std::path::Path::new(p).parent().map(std::path::Path::to_path_buf))
             .unwrap_or_else(|| std::env::temp_dir().join(format!("engram-world-{}", uuid::Uuid::new_v4().simple())));
         let sealed = store::any_sealed(&conn).map_err(|e| e.to_string())?;
-        let sealer = Sealer::from_master(&vault.master_for(&data_dir, sealed.as_deref())?)?;
-        let healthy = crate::db::checked(&conn);
+        let master = crate::startup::span(crate::startup::Span::Vault, || vault.master_for(&data_dir, sealed.as_deref()))?;
+        let sealer = Sealer::from_master(&master)?;
+        let healthy = crate::startup::span(crate::startup::Span::DbCheck, || crate::db::checked(&conn));
         log::write(log.as_ref(), "database_checked", &[("ok", Field::Num(i64::from(healthy)))]);
         let closed = recover(&conn, &rules).map_err(|e| e.to_string())?;
         let admin = crate::setup::admin_secret(&data_dir).map(|t| digest(&t)).unwrap_or_else(|_| digest(&secret()));

@@ -90,10 +90,11 @@ import { postReport, reportAudio, tellShell } from "./audio/report";
 import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
+import { postStartup, startup, type Startup } from "./startup";
 
 declare global {
   interface Window {
-    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null };
+    __engram?: { bus: Bus; view: WorldViewModel; live: LiveState | null; startup: Startup };
   }
 }
 
@@ -110,16 +111,19 @@ const WARM = { under: -40 };
 const REST_LATE = 16;
 const DRONE_STILL_MS = 1000;
 
+const boot0 = startup();
+boot0.mark("script");
 const moves = loadMoves(() => Promise.all([import("./anim/kits"), loadLateItems().catch(() => [])]).then(([kits]) => kits));
 const panelled = wantsPanel(window.location.search);
+boot0.panel = panelled;
 layoutFor(document, panelled);
 const boot = startBoot(document, { wait: panelled ? ["scene", "panel"] : ["scene"] });
 const canvas = document.getElementById("world") as HTMLCanvasElement;
 const media = window.matchMedia("(prefers-reduced-motion: reduce)");
 const opts = parseView(window.location.search, media.matches);
 const quality = qualityFrom(window.location.search, detectQuality());
-const stage = buildStage(canvas, quality);
-const building = buildBuilding({ reducedMotion: opts.reducedMotion, quality });
+const stage = boot0.span("stage", () => buildStage(canvas, quality));
+const building = boot0.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
 
 const placed = placements();
@@ -130,7 +134,7 @@ const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow
 const probe = probing(window.location.search);
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
-const items = buildBatches(itemPieces);
+const items = boot0.span("items", () => buildBatches(itemPieces));
 stage.scene.add(items.group);
 const pools = buildPools([...lampSpots(itemPieces, items.prototype), ...building.lamps.map((l) => ({ ...l, r: POOLS.sconce }))]);
 stage.scene.add(pools.mesh);
@@ -166,13 +170,17 @@ const ghosting = new Ghosting(ghostParts);
 let latePieces: Piece[] = [];
 const lateItems = loadLateItems()
   .then((late) => {
-    if (!late.length) return;
-    const lp = pieces(late);
+    if (!late.length) return boot0.mark("late");
+    const lp = boot0.span("late_build", () => {
+      const lp = pieces(late);
+      items.extend(lp);
+      return lp;
+    });
     latePieces = lp;
-    items.extend(lp);
     if (seasonSeen) items.setSeason(seasonSeen);
     for (const [k, v] of ownerBounds(lp, items.prototype)) bounds.set(k, v);
     for (const [k, v] of ownerParts(lp, items.prototype)) ghostParts.set(k, v);
+    boot0.mark("late");
     const spots = lampSpots(lp, items.prototype);
     if (spots.length) {
       latePools = buildPools(spots);
@@ -205,9 +213,12 @@ let outdoorAt: { x: number; y: number } | null = null;
 const stationDone = lateItems
   .then(() => import("./station"))
   .then(({ loadStation }) => {
-    const layer = loadStation({ reducedMotion: opts.reducedMotion });
+    const layer = boot0.span("station_build", () => {
+      const layer = loadStation({ reducedMotion: opts.reducedMotion });
+      items.extend(layer.pieces);
+      return layer;
+    });
     stage.scene.add(layer.group);
-    items.extend(layer.pieces);
     // The house's own walls ghost the same way for an engram outside, behind them.
     layer.walls.register(building.group);
     if (seasonSeen) items.setSeason(seasonSeen);
@@ -220,6 +231,7 @@ const stationDone = lateItems
     layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
+    boot0.mark("station");
     if (opts.frozenAt === null) loop.wake();
     else render();
   })
@@ -582,7 +594,7 @@ if (live) {
   }));
 }
 share({ bus, view });
-window.__engram = { bus, view, live };
+window.__engram = { bus, view, live, startup: boot0 };
 watchVisibility(document, (v) => bus.setVisible(v));
 let teleportMode = false;
 const motion = () =>
@@ -703,6 +715,7 @@ function frameFocus(f: { target: THREE.Vector3; width: number; direction?: THREE
 window.addEventListener("resize", () => stage.resize());
 void import("./panel").then(({ startPanel }) => {
   if (startPanel(document, bus)) window.dispatchEvent(new Event("resize"));
+  boot0.mark("panel");
 });
 stage.resize();
 
@@ -859,7 +872,8 @@ function stepScreen(time: number): void {
 
 // Draws the frame.
 function draw(_dt: number): void {
-  stage.renderer.render(stage.scene, stage.camera);
+  if (frames === 0) boot0.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
+  else stage.renderer.render(stage.scene, stage.camera);
 }
 
 function render(): void {
@@ -953,6 +967,7 @@ function render(): void {
       warm.finish();
       warm = null;
       primed = true;
+      boot0.mark("warm");
       gpu?.arm();
     }
     frameCount(lead?.phase ?? "idle", frames);
@@ -1063,7 +1078,10 @@ function frameCountSoFar(): number {
 
 function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null, drawn = true): void {
   if (drawn) frames++;
-  if (frames === 1 && drawn) boot.ready("scene");
+  if (frames === 1 && drawn) {
+    boot.ready("scene");
+    boot0.mark("first_frame");
+  }
   const time = (performance.now() - startedAt) / 1000;
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
@@ -1097,6 +1115,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
 
 watchVisibility(document, (v) => loop.setShown(v));
 watchFocus(document, (f) => loop.setFocused(f));
+void moves.then(() => boot0.mark("moves")).catch(() => {});
+boot0.extra = () => ({ programs: stage.renderer.info.programs?.length ?? 0, geometries: stage.renderer.info.memory.geometries, draws: stage.renderer.info.render.calls });
+boot0.mark("scene");
+if (live) boot0.watch(postStartup());
 if (opts.frozenAt === null) loop.next();
 else {
   render();

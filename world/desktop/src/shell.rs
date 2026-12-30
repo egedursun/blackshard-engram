@@ -583,6 +583,7 @@ fn show_later<R: Runtime>(window: WebviewWindow<R>) {
         if late_show(window.is_visible().unwrap_or(true), is_resting(&window)) {
             let _ = window.show();
             let _ = window.set_focus();
+            engram_world_server::startup::mark(engram_world_server::startup::Mark::Shown);
         }
     });
 }
@@ -630,9 +631,11 @@ pub fn open_window<R: Runtime>(app: &AppHandle<R>, url: WebviewUrl) -> tauri::Re
         if paints(matches!(payload.event(), tauri::webview::PageLoadEvent::Finished), payload.url()) && !window.is_visible().unwrap_or(false) {
             let _ = window.show();
             let _ = window.set_focus();
+            engram_world_server::startup::mark(engram_world_server::startup::Mark::Shown);
         }
     });
     let window = builder.build()?;
+    engram_world_server::startup::mark(engram_world_server::startup::Mark::Window);
     fit_screen(&window, least);
     show_later(window.clone());
     #[cfg(feature = "probe")]

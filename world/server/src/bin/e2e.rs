@@ -14,7 +14,7 @@ use engram_world_server::fake::{Fake, FakeApproval, FakeFile, FakePicture, FakeR
 use engram_world_server::log::Sink;
 use engram_world_server::rules::{Rules, DB_FILE, MCP_PATH, RULES};
 use engram_world_server::vault::{random_bytes, Vault};
-use engram_world_server::{db, http};
+use engram_world_server::{db, http, startup};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::Notify;
@@ -646,13 +646,14 @@ fn rules() -> Rules {
 
 #[tokio::main]
 async fn main() {
+    engram_world_server::startup::begin();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let data = PathBuf::from(arg(&args, "--data").expect("--data DIR"));
     let screen = PathBuf::from(arg(&args, "--screen").expect("--screen DIR"));
     std::fs::create_dir_all(&data).expect("data dir");
     let lines = Arc::new(Lines::default());
     *lines.file.lock().unwrap() = std::fs::File::create(data.join("server.log")).ok();
-    let conn = db::open(&data.join(DB_FILE)).expect("database");
+    let conn = startup::span(startup::Span::DbOpen, || db::open(&data.join(DB_FILE))).expect("database");
     let sink: Arc<dyn Sink> = lines.clone();
     let app = App::new(conn, &FileVault(data.join("vault.key")), rules(), sink).expect("app");
     let fake = Fake::start().await;
@@ -661,6 +662,7 @@ async fn main() {
     let key = fake.key("e2e-key", Some("person-e2e"));
     let free_keys: Vec<String> = ["e2e-free-tr", "e2e-free-en"].iter().map(|id| fake.key(id, None)).collect();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("world port");
+    startup::mark(startup::Mark::Bind);
     let (addr, _served) = http::serve_until(Arc::clone(&app), listener, screen_router(screen), std::future::pending())
         .await
         .expect("world server");

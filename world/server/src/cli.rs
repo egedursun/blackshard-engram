@@ -250,7 +250,8 @@ pub async fn open_server(
     log: std::sync::Arc<dyn crate::log::Sink>,
 ) -> Result<(tokio::net::TcpListener, std::sync::Arc<crate::app::App>), (Code, String)> {
     let listener = tokio::net::TcpListener::bind((host, port)).await.map_err(|e| (Code::Internal, e.to_string()))?;
-    let conn = crate::db::open(&data_dir.join(DB_FILE)).map_err(|e| (Code::Storage, e.to_string()))?;
+    crate::startup::mark(crate::startup::Mark::Bind);
+    let conn = crate::startup::span(crate::startup::Span::DbOpen, || crate::db::open(&data_dir.join(DB_FILE))).map_err(|e| (Code::Storage, e.to_string()))?;
     let app = crate::app::App::new(conn, vault, rules, log).map_err(|e| (Code::Keychain, e))?;
     Ok((listener, app))
 }
