@@ -175,7 +175,17 @@ fn agree(st: &Stage, now: i64, at: &str) {
         assert!(
             matches!(
                 seen.doing,
-                Doing::Life(_) | Doing::Dancing(..) | Doing::Eating(_) | Doing::Cooking(..) | Doing::Drinking(..)
+                Doing::Life(_)
+                    | Doing::Dancing(..)
+                    | Doing::Eating(_)
+                    | Doing::Cooking(..)
+                    | Doing::Drinking(..)
+                    | Doing::Kafe(..)
+                    | Doing::Park(..)
+                    | Doing::Music(..)
+                    | Doing::Galeri(..)
+                    | Doing::Plaj(..)
+                    | Doing::Kamp(..)
             ),
             "{at} at {now}: the body plays {}, the facts say {:?}",
             p.id,
