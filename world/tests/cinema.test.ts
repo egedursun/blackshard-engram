@@ -114,7 +114,7 @@ describe("the cinema", () => {
         "The guest rises from the reclined massage chair and walks about 1 m to the stand point; a cut's 0.8 to 1 second cannot hold the rise and the walk without gliding (the cut fails the snaps gate without its full exit).",
       sauna: "The bather stands up from the sauna's bench and walks out of the cabin through its door and down its step, 2 to 2.8 m to the stand point; a cut's second cannot hold a walk out of a room.",
       steam_room: "The bather stands up from the steam room's bench and walks out of the cabin through its door, 2.3 to 2.8 m to the stand point; a cut's second cannot hold a walk out of a room.",
-      galeri_sculpture:
+      galeri_view_sculpture:
         "The visitor walks the short way back round the sculpture's ring to the stand, never through the plinth, up to 3.4 m; a cut's 0.8 to 1 second cannot hold that without gliding.",
       "exercise.plaj_swim":
         "The swimmer swims back to the shore, wades out of the sea (over a metre of rise up the beach) and walks up to 24 m back to the stand point; no cut's second can hold a swim back and a walk up the sand.",
