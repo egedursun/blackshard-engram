@@ -296,9 +296,16 @@ pub enum ChoreWords {
     Worked,
     Left,
     LeftOne,
+    Remind,
+    RemindItem,
+    Taken,
+    TakenItem,
+    TakenRunning,
+    TakenDone,
+    TakenCut,
 }
 
-pub const ALL: [ChoreWords; 13] = [
+pub const ALL: [ChoreWords; 20] = [
     ChoreWords::Waiting,
     ChoreWords::Seen,
     ChoreWords::Fresh,
@@ -312,6 +319,13 @@ pub const ALL: [ChoreWords; 13] = [
     ChoreWords::Worked,
     ChoreWords::Left,
     ChoreWords::LeftOne,
+    ChoreWords::Remind,
+    ChoreWords::RemindItem,
+    ChoreWords::Taken,
+    ChoreWords::TakenItem,
+    ChoreWords::TakenRunning,
+    ChoreWords::TakenDone,
+    ChoreWords::TakenCut,
 ];
 
 pub fn chore_words(words: ChoreWords) -> (&'static str, &'static str) {
@@ -329,6 +343,19 @@ pub fn chore_words(words: ChoreWords) -> (&'static str, &'static str) {
         ChoreWords::Worked => ("{part}, {left}.", "I {part}; {left}."),
         ChoreWords::Left => ("{n} saniyelik iş kaldı", "{n} seconds of work left"),
         ChoreWords::LeftOne => ("{n} saniyelik iş kaldı", "1 second of work left"),
+        ChoreWords::Remind => (
+            "İhmal ettiğim ev işleri: {chores}. Evi derli toplu tutmak bana düşüyor: her birini ya kendim yaparım ya da live'da o işe robot: true vererek boştaki bir yardımcı robota veririm. Evin kuralı: birikmesi 3/3'te {hours} saat duran ve kimsenin el atmadığı bir işi boştaki bir yardımcı robot kendiliğinden devralır.",
+            "Chores I am neglecting: {chores}. Keeping the house tidy is up to me: I do each one myself or hand it to an idle helper robot with robot: true on it in live. The house rule: a chore that has stood at build-up 3 of 3 for {hours} hours with nobody on it is taken over by an idle helper robot on its own.",
+        ),
+        ChoreWords::RemindItem => ("{name} (birikme {stage}/3, {waited})", "{name} (build-up {stage} of 3, {waited})"),
+        ChoreWords::Taken => (
+            "Robotların kendiliğinden devraldığı ev işleri (birikmesi 3/3'te {hours} saat durdukları için): {chores}.",
+            "Chores the robots took over on their own (after {hours} hours at build-up 3 of 3): {chores}.",
+        ),
+        ChoreWords::TakenItem => ("{name} ({state})", "{name} ({state})"),
+        ChoreWords::TakenRunning => ("bir robot yapıyor", "a robot is on it"),
+        ChoreWords::TakenDone => ("bitti", "done"),
+        ChoreWords::TakenCut => ("yarım kaldı", "left unfinished"),
     }
 }
 

@@ -1,4 +1,5 @@
-import type { Lang } from "../life/words";
+import { AUTO_SOURCE, type Lang } from "../life/words";
+import { choreLabel } from "./chores-words";
 
 export type Work = { done_ms: number; left_ms: number };
 
@@ -94,11 +95,19 @@ function lowered(text: string, lang: Lang): string {
   return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
 }
 
-export function handedLine(r: { name: string; status?: string; result?: string | null }, lang: Lang, robot: string): string | null {
-  const h = HANDED[r.name.split(".")[0]]?.[lang];
+/** A robot row with this source took a chore that stood too long at build-up 3 over on its own; nobody handed it. */
+export const AUTO_HAND: Record<Lang, string> = {
+  tr: "Robot kendiliğinden devraldı: {chore}",
+  en: "A robot took it over on its own: {chore}",
+};
+
+export function handedLine(r: { name: string; status?: string; result?: string | null; source?: string }, lang: Lang, robot: string): string | null {
+  const chore = r.name.split(".")[0];
+  const h = HANDED[chore]?.[lang];
   if (!h) return null;
   const end = HANDED_END[lang];
   const worked = workedLine(r, lang);
   const what = r.status === "done" ? h.done : r.status === "running" ? h.now : r.status === "cancelled" ? end.cancelled : worked ? lowered(worked, lang) : end.stopped;
-  return `${h.hand}${end.join}“${robot}” ${what}`;
+  const hand = r.source === AUTO_SOURCE ? AUTO_HAND[lang].replace("{chore}", choreLabel(chore, lang)) : h.hand;
+  return `${hand}${end.join}“${robot}” ${what}`;
 }

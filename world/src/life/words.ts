@@ -124,6 +124,9 @@ const pairs = {
 
 export type Word = keyof typeof pairs;
 
+/** The source of a robot row that took a neglected chore over on its own (server `rules::chores::AUTO_SOURCE`). */
+export const AUTO_SOURCE = "auto";
+
 export function say(word: Word, lang: Lang): string {
   return pairs[word][lang];
 }
@@ -151,6 +154,7 @@ const choices: Record<string, Record<string, Pair>> = {
     game: { tr: "Oyun", en: "Game" },
     helper: { tr: "Robot işi", en: "Robot job" },
     self: { tr: "Kendiliğinden", en: "On its own" },
+    auto: { tr: "Robot kendiliğinden devraldı", en: "A robot took it over on its own" },
     panel: { tr: "Panel", en: "Panel" },
   },
   status: {

@@ -114,6 +114,16 @@ pub const CHORE_MS: [(&str, u64); 15] = [
 
 pub const MIN_SLICE_MS: u64 = 8 * 1000;
 
+/// From this build-up on the engram is reminded of a chore, in the here note and in the wake prompt.
+pub const REMIND_STAGE: u8 = 2;
+/// A chore that has stood this long at build-up 3 with no worker on it and no robot sent for it is taken over by an
+/// idle helper robot, through the same hand-off the engram makes itself.
+pub const AUTO_ROBOT_MS: u64 = 6 * HOUR_MS;
+/// The source of a robot row that took a chore over on its own (no job asked for it).
+pub const AUTO_SOURCE: &str = "auto";
+/// How long the here note keeps telling a chore a robot took over on its own.
+pub const AUTO_TOLD_MS: u64 = 12 * HOUR_MS;
+
 pub const ROBOT_JOB: &str = "chore";
 pub const CLOSET: &str = "cleaning_closet";
 pub const SINK: &str = "kitchen_sink";
@@ -171,6 +181,7 @@ const _: () = {
         n += 1;
     }
     assert!(FRESH_MS < HOURS_FROM_MS && HOURS_FROM_MS < DAYS_FROM_MS && STAGES == 3);
+    assert!(REMIND_STAGE > 1 && REMIND_STAGE <= STAGES && AUTO_ROBOT_MS.is_multiple_of(HOUR_MS) && AUTO_TOLD_MS >= AUTO_ROBOT_MS);
     let mut n = 0;
     while n < CHORE_MS.len() {
         assert!(CHORE_MS[n].1 <= MINUTE_MS && CHORE_MS[n].1 > MIN_SLICE_MS);
