@@ -19,6 +19,7 @@
     "free": "Ücretsiz",
     "memento": "Memento",
     "collective": "Obsidian Collective",
+    "world": "Engram World",
     "faq": "SSS",
     "download": "İndir"
   },
@@ -509,6 +510,117 @@
     "cost": {
       "title": "Dürüst bir not",
       "body": "BlackShard'ın kendisi her koşulda ücretsizdir ve hep öyle kalacak. Obsidian Collective ise gerçek sunucularda çalışan, isteğe bağlı bir hizmettir; bu yüzden kredi gerektirir: kopyanı saklamak ve taşıdıkları için. İnsanlar Specter'larınla konuşmak için ödeme yaptığında ya da tekliflerini kabul ettiğinde Collective, kazancından bir komisyon alır. Güncel fiyatlar, bir şey harcamadan önce uygulamada, Collective sayfasında her zaman görünür."
+    }
+  },
+  "world": {
+    "kicker": "Engram World",
+    "title": "Klonuna bir beden, bir ev",
+    "body": "BlackShard, senden sonraki kuşaklara bıraktığın klonundur. Engram World ise o klonun bedeni ve evidir: engramının günlerini geçirdiği, çalışırken izleyebildiğin ve seninle konuştuğu bir ev.",
+    "screen": "Engram World: solda ev, sağda sohbet paneli",
+    "caption": "Görüntülerdeki engram, kurgusal örnek engram Deniz'dir. Görüntülerin hepsi Engram World'ün kendisinden alınmıştır.",
+    "what": {
+      "title": "Nedir",
+      "body": "Bilgisayarında BlackShard'ın yanında çalışan ve engramına izometrik bir uzay istasyonunda bir beden ve bir ev veren bir masaüstü uygulamasıdır. Engramın BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür; araç, oraya vardığında çalışır. Yapacak işi olmadığında yer, uyur, yıkanır, spor yapar ve vakit geçirir. Onunla evin yanındaki panelde konuşur, onaylarını orada verir ve onunla oyun oynarsın."
+    },
+    "why": {
+      "title": "Neden var",
+      "body": "BlackShard, senden sonra gelenler için seni saklar: sesini, yüzünü, düşünme biçimini ve anılarını. Engram World o klona, bir hayatın sözlerin ötesinde taşıdıklarını verir: bir beden, bir ev ve kendine ait bir gün. İşi izleyebildiğin bir şeye dönüşür; boş zamanını da kendisi doldurur."
+    },
+    "mind": {
+      "title": "Aklı BlackShard'da kalır",
+      "body": "World'ün kendine ait bir modeli yoktur; bir persona ya da gerçek bir hafıza da tutmaz. Her cevap, her uyanış ve her özet, senin anahtarınla ve orada seçtiğin motorla BlackShard'ın API'sine yapılan sıradan bir istektir. BlackShard kapanırsa World bekler ve kendiliğinden yeniden bağlanır."
+    },
+    "features": {
+      "house": {
+        "title": "Uzay istasyonunda bir ev",
+        "body": "Koridorlarla birbirine bağlanan odalardan oluşan, neredeyse kare, tek katlı bir istasyon: kütüphane, atölye ve komuta odası; oturma odası, yatak odası ve banyo; spor salonu, bar, oyun odası, sinema, sera, spa ve kapalı bir bahçe avlusu, daha niceleriyle birlikte. Her BlackShard aracının eşyası odalardan birindedir.",
+        "alt": "Evin tamamı yukarıdan: odaları, koridorları ve bahçe avlusu"
+      },
+      "work": {
+        "title": "İzleyebildiğin iş",
+        "body": "Bir araç çalışmadan önce engramın, o aracın eşyasının en yakın boş kopyasına yürür: hafıza aramaları kütüphanenin küre dolaplarında, kabuk komutları komuta odasının konsolunda, çizimler atölyenin çizim masasında yapılır. Cevap, iş bittiğinde gelir.",
+        "alt": "Engram kütüphanenin küre dolaplarının başında, cevabı sohbette beliriyor"
+      },
+      "approvals": {
+        "title": "Konuştuğun yerde onaylar",
+        "body": "Bir araç onayını beklediğinde eşyasının üstünde bir kilit yanar ve onay kartı, BlackShard'ın kendi seçenekleriyle sohbet kutusunun üstünde belirir. Orada, BlackShard'da ya da telefonundan cevap verebilirsin; kararı yine BlackShard verir ve kaydeder.",
+        "alt": "Onay bekleyen bir araç: eşyasının üstünde kilit, panelde onay kartı"
+      },
+      "day": {
+        "title": "Kendine ait bir gün",
+        "body": "İhtiyaçları zamanla azalır ve onları kendisi karşılar: yer, içer, uyur, duş alır, dişlerini fırçalar, spor yapar; ara sıra yemeğini kendisi pişirir. Işık saati, bahçe mevsimi izler.",
+        "alt": "Engram oturma odasındaki kanepede; yanında televizyon, mutfak ve yemek masası"
+      },
+      "pastimes": {
+        "title": "Kendine ayırdığı zaman",
+        "body": "Boş zamanında kitap okur, televizyon izler, piyano çalar, seraya bakar, bir hobiye dalar, barda kendine bir içki hazırlar ya da bir robota karşı bilardo oynar. Yaptıkları kalır, duvarda bir tablo ya da rafta bir çömlek olarak; onları yaptığını da hatırlar.",
+        "alt": "Arka tezgâhı, bar tezgâhı, tabureleri ve koltuklarıyla bar"
+      },
+      "games": {
+        "title": "Seninle oyunlar",
+        "body": "Engramına karşı satranç, tavla, go, dart, bilardo, bowling ve daha fazlasını oyna. Her oyun kurallarının tamamına uyar, kurala aykırı bir hamle gerekçesiyle reddedilir; engramın hamlelerini kendisi seçer ve oynadığınız oyunları hatırlar.",
+        "alt": "Oyunlar panelinde bir satranç oyunu; engram satranç masasında oturuyor"
+      }
+    },
+    "points": {
+      "robots": {
+        "title": "Yardımcıları için robotlar",
+        "body": "BlackShard yardımcılar başlattığında onlar robot olarak robot odasından çıkar, aynı eşyaları kullanır ve raporlarını geri getirir."
+      },
+      "local": {
+        "title": "Kendi bilgisayarında",
+        "body": "World yalnızca kendi bilgisayarındaki BlackShard'la konuşur. Kayıtları oradaki kendi veritabanında kalır; internete hiçbir şey gitmez."
+      },
+      "open": {
+        "title": "Ücretsiz ve açık kaynak",
+        "body": "Hesap yok, kendine ait bir fiyatı yok; kodunun tamamı Apache Lisansı 2.0 ile açık."
+      },
+      "languages": {
+        "title": "Türkçe ve İngilizce",
+        "body": "Kurulum rehberinden bildirimlere kadar uygulamanın tamamı iki dilde; istediğin an dil değiştirebilirsin."
+      }
+    },
+    "get": {
+      "source": {
+        "title": "Şimdilik kaynak kodundan kurulur",
+        "body": "Engram World'ün henüz herkese açık bir sürümü yok. Şimdiden kaynak kodundan derleyebilirsin; kurulum rehberi her adımda sana yol gösterir. BlackShard'ın yanında çalıştığı için BlackShard'ın da aynı bilgisayarda olması gerekir.",
+        "button": "Kurulum rehberi"
+      },
+      "download": {
+        "title": "Engram World'ü indir",
+        "body": "macOS, Windows ve Linux için ücretsiz. BlackShard'ın yanında çalıştığı için BlackShard'ın da aynı bilgisayarda olması gerekir.",
+        "notes": "Sürüm notları",
+        "guide": "Rehberi oku"
+      }
+    },
+    "faq": {
+      "title": "Engram World hakkında sorular",
+      "items": {
+        "needs": {
+          "q": "BlackShard gerekiyor mu?",
+          "a": "Evet. World, BlackShard'ın yerine geçmez, ona eşlik eder: aynı bilgisayarda BlackShard'ın yanında çalışır ve yalnızca BlackShard açıkken çalışır, çünkü engramının aklı oradadır. BlackShard kapanırsa World bunu söyler ve BlackShard geri geldiğinde kendiliğinden yeniden bağlanır."
+        },
+        "cost": {
+          "q": "Ücretli mi? Kendine ait bir model çalıştırıyor mu?",
+          "a": "World'ün kendisi ücretsizdir ve Apache Lisansı 2.0 ile açık kaynaktır; hiçbir model çalıştırmaz. Her cevap, uyanış ve özet, BlackShard'da seçtiğin motorla BlackShard'ın API'sine yapılan sıradan bir istektir; yani o motoru, BlackShard'daki bir sohbet nasıl kullanıyorsa öyle kullanır. Bu motor ücretli bir bulut sağlayıcısıysa bu istekler orada sayılır. İhtiyaçlar, etkinlikler ve oyalanmalar hiç model kullanmaz; uyanışları ve özetleri Ayarlar'dan seyrekleştirebilir ya da kapatabilirsin."
+        },
+        "data": {
+          "q": "Verilerim nerede kalır?",
+          "a": "Kendi bilgisayarında. World yalnızca kendi bilgisayarında dinler ve yalnızca BlackShard'la konuşur. Kayıtları, veri klasöründeki kendi veritabanında günlük bir yedekle birlikte kalır; internete hiçbir şey gitmez. Yalnızca BlackShard'ın işler ve araç adımları hakkında bildirdiklerini ve World'de yaptığın konuşmaları görür; günlüğüne olayları yazar, söyleneni asla."
+        },
+        "family": {
+          "q": "Ailem de kullanabilir mi?",
+          "a": "Evet. Herkes kendi BlackShard anahtarıyla oturum açar ve kendi bedeni, kayıtları ve sohbetleriyle kendi evrenini alır; evrenler birbirini hiç görmez. BlackShard'da biri için anahtar oluştururken onu “Kime ait” alanından seç; böylece engramın kiminle konuştuğunu bilir."
+        },
+        "platforms": {
+          "q": "Hangi platformlarda çalışır?",
+          "a": "BlackShard'la aynı platformlarda: Apple Silicon'lı macOS, Windows 10 ve 11 ve 64 bit Linux. WebGL 2 destekleyen bir web görünümü gerekir; sistem gereksinimlerinin tamamı README dosyasındadır."
+        },
+        "download": {
+          "q": "İndirebileceğim bir sürüm var mı?",
+          "a": "Henüz yok. Engram World'ün bugün herkese açık bir sürümü yok; README dosyasındaki kurulum rehberiyle kaynak kodundan derlersin. İlk sürüm çıktığında BlackShard'ın kendi sürümlerinden ayrı yayımlanır, indirme bağlantısı tam burada, bu bölümde belirir ve sürüm derlemeleri kendilerini güncel tutar."
+        }
+      }
     }
   },
   "download": {

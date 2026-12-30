@@ -329,15 +329,20 @@
   }
 
   var releases = window.BlackShardReleases;
+  var releasePages = {};
+  function releasePage(page) {
+    if (!releasePages[page]) {
+      releasePages[page] = fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=" + releases.PER_PAGE + "&page=" + page, {
+        headers: { Accept: "application/vnd.github+json" },
+      }).then(function (r) {
+        return r.ok ? r.json() : [];
+      });
+    }
+    return releasePages[page];
+  }
   if (window.fetch && releases) {
     releases
-      .latest(function (page) {
-        return fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=" + releases.PER_PAGE + "&page=" + page, {
-          headers: { Accept: "application/vnd.github+json" },
-        }).then(function (r) {
-          return r.ok ? r.json() : [];
-        });
-      })
+      .latest(releasePage)
       .then(function (release) {
         if (!release || !release.assets) return;
         var urls = {};
@@ -352,6 +357,38 @@
           version.textContent = format(i18n.version, { version: String(release.tag_name).replace(/^v/, "") });
           version.hidden = false;
         }
+      })
+      .catch(function () {});
+  }
+
+  var worldDownload = document.querySelector("[data-world-download]");
+  var worldSource = document.querySelector("[data-world-source]");
+  if (window.fetch && releases && releases.latestWorld && worldDownload) {
+    releases
+      .latestWorld(releasePage)
+      .then(function (release) {
+        if (!release) return;
+        var assets = release.assets || [];
+        var page = release.html_url || "";
+        Object.keys(PATTERNS).forEach(function (k) {
+          var link = worldDownload.querySelector('[data-world-asset="' + k + '"]');
+          var url = pick(assets, PATTERNS[k]) || page;
+          if (!link) return;
+          if (url) link.href = url;
+          if (os) {
+            link.classList.toggle("btn-primary", k === os);
+            link.classList.toggle("btn-ghost", k !== os);
+          }
+        });
+        var notes = worldDownload.querySelector("[data-world-notes]");
+        if (notes && page) notes.href = page;
+        var version = worldDownload.querySelector("[data-world-version]");
+        if (version && release.tag_name && i18n.version) {
+          version.textContent = format(i18n.version, { version: String(release.tag_name).replace(/^world-v/, "") });
+          version.hidden = false;
+        }
+        worldDownload.hidden = false;
+        if (worldSource) worldSource.hidden = true;
       })
       .catch(function () {});
   }

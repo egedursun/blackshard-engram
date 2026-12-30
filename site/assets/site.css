@@ -2138,6 +2138,171 @@ button {
   font-weight: 600;
 }
 
+.world-hero {
+  margin: 0;
+}
+
+.world-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 0 0 21px 21px;
+  overflow: hidden;
+  background: #07070b;
+}
+
+.world-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.world-hero figcaption {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.world-about {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 5vw, 64px);
+  margin-top: clamp(56px, 7vw, 92px);
+}
+
+.world-about-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 22px;
+}
+
+.world-about-text::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--h1), var(--h2) 60%, transparent);
+  box-shadow: 0 0 12px rgba(var(--hg), 0.6);
+}
+
+.world-mind {
+  margin-top: clamp(28px, 4vw, 40px);
+}
+
+.world-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: clamp(48px, 6vw, 76px);
+}
+
+.world-feature {
+  display: flex;
+  flex-direction: column;
+}
+
+.world-shot {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background: #07070b;
+}
+
+.world-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.9s var(--ease);
+}
+
+.world-feature:hover .world-shot img {
+  transform: scale(1.035);
+}
+
+.world-feature-text {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 22px 24px 26px;
+}
+
+.world-points {
+  margin-top: 16px;
+}
+
+.world-get {
+  margin-top: clamp(40px, 5vw, 56px);
+  padding: clamp(24px, 3.4vw, 36px);
+  border-radius: 28px;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(520px 220px at 0% 0%, rgba(34, 211, 238, 0.12), transparent 70%) padding-box,
+    radial-gradient(520px 220px at 100% 100%, rgba(109, 78, 240, 0.16), transparent 70%) padding-box,
+    linear-gradient(180deg, #12121d, #09090f) padding-box,
+    linear-gradient(155deg, rgba(103, 232, 249, 0.5), rgba(255, 255, 255, 0.07) 40%, rgba(255, 255, 255, 0.05) 70%, rgba(167, 139, 250, 0.55)) border-box;
+  box-shadow: 0 50px 120px -70px rgba(34, 211, 238, 0.6);
+}
+
+.world-get-row {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.world-get-text {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.world-get-text .h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.world-get-text .version {
+  font-size: 13px;
+}
+
+.world-get-text p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.68;
+}
+
+.world-get-row > .btn {
+  flex: none;
+}
+
+.world-get-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.world-get .dl-meta {
+  margin-top: 20px;
+}
+
+.world-faq {
+  max-width: 880px;
+  margin: clamp(72px, 9vw, 112px) auto 0;
+}
+
+.world-faq > .h3 {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
 .faq {
   display: grid;
   gap: 12px;
@@ -2907,6 +3072,88 @@ html:not(.js) .nav::-webkit-scrollbar {
     left: 0;
     right: auto;
     transform-origin: bottom left;
+  }
+}
+
+@media (max-width: 1080px) {
+  .world-features {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .world-about {
+    grid-template-columns: 1fr;
+  }
+
+  .world-get-row {
+    flex-wrap: wrap;
+  }
+
+  .world-get-row > .btn {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .world-stage {
+    border-radius: 0 0 15px 15px;
+  }
+
+  .world-about-text {
+    padding-left: 18px;
+  }
+
+  .world-features {
+    grid-template-columns: 1fr;
+  }
+
+  .world-feature-text {
+    padding: 20px 20px 22px;
+  }
+
+  .world-get {
+    padding: 24px 18px;
+    border-radius: 24px;
+  }
+
+  .world-get-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .world-get-row > .btn {
+    flex: none;
+    width: 100%;
+  }
+
+  .world-get-buttons {
+    grid-template-columns: 1fr;
+  }
+
+  .world-points > .facet {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px 14px;
+    padding: 20px 20px 22px;
+  }
+
+  .world-points .facet .badge-icon {
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    border-radius: 11px;
+  }
+
+  .world-points .facet .badge-icon .i {
+    width: 17px;
+    height: 17px;
+  }
+
+  .world-points .facet p {
+    grid-column: 1 / -1;
   }
 }
 

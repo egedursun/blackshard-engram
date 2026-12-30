@@ -56,6 +56,7 @@ const ICONS = {
   phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
   building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
   eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   sliders: '<path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/>',
 };
 
@@ -74,7 +75,7 @@ const PRINCIPLES = ["local", "yours", "lasting"];
 const FREE_POINTS = ["account", "subscription", "tier", "ads"];
 const FACTS = ["people", "years", "file", "free"];
 const PLATFORMS = ["mac", "windows", "linux"];
-const NAV = ["story", "app", "free", "memento", "collective", "faq"];
+const NAV = ["story", "app", "free", "memento", "collective", "world", "faq"];
 const MEMENTO_POINTS = [["drive", "usb"], ["box", "box"], ["heirloom", "gem"]];
 const INTERVIEW_POINTS = [["interviewer", "experiences"], ["qa", "search"], ["private", "lock"]];
 const ORDER_FIELDS = [
@@ -112,6 +113,21 @@ const AUDIENCE = [
   ["self", "eye"],
   ["humanity", "globe"],
 ];
+
+const WORLD_README = `${REPO_URL}/blob/main/world/README.md`;
+const WORLD_RELEASES = `${REPO_URL}/releases`;
+// Every Engram World image on the site, in one place: swap a file here and nowhere else.
+const WORLD_SHOTS = {
+  overview: { src: "world-overview.jpg", width: 1600, height: 900 },
+  house: { src: "world-house.jpg", width: 1056, height: 660 },
+  work: { src: "world-chat.jpg", width: 1600, height: 900 },
+  approvals: { src: "world-approval.jpg", width: 1600, height: 900 },
+  day: { src: "world-lounge.jpg", width: 1056, height: 900 },
+  pastimes: { src: "world-bar.jpg", width: 1056, height: 900, position: "50% 70%" },
+  games: { src: "world-chess.jpg", width: 1600, height: 900 },
+};
+const WORLD_FEATURES = ["house", "work", "approvals", "day", "pastimes", "games"];
+const WORLD_POINTS = [["robots", "bot"], ["local", "lock"], ["open", "code"], ["languages", "globe"]];
 
 const badge = (name, hue, size = "") => `<span class="badge-icon ${size}" data-hue="${hue}">${icon(name)}</span>`;
 
@@ -606,6 +622,105 @@ function collective(d) {
   </section>`;
 }
 
+function worldShot(key, alt, eager = false) {
+  const shot = WORLD_SHOTS[key];
+  const position = shot.position ? ` style="object-position:${shot.position}"` : "";
+  return `<img src="../screens/${shot.src}" alt="${esc(alt)}" width="${shot.width}" height="${shot.height}"${eager ? "" : ' loading="lazy"'} decoding="async"${position} />`;
+}
+
+function world(d) {
+  const s = d.world;
+  const g = s.get;
+  return `<section class="section" id="world" aria-labelledby="world-title">
+    <div class="wrap">
+      ${sectionHead(s.kicker, s.title, s.body, "world-title")}
+      <figure class="world-hero reveal">
+        <div class="screen-wrap">
+          <span class="screen-glow" aria-hidden="true"></span>
+          <div class="screen">
+            <div class="screen-bar" aria-hidden="true"><i></i><i></i><i></i><span>Engram World</span></div>
+            <div class="world-stage">${worldShot("overview", s.screen)}</div>
+          </div>
+        </div>
+        <figcaption class="fine">${esc(s.caption)}</figcaption>
+      </figure>
+      <div class="world-about">
+        ${["what", "why"]
+          .map(
+            (k, i) => `<div class="world-about-text reveal" data-hue="${HUES[i % 3]}">
+          <h3 class="h3">${esc(s[k].title)}</h3>
+          <p class="body">${esc(s[k].body)}</p>
+        </div>`,
+          )
+          .join("")}
+      </div>
+      <aside class="free-note world-mind reveal">
+        <h3 class="h4">${icon("info")}<span>${esc(s.mind.title)}</span></h3>
+        <p>${esc(s.mind.body)}</p>
+      </aside>
+      <ul class="world-features">
+        ${WORLD_FEATURES.map(
+          (k, i) => `<li class="card world-feature reveal" data-spot data-hue="${HUES[i % 3]}">
+          <span class="world-shot">${worldShot(k, s.features[k].alt)}</span>
+          <div class="world-feature-text">
+            <h3 class="h4">${esc(s.features[k].title)}</h3>
+            <p>${esc(s.features[k].body)}</p>
+          </div>
+        </li>`,
+        ).join("")}
+      </ul>
+      <ul class="grid4 world-points">
+        ${WORLD_POINTS.map(
+          ([k, ic], i) => `<li class="card facet reveal" data-spot>
+          ${badge(ic, HUES[i % 3])}
+          <h3 class="h4">${esc(s.points[k].title)}</h3>
+          <p>${esc(s.points[k].body)}</p>
+        </li>`,
+        ).join("")}
+      </ul>
+      <div class="world-get reveal" id="world-get">
+        <div class="world-get-row" data-world-source>
+          ${badge("box", "cyan", "lg")}
+          <div class="world-get-text">
+            <h3 class="h4">${esc(g.source.title)}</h3>
+            <p>${esc(g.source.body)}</p>
+          </div>
+          <a class="btn btn-ghost" href="${WORLD_README}#installation" target="_blank" rel="noopener noreferrer">${GITHUB_MARK}<span>${esc(g.source.button)}</span></a>
+        </div>
+        <div class="world-get-dl" data-world-download hidden>
+          <div class="world-get-row">
+            ${badge("download", "violet", "lg")}
+            <div class="world-get-text">
+              <h3 class="h4">${esc(g.download.title)}<span class="version" data-world-version hidden></span></h3>
+              <p>${esc(g.download.body)}</p>
+            </div>
+          </div>
+          <div class="world-get-buttons">
+            ${PLATFORMS.map((k) => `<a class="btn btn-primary" href="${WORLD_RELEASES}" data-world-asset="${k}">${icon("download")}<span>${esc(d.download.platforms[k].name)}</span></a>`).join("")}
+          </div>
+          <p class="dl-meta">
+            <a href="${WORLD_RELEASES}" target="_blank" rel="noopener noreferrer" data-world-notes>${esc(g.download.notes)}${icon("arrow")}</a>
+            <a href="${WORLD_README}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK}<span>${esc(g.download.guide)}</span></a>
+          </p>
+        </div>
+      </div>
+      <div class="world-faq">
+        <h3 class="h3 reveal">${esc(s.faq.title)}</h3>
+        <div class="faq">
+          ${Object.keys(s.faq.items)
+            .map(
+              (k) => `<details class="qa reveal">
+            <summary><span>${esc(s.faq.items[k].q)}</span><span class="qa-i">${icon("plus")}</span></summary>
+            <div class="qa-a"><p>${esc(s.faq.items[k].a)}</p></div>
+          </details>`,
+            )
+            .join("")}
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
 function download(d) {
   const s = d.download;
   return `<section class="section" id="download" aria-labelledby="download-title">
@@ -797,6 +912,7 @@ export function renderPage(d, languages) {
       ${interview(d)}
       ${memento(d)}
       ${collective(d)}
+      ${world(d)}
       ${download(d)}
       ${faq(d)}
       ${closing(d)}

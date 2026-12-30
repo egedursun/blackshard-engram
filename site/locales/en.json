@@ -19,6 +19,7 @@
     "free": "Free",
     "memento": "Memento",
     "collective": "Obsidian Collective",
+    "world": "Engram World",
     "faq": "FAQ",
     "download": "Download"
   },
@@ -509,6 +510,117 @@
     "cost": {
       "title": "An honest note",
       "body": "BlackShard itself is free under every condition, and always will be. Obsidian Collective is an optional service that runs on real servers, so it costs credits: for keeping your copy and for what it carries. When people pay to talk with your Specters or accept their offers, Collective keeps a commission from what you earn. Current prices are always shown in the app, on the Collective page, before you spend anything."
+    }
+  },
+  "world": {
+    "kicker": "Engram World",
+    "title": "A body and a home for your clone",
+    "body": "BlackShard is the clone of you that you leave to the generations after you. Engram World is that clone's body and home: a house where your engram lives out its days, works where you can watch it, and talks with you.",
+    "screen": "Engram World: the house on the left and the chat panel on the right",
+    "caption": "Shown with Deniz, a fictional sample engram. Every image comes from Engram World itself.",
+    "what": {
+      "title": "What it is",
+      "body": "A desktop app that runs beside BlackShard on your computer and gives your engram a body and a house on an isometric space station. When your engram uses a tool in BlackShard, its character walks to that tool's item, and the tool runs when it arrives. With no work to do, it eats, sleeps, washes, exercises and passes the time. You talk to it in the panel beside the house, answer its approvals there and play games with it."
+    },
+    "why": {
+      "title": "Why it exists",
+      "body": "BlackShard keeps who you are for the people who come after you: your voice, your face, the way you think and your memories. Engram World gives that clone what a life holds beyond words: a body, a home and a day of its own. Its work becomes something you can watch, and its free time something it fills itself."
+    },
+    "mind": {
+      "title": "Its mind stays in BlackShard",
+      "body": "World runs no model of its own and keeps no persona or real memory. Every answer, wake and summary is an ordinary request to BlackShard's API, made with your key and on the engine you chose there. If BlackShard closes, World waits and reconnects by itself."
+    },
+    "features": {
+      "house": {
+        "title": "A house on a space station",
+        "body": "A nearly square, single-storey station of rooms joined by corridors: a library, a workshop and a command room; a living room, a bedroom and a bathroom; a gym, a bar, a game room, a cinema, a greenhouse, a spa and an indoor garden court, among others. Every BlackShard tool has its item in one of the rooms.",
+        "alt": "The whole house from above, with its rooms, corridors and the garden court"
+      },
+      "work": {
+        "title": "Work you can watch",
+        "body": "Before a tool runs, your engram walks to the nearest free copy of its item: memory searches happen at the library's orb cabinets, the shell at the command room's console, drawings at the workshop's drawing table. The answer arrives when the work is done.",
+        "alt": "The engram at the library's orb cabinets while its answer appears in the chat"
+      },
+      "approvals": {
+        "title": "Approvals where you talk",
+        "body": "When a tool waits for your approval, a lock lights over its item and the approval card appears above the chat box with BlackShard's own choices. Answer there, in BlackShard or on your phone; BlackShard still makes and records the decision.",
+        "alt": "A tool waiting for approval, with the lock over its item and the approval card in the panel"
+      },
+      "day": {
+        "title": "A day of its own",
+        "body": "Its needs run down over time, and it meets them itself: it eats, drinks, sleeps, showers, brushes its teeth and exercises, and now and then cooks its own meal. The light follows the hour, and the garden follows the season.",
+        "alt": "The engram on the living room sofa beside the TV, the kitchen and the dining table"
+      },
+      "pastimes": {
+        "title": "Time to itself",
+        "body": "In its free time it reads, watches TV, plays the piano, tends the greenhouse, takes up a hobby, makes a drink at the bar or plays pool against a robot. What it makes stays, a painting on the wall or a pot on the shelf, and it remembers making it.",
+        "alt": "The bar, with its back-bar, counter, stools and armchairs"
+      },
+      "games": {
+        "title": "Games with you",
+        "body": "Play chess, backgammon, Go, darts, pool, bowling and more against your engram. Every game follows its full rules, an illegal move is refused with the reason, your engram picks its own moves, and it remembers the games you played.",
+        "alt": "A game of chess in the games pane while the engram sits at the chess table"
+      }
+    },
+    "points": {
+      "robots": {
+        "title": "Robots for its helpers",
+        "body": "When BlackShard starts helpers, they leave the robot bay as robots, use the same items and bring their reports back."
+      },
+      "local": {
+        "title": "On your computer",
+        "body": "World talks only to BlackShard on your own computer. Its records stay in its own database there, and nothing goes to the internet."
+      },
+      "open": {
+        "title": "Free and open source",
+        "body": "No account, no price of its own, and all of its code open under the Apache License 2.0."
+      },
+      "languages": {
+        "title": "English and Turkish",
+        "body": "The whole app, from the setup guide to the notifications, in both languages; switch at any time."
+      }
+    },
+    "get": {
+      "source": {
+        "title": "Built from source today",
+        "body": "Engram World has no public release yet. You can build it from source now, and its installation guide walks you through every step. It runs beside BlackShard, so BlackShard needs to be on the same computer.",
+        "button": "Installation guide"
+      },
+      "download": {
+        "title": "Download Engram World",
+        "body": "Free for macOS, Windows and Linux. It runs beside BlackShard, so BlackShard needs to be on the same computer.",
+        "notes": "Release notes",
+        "guide": "Read the guide"
+      }
+    },
+    "faq": {
+      "title": "Questions about Engram World",
+      "items": {
+        "needs": {
+          "q": "Does it need BlackShard?",
+          "a": "Yes. World is a companion to BlackShard, not a replacement: it runs beside BlackShard on the same computer and works only while BlackShard runs, because your engram's mind lives there. If BlackShard closes, World says so and reconnects by itself once BlackShard is back."
+        },
+        "cost": {
+          "q": "Does it cost anything? Does it run a model of its own?",
+          "a": "World itself is free and open source under the Apache License 2.0, and it runs no model. Every answer, wake and summary is an ordinary request to BlackShard's API on the engine you chose there, so it uses that engine just as a chat in BlackShard does; if that engine is a paid cloud provider, those requests count there. Needs, activities and pastimes use no model at all, and you can space out or turn off the wakes and summaries in Settings."
+        },
+        "data": {
+          "q": "Where does my data stay?",
+          "a": "On your computer. World listens only on your own computer and talks only to BlackShard. Its records stay in its own database in your data folder, with a daily backup, and nothing goes to the internet. It sees only what BlackShard reports about jobs and tool steps and the conversations you have in World, and its log records events, never what was said."
+        },
+        "family": {
+          "q": "Can my family use it?",
+          "a": "Yes. Each person signs in with their own BlackShard key and gets their own world, with its own body, records and conversations, and worlds never see each other. When you make a key in BlackShard for someone, choose them under “Belongs to”, so your engram knows who it is talking to."
+        },
+        "platforms": {
+          "q": "Which platforms does it run on?",
+          "a": "The same as BlackShard: macOS on Apple Silicon, Windows 10 and 11, and 64-bit Linux. It needs a webview with WebGL 2; the full system requirements are in its README."
+        },
+        "download": {
+          "q": "Is there a download?",
+          "a": "Not yet. Engram World has no public release today; you build it from source with the installation guide in its README. When the first release is out, it is published separately from BlackShard's own releases, a download appears right here in this section, and release builds keep themselves up to date."
+        }
+      }
     }
   },
   "download": {
