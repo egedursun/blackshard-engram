@@ -17,8 +17,8 @@ export type PlanCopy = {
   idleTitle: string;
   idleBody: string;
   open: string;
-  stats: Record<"rooms" | "items" | "pastimes" | "needs", { label: string; caption: string }>;
-  purposes: Record<"life" | "work" | "leisure" | "soon", { title: string; body: string }>;
+  stats: Record<"rooms" | "venues" | "pastimes" | "needs", { label: string; caption: string }> & { items: { label: string; caption: string; split: string } };
+  purposes: Record<"life" | "work" | "leisure" | "soon" | "street", { title: string; body: string }>;
   size: string;
   area: string;
   between: string;
@@ -33,7 +33,7 @@ export type PlanCopy = {
   emptyBody: string;
   scale: string;
   spaces: Record<"court" | "reserved", string>;
-  station: { label: string; airlock: string; road: string; soon: string; open: string; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
+  station: { label: string; airlock: string; road: string; soon: string; open: string; role: { inVenue: string; outside: string; what: Partial<Record<"kafe" | "restoran" | "bar" | "park" | "plaj" | "galeri" | "galeri_salon" | "galeri_havuz" | "galeri_bahce" | "kamp", string>>; street: Record<"road" | "crossing" | "airlock", string> }; streets: { road: string; crossing: string; names: Record<string, string> }; venues: Record<"kafe" | "park" | "kamp" | "plaj" | "galeri", string>; sections: Record<"kafe" | "restoran" | "bar" | "galeri_salon" | "galeri_havuz" | "galeri_bahce", string> };
 };
 
 export type FaqItem = { category: FaqCategory; q: string; a: string; tags: string };
@@ -342,15 +342,17 @@ const tr: InfoCopy = {
       open: "Kartına git",
       stats: {
         rooms: { label: "Oda", caption: "{n} m² oda alanı" },
-        items: { label: "Eşya", caption: "{n} çeşit" },
+        venues: { label: "Mekân", caption: "istasyonda, {n} açık" },
+        items: { label: "Eşya", caption: "{n} çeşit", split: "evde {v} · istasyonda {n}" },
         pastimes: { label: "Oyalanma", caption: "{n} yerde" },
-        needs: { label: "İhtiyaç", caption: "{n} odada karşılanır" },
+        needs: { label: "İhtiyaç", caption: "{n} yerde karşılanır" },
       },
       purposes: {
         life: { title: "Yaşam", body: "İhtiyaçların karşılandığı odalar" },
         work: { title: "Çalışma", body: "Araçların kullanıldığı odalar" },
         leisure: { title: "Keyif", body: "Oyalanmaların geçtiği yerler" },
         soon: { title: "Yakında", body: "Yeri ve kapısı hazır, içi boş odalar" },
+        street: { title: "Yollar", body: "Mekânların arasındaki yollar, kavşak ve hava kilidi" },
       },
       size: "{v} m",
       area: "{n} m²",
@@ -372,6 +374,24 @@ const tr: InfoCopy = {
         road: "İstasyon yolu",
         soon: "yakında açılacak",
         open: "açık",
+        role: {
+          inVenue: "{v} içinde",
+          outside: "İstasyonda",
+          what: {
+            kafe: "kahve, yemek ve içecek",
+            restoran: "yemek ve içecek",
+            bar: "bar içkileri",
+            park: "yürüyüş, spor ve piknik",
+            plaj: "yüzme, güneşlenme ve büfe",
+            galeri: "resim, heykel ve havuz",
+            galeri_salon: "resim ve çizim",
+            galeri_havuz: "havuz başında oturma",
+            galeri_bahce: "heykel ve bank",
+            kamp: "ateş, mangal, balık ve çadır",
+          },
+          street: { road: "ağaçlı, banklı ve lambalı yürüyüş yolu", crossing: "yolların buluştuğu yer", airlock: "evle istasyon arasındaki geçit" },
+        },
+        streets: { road: "Yol", crossing: "Kavşak", names: { kuzey: "Kuzey yolu", bati: "Batı yolu", "kuzey-1": "Park yolu", "bati-1": "Galeri yolu", kavsak: "Kavşak" } },
         venues: { kafe: "Kafe sokak", park: "Park", kamp: "Kamp", plaj: "Yapay plaj", galeri: "Galeri" },
         sections: { kafe: "Kafe", restoran: "Restoran", bar: "Bar", galeri_salon: "Galeri salonu", galeri_havuz: "Yansıma havuzu", galeri_bahce: "Heykel bahçesi" },
       },
@@ -705,15 +725,17 @@ const en: InfoCopy = {
       open: "Go to its card",
       stats: {
         rooms: { label: "Rooms", caption: "{n} m² of rooms" },
-        items: { label: "Items", caption: "{n} kinds" },
+        venues: { label: "Venues", caption: "on the station, {n} open" },
+        items: { label: "Items", caption: "{n} kinds", split: "house {v} · station {n}" },
         pastimes: { label: "Pastimes", caption: "in {n} places" },
-        needs: { label: "Needs", caption: "met in {n} rooms" },
+        needs: { label: "Needs", caption: "met in {n} places" },
       },
       purposes: {
         life: { title: "Living", body: "Rooms where needs are met" },
         work: { title: "Work", body: "Rooms where tools are used" },
         leisure: { title: "Leisure", body: "Places where pastimes happen" },
         soon: { title: "Coming soon", body: "Rooms with walls and a door, and nothing inside yet" },
+        street: { title: "Streets", body: "The roads between the venues, the crossroads and the airlock" },
       },
       size: "{v} m",
       area: "{n} m²",
@@ -735,6 +757,24 @@ const en: InfoCopy = {
         road: "Station road",
         soon: "opening soon",
         open: "open",
+        role: {
+          inVenue: "Part of {v}",
+          outside: "On the station",
+          what: {
+            kafe: "coffee, food and drinks",
+            restoran: "meals and drinks",
+            bar: "bar drinks",
+            park: "walks, exercise and picnics",
+            plaj: "swimming, sunbathing and the buffet",
+            galeri: "paintings, sculpture and the pool",
+            galeri_salon: "paintings and drawing",
+            galeri_havuz: "sitting by the pool",
+            galeri_bahce: "sculpture and a bench",
+            kamp: "the fire, the grill, fishing and a tent",
+          },
+          street: { road: "a walk with trees, benches and lamps", crossing: "where the roads meet", airlock: "the way between the house and the station" },
+        },
+        streets: { road: "Road", crossing: "Crossroads", names: { kuzey: "North road", bati: "West road", "kuzey-1": "Park road", "bati-1": "Gallery road", kavsak: "Crossroads" } },
         venues: { kafe: "Café street", park: "Park", kamp: "Camp", plaj: "Artificial beach", galeri: "Gallery" },
         sections: { kafe: "Café", restoran: "Restaurant", bar: "Bar", galeri_salon: "Gallery hall", galeri_havuz: "Reflection pool", galeri_bahce: "Sculpture garden" },
       },

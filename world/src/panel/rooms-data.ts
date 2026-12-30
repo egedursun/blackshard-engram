@@ -1,6 +1,7 @@
 import { EK_B, IN_PLACE } from "../anim/ekb";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type HouseSpace, type Side } from "../house";
 import { baseId } from "../names";
+import type { PlaceKinds, StationPlan } from "../station/plan";
 
 export const LIFE_RULES: readonly (readonly [activity: string, need: string, item: string])[] = [
   ["eat", "hunger", "synthesizer_food"],
@@ -166,15 +167,38 @@ export const LEISURE_RULES: readonly (readonly [activity: string, item: string])
 
 export const CORRIDOR = "koridor";
 
-export type Purpose = "life" | "work" | "leisure" | "soon";
+export type Purpose = "life" | "work" | "leisure" | "soon" | "street";
 
-export const PURPOSES: Purpose[] = ["life", "work", "leisure", "soon"];
+export const PURPOSES: Purpose[] = ["life", "work", "leisure", "soon", "street"];
 
 export type RoomItem = { kind: string; count: number };
+
+// A station venue or section on the plan: the venue's id, the section's (if any), whether it is open yet, and what it
+// draws (its outline, furniture silhouettes and its walls inside it).
+// A place on the station: a venue, a section of one, the rest of a venue around its sections (the café street between
+// its café, restaurant and bar), or the open ground between them (street: a road, a crossroads or the airlock).
+// label: where its name sits, when not at the middle of its box (a venue's rest, around its sections).
+export type PlaceFacts = { venue: string; section: string | null; street: { id: string; kind: "road" | "crossing" | "airlock" } | null; pending: boolean; box: Box; silhouettes: Box[]; walls: Box[]; label?: { x: number; y: number; w: number; h: number } };
+
+// The middle of the largest empty cell of a box around the boxes inside it, on the grid their edges make.
+export function freeSpot(box: Box, inside: Box[]): { x: number; y: number; w: number; h: number } {
+  const xs = [...new Set([box[0], box[2], ...inside.flatMap((b) => [b[0], b[2]])])].filter((x) => x >= box[0] && x <= box[2]).sort((a, b) => a - b);
+  const ys = [...new Set([box[1], box[3], ...inside.flatMap((b) => [b[1], b[3]])])].filter((y) => y >= box[1] && y <= box[3]).sort((a, b) => a - b);
+  let best = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, w: box[2] - box[0], h: box[3] - box[1], area: -1 };
+  for (let i = 0; i + 1 < xs.length; i++)
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const [cx, cy] = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
+      if (inside.some((b) => cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3])) continue;
+      const area = Math.min(xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
+      if (area > best.area) best = { x: cx, y: cy, w: xs[i + 1] - xs[i], h: ys[j + 1] - ys[j], area };
+    }
+  return { x: best.x, y: best.y, w: best.w, h: best.h };
+}
 
 export type RoomFacts = {
   key: string;
   rect: HouseRoom | null;
+  place?: PlaceFacts;
   items: RoomItem[];
   placed: number;
   needs: string[];
@@ -240,6 +264,63 @@ export function roomFacts(h: HouseData = house): RoomFacts[] {
 }
 
 export const ROOM_FACTS = roomFacts();
+
+// The station's venues and sections as places on the plan, in the same shape as the house's rooms, so the plan, the
+// side panel, the cards, the legend and the stats treat them the same way. A venue split into sections shows its
+// sections; one that is not shows itself. Keys are "venue" or "venue/section", which no house room uses.
+export function stationFacts(plan: StationPlan | null): RoomFacts[] {
+  if (!plan) return [];
+  const out: RoomFacts[] = [];
+  const add = (key: string, venue: string, section: string | null, pending: boolean, box: Box, silhouettes: Box[], k: PlaceKinds, street: PlaceFacts["street"] = null, label?: PlaceFacts["label"]) => {
+    // A venue lists everything its silhouettes draw, the placeholder of one still to come included; only what it offers
+    // waits until it opens.
+    const items = k.kinds;
+    // The same rules a room's needs and pastimes come from, applied to its items, joined with what the server's kinds
+    // table offers there. The table names a need by its activity (eat); the plan names it by the need (hunger).
+    const kinds = new Set(items.filter((i) => !i.kind.startsWith("decor:")).map((i) => i.kind));
+    const needs = pending ? [] : [...new Set([...k.needs.map((act) => LIFE_RULES.find(([x]) => x === act)?.[1] ?? act), ...needsOf(kinds)])];
+    const pastimes = pending ? [] : [...new Set([...k.pastimes, ...pastimesOf(kinds)])];
+    const walls = (plan.venues.find((v) => v.id === venue)?.walls ?? []).filter((w) => (w[0] + w[2]) / 2 >= box[0] && (w[0] + w[2]) / 2 <= box[2] && (w[1] + w[3]) / 2 >= box[1] && (w[1] + w[3]) / 2 <= box[3]);
+    const inner = section === null && !street ? (plan.venues.find((v) => v.id === venue)?.sections ?? []).map((x) => x.box) : [];
+    const own = inner.length ? walls.filter((w) => !inner.some((b) => (w[0] + w[2]) / 2 >= b[0] && (w[0] + w[2]) / 2 <= b[2] && (w[1] + w[3]) / 2 >= b[1] && (w[1] + w[3]) / 2 <= b[3])) : walls;
+    out.push({ key, rect: { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] } as HouseRoom, place: { venue, section, street, pending, box, silhouettes, walls: own, label }, items, placed: items.reduce((a, i) => a + i.count, 0), needs, pastimes, tools: [], purpose: street ? "street" : pending ? "soon" : "leisure" });
+  };
+  for (const v of plan.venues) {
+    // A venue with sections is a place too: the ground around them (the café street, the gallery's paths), named by
+    // the venue and labelled in its largest empty stretch.
+    add(v.id, v.id, null, v.pending, v.box, v.items, v, null, v.sections.length ? freeSpot(v.box, v.sections.map((x) => x.box)) : undefined);
+    for (const s of v.sections) add(`${v.id}/${s.id}`, v.id, s.id, v.pending || s.pending, s.box, s.items, s);
+  }
+  for (const st of plan.streets) add(`yol/${st.id}`, "", null, false, st.box, st.items, st, { id: st.id, kind: st.kind });
+  return out;
+}
+
+// A number with the Turkish third-person possessive ("7'si", "6'sı", "3'ü"), read from how the number is said: the
+// suffix follows the last word's last vowel, with "s" after a vowel.
+const TR_LAST = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+const TR_TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+export function trPossessive(n: number): string {
+  const word = n === 0 ? "sıfır" : n % 10 ? TR_LAST[n % 10] : n % 100 ? TR_TENS[(n % 100) / 10] : n % 1000 ? "yüz" : "bin";
+  const vowel = [...word].reverse().find((c) => "aeıioöuü".includes(c)) ?? "e";
+  const v = ({ a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" } as Record<string, string>)[vowel];
+  return `${n}'${"aeıioöuü".includes(word[word.length - 1]) ? "s" : ""}${v}`;
+}
+
+// The station's venues as the owner names them: a section of a venue is a venue of its own when its id is its own name
+// (Kafe sokak's kafe, restoran and bar), and a part of its venue when its id carries the venue's (the gallery's
+// galeri_salon, galeri_havuz and galeri_bahce); a venue with no sections of its own is one venue.
+export function ownedVenues(plan: StationPlan | null): { id: string; open: boolean }[] {
+  if (!plan) return [];
+  return plan.venues.flatMap((v) => {
+    const own = v.sections.filter((x) => !x.id.startsWith(`${v.id}_`));
+    return own.length ? own.map((x) => ({ id: x.id, open: !v.pending && !x.pending })) : [{ id: v.id, open: !v.pending }];
+  });
+}
+
+// The station's items (furniture with an item kind, not decor), counted from the places that list them.
+export function stationItems(places: RoomFacts[]): number {
+  return places.reduce((a, r) => a + r.items.filter((i) => !i.kind.startsWith("decor:")).reduce((b, i) => b + i.count, 0), 0);
+}
 
 export function byPurpose(list: RoomFacts[] = ROOM_FACTS): { purpose: Purpose; rooms: RoomFacts[] }[] {
   return PURPOSES.map((purpose) => ({ purpose, rooms: list.filter((r) => r.purpose === purpose) })).filter((g) => g.rooms.length > 0);
