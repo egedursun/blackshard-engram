@@ -176,7 +176,7 @@ async fn replies_that_came_while_the_world_was_closed_arrive_in_order_without_an
         .map(|m| m.text)
         .collect();
     assert_eq!(texts, vec!["Birinci cevap", "İkinci cevap"]);
-    let _ = tokio::time::timeout(std::time::Duration::from_millis(300), s.next()).await;
+    s.caught_up().await;
     assert!(
         !s.seen
             .iter()

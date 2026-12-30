@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { ITEMS, NEEDS } from "../../src/names";
 import { INFO_TABS, searchFaq } from "../../src/panel/info";
-import { ROOM_FACTS as ROOMS } from "../../src/panel/rooms-data";
+import { ROOM_FACTS as ROOMS, stationFacts } from "../../src/panel/rooms-data";
+import { stationPlan } from "../../src/station/plan";
 import { INFO } from "../../src/panel/info-copy";
 import { shortcutGroups } from "../../src/panel/help";
 import { COACH_KEY } from "../../src/panel/status";
@@ -87,7 +88,10 @@ describe("info window", () => {
     await tab("guide");
     expect(document.querySelectorAll("[data-guide-card]")).toHaveLength(6);
     expect(document.querySelectorAll("[data-house-card]")).toHaveLength(6);
-    expect(document.querySelectorAll("[data-room]")).toHaveLength(ROOMS.length);
+    // Every house room and the corridor have a card; once the station has loaded, its venues and sections have one too.
+    for (const r of ROOMS) expect(document.querySelector(`[data-room="${r.key}"]`), r.key).not.toBeNull();
+    const venues = new Set(stationFacts(stationPlan()).map((r) => r.key));
+    for (const c of document.querySelectorAll("[data-room]")) if (!ROOMS.some((r) => r.key === c.getAttribute("data-room"))) expect(venues.has(c.getAttribute("data-room")!)).toBe(true);
     expect(document.querySelector("[data-rooms]")?.closest("section")?.textContent).toContain(`${Object.keys(layout.rooms).length} oda`);
     expect(document.querySelector('[data-guide-card="key"]')?.textContent).toContain("Kime ait");
     expect(document.querySelector('[data-room="yatak"]')?.textContent).toContain(ITEMS.cryo_pod.tr);

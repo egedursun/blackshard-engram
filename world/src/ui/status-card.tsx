@@ -4,10 +4,14 @@ import { Bot, ChevronDown, Droplets, Footprints, GlassWater, Hand, LocateFixed, 
 import { band } from "../life/settings";
 import { ToiletIcon } from "./icons";
 import { Progress, TONE } from "./progress";
+import { ScrollFit } from "./scroll-fit";
 import { EngramAvatar } from "./engram-avatar";
 import { cn } from "./utils";
 import { Button } from "./button";
 import { Tip } from "./tip";
+
+// The status card's padding under the needs list, kept free above the window's bottom edge.
+const CARD_PAD = 12;
 
 export const NEED_ORDER = ["hunger", "thirst", "sleep", "hygiene", "oral", "toilet", "movement"] as const;
 
@@ -73,18 +77,20 @@ export const Needs = memo(function Needs({ meters, title, showLabel, hideLabel }
         {open && (
           <div className="mt-1.5 animate-result-in space-y-1 border-t border-border/60 pt-2 motion-reduce:animate-none">
             <p className="px-1 pb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{title}</p>
-            <ul className="space-y-1.5">
-              {meters.map((m) => (
-                <li key={m.need} data-need-row={m.need} className="grid grid-cols-[auto_minmax(0,1fr)_5.5rem] items-center gap-x-2.5 px-1">
-                  <NeedIcon need={m.need} value={m.value} size="md" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12px] font-medium text-foreground">{m.label}</span>
-                    <span className="block text-[11.5px] leading-4 text-muted-foreground">{m.sentence}</span>
-                  </span>
-                  <Progress role="meter" aria-label={m.label} aria-valuetext={m.sentence} value={m.value} tone={band(m.value)} />
-                </li>
-              ))}
-            </ul>
+            <ScrollFit data-needs-scroll margin={CARD_PAD} aria-label={title}>
+              <ul className="space-y-1.5 pb-px">
+                {meters.map((m) => (
+                  <li key={m.need} data-need-row={m.need} className="grid grid-cols-[auto_minmax(0,1fr)_5.5rem] items-center gap-x-2.5 px-1">
+                    <NeedIcon need={m.need} value={m.value} size="md" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-medium text-foreground">{m.label}</span>
+                      <span className="block text-[11.5px] leading-4 text-muted-foreground">{m.sentence}</span>
+                    </span>
+                    <Progress role="meter" aria-label={m.label} aria-valuetext={m.sentence} value={m.value} tone={band(m.value)} />
+                  </li>
+                ))}
+              </ul>
+            </ScrollFit>
           </div>
         )}
       </div>

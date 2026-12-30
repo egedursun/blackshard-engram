@@ -293,6 +293,9 @@ impl App {
             said.join("\n")
         };
         let rule = if quiet_now { w(WakeWords::QuietRule) } else { w(WakeWords::Rule) };
+        let chores = crate::chores::load(&self.db(), world)
+            .map(|s| crate::chores::wake_line(&crate::chores::due(&s, self.chores_now()), lang))
+            .unwrap_or_default();
         fill(
             w(WakeWords::Prompt),
             &[
@@ -302,6 +305,7 @@ impl App {
                 ("talks", &talks),
                 ("question", w(WakeWords::Question)),
                 ("rule", rule),
+                ("chores", &chores),
                 ("earlier", &earlier),
             ],
         )
