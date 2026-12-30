@@ -1162,7 +1162,13 @@ async fn the_starting_jobs_answer_does_not_wait_for_the_shower_it_starts_at_once
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cut_forced_activity_is_never_left_over_and_a_started_one_meets_its_need() {
-    let mut sc = scene(lively(100, 10)).await;
+    // The forced meal comes from the synthesizer, so it is eaten from its first moment. One the studio cooks was
+    // never eaten while still cooking (body::life::cooked covers that boundary on the test clock).
+    let mut sc = scene(Rules {
+        cook_permille: 0,
+        ..lively(100, 10)
+    })
+    .await;
     patch(&sc, json!({ "leisure": false })).await;
     sc.w.app.set_need(sc.world, "hunger", 5.0);
     let first =

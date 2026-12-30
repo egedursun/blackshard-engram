@@ -412,3 +412,64 @@ fn started(out: &Out) -> AnimationStart {
         })
         .unwrap()
 }
+
+/// A forced meal cut moments after it starts, on the test clock. From the synthesizer it is a started meal and
+/// counts in full. At the studio, while it is still cooking, it was never eaten: the documented studio rule. From
+/// the moment the cooking ends it is being eaten, and it counts in full again.
+#[test]
+fn a_forced_meal_cut_moments_after_it_starts_counts_in_full_and_one_still_cooking_was_never_eaten() {
+    let full = RULES.need_full as f64;
+    let cook = stage(Rules { cook_permille: 0, ..RULES }).scaled(crate::cooking::enter_ms(Method::Oven, RULES.walk_speed_mms));
+    let cases = [0, 1, 9, 10, 13]
+        .map(|ms| (false, ms))
+        .into_iter()
+        .chain([0, 1, 9, 10, 13, cook, cook + 13].map(|ms| (true, ms)));
+    for (studio, offset) in cases {
+        let mut st = stage(Rules { cook_permille: 0, ..RULES });
+        hungry(&mut st);
+        let mut out = Out::default();
+        let (meal, place) = if studio { (Some("lasagne"), Some(ROOM)) } else { (None, None) };
+        ask(&mut st, meal, place, 0, &mut out);
+        let mut t = 0;
+        let arrive = loop {
+            if let Some(Phase::Walking { arrive }) = st.life.running.as_ref().map(|a| a.phase) {
+                break arrive;
+            }
+            t += 250;
+            assert!(t < 600_000, "never walked");
+            st.life_tick(&tick(t), &mut out);
+        };
+        st.life_tick(&tick(arrive), &mut out);
+        let (start, _) = running(&st);
+        st.life.running.as_mut().unwrap().forced = true;
+        let when = start + offset;
+        let before = hunger(&st, when);
+        let cooking = st.mid_cook(st.life.running.as_ref().unwrap(), when);
+        let mut out = Out::default();
+        st.life_cut(when, Some("j2"), Reason::Cut, &mut out);
+        let gained = out
+            .events
+            .iter()
+            .find_map(|e| match e {
+                ServerEvent::ActivityState(v) if v.status == LifeStatus::Cut => Some(v.gained),
+                _ => None,
+            })
+            .expect("the cut is told");
+        let left = out.life.iter().any(|w| matches!(w, LifeWrite::Leftover { .. }));
+        assert!(!left, "a forced meal is never left over: studio {studio}, {offset} ms");
+        if studio && offset < cook {
+            assert!(cooking, "{offset} ms in is still cooking");
+            assert_eq!(gained, None, "still cooking, it was never eaten: {offset} ms");
+            assert!((hunger(&st, when) - before).abs() < 1e-9, "no hunger met mid-cook: {offset} ms");
+        } else {
+            assert!(!cooking);
+            assert_eq!(hunger(&st, when), full, "studio {studio}, {offset} ms: the started meal meets hunger in full");
+            let gained = gained.unwrap_or_else(|| panic!("studio {studio}, {offset} ms: a started meal tells its gain"));
+            assert!(
+                (gained - (full - before)).abs() < 0.11,
+                "studio {studio}, {offset} ms: {gained} of {}",
+                full - before
+            );
+        }
+    }
+}
