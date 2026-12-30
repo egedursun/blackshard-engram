@@ -151,9 +151,10 @@ export class StationWalls {
   private readonly ghostMats = new Map<string, THREE.Material>();
   private next = 1;
 
-  constructor(root: THREE.Object3D) {
+  // `later`: the caller registers `root` itself, a step at a time (registering), as the live screen's station load does.
+  constructor(root: THREE.Object3D, later = false) {
     this.group.name = "station.ghosts";
-    this.register(root);
+    if (!later) this.register(root);
     root.add(this.group);
     this.ghosting = new Ghosting(this.index, WALL_GHOST.rules, (id, _parts, points) => this.cover(id, points));
   }
@@ -162,6 +163,11 @@ export class StationWalls {
   // Also used for the house's own walls, which stand between the camera and an engram on the station's floor or in the
   // airlock just as a station wall does.
   register(root: THREE.Object3D): void {
+    for (const _ of this.registering(root));
+  }
+
+  // The same, yielding after every `every` meshes so a long station split never holds the main thread.
+  *registering(root: THREE.Object3D, every = 24): Generator<void, void> {
     root.updateMatrixWorld(true);
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => {
@@ -172,7 +178,8 @@ export class StationWalls {
       if (m.opacity < 1 || (m as THREE.ShaderMaterial).isShaderMaterial) return;
       meshes.push(mesh);
     });
-    for (const mesh of meshes) {
+    for (const [n, mesh] of meshes.entries()) {
+      if (n > 0 && n % every === 0) yield;
       const inst = mesh as THREE.InstancedMesh;
       const count = inst.isInstancedMesh ? inst.count : 1;
       const found = parts(mesh.geometry, WALL_GHOST.quantum);

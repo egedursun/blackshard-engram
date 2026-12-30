@@ -14,6 +14,7 @@ import { problemText } from "./problem";
 import { detect, t, type Key, type Lang } from "./strings";
 import { quoteOf } from "../ui/chat/selection-ask";
 import { LOCKED_CODE, LOCKED_RETRY_MS, OUTBOX } from "./rules";
+import { launch } from "../launch";
 
 const RECOUNT_MS = 300;
 
@@ -479,6 +480,7 @@ export class PanelController {
       this.deps.onKeyTrouble?.("keyNotRead");
       return null;
     });
+    launch().mark("key");
     if (!api_key) return null;
     try {
       await this.deps.api.login({ connection_id, api_key });
@@ -578,6 +580,7 @@ export class PanelController {
     this.state.phase = "login";
     this.state.loginError = reason;
     this.emit();
+    launch().mark("login");
     try {
       const connections = await this.deps.api.connections();
       this.patch({ connections });
@@ -634,6 +637,7 @@ export class PanelController {
     this.chosen = false;
     this.snapshots = 0;
     this.emit();
+    launch().mark("signed_in");
     this.wire = this.deps.dial(
       (env) => this.receive(env),
       (s) => this.socketState(s),

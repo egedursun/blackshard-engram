@@ -71,6 +71,7 @@ pub mod screen;
 pub mod search;
 pub mod setup;
 pub mod speech;
+pub mod startup;
 pub mod station;
 pub mod store;
 pub mod swimwear;
