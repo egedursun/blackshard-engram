@@ -90,7 +90,7 @@ describe("an activity record told as a sentence", () => {
 
 describe("where and when", () => {
   it("names the room of every item in the house", () => {
-    expect(placeOf("hacker_station", "tr")).toBe("Hacker istasyonu · Komuta");
+    expect(placeOf("hacker_station", "tr")).toBe("Hacker konsolu · Komuta");
     expect(placeOf("coffee_machine", "en")).toBe("Coffee machine · Living room");
     expect(placeOf("phone", "en")).toBe("Phone");
     expect(placeOf(null, "en")).toBe("");
@@ -142,7 +142,7 @@ function lifeCases(): Case[] {
   for (const e of exercises) cases.push({ name: "exercise", input: { type: "exercise", exercise: e } }, { name: `exercise.${e}`, input: { type: "exercise" } });
   for (const seat of seats) cases.push({ name: "nap", input: { type: "nap", exercise: seat } });
   for (const spot of spots) cases.push({ name: "read", input: { type: "read", exercise: spot } });
-  for (const t of playerTracks()) cases.push({ name: "music", input: { type: "music", track: t.id }, shown: { tr: t.title, en: t.title } });
+  for (const t of playerTracks()) cases.push({ name: "listen_music", input: { type: "listen_music", track: t.id }, shown: { tr: t.title, en: t.title } });
   for (const c of CHANNELS) for (const p of c.programs) cases.push({ name: "tv", input: { type: "tv", channel: c.id }, result: { status: "done", affects: "none", channel: c.id, program: p.id }, shown: p.name });
   return cases;
 }

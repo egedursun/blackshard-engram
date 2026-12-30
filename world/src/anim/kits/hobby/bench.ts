@@ -502,7 +502,7 @@ function trainWork(ctx: Ctx, f: Frame, t: number): Frame {
   return f;
 }
 
-const trainBase: MoveDef = standMove("model_train", "train_table", BENCH_MOVES.train.loop, BENCH_MOVES.train.inward, (ctx, f, t) => trainWork(ctx, f, t), {
+const trainBase: MoveDef = standMove("run_model_train", "train_table", BENCH_MOVES.train.loop, BENCH_MOVES.train.inward, (ctx, f, t) => trainWork(ctx, f, t), {
   group: "idle_time",
   held: "train_controller",
   allow: [{ body: /^hand\.[LR]$/, part: /^controller\./ }],
@@ -581,7 +581,7 @@ function trainFx(live: Live) {
       c.rotation.y = a.yaw - Math.PI / 2;
     });
   return (st: FxState) => {
-    const on = active(st, ["model_train"]);
+    const on = active(st, ["run_model_train"]);
     if (!on) {
       place(0);
       if (ctl) show(ctl, true);

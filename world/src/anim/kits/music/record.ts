@@ -358,7 +358,7 @@ function recordFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 }
 
 export const recordMove: MoveDef = {
-  id: "music.record_shelf",
+  id: "listen_music.record_shelf",
   group: "idle_time",
   item: "record_shelf",
   held: SLEEVE,

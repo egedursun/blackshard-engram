@@ -339,7 +339,7 @@ export const STRINGS = {
   walkSpeedHint: { tr: "Yalnızca yürüme modunda kullanılır; ışınlanmayı etkilemez.", en: "Used only in walk mode; teleporting ignores it." },
   walkSpeedUnit: { tr: "m/sn", en: "m/s" },
   copies: { tr: "Eşya kopyası", en: "Item copies" },
-  copiesHint: { tr: "Engram ve robotlar en yakın boş kopyayı kullanır, hepsi doluysa sıraya girer. Robot istasyonu ve ihtiyaç eşyaları her zaman tektir.", en: "Your engram and robots use the nearest free copy and queue when all are busy. The robot station and need items always have one." },
+  copiesHint: { tr: "Engram ve robotlar en yakın boş kopyayı kullanır, hepsi doluysa sıraya girer. Robot emir konsolu ve ihtiyaç eşyaları her zaman tektir.", en: "Your engram and robots use the nearest free copy and queue when all are busy. The robot order console and need items always have one." },
   needsHint: { tr: "Her ihtiyaç 100'den 0'a bu sürede iner, karşılayan etkinlik onu yeniden doldurur. Evren kapalıyken değerler donar. Sayılar yalnızca burada görünür; engram yalnızca cümleyi görür.", en: "Each need runs down from 100 to 0 in this time and the activity that meets it fills it again. Values freeze while the world is closed. The numbers show only here; your engram sees only a sentence." },
   needMinutes: { tr: "{need} (dakika)", en: "{need} (minutes)" },
   forcedBelow: { tr: "Zorunluluk sınırı", en: "Urgency threshold" },

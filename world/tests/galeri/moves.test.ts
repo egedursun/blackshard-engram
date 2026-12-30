@@ -47,7 +47,7 @@ describe("the gallery's moves keep clear of every wall and piece", () => {
 });
 
 describe("looking at a work", () => {
-  const view = GALERI_MOVES.filter((m) => m.id === "galeri_painting" || m.id === "galeri_drawing");
+  const view = GALERI_MOVES.filter((m) => m.id === "galeri_view_artwork" || m.id === "galeri_view_own_drawing");
   for (const m of view)
     it(`${m.id} faces the work while it looks, reads the label from in front of it, and looks at both`, () => {
       for (const s of copiesOf(m.item!)) {
@@ -81,7 +81,7 @@ describe("looking at a work", () => {
 });
 
 describe("walking round a sculpture", () => {
-  const m = GALERI_MOVES.find((x) => x.id === "galeri_sculpture")!;
+  const m = GALERI_MOVES.find((x) => x.id === "galeri_view_sculpture")!;
   it("goes all the way round on the ring, slowly, on planted feet, looking at the sculpture", () => {
     for (const s of copiesOf("galeri_sculpture")) {
       const run = runFor(m, s.id, { loops: 1 });
@@ -126,7 +126,7 @@ describe("walking round a sculpture", () => {
 });
 
 describe("sitting", () => {
-  for (const m of GALERI_MOVES.filter((x) => x.id === "galeri_bench" || x.id === "galeri_pool"))
+  for (const m of GALERI_MOVES.filter((x) => x.id === "galeri_sit_bench" || x.id === "galeri_sit_pool"))
     it(`${m.id} sits on its seat, looking out from it, and stands up where it sat down`, () => {
       for (const s of copiesOf(m.item!)) {
         const run = runFor(m, s.id, { loops: 1 });

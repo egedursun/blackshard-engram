@@ -21,7 +21,7 @@ pub const MAT_RACK: &str = "park_mat_rack";
 pub const MAT: &str = "park_mat";
 pub const PICNIC_MOVE: &str = "park_picnic";
 pub const THERMOS_MOVE: &str = "park_thermos";
-pub const MUSIC: &str = "park_music";
+pub const MUSIC: &str = "park_listen_music";
 /// The places to listen to music on headphones and to read: a bench or the lawn.
 pub const SEATS: [&str; 2] = [BENCH, LAWN];
 /// The park's exercise variants and their equipment.
@@ -124,7 +124,7 @@ pub fn local(copies: Vec<&'static Item>, at: Point) -> Vec<&'static Item> {
     }
 }
 
-/// The park's pastimes with more than one kind of place: the move names the place (`park_music.park_bench`).
+/// The park's pastimes with more than one kind of place: the move names the place (`park_listen_music.park_bench`).
 pub fn seat_move(name: &str, copy: Option<&Item>) -> Option<String> {
     let c = copy.filter(|c| at_park(c) && SEATS.contains(&c.item.as_str()))?;
     (name == MUSIC).then(|| format!("{MUSIC}.{}", c.item))

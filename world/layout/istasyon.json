@@ -16579,7 +16579,7 @@
    "id": "barsokak_station",
    "item": "bar_station",
    "room": "kafe",
-   "name": "bar istasyonu",
+   "name": "barmen köşesi",
    "box": [
     23.267,
     -24.48,
@@ -19037,7 +19037,8 @@
    "pose_look": [
     -35.969,
     37.285
-   ]
+   ],
+   "variant": 0
   },
   {
    "id": "galeri_artwork_2",
@@ -19065,7 +19066,8 @@
    "pose_look": [
     -35.969,
     39.935
-   ]
+   ],
+   "variant": 1
   },
   {
    "id": "galeri_artwork_3",
@@ -19093,7 +19095,8 @@
    "pose_look": [
     -35.969,
     42.585
-   ]
+   ],
+   "variant": 2
   },
   {
    "id": "galeri_artwork_4",
@@ -19121,7 +19124,8 @@
    "pose_look": [
     -35.969,
     45.185
-   ]
+   ],
+   "variant": 3
   },
   {
    "id": "galeri_artwork_5",
@@ -19149,7 +19153,8 @@
    "pose_look": [
     -20.959,
     33.985
-   ]
+   ],
+   "variant": 4
   },
   {
    "id": "galeri_artwork_6",
@@ -19177,7 +19182,8 @@
    "pose_look": [
     -18.459,
     33.985
-   ]
+   ],
+   "variant": 5
   },
   {
    "id": "galeri_artwork_7",
@@ -19205,7 +19211,8 @@
    "pose_look": [
     -15.959,
     33.985
-   ]
+   ],
+   "variant": 6
   },
   {
    "id": "galeri_artwork_8",
@@ -19233,7 +19240,8 @@
    "pose_look": [
     -13.459,
     33.985
-   ]
+   ],
+   "variant": 7
   },
   {
    "id": "galeri_artwork_9",
@@ -19261,7 +19269,8 @@
    "pose_look": [
     -10.959,
     33.985
-   ]
+   ],
+   "variant": 8
   },
   {
    "id": "galeri_bench_1",
@@ -19541,7 +19550,8 @@
    "pose_look": [
     -32.919,
     55.335
-   ]
+   ],
+   "variant": 0
   },
   {
    "id": "galeri_sculpture_2",
@@ -19569,7 +19579,8 @@
    "pose_look": [
     -27.219,
     55.335
-   ]
+   ],
+   "variant": 1
   },
   {
    "id": "galeri_sculpture_3",
@@ -19597,7 +19608,8 @@
    "pose_look": [
     -32.919,
     61.335
-   ]
+   ],
+   "variant": 2
   },
   {
    "id": "galeri_sculpture_4",
@@ -19625,7 +19637,8 @@
    "pose_look": [
     -27.219,
     61.335
-   ]
+   ],
+   "variant": 3
   },
   {
    "id": "galeri_sculpture_5",
@@ -19653,7 +19666,8 @@
    "pose_look": [
     -18.019,
     55.335
-   ]
+   ],
+   "variant": 4
   },
   {
    "id": "galeri_sculpture_6",
@@ -19681,7 +19695,8 @@
    "pose_look": [
     -12.319,
     55.335
-   ]
+   ],
+   "variant": 5
   },
   {
    "id": "galeri_sculpture_7",
@@ -19709,7 +19724,8 @@
    "pose_look": [
     -18.019,
     61.335
-   ]
+   ],
+   "variant": 6
   },
   {
    "id": "galeri_sculpture_8",
@@ -19737,7 +19753,8 @@
    "pose_look": [
     -12.319,
     61.335
-   ]
+   ],
+   "variant": 7
   }
  ],
  "features": [

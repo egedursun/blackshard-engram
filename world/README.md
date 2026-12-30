@@ -58,7 +58,7 @@ The engram's mind stays in BlackShard. World runs no model and keeps no persona 
     </td>
     <td width="50%" valign="top">
       <h3>Work you can watch</h3>
-      <p>Before a tool runs, the character walks to the nearest free copy of its item, and the tool runs on arrival. Memory searches happen at the library's orb cabinets, the shell at the command room's hacker station, drawings at the workshop's drawing table. The answer shows when the last animation ends.</p>
+      <p>Before a tool runs, the character walks to the nearest free copy of its item, and the tool runs on arrival. Memory searches happen at the library's orb cabinets, the shell at the command room's hacker console, drawings at the workshop's drawing table. The answer shows when the last animation ends.</p>
     </td>
   </tr>
   <tr>

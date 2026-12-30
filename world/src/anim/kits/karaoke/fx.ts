@@ -138,7 +138,7 @@ export function jukeboxFx(live: Live) {
   const list = glows.flatMap((g) => meshes(g));
   own(list);
   return (st: FxState) => {
-    const on = st.move === "music.jukebox" && st.phase !== "idle";
+    const on = st.move === "listen_music.jukebox" && st.phase !== "idle";
     for (const [k, m] of list.entries()) m.material.emissiveIntensity = on ? 1.0 + 0.8 * Math.max(0, Math.sin(st.time * 3.1 + k)) : 0.9;
   };
 }

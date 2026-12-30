@@ -86,9 +86,9 @@ describe("animated surfaces move the way the actor drives them", () => {
     const model = buildModel(spot("music_player_1").place);
     const rec = model.getObjectByName("turntable.record")!;
     expect(rec.userData.spin).toBe(TURNTABLE_SPIN);
-    const t = loopAt("music", 0.5);
-    const a = part(snap("music", t), "turntable.record")!.rotation.y;
-    const b = part(snap("music", t + DT), "turntable.record")!.rotation.y;
+    const t = loopAt("listen_music", 0.5);
+    const a = part(snap("listen_music", t), "turntable.record")!.rotation.y;
+    const b = part(snap("listen_music", t + DT), "turntable.record")!.rotation.y;
     expect(b - a).toBeLessThan(0);
   });
 
