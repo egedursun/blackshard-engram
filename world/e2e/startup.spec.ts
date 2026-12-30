@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 import { STARTUP_BUDGET, startupProblems, type StartupLine } from "../scripts/startup.mjs";
 import { Control, NOTIFY_SHIM, info } from "./world";
 
+const PAN_MS = 3_000;
+const PAN_FRAMES = 3;
+
 // A fresh launch, signed in from a kept key as the desktop app signs in from the keychain: it draws its first frame,
 // signs in and becomes interactive within the startup budget (scripts/startup.mjs, for an idle machine), its
 // `startup` line reaches the log, and it goes on drawing frames afterwards. A build whose scene stops drawing after
@@ -10,7 +13,7 @@ import { Control, NOTIFY_SHIM, info } from "./world";
 test("a fresh launch draws, signs in and is interactive within the startup budget, then keeps drawing", async ({ browser }) => {
   const world = info();
   const control = new Control(world.control);
-  const context = await browser.newContext({ viewport: { width: 1320, height: 860 } });
+  const context = await browser.newContext({ viewport: { width: 1320, height: 860 }, deviceScaleFactor: 1 });
   await context.addInitScript(NOTIFY_SHIM);
   await context.addInitScript(
     ({ id, key }) => {
@@ -32,11 +35,16 @@ test("a fresh launch draws, signs in and is interactive within the startup budge
   const began = Date.now();
   await page.mouse.move(400, 450);
   await page.mouse.down();
-  for (let i = 0; i < 60; i++) await page.mouse.move(400 + Math.sin(i / 8) * 200, 450 + Math.cos(i / 11) * 100);
+  for (let i = 0; Date.now() - began < PAN_MS; i++) {
+    await page.mouse.move(400 + Math.sin(i / 8) * 200, 450 + Math.cos(i / 11) * 100);
+    await page.waitForTimeout(25);
+  }
   await page.mouse.up();
   const drawn = (await frames()) - from;
   const fps = (drawn * 1000) / Math.max(1, Date.now() - began);
-  expect(drawn, "frames drawn while panning after load").toBeGreaterThan(10);
+  // Headless WebKit under the capture lock runs at background priority and draws the whole station at a few frames a
+  // second; a scene that stopped drawing draws none.
+  expect(drawn, "frames drawn while panning after load").toBeGreaterThanOrEqual(PAN_FRAMES);
   expect(fps).toBeGreaterThan(0);
   expect(errors, "page errors").toEqual([]);
 
@@ -54,6 +62,8 @@ test("a fresh launch draws, signs in and is interactive within the startup budge
     )
     .toBe(1);
   expect(startupProblems(line!), JSON.stringify(line)).toEqual([]);
+  const thrown = ((await control.logs()) as unknown as { event?: string }[]).filter((l) => l.event === "render_error");
+  expect(thrown, "frames that threw (scene/render-guard.ts)").toEqual([]);
   expect(STARTUP_BUDGET.interactiveMs).toBeGreaterThan(STARTUP_BUDGET.firstFrameMs);
   await context.close();
 });
