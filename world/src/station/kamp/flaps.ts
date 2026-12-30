@@ -4,6 +4,7 @@ import type { Placement } from "../../items/spec";
 import { mergeSafe } from "../../scene/geometry";
 import { add, cube, type Parts } from "../kafe/scene";
 import { GHOST_OPACITY } from "../../scene/instancer";
+import { ghostOfTent } from "./ghost";
 import { KAMP_DIMS as D } from "./dims";
 import { doorWidth, prism } from "./models";
 import { KAMP_TONES as T } from "./theme";
@@ -62,13 +63,7 @@ function rollParts(variant: number): Parts {
   return parts;
 }
 
-// How far each tent's door flap is ghosted (by tent id, 0..1): the tent's fx sets it as it ghosts the tent's shell
-// (anim/kits/kamp/tent.ts), so a flap on a ghosted front gable fades with it.
-const GHOSTS = new Map<string, number>();
-
-export function tentGhost(id: string, k: number): void {
-  GHOSTS.set(id, k);
-}
+export { tentGhost } from "./ghost";
 
 export type Flaps = {
   doors: TentDoor[];
@@ -211,7 +206,7 @@ export function buildFlaps(tents: Placement[]): Flaps {
         if (Math.abs(want - open[i]) < 1e-3) open[i] = want;
         // The flap ghosts with its tent's shell: the house's ghost opacity at full.
         const r = rigs[i];
-        const g = GHOSTS.get(d.id) ?? 0;
+        const g = ghostOfTent(d.id);
         const ghosted = r && g !== r.ghost.k;
         if (r && ghosted) {
           r.ghost.k = g;

@@ -13,7 +13,7 @@ import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { GRIDS, PARTS } from "./hammock";
 import { GHOST_OPACITY } from "../../../scene/instancer";
 import { ISO } from "../../../scene/camera";
-import { tentGhost } from "../../../station/kamp/flaps";
+import { tentGhost } from "../../../station/kamp/ghost";
 
 // Sleeping in a tent (the owner's decision of 29 Dec: when the engram stays the night at the camp it sleeps in a tent,
 // in a sleeping bag, under the house's sleep rules, which are the server's). The tents are always pitched. From the

@@ -163,7 +163,11 @@ export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? 
   if (drink && level > 0) {
     put(o, G.lathe(`bar.fill.${kind}.${level.toFixed(2)}`, fillShape(kind, level), 22), mat(drink.colour, { rough: 0.18 }), [0, d.stem, 0], { name: "prop.fill" });
     const wall = (y: number) => d.base + ((d.rim - d.base) * Math.min(d.h, y)) / d.h;
-    if (drink.glass === "pint" && drink.ritual === "beer") put(o, G.cyl(wall(surfaceIn(kind, level) + 0.014) * 0.96, wall(surfaceIn(kind, level) - 0.002) * 0.94, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + surfaceIn(kind, level) + 0.006, 0], { name: "prop.fill" });
+    if (drink.glass === "pint" && drink.ritual === "beer") {
+      // The head on the beer, its bottom never lower than a millimetre over the glass's floor.
+      const y = Math.max(surfaceIn(kind, level), floorIn(d) + 0.003);
+      put(o, G.cyl(wall(y + 0.014) * 0.96, wall(y - 0.002) * 0.96, 0.016, 22), mat(BAR_TONES.foam, { rough: 0.8 }), [0, d.stem + y + 0.006, 0], { name: "prop.fill" });
+    }
     if (drink.ice) ice(o, kind, level);
     if (level >= GLASS[kind].fill - 1e-6) garnish(o, drink);
   }
