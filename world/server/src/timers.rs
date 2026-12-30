@@ -43,10 +43,11 @@ pub fn freeze(conn: &Connection, world: i64, ms: i64) -> Sql<bool> {
 mod tests {
     use super::*;
 
-    const FROZEN: [(&str, &str); 6] = [
+    const FROZEN: [(&str, &str); 7] = [
         ("chores", "since"),
         ("chores", "done_at"),
         ("chores", "late_since"),
+        ("chores", "worst_since"),
         ("plants", "watered_at"),
         ("life_timers", "at"),
         ("needs", "updated_at"),
@@ -140,6 +141,12 @@ mod tests {
             crate::greenhouse::load(&conn, w, 1_000).unwrap();
             set(&conn, w, "drunk", 3, 2_000).unwrap();
             crate::activity::save_needs(&conn, w, &crate::needs::KEYS, &[50.0; crate::needs::COUNT], 3_000).unwrap();
+            // A piled chore, so every time anchor of a chore is set and has to move through the store.
+            let mut piled = crate::chores::load(&conn, w).unwrap();
+            piled[0].since = Some(3_000);
+            piled[0].late_since = Some(3_500);
+            piled[0].worst_since = Some(4_000);
+            crate::chores::save(&conn, w, &piled, &[0]).unwrap();
         }
         let chores_before = crate::chores::load(&conn, home).unwrap();
         let elsewhere = crate::chores::load(&conn, other).unwrap();
@@ -152,8 +159,15 @@ mod tests {
         assert!(watered(home).iter().all(|at| *at == 1_500), "{:?}", watered(home));
         assert_eq!(get(&conn, home, "drunk").unwrap(), Some((3, 2_500)));
         assert_eq!(crate::chores::load(&conn, home).unwrap(), chores_before.map(|s| s.shifted(500)));
+        let piled = &crate::chores::load(&conn, home).unwrap()[0];
+        assert_eq!(
+            (piled.since, piled.late_since, piled.worst_since),
+            (Some(3_500), Some(4_000), Some(4_500)),
+            "the takeover clock of a piled chore moves with the closed span"
+        );
         assert!(watered(other).iter().all(|at| *at == 1_000));
         assert_eq!(get(&conn, other, "drunk").unwrap(), Some((3, 2_000)));
         assert_eq!(crate::chores::load(&conn, other).unwrap(), elsewhere);
+        assert_eq!(crate::chores::load(&conn, other).unwrap()[0].worst_since, Some(4_000));
     }
 }

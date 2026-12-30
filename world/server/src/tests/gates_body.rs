@@ -786,11 +786,26 @@ fn corridor_pastimes_take_every_copy_the_layout_file_has() {
 }
 
 #[test]
-fn the_five_gym_items_all_fill_movement_and_no_pastime_uses_one() {
-    let gym: BTreeSet<&str> = house().raw.items.iter().filter(|i| i.room == "spor").map(|i| i.item.as_str()).collect();
-    assert_eq!(gym, BTreeSet::from(["jump_rope", "pull_up_bar", "punch_bag", "treadmill", "weight_bench"]));
+fn every_gym_item_fills_movement_and_no_pastime_uses_one() {
+    // Both sets come from the data: the gym is whatever the layout puts in its room, and the exercises are the
+    // registry. Exercises also live outside the house, in the venues that meet movement (the park's equipment and
+    // the beach's lanes), so the registry is checked against the layout, not against a list written here.
+    let gym: BTreeSet<&str> = house().all_items().filter(|i| i.room == "spor").map(|i| i.item.as_str()).collect();
+    assert!(!gym.is_empty(), "the layout has a gym");
     let exercised: BTreeSet<&str> = EXERCISES.iter().map(|(_, item)| *item).collect();
-    assert_eq!(exercised, gym, "every gym item is an exercise");
+    assert!(
+        gym.is_subset(&exercised),
+        "every gym item is an exercise: {:?}",
+        gym.difference(&exercised).collect::<Vec<_>>()
+    );
+    for item in &exercised {
+        let rooms: BTreeSet<&str> = house().copies_of(item).map(|i| i.room.as_str()).collect();
+        assert!(!rooms.is_empty(), "the exercise item {item} stands somewhere in the layout");
+        assert!(
+            rooms.iter().all(|r| *r == "spor" || *r == crate::park::ROOM || *r == crate::plaj::ROOM),
+            "{item} is in the gym or a venue that meets movement, not in {rooms:?}"
+        );
+    }
     for (variant, item) in EXERCISES {
         assert_eq!(life::item_of(EXERCISE, Some(variant)), Some(item));
     }
