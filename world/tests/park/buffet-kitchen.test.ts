@@ -214,7 +214,7 @@ describe("park buffet: the robot moves continuously and reaches what it holds", 
           const sol = solve(f, null);
           for (const h of m.push(s, { x: sol.x, y: sol.y, heading: sol.heading, rootY: sol.rootY, skeleton: sol.skeleton, planted: !!f.planted })) {
             const key = `${name(o)} ${slot}: hitch ${h.kind} ${h.part}`;
-            if (seen.has(key) || knownHitch(key)) continue;
+            if (seen.has(key) || knownHitch(key, name(o))) continue;
             seen.add(key);
             problems.push(`${key} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${s.toFixed(2)}`);
           }

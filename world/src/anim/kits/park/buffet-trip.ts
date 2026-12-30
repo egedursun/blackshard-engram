@@ -3,8 +3,7 @@ import { PARK_PROPS } from "../../../fx/props/park";
 import type { Point } from "../../../layout";
 import { blend, type Frame, type Held } from "../../frame";
 import { walkRoute } from "../../spots";
-import { slice } from "../../path";
-import { add3, body, easedWalk, lerp3, pathOf, standing, stepBetween } from "../kit";
+import { add3, body, easedWalk, kitWalked, lerp3, pathOf, standing, stepBetween } from "../kit";
 import { pivot, sm } from "../salon/common";
 import type { Ctx, Info, Spot } from "../types";
 import { COUNTER, EASE, WAYS, waySeconds, type BuffetOrder, type Times } from "./buffet-plan";
@@ -373,10 +372,10 @@ export function cutPlan(ctx: Ctx, T: Times, c: Carried, info: Info, place: Place
     setAt = CUT_BLEND + H.set * 0.7;
   } else if (t0 < T.leave + trip.own) {
     // On the way: turn round and walk back the part already walked.
-    const path = pathOf(trip.route);
+    // The part already walked, as it was drawn (kit.ts: its corners and its pace).
     const q = (t0 - T.leave) / trip.own;
-    const d = path.length * (3 * q * q - 2 * q * q * q);
-    const walked = d > 0.05 ? slice(path, 0, d).reverse() : null;
+    const done = kitWalked(pathOf(trip.route), q, trip.own);
+    const walked = done && pathOf(done).length > 0.05 ? done.reverse() : null;
     const head = fromFrame.heading;
     if (!walked) stages = [toward(standing(trip.stand.x, trip.stand.y, look, 0)), ...from(home, H.turn), idle(trip.stand, look)];
     else {

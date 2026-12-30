@@ -142,7 +142,7 @@ export function serviceSuite(data: ServiceData): void {
           const f = at(t);
           const sol = solve(f, null);
           for (const h of m.push(t, { x: sol.x, y: sol.y, heading: sol.heading, opacity: f.opacity, rootY: sol.rootY, skeleton: sol.skeleton, planted: !!f.planted }))
-            if (!seen.has(h.kind) && !knownHitch(`${what}: hitch ${h.kind} ${h.part}`)) {
+            if (!seen.has(h.kind) && !knownHitch(`${what}: hitch ${h.kind} ${h.part}`, what.split(" ")[0])) {
               seen.add(h.kind);
               problems.push(`${what}: hitch ${h.kind} ${h.part} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${t.toFixed(2)}`);
             }

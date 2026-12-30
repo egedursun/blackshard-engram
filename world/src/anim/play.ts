@@ -10,6 +10,8 @@ export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 export const CARRY_ON = 0.25;
+export const CARRY_PROBE = 1 / 30;
+export const CARRY_SPEED = 0.4;
 
 export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
 
@@ -224,7 +226,14 @@ export function playAt(play: Play, time: number): PlayFrame {
   // The exit blends from the play as it goes on, slowing to a halt over `CARRY_ON` (or the blend, if shorter): a
   // play stopped while it moves (a cut in the middle of an enter's walk, a loop's swing) never freezes on the frame it
   // was stopped at, so the body neither stops dead nor stands still for a frame before the exit takes over.
-  const carry = Math.min(CARRY_ON, span * (m.exitBlend ?? EXIT_BLEND));
+  // A play stopped in its enter carries on no further than the enter's end: the loop's own motion is not the walk or
+  // the gesture the body was in.
+  const room = from.phase === "enter" ? Math.max(0, 2 * (m.enter - from.t)) : Infinity;
+  // Only a body walking somewhere carries on (a cut in the middle of an enter's walk: a gait frame, its root on the
+  // move); a pose moving in place or a swim stroke is blended from where it stopped, as the exit expects.
+  const before = from.frame.planted ? running(play, Math.max(0, sr - CARRY_PROBE)).frame : from.frame;
+  const moving = !!from.frame.planted && Math.hypot(from.frame.x - before.x, from.frame.y - before.y) / CARRY_PROBE > CARRY_SPEED;
+  const carry = moving ? Math.min(CARRY_ON, span * (m.exitBlend ?? EXIT_BLEND), room) : 0;
   const on = Math.min(dt, carry);
   // Only the motion carries on: the props stay as they were at the stop (the exit's own fades take them from there).
   const source = carry > 0 && on > 0 ? { ...running(play, sr + on - (on * on) / (2 * carry)).frame, held: from.frame.held } : from.frame;
@@ -232,7 +241,7 @@ export function playAt(play: Play, time: number): PlayFrame {
   const f = blend(source, target, w);
   // The heading turns the way it turns from the stop frame, so a play that turned on a little after the stop never
   // swings the exit round the other way where its target is half a turn off.
-  if (source !== from.frame) {
+  if (carry > 0) {
     const h0 = from.frame.heading;
     const a = h0 + wrapAngle(source.heading - h0);
     const b = h0 + wrapAngle(target.heading - h0);

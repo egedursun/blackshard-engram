@@ -161,7 +161,7 @@ export function hitchProblems(name: string, feed: Feed, end: number, from = 0, e
       const tr = c.actor.trail(t);
       for (const h of motion.push(t, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking" }, tr)) {
         const key = `${h.kind} ${h.part}`;
-        if (seen.has(key) || knownHitch(`${name} · ${c.name}: hitch ${key}`)) continue;
+        if (seen.has(key) || knownHitch(`hitch ${key}`, `${name} · ${c.name}`)) continue;
         seen.add(key);
         out.push({ scenario: name, actor: c.name, what: `hitch ${key} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${t.toFixed(2)} s in ${tr.cur.kind} ${tr.cur.move ?? ""} (${tr.cur.phase}) after ${tr.prev?.kind ?? "-"} ${tr.prev?.move ?? ""} (${tr.prev?.phase ?? "-"})` });
       }

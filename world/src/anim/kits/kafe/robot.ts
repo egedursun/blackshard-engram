@@ -1,13 +1,12 @@
 import type { Vec3 } from "../../../character/pose";
 import type { Point } from "../../../layout";
-import { slice } from "../../path";
 import { armShare, clonePose, dirToWorld, restHands, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { nudge } from "../../stance";
 import { offsetBy, vesselGrip } from "../drinks/plan";
 import { vesselOrigin } from "../../../fx/props/beverages";
 import { glassGrip } from "../bar/common";
-import { add3, body, clamp01, easedWalk, kitPath, lerp3, pathOf, standing, stepBetween } from "../kit";
+import { add3, body, clamp01, easedWalk, kitWalked, lerp3, pathOf, standing, stepBetween } from "../kit";
 import { TABLE_H } from "../../../items/salon";
 import { pivot, sm } from "../salon/common";
 import { SERVE, departOf, railLength, walkSeconds, type P2 } from "./plan";
@@ -336,11 +335,8 @@ export function walkedRoute(rail: Rail, o: AnyOrder, since: number): Point[] | n
     arrive,
   );
   if (since <= depart) return null;
-  // The rail as the robot walked it (corners rounded), so the walk back starts where it was drawn.
-  const path = kitPath(pathOf(rail.route));
-  const q = clamp01((since - depart) / (arrive - depart));
-  const d = path.length * (3 * q * q - 2 * q * q * q);
-  return d < 1e-3 ? null : slice(path, 0, d);
+  // The rail as the robot walked it (its corners and its pace as drawn), so the walk back starts where it was drawn.
+  return kitWalked(pathOf(rail.route), clamp01((since - depart) / (arrive - depart)), arrive - depart);
 }
 
 // After a cut before the hand-over: the order goes back to the pass.

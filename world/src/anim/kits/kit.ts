@@ -1,10 +1,10 @@
 import { STRIDE, type Pose, type Vec3 } from "../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../layout";
 import { blend, clonePose, frame, toRoot, toWorld, type Foot, type Frame, type Hand, type Held, type Mark } from "../frame";
-import { angleLerp, makePath, sample, type Path } from "../path";
+import { angleLerp, makePath, sample, slice, type Path } from "../path";
 import { smooth } from "../sequence";
 import { roundCorners } from "../corners";
-import { phaseMap, runArms, trackGait, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
+import { phaseMap, runArms, trackGait, trapezoid, trapezoidSpeed, type Carry, type PhaseMap, type Speed, type Track } from "../gait";
 import { calmBody, leanBody, nudge, plantedFeet, seatBody, seatFeet, seatHips, walkBody } from "../stance";
 import { DIM } from "../../character/rig";
 import { VIEW_HEADING } from "../../scene/camera";
@@ -309,9 +309,34 @@ export function kitPath(path: Path): Path {
   return hit;
 }
 
+// A kit walk's pace: eased from standing to standing (smoothstep, peaking at 1.5 times its average pace), or the walk
+// trapezoid when that peaks lower (a longer walk, or a fast walk setting: a 4.8 m/s pace eased would peak at 7.2 m/s
+// and swing the feet past the joint limit). A pure function of the walk, so every frame of one walk takes the same.
+function trapezoidal(length: number, seconds: number): boolean {
+  if (length <= 1e-6 || seconds <= 1e-6) return false;
+  return trapezoidSpeed(seconds, length).at(length / 2) < (1.5 * length) / seconds;
+}
+
+// How much of a kit walk of `length` m over `seconds` is behind the body at `q` (0..1) of its time.
+export function kitShare(q: number, seconds: number, length: number): number {
+  const k = clamp01(q);
+  return trapezoidal(length, seconds) ? trapezoid(k, seconds, length) : smooth(k);
+}
+
+function kitSpeed(length: number, seconds: number): Speed {
+  return trapezoidal(length, seconds) ? trapezoidSpeed(seconds, length) : easedSpeed(length, seconds);
+}
+
+// The part of a kit walk along `raw` already walked at `q` of its `seconds` (the curve as drawn), or null when none.
+export function kitWalked(raw: Path, q: number, seconds: number): Point[] | null {
+  const path = kitPath(raw);
+  const d = path.length * kitShare(q, seconds, path.length);
+  return d < 1e-3 ? null : slice(path, 0, d);
+}
+
 export function easedWalk(raw: Path, q: number, seconds: number, t: number, endHeading?: number): Frame {
   const path = kitPath(raw);
-  return walkAlong(path, path.length * smooth(clamp01(q)), t, endHeading, undefined, undefined, undefined, easedSpeed(path.length, seconds));
+  return walkAlong(path, path.length * kitShare(q, seconds, path.length), t, endHeading, undefined, undefined, undefined, kitSpeed(path.length, seconds));
 }
 
 export function walkAlong(path: Path, distance: number, t: number, endHeading?: number, startHeading?: number, heading?: number, feet?: Track["feet"], speed?: Speed, carry?: Carry): Frame {

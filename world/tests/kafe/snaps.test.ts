@@ -94,7 +94,7 @@ describe("café robots in the snap and hitch logs", () => {
     // The visits really moved them: the cook, the barista and both tables' service robots.
     for (const id of ["kafe_chef", "kafe_barista", "kafe_robot_west", "kafe_robot_terrace"]) expect(walked.get(id) ?? 0, id).toBeGreaterThan(5);
     expect(reports.slice(0, 5).map((r) => `${r.actor} ${r.kind} ${r.distance_m.toFixed(3)} m`)).toEqual([]);
-    expect(hitched.filter((r) => !knownHitch(`${r.actor}: hitch ${r.kind} ${r.part}`)).slice(0, 8).map((r) => `${r.actor} ${r.kind} ${r.part} ${r.value.toFixed(1)} over ${r.limit.toFixed(1)}`)).toEqual([]);
+    expect(hitched.filter((r) => !knownHitch(`hitch ${r.kind} ${r.part}`, r.actor)).slice(0, 8).map((r) => `${r.actor} ${r.kind} ${r.part} ${r.value.toFixed(1)} over ${r.limit.toFixed(1)}`)).toEqual([]);
     KAFE_ORDERS.clear();
   });
 });

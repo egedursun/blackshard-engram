@@ -68,7 +68,7 @@ describe("every move in the registry, sent for a spot the body is not at, starts
             const f = actor.at(i / FPS);
             if (prev && i !== prev.i + 1) motion.reset();
             for (const h of motion.push(i / FPS, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking" }, actor.trail(i / FPS)))
-              if (!hitched.has(h.kind) && !knownHitch(`${m.id} from ${off} m: hitch ${h.kind} ${h.part}`)) {
+              if (!hitched.has(h.kind) && !knownHitch(`from ${off} m: hitch ${h.kind} ${h.part}`, m.id)) {
                 hitched.add(h.kind);
                 found.push(`${m.id} from ${off} m: hitch ${h.kind} ${h.part} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${(i / FPS).toFixed(2)} s (${f.phase})`);
               }
