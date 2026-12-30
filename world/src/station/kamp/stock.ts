@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, mat as kitMat, put } from "../../items/kit";
 import { KAMP_TONES as T } from "./theme";
-import { BANDS, SQUARE, bandPieces, clearLid, insideOf, lidOrder, piecesGeometry, squareFill, squareVessel } from "../../items/vessels";
+import { BANDS, SQUARE, bandPieces, clearLid, insideOf, lidOrder, piecesGeometry, squareFill, squareVessel } from "../../fx/props/vessels";
 
 // The camp's stock: everything the engram takes into its hand at the camp (the cooler's drinks, the camp cups, the
 // tin plates, the raw food, the marshmallow sticks), built once here and used twice: as a part of the piece it rests
@@ -9,7 +9,7 @@ import { BANDS, SQUARE, bandPieces, clearLid, insideOf, lidOrder, piecesGeometry
 // (fx/props/kamp.ts). The two are the same geometry in the same surfaces, so the hand-over at the take and the put is
 // a crossfade between two identical copies: nothing changes look, nothing appears from nowhere. Boxes and chamfered
 // blocks only; the drinks are the camp's own plain containers, the drink is seen in the cup. The open vessels (the
-// cup, the jug, the ready-made cup) are the shared vessel library's square vessels (items/vessels.ts): open at the
+// cup, the jug, the ready-made cup) are the shared vessel library's square vessels (fx/props/vessels.ts): open at the
 // mouth, the rim a band of four bars round it, never a slab across it.
 // Every piece stands on its own base at y 0, centred on x and z, its front to +z.
 

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { G, mat as kitMat, put } from "../../items/kit";
-import { BANDS, SQUARE, insideOf, squareVessel } from "../../items/vessels";
+import { BANDS, SQUARE, insideOf, squareVessel } from "../../fx/props/vessels";
 import { KAMP_TONES as T } from "./theme";
 
 // The fire pastimes' and the coffee's stock (stock.ts's rule: built once, used as the piece in place and as the prop
@@ -128,7 +128,7 @@ export function bag(): THREE.Group {
   return g;
 }
 
-// The camp cezve, empty: the library's squared copper pot (items/vessels.ts), open at the mouth with a rolled rim band
+// The camp cezve, empty: the library's squared copper pot (fx/props/vessels.ts), open at the mouth with a rolled rim band
 // round it, and a long flat handle out of its -z side.
 export function cezve(): THREE.Group {
   const g = new THREE.Group();

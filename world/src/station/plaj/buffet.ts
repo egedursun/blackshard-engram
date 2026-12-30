@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SQUARE, shellPieces, type Square } from "../../items/vessels";
+import { SQUARE, shellPieces, type Square } from "../../fx/props/vessels";
 import { solve, type Frame, type Held } from "../../anim/frame";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
@@ -108,7 +108,7 @@ function equipment(k: Kiosk, out: Piece[] = []): void {
   const z0 = cz(k.back);
   const y = KIT.top;
   const box = (p: ReturnType<typeof tone.steel>, x: number, w: number, y0: number, h: number, z: number, d: number) => cub(p, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2);
-  // An open vessel of the shared library (items/vessels.ts), its base centre at (x, y0, z): a floor and four walls,
+  // An open vessel of the shared library (fx/props/vessels.ts), its base centre at (x, y0, z): a floor and four walls,
   // never a solid block.
   const vessel = (p: ReturnType<typeof tone.steel>, v: Square, x: number, y0: number, z: number) => {
     for (const q of shellPieces(v)) box(p, x + q.at[0], q.size[0], y0 + q.at[1] - q.size[1] / 2, q.size[1], z + q.at[2], q.size[2]);

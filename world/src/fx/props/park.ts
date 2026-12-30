@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
-import { SQUARE, squareFill, squareVessel } from "../../items/vessels";
+import { SQUARE, squareFill, squareVessel } from "./vessels";
 import { HOT, type Poured } from "../../items/beverages";
 import { PARK_DIMS } from "../../station/park/dims";
 import { FILL_STEPS } from "./beverages";
@@ -167,7 +167,7 @@ function thermos(closed: boolean): THREE.Group {
   return o;
 }
 
-// The cup's shell: the shared library's square open cup (items/vessels.ts), one mesh named as the vessel (its floor
+// The cup's shell: the shared library's square open cup (fx/props/vessels.ts), one mesh named as the vessel (its floor
 // and four walls merged), so the liquid and face-contact checks know its interior and its rim.
 function cupShell(name: string): THREE.Group {
   const o = new THREE.Group();

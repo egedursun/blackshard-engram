@@ -1,10 +1,10 @@
 import * as THREE from "three";
-import { mergeSafe } from "../scene/geometry";
-import { C, G, mat, put } from "./kit";
-import type { Vessel } from "./beverages";
-import { TONES } from "../scene/theme";
+import { mergeSafe } from "../../scene/geometry";
+import { C, G, mat, put } from "../../items/kit";
+import type { Vessel } from "../../items/beverages";
+import { TONES } from "../../scene/theme";
 
-// The one library of open vessels: every cup, mug, glass, enamel cup, cezve, jug and pot a drink is poured into,
+// The one library of open vessels (lazy, with the house's drinks: vite.config.ts LAZY): every cup, mug, glass, enamel cup, cezve, jug and pot a drink is poured into,
 // brewed in or drunk from, in the house and in every venue, is built here, parameterised by its size, its material
 // and its rim. A venue picks a vessel and a size; it never builds its own. Each one is open at the mouth: a ray down
 // its axis at the middle of its mouth meets the drink, or the floor when it is empty (tests/anim/vessels.test.ts).

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { C, FLUSH, G, M, mat, put } from "../../items/kit";
 import { BEVERAGES, CORNER_WINES, VESSELS, type Poured, type Vessel } from "../../items/beverages";
-import { VESSEL, clearLid, fillShape, glassMat, lidOrder, radiusAt, roundBody, surfaceY, type VesselDims } from "../../items/vessels";
+import { VESSEL, clearLid, fillShape, glassMat, lidOrder, radiusAt, roundBody, surfaceY, type VesselDims } from "./vessels";
 import { drink as barDrink } from "../../items/drinks";
 import { wineGlassProp } from "./core";
 import { tallGlass } from "./salon";
@@ -15,8 +15,8 @@ const T = DRINK_TONES;
 
 export const FILL_STEPS = 10;
 
-// The house's round vessels live in the shared vessel library (items/vessels.ts); the drinks are dressed here.
-export { ROUND, VESSEL, radiusAt0, surfaceY, type Straw, type VesselDims } from "../../items/vessels";
+// The house's round vessels live in the shared vessel library (fx/props/vessels.ts); the drinks are dressed here.
+export { ROUND, VESSEL, radiusAt0, surfaceY, type Straw, type VesselDims } from "./vessels";
 
 export function vesselTop(v: Vessel): number {
   const d = VESSEL[v];

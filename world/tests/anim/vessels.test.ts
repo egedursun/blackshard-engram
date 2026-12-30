@@ -8,7 +8,7 @@ import { heldMatrix } from "../../src/fx/held";
 import { LID_TINT } from "../../src/anim/kits/cooking/scene";
 import { PROP_BUILDS, buildProp } from "../../src/fx/props";
 import { BEVERAGES, type Vessel } from "../../src/items/beverages";
-import { BANDS, SQUARE, squareFill, squareVessel, type Band } from "../../src/items/vessels";
+import { BANDS, SQUARE, squareFill, squareVessel, type Band } from "../../src/fx/props/vessels";
 import { itemsFor, runFor } from "./harness";
 import { LIQUID_PART, meshesOf } from "./liquid";
 import { isDrink, mouthProblems, viewProblems } from "./mouth";

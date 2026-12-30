@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, hash, mat as kitMat, put } from "../../items/kit";
 import type { ModelSpec, Size } from "../../items/spec";
 import { STATION } from "../rules";
@@ -721,10 +720,9 @@ export const GABLE = 0.025;
 // A flat prism of the polygon `pts` (x, y), `depth` thick along z and centred on z 0: a gable, a door flap.
 export function prism(pts: [number, number][], depth: number): THREE.BufferGeometry {
   const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-  // Indexed like the house's boxes (the faces keep their own normals: only identical corners are shared).
   const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -depth / 2);
   geo.deleteAttribute("uv");
-  return mergeVertices(geo);
+  return geo;
 }
 
 // A ridge tent: groundsheet, two flysheet planes from the ridge to the pegs, a triangular gable at each end (the front

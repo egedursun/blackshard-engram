@@ -4,7 +4,7 @@ import { G, M, block, blooms, foliage, mat as kitMat, planterPot, put, tree, typ
 import { TABLE_H } from "../../items/salon";
 import type { Extra, ModelSpec, Placement, Size } from "../../items/spec";
 import { KAFE_TONES as T } from "./theme";
-import { SQUARE, squareVessel, type Square } from "../../items/vessels";
+import { SQUARE, squareVessel, type Square } from "../../fx/props/vessels";
 
 // The café's furniture and street dressing. Everything is built from boxes and faceted blocks (no round
 // shapes), in walnut, cream plaster, forest green and brushed brass. Repeated pieces share one size per name so
@@ -196,7 +196,7 @@ function stationShelf(h: THREE.Group, from: number, to: number, dep: number): vo
 }
 
 // A row of the cups or glasses the barista takes from, two deep around the slot it reaches for: the shared
-// library's open square vessels (items/vessels.ts), never solid blocks.
+// library's open square vessels (fx/props/vessels.ts), never solid blocks.
 function vesselRow(h: THREE.Group, x: number, v: Square, material: () => THREE.Material, name: string): void {
   const y = STATION.shelf + 0.03;
   for (const dz of [STATION.slot, STATION.slot - 0.13]) for (const dx of [-0.12, 0, 0.12]) squareVessel(h, v, material(), { name, at: [x + dx, y, dz] });

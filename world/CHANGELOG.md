@@ -189,7 +189,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - **Open vessels: the drink shows in every cup, cezve and jug.** The camp's enamel cup and its cezve had a solid slab for a rim, which closed the mouth like a lid. You could not see the coffee or a cold drink in the cup, or the brew rising in the cezve. The rim is now a band of four bars round an open mouth.
-  - Every open vessel in the house and the venues now comes from one shared library (`src/items/vessels.ts`): the house cups, mugs and glasses, the camp's cup, cezve and jug, the park's flask cup, and the café's and beach buffet's shelf cups, glasses and bowls.
+  - Every open vessel in the house and the venues now comes from one shared library (`src/fx/props/vessels.ts`): the house cups, mugs and glasses, the camp's cup, cezve and jug, the park's flask cup, and the café's and beach buffet's shelf cups, glasses and bowls.
   - The camp jug is open, and its drink goes down by a cup's worth as it pours.
   - The camp's ready-made cup shows its drink through a clear cup and a truly clear lid, and the drink goes down with each sip.
   - The house bubble tea's dome is truly clear and drawn after the drink.
