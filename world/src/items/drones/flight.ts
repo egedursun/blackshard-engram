@@ -60,10 +60,38 @@ export function pointAt(f: DroneFlight, t: number): P3 {
     if (times[mid] <= t) lo = mid;
     else hi = mid;
   }
-  const f0 = (t - times[lo]) / Math.max(1, times[lo + 1] - times[lo]);
+  // Between its samples the drone follows a monotone cubic in time on each axis (Fritsch–Carlson), so its velocity
+  // is continuous where the server's samples bend or change pace (a straight line through them stayed linear in
+  // position, but turned and changed speed at every sample in one frame), and it never overshoots a sample: a
+  // hover (two equal samples) holds still and the path stays inside each step's box, as clear as the line was.
+  const span = Math.max(1, times[lo + 1] - times[lo]);
+  const u = (t - times[lo]) / span;
   const a = points[lo];
   const b = points[lo + 1];
-  return [a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0, a[2] + (b[2] - a[2]) * f0];
+  const h00 = 2 * u * u * u - 3 * u * u + 1;
+  const h10 = u * u * u - 2 * u * u + u;
+  const h01 = -2 * u * u * u + 3 * u * u;
+  const h11 = u * u * u - u * u;
+  const out: P3 = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    const m0 = slopeAt(f, lo, k) * span;
+    const m1 = slopeAt(f, lo + 1, k) * span;
+    out[k] = h00 * a[k] + h10 * m0 + h01 * b[k] + h11 * m1;
+  }
+  return out;
+}
+
+// The monotone tangent (per ms) of axis `k` at sample `i`: zero at an end, at a hover or where the path turns back
+// on that axis, else the harmonic mean of the two steps' slopes (which keeps the cubic inside each step).
+function slopeAt(f: DroneFlight, i: number, k: number): number {
+  const { points, times } = f;
+  if (i <= 0 || i >= points.length - 1) return 0;
+  const d0 = (points[i][k] - points[i - 1][k]) / Math.max(1, times[i] - times[i - 1]);
+  const d1 = (points[i + 1][k] - points[i][k]) / Math.max(1, times[i + 1] - times[i]);
+  if (d0 * d1 <= 0) return 0;
+  const w0 = 2 * (times[i + 1] - times[i]) + (times[i] - times[i - 1]);
+  const w1 = times[i + 1] - times[i] + 2 * (times[i] - times[i - 1]);
+  return (w0 + w1) / (w0 / d0 + w1 / d1);
 }
 
 function velocity(f: DroneFlight, t: number): P3 {

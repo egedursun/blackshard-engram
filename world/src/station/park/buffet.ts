@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import { Player } from "../../sfx/director";
-import { blend, solve, type Frame, type Held } from "../../anim/frame";
+import { blend, solve, type Frame, type Held, type Solved } from "../../anim/frame";
+import { drawnRoot } from "../../live/drawn";
 import { smooth } from "../../anim/sequence";
 import { spot } from "../../anim/spots";
 import { applyPose } from "../../character/pose";
@@ -73,6 +74,8 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
   group.add(rig.root, held.group);
   const jobs = new Map<string, BuffetJob>();
   let shown: Frame | null = null;
+  // The rig as last drawn, for the screen's snap and hitch logs (roots).
+  let drawn: Solved | null = null;
   let glide: { from: Frame; at: number } | null = null;
   let source: string | null = null;
   let last: ReturnType<typeof buffetAt> | null = null;
@@ -148,6 +151,7 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
     }
     shown = s;
     const solved = solve({ ...s, held: rel(props, s.heading) }, null);
+    drawn = solved;
     rig.root.position.set(solved.x, solved.rootY, solved.y);
     rig.root.rotation.y = solved.heading;
     applyPose(rig, solved.pose);
@@ -208,7 +212,7 @@ export function buildBuffet(v: Venue, options: { reducedMotion?: boolean } = {})
     listen(audio: AudioEngine, bank: SoundBank) {
       sound ??= new BuffetSound(audio, bank);
     },
-    roots: () => [{ id: "park_buffet", x: shown?.x ?? 0, y: shown?.y ?? 0 }],
+    roots: () => [drawn ? drawnRoot("park_buffet", drawn, !!shown?.planted) : { id: "park_buffet", x: shown?.x ?? 0, y: shown?.y ?? 0 }],
     probe: () => ({
       id: "park_buffet",
       x: shown?.x ?? 0,

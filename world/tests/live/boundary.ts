@@ -6,6 +6,8 @@ import type { ActorView, RobotState, ServerEvent } from "../../src/protocol";
 import { BOUNDARY } from "../../src/anim/boundary";
 import { useStation } from "../station-setup";
 import { rule } from "../rules";
+import { Motion } from "../../src/live/hitch";
+import { knownHitch } from "../anim/hitches";
 
 // The segment boundary gate, screen half. The streams come from the real server (`server/src/body/boundary.rs`
 // runs every life kind and variant through chained, cut, stopped and closed-and-reopened sequences) and play here
@@ -131,3 +133,39 @@ export function rootProblems(name: string, feed: Feed, end: number, from = 0, ev
   return out;
 }
 
+
+// The hitch half of the gate (src/live/hitch.ts): every actor's motion frame by frame from `HITCH_WINDOW.before` s
+// ahead of every segment start and event until `HITCH_WINDOW.after` s after it (where hand-overs, cut exits, halts
+// and re-plans settle), through the screen's own hitch detector, root, pose and soles. One finding per actor and
+// kind.
+export const HITCH_WINDOW = { before: 0.25, after: 1.2 };
+
+export function hitchProblems(name: string, feed: Feed, end: number, from = 0, events: ServerEvent[] = []): Found[] {
+  const out: Found[] = [];
+  for (const c of feed.cast.values()) {
+    const first = Math.max(from, c.since);
+    const marks = [...events.filter((e) => "actor" in e && e.actor === c.name).map((e) => timeOf(e) / 1000), ...c.actor.seams(end).map((m) => m.t0)];
+    const at = new Set<number>();
+    for (const m of marks) {
+      if (!Number.isFinite(m)) continue;
+      for (let i = Math.max(Math.ceil(first * FPS), Math.floor((m - HITCH_WINDOW.before) * FPS)); i <= Math.min(Math.floor(end * FPS), Math.ceil((m + HITCH_WINDOW.after) * FPS)); i++) at.add(i);
+    }
+    const motion = new Motion();
+    const seen = new Set<string>();
+    let last = -2;
+    for (const i of [...at].sort((a, b) => a - b)) {
+      if (i !== last + 1) motion.reset();
+      last = i;
+      const t = i / FPS;
+      const f = c.actor.at(t);
+      const tr = c.actor.trail(t);
+      for (const h of motion.push(t, { x: f.x, y: f.y, heading: f.heading, opacity: f.opacity, rootY: f.rootY, skeleton: f.skeleton, planted: !!f.frame.planted || f.phase === "walking" }, tr)) {
+        const key = `${h.kind} ${h.part}`;
+        if (seen.has(key) || knownHitch(`${name}: hitch ${key}`, c.name)) continue;
+        seen.add(key);
+        out.push({ scenario: name, actor: c.name, what: `hitch ${key} ${h.value.toFixed(1)} over ${h.limit.toFixed(1)} at ${t.toFixed(2)} s in ${tr.cur.kind} ${tr.cur.move ?? ""} (${tr.cur.phase}) after ${tr.prev?.kind ?? "-"} ${tr.prev?.move ?? ""} (${tr.prev?.phase ?? "-"})` });
+      }
+    }
+  }
+  return out;
+}

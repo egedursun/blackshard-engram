@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { solve, type Frame, type Held } from "../../anim/frame";
+import { solve, type Frame, type Held, type Solved } from "../../anim/frame";
+import { drawnRoot, type DrawnRoot } from "../../live/drawn";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
 import { TABLE_STATES, readTableClock } from "../../anim/kits/kafe/plan";
@@ -54,7 +55,7 @@ export type BarService = {
   moving(): boolean;
   tender(): TenderState;
   // The waiter's and the bartender's floor positions after the last update, for the screen's snap log.
-  roots(): { id: string; x: number; y: number }[];
+  roots(): DrawnRoot[];
   heard(): { id: string; x: number; y: number; heading: number; sounds: { sound: string; gain: number }[] }[];
 };
 
@@ -135,6 +136,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
   let drawnAt: number | null = null;
   let before: number | null = null;
   let shown: Frame | null = null;
+  let solved: Solved | null = null;
   let state: TenderState = { job: null, seat: null, frame: null, held: [], out: new Set(), bottle: null, pull: 0, blend: 0 };
   let sounds: { sound: string; gain: number }[] = [];
   let clock: { key: string; at: number } | null = null;
@@ -194,6 +196,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
     const fades = fading.flatMap((x) => x.held.map((h) => ({ ...h, opacity: h.opacity * (1 - smooth((time - x.from) / FADE)) })));
     fading = fading.filter((x) => time - x.from < FADE);
     const sol = solve({ ...s, held: [...s.held, ...toWorld([...extra, ...fades], -s.heading)] }, null);
+    solved = sol;
     rig!.root.position.set(sol.x, sol.rootY, sol.y);
     rig!.root.rotation.y = sol.heading;
     applyPose(rig!, sol.pose);
@@ -328,7 +331,7 @@ export function buildBarService(entries: BarEntry[], options: { reducedMotion?: 
     },
     moving: () => waiter.moving() || job !== null || clearing !== null || glide !== null || fading.length > 0 || [...leftovers.values()].some((l) => l.since !== Infinity),
     tender: () => state,
-    roots: () => [...waiter.roots(), ...(rig && shown ? [{ id: "bar_tender", x: shown.x, y: shown.y }] : [])],
+    roots: () => [...waiter.roots(), ...(rig && solved ? [drawnRoot("bar_tender", solved, !!shown?.planted)] : rig && shown ? [{ id: "bar_tender", x: shown.x, y: shown.y }] : [])],
     heard: () => {
       const out = waiter.heard();
       if (rig && shown) {

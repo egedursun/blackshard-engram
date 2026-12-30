@@ -7,6 +7,7 @@ import type { Vec3 } from "../../../character/pose";
 import { streamKind, TOOL, VESSEL } from "../../../fx/props/beverages";
 import type { Meal } from "../../../items/meals";
 import type { Box } from "../../../house";
+import { roundCorners } from "../../corners";
 import type { Point } from "../../../layout";
 import { dirToWorld, type Frame, type Held } from "../../frame";
 import { bodyRot, inHand } from "../../face";
@@ -316,27 +317,9 @@ function passWalk(K: Kitchen, from: Point, side: "west" | "east", spotX: number)
   return rounded([from, { x, y: K.work }, { x, y: K.walk }, { x: spotX, y: K.walk }], KIT.corner);
 }
 
-// Corners rounded off (a quadratic curve over `r` either side), so a carried order swings round them smoothly.
+// Corners rounded off on the shared corner rule (anim/corners.ts), so a carried order swings round them smoothly.
 function rounded(points: Point[], r: number): Point[] {
-  const out: Point[] = [points[0]];
-  for (let i = 1; i < points.length - 1; i++) {
-    const [a, b, c] = [points[i - 1], points[i], points[i + 1]];
-    const ab = Math.hypot(b.x - a.x, b.y - a.y);
-    const bc = Math.hypot(c.x - b.x, c.y - b.y);
-    const q = Math.min(r, ab / 2, bc / 2);
-    if (q < 1e-3) {
-      out.push(b);
-      continue;
-    }
-    const p1 = { x: b.x - ((b.x - a.x) / ab) * q, y: b.y - ((b.y - a.y) / ab) * q };
-    const p2 = { x: b.x + ((c.x - b.x) / bc) * q, y: b.y + ((c.y - b.y) / bc) * q };
-    for (let k = 0; k <= 6; k++) {
-      const u = k / 6;
-      out.push({ x: (1 - u) * (1 - u) * p1.x + 2 * u * (1 - u) * b.x + u * u * p2.x, y: (1 - u) * (1 - u) * p1.y + 2 * u * (1 - u) * b.y + u * u * p2.y });
-    }
-  }
-  out.push(points[points.length - 1]);
-  return out;
+  return roundCorners(points, r);
 }
 
 // At the end of the walkway the robot, now facing the pass, steps up to it (and back before it turns to go).
@@ -744,3 +727,4 @@ export function kitchenMoments(o: Order): KitchenMoment[] {
 }
 
 export const KITCHEN_SOUNDS = ["cup-set", "glass-set", "espresso", "tap-pull", "pour-glass", "pour-fizzy", "pour-cup", "blender", "sizzle"];
+

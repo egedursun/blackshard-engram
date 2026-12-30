@@ -13,6 +13,7 @@ import { clamp01, reachTo, smooth, stand, step } from "../private/util";
 import { sm } from "../salon/common";
 import type { Spot } from "../types";
 import { SEAT_BAR, TENDER } from "./plan";
+import { STEADY, steadied } from "../../play";
 
 // Kafe sokak's bartender: a robot behind the bar that makes every drink with the house bar's own ritual (the same
 // beats, tools and bottles as the engram's at home, prepBeats), then picks the glass up from the serve point, walks
@@ -127,8 +128,15 @@ function lean(f: Frame, k: number): Frame {
 
 // The ritual, with the glass that is being made standing turned to the yaw it will be set down at (a glass is round
 // until the garnish goes on, so only the standing glass is turned).
+// Its gaze and its arms' hand-over channels are low-passed in ritual time, as the house bar's are for the engram
+// (play.ts steadied).
 export function prepAt(g: BarGeo, d: Drink, s: number, yaw: number): Frame {
-  const f = prepFrame(tenderBeats(g, d), s);
+  const beats = tenderBeats(g, d);
+  const raw = prepFrame(beats, s);
+  const f = steadied(raw, Math.max(0, s), (n) => {
+    const at = prepFrame(beats, n * STEADY.step);
+    return { look: at.look, hands: at.hands };
+  });
   f.held = f.held.map((h) => (h.hand === null && /^bar\.(drink|glass)\./.test(h.kind) ? { ...h, rot: [0, yaw - f.heading, 0] } : h));
   return f;
 }

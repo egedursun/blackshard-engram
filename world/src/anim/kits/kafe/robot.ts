@@ -1,13 +1,12 @@
 import type { Vec3 } from "../../../character/pose";
 import type { Point } from "../../../layout";
-import { slice } from "../../path";
 import { clonePose, dirToWorld, type Frame, type Held } from "../../frame";
 import { inHand } from "../../face";
 import { nudge } from "../../stance";
 import { offsetBy, vesselGrip } from "../drinks/plan";
 import { vesselOrigin } from "../../../fx/props/beverages";
 import { glassGrip } from "../bar/common";
-import { add3, body, clamp01, easedWalk, lerp3, pathOf, standing, stepBetween } from "../kit";
+import { add3, body, clamp01, easedWalk, kitWalked, lerp3, pathOf, standing, stepBetween } from "../kit";
 import { TABLE_H } from "../../../items/salon";
 import { pivot, sm } from "../salon/common";
 import { SERVE, departOf, railLength, walkSeconds, type P2 } from "./plan";
@@ -31,6 +30,7 @@ export const ROBOT = {
   arms: { L: { elbow: [0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, -0.4] as Vec3 }, R: { elbow: [-0.7, -1, -0.2] as Vec3, wrist: [-0.2, 0, 0.4] as Vec3 } },
   rest: 1.0,
   unload: 1.0,
+  brake: 0.4,
 };
 
 // One robot's rail to one table: its post, the dish point on its pass, its fixed route and the spot it serves
@@ -207,7 +207,8 @@ function placeFrame(rail: Rail, o: AnyOrder, s: number, t: number, handed: boole
     const at = s < R.reach ? lerp3(from, over, sm(s, 0, R.reach)) : lerp3(over, end, sm(s, R.reach, SERVE.set));
     handsOn(f, o, rail, at);
     f.held = orderHeld(o, rail, S.heading, at, null);
-    f.look = { p: end, w: 0.6 };
+    // The gaze eases onto the table as the arms reach, never in one frame.
+    f.look = { p: end, w: 0.6 * sm(s, 0, R.reach) };
     return eyes(f);
   }
   const off = sm(s, SERVE.hand, SERVE.hand + R.lift);
@@ -236,6 +237,7 @@ function reversed(points: Point[]): Point[] {
 }
 
 // The robot's frame `since` seconds after the guest began to sit, for a served order.
+// The robot's frame `since` seconds after the guest began to sit, for a served order.
 export function serveFrame(rail: Rail, o: AnyOrder, since: number, t: number): RobotFrame {
   const L = railLength(rail.route.map((p) => [p.x, p.y]));
   const walk = walkSeconds(L);
@@ -259,7 +261,7 @@ export function homeSeconds(route: Point[], unload: boolean, backOff = true): nu
 // Walk a route back to the post (from the serve spot, or from where a cut caught the robot), turn round and,
 // when it still carries the order, put it back on the pass where it is taken away. From the serve spot the robot
 // first backs off a step, so it never turns with its legs under the table.
-export function homeward(rail: Rail, route: Point[], s: number, t: number, o: AnyOrder | null, backOff = true): RobotFrame {
+export function homeward(rail: Rail, route: Point[], s: number, t: number, o: AnyOrder | null, backOff = true, stopped?: number): RobotFrame {
   const start = route[route.length - 1];
   const S = rail.serve;
   const hold = (f: Frame, opacity = 1) => (o ? carrying(f, o, rail, opacity) : f);
@@ -272,7 +274,7 @@ export function homeward(rail: Rail, route: Point[], s: number, t: number, o: An
   }
   const now = backOff ? s - B.time : s;
   const back = backOff ? [away, ...reversed(route).slice(1)] : reversed(route);
-  const facing = backOff ? S.heading : walkEnd(route);
+  const facing = backOff ? S.heading : (stopped ?? walkEnd(route));
   const dir = walkStart(back);
   const walk = walkSeconds(pathOf(back).length);
   if (now < SERVE.turn) return { frame: hold(turnFrame(back[0], facing, dir, now / SERVE.turn, t)), carrying: !!o, busy: true };
@@ -317,14 +319,26 @@ export function walkedRoute(rail: Rail, o: AnyOrder, since: number): Point[] | n
     arrive,
   );
   if (since <= depart) return null;
-  const path = pathOf(rail.route);
-  const q = clamp01((since - depart) / (arrive - depart));
-  const d = path.length * (3 * q * q - 2 * q * q * q);
-  return d < 1e-3 ? null : slice(path, 0, d);
+  // The rail as the robot walked it (its corners and its pace as drawn), so the walk back starts where it was drawn.
+  return kitWalked(pathOf(rail.route), clamp01((since - depart) / (arrive - depart)), arrive - depart);
 }
 
 // After a cut before the hand-over: the order goes back to the pass.
 export function abortFrame(rail: Rail, o: AnyOrder, cutSince: number, s: number, t: number): RobotFrame {
+  // Caught on its way out: it brakes along the rail over `ROBOT.brake` (its pace falling to nothing, as a walk's
+  // does), then turns round where it stopped and walks back, instead of stopping dead and pivoting at once.
+  const arrive = timesOf(o, rail.reach).arrive;
+  const brake = Math.max(0, Math.min(ROBOT.brake, arrive - cutSince));
+  const out = departOf(
+    rail.route.map((p) => [p.x, p.y]),
+    arrive,
+  );
+  if (cutSince > out && brake > 0) {
+    if (s < brake) return serveFrame(rail, o, cutSince + s - (s * s) / (2 * brake), t);
+    const walked = walkedRoute(rail, o, cutSince + brake / 2);
+    // It turns round from the heading it stopped with (the walk's own, eased onto the table near the end).
+    if (walked) return homeward(rail, walked, s - brake, t, o, false, serveFrame(rail, o, cutSince + brake / 2, t).frame.heading);
+  }
   const walked = walkedRoute(rail, o, cutSince);
   if (walked) return homeward(rail, walked, s, t, o, false);
   const depart = departOf(
@@ -381,8 +395,10 @@ export function clearFrame(rail: Rail, o: AnyOrder, s: number, t: number): Robot
       handsOn(f, o, rail, at);
       f.held = orderHeld(o, rail, S.heading, at, null);
     }
-    f.look = { p: end, w: 0.6 };
+    // The gaze eases onto the table as it reaches and off it as it stands up with the order.
+    f.look = { p: end, w: 0.6 * sm(p, 0, reach) * (1 - sm(p, grab, pick)) };
     return { frame: eyes(f), carrying: p >= grab, busy: true };
   }
   return homeward(rail, rail.route, p - SERVE.clear.pick, t, o);
 }
+

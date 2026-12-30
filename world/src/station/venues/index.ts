@@ -3,6 +3,7 @@ import type { AudioEngine } from "../../audio/engine";
 import type { SoundBank } from "../../sfx/bank";
 import type { Box } from "../../house";
 import type { Venue } from "../layout";
+import type { DrawnRoot } from "../../live/drawn";
 import type { SkyInput } from "../../scene/daylight";
 import type { VenueDoors } from "./doors";
 
@@ -20,7 +21,7 @@ export type VenueLayer = {
   moving?(seen: (s: THREE.Sphere) => boolean): boolean;
   listen?(audio: AudioEngine, bank: SoundBank): void;
   setNight?(amount: number): void;
-  roots?(): { id: string; x: number; y: number }[];
+  roots?(): DrawnRoot[];
   sky?(i: SkyInput): void;
   // The venue's sliding doors (station/venues/doors.ts): each door and how far open it is, and every leaf's box.
   doors?(): { name: string; center: { x: number; y: number }; box: Box; open: number }[];
