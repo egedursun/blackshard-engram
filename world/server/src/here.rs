@@ -2033,9 +2033,9 @@ pub(crate) mod tests {
             serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/item-names.json")).unwrap()).unwrap();
         assert!(names.contains("protocol/item-names.json"), "names.ts takes its item names from item-names.json");
         let items_block = names.split("export const ITEMS").nth(1).and_then(|r| r.split("\n};").next()).unwrap_or_default();
+        let rows: Vec<&str> = exported.as_str().unwrap_or_default().lines().collect();
         for (kind, tr, en) in crate::text::here::ITEMS {
-            assert_eq!(exported[kind][0], *tr, "{kind}: item-names.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
-            assert_eq!(exported[kind][1], *en, "{kind}");
+            assert!(rows.contains(&format!("{kind}|{tr}|{en}").as_str()), "{kind}: item-names.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
             assert!(!items_block.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
         }
         for name in house().raw.rooms.keys() {

@@ -25,7 +25,12 @@ export function variantNames(kind: string, head: Name, list: readonly { id: stri
 // Every item's name comes from the server's place registry (src/protocol/item-names.json, written from
 // server/src/places.rs), so the screen and the engram's facts name an item the same way; only what is not a placed item
 // (where a thing stands, the phone) is named here.
-const PLACED: Record<string, Name> = Object.fromEntries(Object.entries(itemNames as Record<string, string[]>).map(([k, [tr, en]]) => [k, { tr: upper(tr, "tr"), en: upper(en, "en") }]));
+const PLACED: Record<string, Name> = Object.fromEntries(
+  (itemNames as string).split("\n").map((row) => {
+    const [k, tr, en] = row.split("|");
+    return [k, { tr: upper(tr, "tr"), en: upper(en, "en") }];
+  }),
+);
 
 export const ITEMS: Record<string, Name> = {
   in_place: { tr: "Olduğu yer", en: "Where it stands" },

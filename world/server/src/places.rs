@@ -510,7 +510,7 @@ struct PlaceTable {
 }
 
 /// Writes src/protocol/places.json (every place with its own and its whole-location names) and
-/// src/protocol/item-names.json (every item's name as [tr, en]), which the screen's names (src/names.ts) take instead
+/// src/protocol/item-names.json (every item's name, a line "id|tr|en" each), which the screen's names (src/names.ts) take instead
 /// of keeping copies of their own; the item names alone load with the screen, the places when a panel asks.
 pub fn export(dir: &std::path::Path) -> Result<(), String> {
     let named = |p: (&str, &str)| Named { tr: p.0.to_string(), en: p.1.to_string() };
@@ -520,8 +520,10 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
         .collect();
     let text = serde_json::to_string_pretty(&PlaceTable { places }).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("places.json"), format!("{text}\n")).map_err(|e| e.to_string())?;
-    let items: std::collections::BTreeMap<&str, [&str; 2]> = here::ITEMS.iter().map(|(k, tr, en)| (*k, [*tr, *en])).collect();
-    let text = serde_json::to_string(&items).map_err(|e| e.to_string())?;
+    // One line per item, "id|tr|en", in one string: the smallest form the screen can load at startup.
+    let mut rows: Vec<String> = here::ITEMS.iter().map(|(k, tr, en)| format!("{k}|{tr}|{en}")).collect();
+    rows.sort();
+    let text = serde_json::to_string(&rows.join("\n")).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("item-names.json"), format!("{text}\n")).map_err(|e| e.to_string())
 }
 
