@@ -45,6 +45,104 @@ function tint(o: THREE.Object3D, color: string | null): void {
   });
 }
 
+// ---- a vessel between two of its levels ---------------------------------------------------------------------------
+// A drink going down (or up) between two stepped level props is two held entries cross-faded (`Held.blend`). Drawn
+// as two props, the cup came out see-through and two drink surfaces showed mid-step. They are drawn as one vessel:
+// the entry weighted more draws the vessel whole, at the pair's full opacity, with its drink morphed vertex by vertex
+// toward the other's (the two drinks share their topology: the same lathe, cylinder or disc at another height), and
+// what rides on the drink (ice, the head) moves with its surface. The other draws only what a full vessel alone has
+// (the head, the garnish), at its own weight, on that same surface. The two swap at equal weight, where the drink
+// lies halfway between both levels and the vessels are the same, so nothing jumps.
+
+const DRINK = "prop.fill";
+const RIDES = /^prop\.(top|ice)$/;
+const FULL_ONLY = /^prop\.(top|garnish)$/;
+
+type Part = { mesh: THREE.Mesh; toRoot: THREE.Matrix4 };
+type Drink = Part & { base: Float32Array; top: number };
+type Vessel = { drinks: Drink[]; rides: { mesh: THREE.Mesh; y: number }[]; touched: boolean };
+
+function toRoot(root: THREE.Object3D, o: THREE.Object3D): THREE.Matrix4 {
+  const m = new THREE.Matrix4();
+  for (let q: THREE.Object3D | null = o; q && q !== root; q = q.parent) {
+    q.updateMatrix();
+    m.premultiply(q.matrix);
+  }
+  return m;
+}
+
+function vesselOf(o: THREE.Object3D): Vessel {
+  if (o.userData.vessel) return o.userData.vessel as Vessel;
+  const v: Vessel = { drinks: [], rides: [], touched: false };
+  const p = new THREE.Vector3();
+  o.traverse((c) => {
+    const mesh = c as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.name === DRINK) {
+      // Its own copy of the (shared) geometry, to morph.
+      mesh.geometry = mesh.geometry.clone();
+      const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const m = toRoot(o, mesh);
+      let top = -Infinity;
+      for (let i = 0; i < pos.count; i++) top = Math.max(top, p.fromBufferAttribute(pos, i).applyMatrix4(m).y);
+      v.drinks.push({ mesh, toRoot: m, base: Float32Array.from(pos.array as Float32Array), top });
+    } else if (RIDES.test(mesh.name)) v.rides.push({ mesh, y: mesh.position.y });
+  });
+  o.userData.vessel = v;
+  return v;
+}
+
+// Back to the prop as built: its drink, what rides on it and every part shown.
+function settle(o: THREE.Object3D): void {
+  const v = o.userData.vessel as Vessel | undefined;
+  if (!v?.touched) return;
+  for (const d of v.drinks) {
+    const pos = d.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    (pos.array as Float32Array).set(d.base);
+    pos.needsUpdate = true;
+    d.mesh.geometry.computeBoundingSphere();
+  }
+  for (const r of v.rides) r.mesh.position.y = r.y;
+  o.traverse((c) => (c.visible = true));
+  v.touched = false;
+}
+
+// The drink of `o` morphed `w` of the way to the drink of `to`; returns the height (in the prop) of its surface.
+function morph(o: THREE.Object3D, to: THREE.Object3D, w: number): number | null {
+  const a = vesselOf(o);
+  const b = vesselOf(to);
+  if (a.drinks.length === 0 || a.drinks.length !== b.drinks.length) return null;
+  if (a.drinks.some((d, i) => d.base.length !== b.drinks[i].base.length)) return null;
+  a.touched = true;
+  const pa = new THREE.Vector3();
+  const pb = new THREE.Vector3();
+  a.drinks.forEach((d, i) => {
+    const e = b.drinks[i];
+    const back = d.toRoot.clone().invert();
+    const pos = d.mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const out = pos.array as Float32Array;
+    for (let k = 0; k < d.base.length; k += 3) {
+      pa.set(d.base[k], d.base[k + 1], d.base[k + 2]).applyMatrix4(d.toRoot);
+      pb.set(e.base[k], e.base[k + 1], e.base[k + 2]).applyMatrix4(e.toRoot);
+      pa.lerp(pb, w).applyMatrix4(back);
+      out[k] = pa.x;
+      out[k + 1] = pa.y;
+      out[k + 2] = pa.z;
+    }
+    pos.needsUpdate = true;
+    d.mesh.geometry.computeBoundingSphere();
+  });
+  return a.drinks[0].top + (b.drinks[0].top - a.drinks[0].top) * w;
+}
+
+// What rides on the drink of `o` moved to the surface at `top` (in the prop).
+function ride(o: THREE.Object3D, top: number): void {
+  const v = vesselOf(o);
+  if (v.drinks.length === 0) return;
+  v.touched = true;
+  for (const r of v.rides) r.mesh.position.y = r.y + top - v.drinks[0].top;
+}
+
 export type HeldLayer = { group: THREE.Group; update(s: Solved | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
 
 export function heldLayer(): HeldLayer {
@@ -77,19 +175,42 @@ export function heldLayer(): HeldLayer {
       current = [];
       if (!s) return;
       const count = new Map<string, number>();
-      for (const h of s.held) {
+      const objects = s.held.map((h) => {
         const n = count.get(h.kind) ?? 0;
         count.set(h.kind, n + 1);
-        const o = get(h.kind, n);
+        return get(h.kind, n);
+      });
+      s.held.forEach((h, i) => {
+        const o = objects[i];
+        settle(o);
         o.matrix.copy(heldMatrix(s, h));
         if (o.userData.states) o.children.forEach((c, i) => (c.visible = i === Math.round(h.pose ?? 0)));
         o.matrixWorldNeedsUpdate = true;
         // A light a prop casts only at night (the tablet's screen on the face) follows the night.
-        const opacity = Math.min(1, h.opacity) * s.opacity * (o.userData.night ? NIGHT.k : 1);
+        const k = s.opacity * (o.userData.night ? NIGHT.k : 1);
+        const opacity = Math.min(1, h.opacity) * k;
         tint(o, h.tint ?? null);
-        fade(o, opacity);
+        const j = h.blend ? s.held.findIndex((x) => x.kind === h.blend!.kind && x.blend?.kind === h.kind) : -1;
+        if (j < 0) fade(o, opacity);
+        else {
+          const other = s.held[j];
+          const whole = h.opacity > other.opacity || (h.opacity === other.opacity && h.kind < other.kind);
+          const top = whole ? morph(o, objects[j], h.blend!.w) : morph(objects[j], o, other.blend!.w);
+          if (top === null) fade(o, opacity);
+          else if (whole) {
+            ride(o, top);
+            fade(o, Math.min(1, h.opacity + other.opacity) * k);
+            o.traverse((c) => FULL_ONLY.test(c.name) && fade(c, opacity));
+          } else {
+            ride(o, top);
+            fade(o, opacity);
+            o.traverse((c) => {
+              if ((c as THREE.Mesh).isMesh && !FULL_ONLY.test(c.name)) c.visible = false;
+            });
+          }
+        }
         current.push({ kind: h.kind, opacity, position: new THREE.Vector3().setFromMatrixPosition(o.matrix) });
-      }
+      });
     },
     shown: () => current,
   };

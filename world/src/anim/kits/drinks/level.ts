@@ -19,7 +19,11 @@ export function sipLevel(cycle: number, k: number): number {
 // A level drawn with a vessel's stepped level props (`kindAt(level)` names the prop for a level, in `steps` steps):
 // the two props on either side of the level cross-faded by where the level lies between them, so a sip lowers the
 // drink without a prop popping on or off (the snaps gate's prop rule). On a step exactly, that one prop, whole.
-export function levelProps(level: number, steps: number, kindAt: (level: number) => string): { kind: string; opacity: number }[] {
+// The pair is linked (`blend`), and the screen draws it as one vessel with one drink surface at the level
+// (fx/held.ts): two props faded over each other showed the cup see-through and two surfaces.
+export type LevelProp = { kind: string; opacity: number; blend?: { kind: string; w: number } };
+
+export function levelProps(level: number, steps: number, kindAt: (level: number) => string): LevelProp[] {
   const x = Math.max(0, Math.min(steps, level * steps));
   const lo = Math.floor(x + 1e-9);
   const w = x - lo;
@@ -28,7 +32,7 @@ export function levelProps(level: number, steps: number, kindAt: (level: number)
   const b = kindAt(Math.min(steps, lo + 1) / steps);
   if (a === b) return [{ kind: a, opacity: 1 }];
   return [
-    { kind: a, opacity: 1 - w },
-    { kind: b, opacity: w },
+    { kind: a, opacity: 1 - w, blend: { kind: b, w } },
+    { kind: b, opacity: w, blend: { kind: a, w: 1 - w } },
   ];
 }

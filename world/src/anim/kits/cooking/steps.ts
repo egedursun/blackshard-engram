@@ -218,7 +218,7 @@ const vesselOn: StepFrame = (sc, t, s, o) => {
   // each level's jug came and went at full opacity in two or three frames (the snaps gate's prop pop).
   const left = 1 - JUG_POURED * clamp01((t - 2.75) / 0.5);
   const shown = pk === "bev.jug" ? levelProps(left, DRAIN_STEPS, (l) => drainKind(pk, l)) : [{ kind: pk, opacity: 1 }];
-  if (pour > 0) for (const x of shown) items.push(pourHeld(f, x.kind, pp, tilt, pour * x.opacity));
+  if (pour > 0) for (const x of shown) items.push({ ...pourHeld(f, x.kind, pp, tilt, pour * x.opacity), ...("blend" in x && x.blend ? { blend: x.blend } : {}) });
   items.push(...stream(f, pp.tip, at[1] + 0.02, load === "water" ? "#bfd9e6" : "#e2b542", ease(t, 2.75, 2.85) * (1 - ease(t, 3.05, 3.25))));
   return finish(f, [...items, ...drawScene(f, sc, { ...s, vessel: null })]);
 };

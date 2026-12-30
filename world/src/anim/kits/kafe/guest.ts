@@ -259,7 +259,7 @@ function sipWork(b: Poured): Work {
     f.hands.R = { p: hold.grip, w: 1, elbow: [-0.8 + (e[0] + 0.8) * up, -1, -0.3 + (e[2] + 0.3) * up], wrist: [-0.3, 0, 0.3] };
     f.hands.L = { p: add3([base[0], base[1], base[2]], dirToWorld(h, [0.42, 0.04, -0.12])), w: 1, elbow: [0.8, -1, -0.3], wrist: [-0.4, 0, -0.3] };
     f.look = { p: base, w: 0.4 * (1 - up) };
-    f.held = levelProps(guestLevel(cycle, t), FILL_STEPS, (l) => fillKind(b.id, l)).map((x) => ({ kind: x.kind, hand: null, opacity: x.opacity, at: hold.at, rot: bodyRot(hold, h) }));
+    f.held = levelProps(guestLevel(cycle, t), FILL_STEPS, (l) => fillKind(b.id, l)).map((x) => ({ kind: x.kind, hand: null, opacity: x.opacity, at: hold.at, rot: bodyRot(hold, h), ...(x.blend ? { blend: x.blend } : {}) }));
     return f;
   };
 }

@@ -251,7 +251,7 @@ function coffeeLoop(s: Spot, t: number, cycle = 0): Frame {
   const rest = inHand(C.hold, chestHold(f, C.chest), f.heading, [0, s.place.yaw + C.handleYaw - s.look, 0]);
   const h = sniff > 0 ? mixHold(rest, toFace(f, C.hold, C.nose, { face: C.face }), sniff) : sip > 0 ? mixHold(rest, toFace(f, C.hold, C.lips, { face: C.face }), sip) : rest;
   f.hands.R = grip(h.grip, { elbow: [-0.6, -1, 0.2], wrist: [0.1, 0, 0.3 * up] });
-  f.held = levelProps(espressoLeft(cycle, t), ESPRESSO_STEPS, espressoKind).map((x) => held(x.kind, null, x.opacity, { at: h.at, rot: bodyRot(h, f.heading) }));
+  f.held = levelProps(espressoLeft(cycle, t), ESPRESSO_STEPS, espressoKind).map((x) => held(x.kind, null, x.opacity, { at: h.at, rot: bodyRot(h, f.heading), ...(x.blend ? { blend: x.blend } : {}) }));
   return f;
 }
 
