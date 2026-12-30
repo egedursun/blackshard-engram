@@ -10,6 +10,7 @@ export const EXIT_BLEND = 0.75;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 export const CARRY_ON = 0.25;
+export const EXIT_ARM = 0.2;
 export const CARRY_PROBE = 1 / 30;
 export const CARRY_SPEED = 0.4;
 
@@ -214,9 +215,17 @@ export function playAt(play: Play, time: number): PlayFrame {
   // The exit's own frames are steadied in exit time as the enter and the loops are, on a grid of STEADY.step real
   // seconds (an exit squeezed into a cut runs its timeline faster).
   const du = span > 0 ? (STEADY.step * m.exit) / span : STEADY.step;
+  // An exit's reaches are solved in full, the palm on its straight path from rest to hold (as every reach always was):
+  // an exit squeezed into a cut takes hold or lets go in a fraction of a second, and an arm blended in by its weight
+  // would swing the hand round faster than one frame's joint step.
   const exitAt = (u: number) => {
     const f = m.frame(play.ctx, "exit", u, info);
-    return du > 0 && m.exit > 0 ? steadied(f, (u / du) * STEADY.step, (n) => exitChannels(play, info, Math.min(m.exit, n * du), n), false) : f;
+    const g = du > 0 && m.exit > 0 ? steadied(f, (u / du) * STEADY.step, (n) => exitChannels(play, info, Math.min(m.exit, n * du), n), false) : f;
+    for (const side of ["L", "R"] as const) {
+      const h = g.hands[side];
+      if (h) g.hands[side] = { ...h, arm: 1 };
+    }
+    return g;
   };
   if (span <= 0 || dt >= span) {
     const end = exitAt(m.exit);
@@ -241,6 +250,15 @@ export function playAt(play: Play, time: number): PlayFrame {
   const source = carry > 0 && on > 0 ? { ...running(play, sr + on - (on * on) / (2 * carry)).frame, held: from.frame.held } : from.frame;
   const w = smooth(Math.min(1, k / (m.exitBlend ?? EXIT_BLEND)));
   const f = blend(source, target, w);
+  // The arms hand over to the exit's full reach (as every exit's reach always was) over EXIT_ARM from where the
+  // play's were at the stop.
+  const full = smooth(Math.min(1, dt / EXIT_ARM));
+  for (const side of ["L", "R"] as const) {
+    const h = f.hands[side];
+    if (!h) continue;
+    const a = Math.min(1, Math.max(0, h.arm ?? h.w));
+    f.hands[side] = { ...h, arm: a + (1 - a) * full };
+  }
   // The heading turns the way it turns from the stop frame, so a play that turned on a little after the stop never
   // swings the exit round the other way where its target is half a turn off.
   if (carry > 0) {
