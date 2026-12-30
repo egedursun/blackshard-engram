@@ -215,12 +215,15 @@ async fn a_paused_game_lets_the_engram_up_and_its_own_live_stop_pauses_the_game_
     assert_eq!(post(&sc, "/api/game/pause", json!({})).await.0, 200);
     sc.s.until("up from a paused game", |v| seat_state(v, "cut")).await;
     tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    sc.s.caught_up().await;
     assert!(
         !sc.s.seen[from..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
         "a paused game leaves the engram free, as any finished sitting would"
     );
+    let resumed = sc.s.seen.len();
     assert_eq!(post(&sc, "/api/game/resume", json!({})).await.0, 200);
-    sc.s.until("seated again", |v| seat_state(v, "running")).await;
+    sc.s.until_seen(resumed, "seated again", |seen| seen.iter().any(|v| seat_state(v, "running")))
+        .await;
     let job = crate::testkit::Fake::job("trigger", super::body::owner());
     sc.fake.job_start(&job).await.unwrap();
     let (failed, answer) = sc.fake.world_tool(crate::living::LIVE, json!({ "stop": true }), &job).await;
@@ -231,8 +234,10 @@ async fn a_paused_game_lets_the_engram_up_and_its_own_live_stop_pauses_the_game_
         sc.w.app.game_pane(world).game.is_some_and(|g| g.status == crate::minigames::GameStatus::Paused)
     })
     .await;
+    sc.s.caught_up().await;
     let after = sc.s.seen.len();
     tokio::time::sleep(std::time::Duration::from_millis(2_500)).await;
+    sc.s.caught_up().await;
     assert!(
         !sc.s.seen[after..].iter().any(|v| seat_state(v, "walking") || seat_state(v, "running")),
         "stopping keeps the engram up instead of sitting it back down within a second"
