@@ -226,6 +226,10 @@ describe("venues and sections on the About plan behave exactly like rooms", () =
     // Every piece of street furniture and planting is listed by a place: nothing is left on the bare street.
     expect(c.querySelectorAll("[data-plan-street] [data-silhouette]").length).toBe(0);
     for (const kind of ["road", "crossing", "airlock"]) expect(places.some((r) => r.place!.street?.kind === kind), kind).toBe(true);
+    // A crossroads or the airlock lies on a road: it is drawn after the roads, so it answers the pointer there.
+    const order = [...station.querySelectorAll("[data-plan-room^='yol/']")].map((e) => e.getAttribute("data-plan-room")!);
+    const lastRoad = Math.max(...places.filter((r) => r.place!.street?.kind === "road").map((r) => order.indexOf(r.key)));
+    for (const r of places.filter((x) => x.place!.street && x.place!.street.kind !== "road")) expect(order.indexOf(r.key), r.key).toBeGreaterThan(lastRoad);
   });
 });
 

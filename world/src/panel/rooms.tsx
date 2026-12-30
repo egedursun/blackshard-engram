@@ -536,10 +536,14 @@ function PlaceShape({ r, lang, p, active, onActive, onOpen }: { r: RoomFacts; la
       ))}
       <polygon points={pts(x0, y0, x1 - x0, y1 - y0)} className={cn("fill-none transition-colors duration-200", on ? tone.lineOn : tone.line)} strokeWidth={on ? 2 : 1.25} strokeDasharray={r.purpose === "soon" ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
       <polygon points={pts(x0 - 0.35, y0 - 0.35, x1 - x0 + 0.7, y1 - y0 + 0.7)} className="fill-none stroke-ring opacity-0 group-focus-visible:opacity-100" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      <Label x={pl.label?.x ?? (x0 + x1) / 2} y={pl.label?.y ?? (y0 + y1) / 2} width={pl.label?.w ?? x1 - x0} icon={placeIcon(r)} text={pl.pending ? `${label} · ${p.station.soon}` : label} on={on} tone={tone} />
+      <Label x={pl.label?.x ?? (x0 + x1) / 2} y={pl.label?.y ?? (y0 + y1) / 2} width={Math.min(pl.label?.w ?? x1 - x0, (pl.label?.h ?? y1 - y0) * LABEL_ASPECT)} icon={placeIcon(r)} text={pl.pending ? `${label} · ${p.station.soon}` : label} on={on} tone={tone} />
     </g>
   );
 }
+
+// A place's name never runs wider than this many times the height it has, so the name of a long road or of a thin
+// stretch of ground stays inside it.
+const LABEL_ASPECT = 2.5;
 
 // The resting tone of every furniture silhouette on the plan, house and station alike.
 export const SILHOUETTE = "fill-foreground/[0.09]";
@@ -569,6 +573,8 @@ export function StationLayer({ plan, p, lang, places, active, onActive, onOpen }
       ))}
       {places
         .filter((r) => r.place?.street)
+        // Roads first, so a crossroads or the airlock lying on them is drawn, and answers the pointer, on top.
+        .sort((a, b) => Number(a.place!.street!.kind !== "road") - Number(b.place!.street!.kind !== "road"))
         .map((r) => (
           <PlaceShape key={r.key} r={r} lang={lang} p={p} active={active} onActive={onActive} onOpen={onOpen} />
         ))}

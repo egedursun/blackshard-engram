@@ -178,21 +178,21 @@ export type RoomItem = { kind: string; count: number };
 // A place on the station: a venue, a section of one, the rest of a venue around its sections (the café street between
 // its café, restaurant and bar), or the open ground between them (street: a road, a crossroads or the airlock).
 // label: where its name sits, when not at the middle of its box (a venue's rest, around its sections).
-export type PlaceFacts = { venue: string; section: string | null; street: { id: string; kind: "road" | "crossing" | "airlock" } | null; pending: boolean; box: Box; silhouettes: Box[]; walls: Box[]; label?: { x: number; y: number; w: number } };
+export type PlaceFacts = { venue: string; section: string | null; street: { id: string; kind: "road" | "crossing" | "airlock" } | null; pending: boolean; box: Box; silhouettes: Box[]; walls: Box[]; label?: { x: number; y: number; w: number; h: number } };
 
 // The middle of the largest empty cell of a box around the boxes inside it, on the grid their edges make.
-export function freeSpot(box: Box, inside: Box[]): { x: number; y: number; w: number } {
+export function freeSpot(box: Box, inside: Box[]): { x: number; y: number; w: number; h: number } {
   const xs = [...new Set([box[0], box[2], ...inside.flatMap((b) => [b[0], b[2]])])].filter((x) => x >= box[0] && x <= box[2]).sort((a, b) => a - b);
   const ys = [...new Set([box[1], box[3], ...inside.flatMap((b) => [b[1], b[3]])])].filter((y) => y >= box[1] && y <= box[3]).sort((a, b) => a - b);
-  let best = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, w: box[2] - box[0], area: -1 };
+  let best = { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, w: box[2] - box[0], h: box[3] - box[1], area: -1 };
   for (let i = 0; i + 1 < xs.length; i++)
     for (let j = 0; j + 1 < ys.length; j++) {
       const [cx, cy] = [(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2];
       if (inside.some((b) => cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3])) continue;
       const area = Math.min(xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
-      if (area > best.area) best = { x: cx, y: cy, w: xs[i + 1] - xs[i], area };
+      if (area > best.area) best = { x: cx, y: cy, w: xs[i + 1] - xs[i], h: ys[j + 1] - ys[j], area };
     }
-  return { x: best.x, y: best.y, w: best.w };
+  return { x: best.x, y: best.y, w: best.w, h: best.h };
 }
 
 export type RoomFacts = {
