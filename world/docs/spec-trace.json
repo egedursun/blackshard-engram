@@ -13177,11 +13177,11 @@
    "text": "Need values are shown to the person on the settings page; on the live screen the needs are visualised as meters on the status card, never as digits.",
    "impl": [
     {
-     "at": "src/ui/status-card.tsx:25",
+     "at": "src/ui/status-card.tsx:29",
      "has": "function NeedIcon"
     },
     {
-     "at": "src/ui/status-card.tsx:47",
+     "at": "src/ui/status-card.tsx:51",
      "has": "Needs = memo(function Needs("
     },
     {

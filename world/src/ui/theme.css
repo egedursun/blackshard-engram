@@ -443,6 +443,21 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+  /* ScrollFit's edge fades: shown only on the side that has more to scroll. A sticky section header sits in the
+     top --fade-inset pixels, so the top fade starts under it and the header itself never fades. */
+  .scroll-fade {
+    --fade-inset: 0px;
+    --fade-size: 20px;
+  }
+  .scroll-fade[data-fade="top"] {
+    mask-image: linear-gradient(to bottom, #000 var(--fade-inset), transparent var(--fade-inset), #000 calc(var(--fade-inset) + var(--fade-size)));
+  }
+  .scroll-fade[data-fade="bottom"] {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-size)), transparent);
+  }
+  .scroll-fade[data-fade="both"] {
+    mask-image: linear-gradient(to bottom, #000 var(--fade-inset), transparent var(--fade-inset), #000 calc(var(--fade-inset) + var(--fade-size)), #000 calc(100% - var(--fade-size)), transparent);
+  }
 }
 
 @media (hover: none) {

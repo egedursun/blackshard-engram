@@ -9,6 +9,7 @@ import { useName, useWords } from "./common";
 import { hopsText } from "./line";
 import { plies, useGame, useGameStore } from "./store";
 import { fillIn } from "./words";
+import { ScrollFit } from "../../ui/scroll-fit";
 
 type Entry = { ply: number; text: string; by: "owner" | "engram" };
 
@@ -85,7 +86,9 @@ export function MoveList({ game }: { game: GameView }) {
   return (
     <section aria-label={w.moveList} data-move-list className="mt-3">
       <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.moves}</h3>
-      <div data-move-scroll className="relative max-h-40 overflow-y-auto pr-1 scrollbar-thin">{body}</div>
+      <ScrollFit fit={false} data-move-scroll className="relative max-h-40 pr-1">
+        {body}
+      </ScrollFit>
     </section>
   );
 }
