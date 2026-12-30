@@ -6,6 +6,7 @@ import { LOAD, ROBOT, abortFrame, clearFrame, clearSeconds, idleFrame, leftHeld,
 import { orderOf, timesOf } from "../../anim/kits/kafe/times";
 import type { AnyOrder } from "../../anim/kits/kafe/order";
 import { barLeft } from "../../anim/kits/bar/moves";
+import { drinkLeft } from "../../anim/kits/kafe/guest";
 import type { Spot as SeatSpot } from "../../anim/kits/types";
 import type { Vec3 } from "../../character/pose";
 import { baristaFrame, cookFrame, homeFrame, kitchenIdle, kitchenMoments, restTools, type Kitchen, type KitchenFrame, type Spot } from "../../anim/kits/kafe/kitchen";
@@ -242,6 +243,8 @@ export function buildService(entries: ServiceEntry[], options: ServiceOptions = 
         const j = b.job;
         // A bar glass keeps what the guest left in it.
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && j.order.kind === "bar" && j.order.left === undefined) j.order = { ...j.order, left: barLeft(st!.stopped, st!.cycle) };
+        // A drink keeps the level the guest's sips left in it.
+        if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && j.order.kind === "drink" && j.order.left === undefined) j.order = { ...j.order, left: drinkLeft(st!.stopped, st!.cycle) };
         if (j && j.kind === "serve" && j.table === table && st!.phase === "exit" && st!.cut && j.cut === null) {
           const at = time - st!.t;
           if (at - j.started < timesOf(j.order, reach).set) b.job = { kind: "abort", table, order: j.order, started: j.started, cut: at - j.started };

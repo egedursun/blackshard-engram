@@ -186,7 +186,7 @@ function holdOrder(f: Frame, o: PlajOrder, base: Vec3, yaw: number, w: number, f
 
 // The level of a drink: down a step with each sip (it changes while the glass rests on the lap, at a sip cycle's
 // end), never quite empty while the engram sits; what is left is what goes back to the counter.
-export const LEVEL = { full: 1, sip: 0.12, low: 0.15, fade: 0.2 };
+export const LEVEL = { full: 1, sip: 0.2, low: 0.1, fade: 0.2 };
 
 export function drinkLevel(cycle: number, _t: number, _loop: number): number {
   return Math.max(LEVEL.low, LEVEL.full - LEVEL.sip * cycle);

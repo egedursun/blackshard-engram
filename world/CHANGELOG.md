@@ -188,6 +188,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Chores come round more often: one load of dishes, table wiping, laundry, folding and ironing per meal, sleep, shower or wash, a trash bag every two snacks or meals, sweeping, dusting and mopping every 12 hours, and the bathroom and the windows every day. Where a chore's neglect stages were longer than its new interval, they now fall at one and two intervals past due.
 
 ### Fixed
+- **Every drink goes down as it is drunk, and every pour empties what it pours from.**
+  - **Sips.** Sipped drinks used to stay full: the house's cold and hot drinks, the café's and the restaurant's guests' drinks, the house tea, the Turkish coffee, the coffee machine's espresso and the cigar's whisky. They now lose a fifth with each sip, down to a last tenth, the whisky a bigger swallow every other cycle. The bar's, the wine corner's, the beach's and the synthesiser's drinks no longer stop at 30 to 50 percent. The glass goes back, or the café's waiter clears it, at the level the sips left, and the cigar table's glass shows what is left in it.
+  - **Pours.** A source whose drink shows goes down as it pours: an open bottle, a pitcher, the blender jar, the milk jug (also in the kitchen pot) and the matcha bowl. It is put back at that level. The tea glass fills with the brew and then the hot water, and the Turkish coffee's cezve empties into the cup. The synthesiser's glass waits empty instead of dropping from full as the pour starts.
+  - **The camp's liquids.** The camp's coffee and drinks are satin instead of glossy. A dark coffee was mirroring the sky, so the brew heating in the cezve read as clear, bluish water.
+  - **The gate.** tests/anim/vessels.test.ts now holds every move to these rules, with no exceptions left.
+  - **Sound.** SILENT.
 - **Open vessels: the drink shows in every cup, cezve and jug.** The camp's enamel cup and its cezve had a solid slab for a rim, which closed the mouth like a lid. You could not see the coffee or a cold drink in the cup, or the brew rising in the cezve. The rim is now a band of four bars round an open mouth.
   - Every open vessel in the house and the venues now comes from one shared library (`src/fx/props/vessels.ts`): the house cups, mugs and glasses, the camp's cup, cezve and jug, the park's flask cup, and the café's and beach buffet's shelf cups, glasses and bowls.
   - The camp jug is open, and its drink goes down by a cup's worth as it pours.

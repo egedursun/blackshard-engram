@@ -10,6 +10,7 @@ import type { Ctx, Info, Phase, Spot } from "../types";
 import { lookTo, near, pt, reachTo, seg, smooth, stand, step } from "../private/util";
 import { bow } from "../salon/common";
 import { holdAt, liftFoot, mix3, palmOf, toView, turnThenWalk } from "./common";
+import { sipLevel } from "../drinks/level";
 
 export const DRINKING = {
   sit: 2.4,
@@ -46,6 +47,8 @@ export type DrinkSpec = {
   setUp: number;
   rot: number;
   prepFrame: (g: DrinkGeo, t: number) => Frame;
+  // The vessel at a level (0..1) as it is sipped; the full vessel is `vessel`.
+  levelKind?: (level: number) => string;
 };
 
 export type DrinkGeo = { s: Spot; spec: DrinkSpec; seat: Seat; counter: (t: number, d?: number) => Frame; path: Point[]; set: Vec3 };
@@ -90,12 +93,12 @@ export function lapSaucer(f: Frame): Vec3 {
   return near(f, D.lap.right, D.lap.ahead, TERRACE_ITEMS.bench.seat + D.lap.up);
 }
 
-export function carrying(spec: DrinkSpec, f: Frame, palmL: Vec3, opacity = 1, vessel: Hold | null = null): Frame {
+export function carrying(spec: DrinkSpec, f: Frame, palmL: Vec3, opacity = 1, vessel: Hold | null = null, level = 1): Frame {
   const saucer: Vec3 = [palmL[0], palmL[1] + D.saucerUp, palmL[2]];
   const h = vessel ?? vesselHold(spec, baseOn(palmL), f.heading);
   reachTo(f, "L", palmL, 1, { elbow: D.elbowL, wrist: [0, 0, -0.2] });
   reachTo(f, "R", h.grip, 1, { elbow: D.elbowR, wrist: [0.2, 0, 0.3] });
-  const out: Held[] = [{ kind: spec.saucer, hand: "L", opacity, at: saucer, rot: [0, 0, 0] }, holdAt(spec.vessel, f, h, "R", opacity)];
+  const out: Held[] = [{ kind: spec.saucer, hand: "L", opacity, at: saucer, rot: [0, 0, 0] }, holdAt(level < 1 && spec.levelKind ? spec.levelKind(level) : spec.vessel, f, h, "R", opacity)];
   f.held = out;
   return f;
 }
@@ -118,7 +121,22 @@ function rising(g: DrinkGeo, t: number, k: number): Frame {
   return step(seatedAt(g, t, 0.35), stand(g.s.alt!.stand, g.seat.heading, t), (k - 0.55) / 0.45);
 }
 
-function sipping(g: DrinkGeo, t: number): Frame {
+// The drink's level through a loop: down by a sip as the vessel comes away from the lips (the last fifth of the
+// second mark's span), one vessel at one level all the while it touches the lips.
+export function terraceSip(cycle: number, t: number): number {
+  const q = seg(t, D.loopMarks);
+  return sipLevel(cycle, q.i < 1 ? 0 : q.i === 1 ? smooth((q.k - 0.8) / 0.2) : 1);
+}
+
+// The level an exit carries: where the stop left it, full before any sip.
+function stopLevel(info: Info): number {
+  const st = info.stopped;
+  const end = D.loopMarks[D.loopMarks.length - 1];
+  if (!st) return terraceSip(info.cycle ?? 0, end);
+  return st.phase === "loop" ? terraceSip(info.cycle ?? 0, st.t) : st.phase === "enter" ? 1 : terraceSip(info.cycle ?? 0, end);
+}
+
+function sipping(g: DrinkGeo, t: number, cycle = 0): Frame {
   const spec = g.spec;
   const f = seatedAt(g, t);
   const q = seg(t, D.loopMarks);
@@ -132,7 +150,7 @@ function sipping(g: DrinkGeo, t: number): Frame {
   if (q.i === 0) h = mixHold(rest, nearH, smooth(q.k));
   else if (q.i === 1) h = q.k < 0.25 ? mixHold(nearH, lips, smooth(q.k / 0.25)) : q.k > 0.8 ? mixHold(lips, nearH, smooth((q.k - 0.8) / 0.2)) : lips;
   else if (q.i === 2) h = mixHold(nearH, rest, smooth(q.k));
-  return carrying(spec, f, palmL, 1, h);
+  return carrying(spec, f, palmL, 1, h, terraceSip(cycle, t));
 }
 
 export function drinkSip(): [number, number, number] {
@@ -160,7 +178,8 @@ export function drinkFrame(spec: DrinkSpec) {
   return (ctx: Ctx, phase: Phase, t: number, info: Info): Frame => {
     const g = drinkGeo(ctx, spec);
     const st = drinkPhases(spec, phase, t, info.cut);
-    if (st.stage === "loop") return sipping(g, t);
+    if (st.stage === "loop") return sipping(g, t, info.cycle ?? 0);
+    const left = stopLevel(info);
     if (st.stage === "prep") return spec.prepFrame(g, t);
     if (st.stage === "walk") {
       const f = walking(g, st.k, t);
@@ -183,7 +202,7 @@ export function drinkFrame(spec: DrinkSpec) {
       }
       const f = rising(g, t, k);
       const palm = from.hands.L ? palmOf(from, "L") : lapSaucer(f);
-      const carry = carrying(spec, f, mix3(palm, carrySaucer(f), smooth(k)), fade);
+      const carry = carrying(spec, f, mix3(palm, carrySaucer(f), smooth(k)), fade, null, left);
       const rest = restPalms(carry);
       const w = 1 - smooth((k - 0.5) / 0.5);
       const r = smooth((k - 0.4) / 0.6);
@@ -194,11 +213,11 @@ export function drinkFrame(spec: DrinkSpec) {
     }
     if (st.stage === "rise") {
       const f = rising(g, t, st.k);
-      return carrying(spec, f, mix3(lapSaucer(f), carrySaucer(f), smooth(st.k)));
+      return carrying(spec, f, mix3(lapSaucer(f), carrySaucer(f), smooth(st.k)), 1, null, left);
     }
     if (st.stage === "back") {
       const f = walking(g, st.k, t, true);
-      return carrying(spec, f, carrySaucer(f));
+      return carrying(spec, f, carrySaucer(f), 1, null, left);
     }
     const lean = st.stage === "put" ? Math.sin(Math.PI * Math.min(1, st.k)) : 0;
     const f = bow(liftFoot(g.counter(t, D.closer * lean), st.stage === "put" ? (st.k < 0.5 ? st.k * 2 : (st.k - 0.5) * 2) : 1), D.bow * lean);
@@ -212,7 +231,7 @@ export function drinkFrame(spec: DrinkSpec) {
         const palm = mix3(carrySaucer(f), pinch, k, 0.03);
         const up = D.saucerUp - (D.saucerUp + D.pinch) * smooth(k);
         const saucer: Vec3 = [palm[0], palm[1] + up, palm[2]];
-        const out = carrying(spec, f, palm, 1, vesselHold(spec, [saucer[0], saucer[1] + TERRACE_PROPS.saucer.h, saucer[2]], f.heading));
+        const out = carrying(spec, f, palm, 1, vesselHold(spec, [saucer[0], saucer[1] + TERRACE_PROPS.saucer.h, saucer[2]], f.heading), left);
         out.held[0] = { ...out.held[0], at: saucer };
         if (k > 0.3) reachTo(out, "R", mix3(palmOf(out, "R"), rest.R, (k - 0.3) / 0.7, 0.03), 1, { elbow: D.restElbowR });
         return out;

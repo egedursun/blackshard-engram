@@ -57,10 +57,12 @@ export function pourFrames(spec: PourSpec, item: string): Pouring[] {
     const w = heldWorld(af, spec.vessel);
     if (w) all.push({ t, af, held: w.held, m: w.m, tilt: tiltOf(w.m) });
   }
+  // A source at the levels it drains to through the pour (`.d<n>`, `.f<n>`) is one vessel: one peak.
+  const family = (kind: string) => kind.replace(/\.[fd]\d+$/, "");
   const peaks = new Map<string, number>();
-  for (const p of all) peaks.set(p.held.kind, Math.max(peaks.get(p.held.kind) ?? 0, p.tilt));
+  for (const p of all) peaks.set(family(p.held.kind), Math.max(peaks.get(family(p.held.kind)) ?? 0, p.tilt));
   return all.filter((p) => {
-    const peak = peaks.get(p.held.kind)!;
+    const peak = peaks.get(family(p.held.kind))!;
     return peak >= POUR.tilt && p.tilt >= POUR.peak * peak;
   });
 }

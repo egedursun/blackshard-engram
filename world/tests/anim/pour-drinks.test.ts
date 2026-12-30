@@ -21,7 +21,7 @@ const TOOLS: [RegExp, keyof typeof TOOL, boolean][] = [
   [/^bev\.jug/, "jug", true],
   [/^bev\.teapot$/, "teapot", true],
   [/^bev\.icecup$/, "icecup", false],
-  [/^bev\.matcha\.bowl$/, "bowl", true],
+  [/^bev\.matcha\.bowl(\.d\d+)?$/, "bowl", true],
 ];
 
 function receiving(b: Poured) {

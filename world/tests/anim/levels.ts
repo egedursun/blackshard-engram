@@ -9,7 +9,7 @@ import { buildLive } from "../../src/fx/live";
 import { buildProp } from "../../src/fx/props";
 import { itemsFor, runFor } from "./harness";
 import { LIQUID_PART, meshesOf } from "./liquid";
-import { boxOf, isDrink } from "./mouth";
+import { boxOf, hitsAlong, isDrink } from "./mouth";
 import { faceOf } from "./contact";
 
 // The liquid-level walk shared by the vessel gate (tests/anim/vessels.test.ts): every frame of a move, every vessel in
@@ -25,6 +25,8 @@ export const LEVELS = {
   shown: 0.5,
   // A vessel's mouth this close to the head is at the lips.
   lips: 0.12,
+  // A sip tips the vessel at least this much (radians).
+  sipTilt: 0.25,
   // How far from a stream's foot (across) the vessel it pours into may be, and from its top the vessel it pours out of.
   into: 0.09,
   from: 0.09,
@@ -44,10 +46,11 @@ export const PLACED: Record<string, RegExp> = {
 };
 
 // The live liquids (a part of an item, not held) and the containers they stand in (tests/anim/liquids.test.ts LIVE).
-export const LIVE_LIQUIDS = ["fx.wine.fill", "synth.water", "fx.coffee"];
+export const LIVE_LIQUIDS = ["fx.wine.fill", "synth.water", "fx.coffee", "fx.cup.fill"];
 export const LIVE_STREAM = /^fx\.[a-z_.]*(stream|pour)$/;
 
-export type Vessel = { key: string; kind: string; depth: number; mouth: THREE.Vector3; held: boolean; closed?: boolean };
+// `tilt`: the angle of its axis from the vertical (a vessel pouring is tipped; one poured into stands upright).
+export type Vessel = { key: string; kind: string; depth: number; mouth: THREE.Vector3; held: boolean; closed?: boolean; tilt: number };
 
 // Vessels poured into whose drink is never seen, each with its reason: their level is not checked.
 export const CLOSED: [RegExp, string][] = [
@@ -79,13 +82,20 @@ export function infoOf(kind: string): Info {
   const centre = d ? d.getCenter(new THREE.Vector3()) : box.getCenter(new THREE.Vector3());
   const walls = all.filter((m) => !isDrink(m));
   const top = walls.length ? boxOf(walls, I).max.y : box.max.y;
-  i = { fill: !!d, depth: d ? d.max.y - d.min.y : 0, floor: d ? d.min.y : 0, top, mouth: new THREE.Vector3(centre.x, top, centre.z), stream: all.some((m) => m.name === "prop.stream") };
+  // The drink's depth is its surface over the vessel's floor under it (a drink drawn as a thin disc at its surface
+  // still has its level), the floor the highest piece of the vessel under the drink's middle.
+  let floor = d ? d.min.y : 0;
+  if (d) {
+    const under = hitsAlong(walls, I, new THREE.Ray(new THREE.Vector3(centre.x, d.min.y + 1e-4, centre.z), new THREE.Vector3(0, -1, 0)))[0];
+    if (under) floor = under.point.y;
+  }
+  i = { fill: !!d, depth: d ? d.max.y - floor : 0, floor, top, mouth: new THREE.Vector3(centre.x, top, centre.z), stream: all.some((m) => m.name === "prop.stream") };
   infos.set(kind, i);
   return i;
 }
 
 export function family(kind: string): string {
-  return kind.replace(/\.f\d+$/, "");
+  return kind.replace(/\.[fbd]\d+$/, "");
 }
 
 function standing(h: Held): boolean {
@@ -147,7 +157,7 @@ export function vesselsOf(af: ActorFrame): Vessel[] {
     count.set(f, n + 1);
     const depth = i.fill ? i.depth : (placedDepth.get(h) ?? 0);
     if (isHost && placedTop.has(h) && placedTop.get(h)! > hostInfo(h.kind).top + 1e-4) over.add(h.kind);
-    out.push({ key: `${f}#${n}`, kind: h.kind, depth, mouth: (isHost && !i.fill ? new THREE.Vector3(0, hostInfo(h.kind).top, 0) : i.mouth.clone()).applyMatrix4(m), held: true, closed });
+    out.push({ key: `${f}#${n}`, kind: h.kind, depth, mouth: (isHost && !i.fill ? new THREE.Vector3(0, hostInfo(h.kind).top, 0) : i.mouth.clone()).applyMatrix4(m), held: true, closed, tilt: new THREE.Vector3(0, 1, 0).transformDirection(m).angleTo(new THREE.Vector3(0, 1, 0)) });
   }
   return out;
 }
@@ -192,12 +202,11 @@ function liveVessels(live: Live | null): Vessel[] {
   live.root.updateMatrixWorld(true);
   for (const name of LIVE_LIQUIDS)
     for (const p of live.parts(name).filter((x) => x.name === name)) {
-      if (!seen(p)) {
-        out.push({ key: `live:${name}`, kind: name, depth: 0, mouth: new THREE.Vector3().setFromMatrixPosition(p.matrixWorld), held: false });
-        continue;
-      }
+      // A live liquid not shown is not a vessel in the frame.
+      if (!seen(p)) continue;
+      // A live liquid's level is its surface's height (a fill drawn as a disc rises; a column grows).
       const b = new THREE.Box3().setFromObject(p);
-      out.push({ key: `live:${name}`, kind: name, depth: b.isEmpty() ? 0 : b.max.y - b.min.y, mouth: new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2), held: false });
+      out.push({ key: `live:${name}`, kind: name, depth: b.isEmpty() ? 0 : b.max.y, mouth: new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2), held: false, tilt: 0 });
     }
   return out;
 }
@@ -280,6 +289,16 @@ function spans(samples: Sample[], on: (s: Sample) => boolean): Span[] {
   return out;
 }
 
+function merged(list: Span[], gap: number): Span[] {
+  const out: Span[] = [];
+  for (const sp of list) {
+    const last = out[out.length - 1];
+    if (last && sp.from - last.to <= gap) last.to = sp.to;
+    else out.push({ ...sp });
+  }
+  return out;
+}
+
 function depthOf(s: Sample | undefined, key: string): number | null {
   const v = s?.vessels.find((x) => x.key === key);
   return v ? v.depth : null;
@@ -304,14 +323,16 @@ const AFTER = Math.round(0.5 * LEVELS.fps);
 
 // The vessel a stream pours into (the nearest mouth under its foot) and the one it pours out of (the nearest other
 // mouth to its top).
+// (the vessel it pours out of: tipped, its mouth nearest the stream's top; the vessel it pours into: upright, its
+// mouth nearest the stream's foot across).
+export const TIPPED = 0.6;
+
 function pairOf(s: Sample, st: Stream): { into: Vessel | null; from: Vessel | null } {
-  const into = s.vessels.filter((v) => near(v.mouth, st.foot) <= LEVELS.into && v.mouth.y >= st.foot.y - 0.06).sort((a, b) => near(a.mouth, st.foot) - near(b.mouth, st.foot))[0] ?? null;
-  const from = s.vessels.filter((v) => v.key !== into?.key && v.mouth.distanceTo(st.top) <= LEVELS.from + 0.06).sort((a, b) => a.mouth.distanceTo(st.top) - b.mouth.distanceTo(st.top))[0] ?? null;
+  const from = s.vessels.filter((v) => v.held && v.tilt > TIPPED && v.mouth.distanceTo(st.top) <= LEVELS.from + 0.06).sort((a, b) => a.mouth.distanceTo(st.top) - b.mouth.distanceTo(st.top))[0] ?? null;
+  const into = s.vessels.filter((v) => v.key !== from?.key && v.tilt <= TIPPED && near(v.mouth, st.foot) <= LEVELS.into && v.mouth.y >= st.foot.y - 0.06).sort((a, b) => near(a.mouth, st.foot) - near(b.mouth, st.foot))[0] ?? null;
   return { into, from };
 }
 
-// (b) While a stream runs, the vessel under it fills (its level rises, never falls) and the vessel it comes out of,
-// when its drink shows, goes down (never up).
 export function pourProblems(id: string, samples: Sample[]): string[] {
   const out: string[] = [];
   for (const sp of spans(samples, (s) => s.streams.length > 0)) {
@@ -375,9 +396,11 @@ export function sipProblems(id: string, samples: Sample[], skip: (kind: string) 
   for (const key of keys) {
     const atLips = (s: Sample) => {
       const v = s.vessels.find((x) => x.key === key);
-      return !!v && v.mouth.distanceTo(s.head) <= LEVELS.lips && s.streams.length === 0;
+      // At the lips and tipped to them: a cup held up to the nose to smell it is not a sip.
+      return !!v && v.mouth.distanceTo(s.head) <= LEVELS.lips && v.tilt > LEVELS.sipTilt && s.streams.length === 0;
     };
-    const sips = spans(samples, atLips).filter((sp) => sp.to - sp.from >= 2);
+    // One sip: at the lips for a few frames, a brief easing of the tip within it (under half a second) still one sip.
+    const sips = merged(spans(samples, atLips), Math.round(0.5 * LEVELS.fps)).filter((sp) => sp.to - sp.from >= 2);
     if (!sips.length) continue;
     const all = series(samples, key, 0, samples.length - 1);
     const peak = Math.max(...all);

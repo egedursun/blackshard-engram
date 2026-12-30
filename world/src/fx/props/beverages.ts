@@ -193,6 +193,19 @@ export function fillKind(id: string, level: number): string {
   return levelKind(id, level * FILL_STEPS);
 }
 
+// A pour source's drink going down as it pours (the open bottle, the pitcher, the blender jar, the milk jug, the
+// matcha bowl): the prop at a level, in DRAIN_STEPS steps (anim/kits/drinks/rituals.ts pourWith steps it through the
+// pour and puts it back at the level it was left).
+export const DRAIN_STEPS = 10;
+
+export function drainKind(kind: string, level: number): string {
+  const n = Math.max(1, Math.min(DRAIN_STEPS, Math.round(level * DRAIN_STEPS)));
+  return n >= DRAIN_STEPS ? kind : `${kind}.d${n}`;
+}
+
+// The kinds that drain, each built at every level.
+export const DRAINS = new Map<string, (level: number) => THREE.Group>();
+
 export const STREAM = { r: 0.0042, thin: 0.0028 };
 
 export const STREAM_LENGTHS = [0.08, 0.14, 0.27, 0.49] as const;
@@ -244,15 +257,16 @@ function capProp(kind: Capped, id: string): THREE.Group {
   return o;
 }
 
-function bottleOf(b: Poured, open: boolean): THREE.Group {
-  const o = g(`bev.bottle.${b.id}${open ? ".open" : ""}`);
+function bottleOf(b: Poured, open: boolean, level = 1): THREE.Group {
+  const o = g(drainKind(`bev.bottle.${b.id}${open ? ".open" : ""}`, level));
   const B = TOOL.bottle;
   const glass = mat(C.glass, { rough: 0.08, opacity: 0.45, side: THREE.DoubleSide });
   put(o, G.cyl(B.r, B.r, B.body, 18, true), glass, [0, B.body / 2, 0]);
   put(o, G.cyl(B.r, B.r, B.base, 18), glass, [0, B.base / 2, 0]);
   put(o, G.cyl(0.012, B.r, B.neck, 16, true), glass, [0, B.body + B.neck / 2, 0]);
   put(o, G.cyl(0.012, 0.012, B.lip - B.body - B.neck, 12, true), glass, [0, (B.body + B.neck + B.lip) / 2, 0]);
-  put(o, G.cyl(B.r - 0.003, B.r - 0.003, B.body * 0.85, 18), mat(b.colour, { rough: 0.2, opacity: 0.9 }), [0, B.base + 0.001 + B.body * 0.425, 0], { name: "prop.fill" });
+  const fill = B.body * 0.85 * level;
+  put(o, G.cyl(B.r - 0.003, B.r - 0.003, fill, 18), mat(b.colour, { rough: 0.2, opacity: 0.9 }), [0, B.base + 0.001 + fill / 2, 0], { name: "prop.fill" });
   put(o, G.cyl(B.r + 0.001, B.r + 0.001, B.body * 0.4, 18, true), mat(T.label, { rough: 0.7 }), [0, B.body * 0.5, 0]);
   if (!open) put(o, G.cyl(CAP.bottle.r, CAP.bottle.r, CAP.bottle.h, 12), mat(capTone("bottle", b.id), { rough: 0.4 }), [0, B.lip + CAP.bottle.h / 2, 0], { name: "prop.cap" });
   return o;
@@ -282,21 +296,22 @@ function cartonOf(b: Poured, open: boolean): THREE.Group {
   return o;
 }
 
-function pitcherOf(b: Poured): THREE.Group {
-  const o = g(`bev.pitcher.${b.id}`);
+function pitcherOf(b: Poured, level = 1): THREE.Group {
+  const o = g(drainKind(`bev.pitcher.${b.id}`, level));
   const K = TOOL.pitcher;
   const glass = glassMat();
   put(o, G.cyl(K.r * 0.92, K.r, K.h, 22, true), glass, [0, K.h / 2, 0]);
   put(o, G.cyl(K.r, K.r, 0.006, 22), glass, [0, 0.003, 0]);
-  put(o, G.cyl(K.r * 0.86, K.r * 0.94, K.h * 0.66, 22), mat(b.colour, { rough: 0.2, opacity: 0.88 }), [0, K.h * 0.34, 0], { name: "prop.fill" });
+  const ph = K.h * 0.66 * level;
+  put(o, G.cyl(K.r * 0.92 - (K.r * 0.06 * ph) / (K.h * 0.66), K.r * 0.92, ph, 22), mat(b.colour, { rough: 0.2, opacity: 0.88 }), [0, 0.006 + ph / 2, 0], { name: "prop.fill" });
   put(o, G.torus(0.035, 0.007, 12, Math.PI), glass, [-K.r - 0.012, K.h * 0.55, 0], { rot: [0, 0, Math.PI / 2] });
   put(o, G.cone(0.016, 0.03, 10), glass, [K.r + 0.006, K.h - 0.002, 0], { rot: [0, 0, -Math.PI / 2 + 0.35] });
   if (b.ice) ice(o, "milk", 0.6);
   return o;
 }
 
-function jarOf(b: Poured | null, on: boolean): THREE.Group {
-  const o = g(b ? `bev.jar.${b.id}${on ? ".on" : ""}` : "bev.jar");
+function jarOf(b: Poured | null, on: boolean, level = 1): THREE.Group {
+  const o = g(b ? drainKind(`bev.jar.${b.id}${on ? ".on" : ""}`, level) : "bev.jar");
   const K = TOOL.jar;
   const glass = mat(T.jar, { rough: 0.1, opacity: 0.5, side: THREE.DoubleSide });
   put(o, G.cyl(K.r, K.r * 0.7, K.h, 20, true), glass, [0, K.h / 2, 0]);
@@ -306,7 +321,7 @@ function jarOf(b: Poured | null, on: boolean): THREE.Group {
   put(o, G.cone(0.012, 0.022, 10), glass, [K.r + 0.004, K.h - 0.002, 0], { rot: [0, 0, -Math.PI / 2 + 0.35] });
   if (b) {
     const low = K.base + FLUSH + 0.001;
-    const high = low + K.h * K.fill;
+    const high = low + K.h * K.fill * level;
     const r = (y: number) => K.r * 0.7 + ((K.r - K.r * 0.7) * y) / K.h - 0.003;
     put(o, G.cyl(r(high), r(low), high - low, 20), mat(b.colour, { rough: 0.5, opacity: 0.95 }), [0, (low + high) / 2, 0], { name: "prop.fill" });
   }
@@ -322,14 +337,15 @@ function blenderBase(): THREE.Group {
   return o;
 }
 
-function jugOf(tone: string, name: string): THREE.Group {
-  const o = g(name);
+function jugOf(tone: string, name: string, level = 1): THREE.Group {
+  const o = g(drainKind(name, level));
   const K = TOOL.jug;
   const steel = mat(T.steel, { rough: 0.22, metal: 0.85, side: THREE.DoubleSide });
   put(o, G.cyl(K.r * 0.82, K.r, K.h, 20, true), steel, [0, K.h / 2, 0]);
   put(o, G.cyl(K.r, K.r, 0.004, 20), steel, [0, 0.002, 0]);
   // Filled to near three quarters, so the milk shows over the steel rim and the spout from the default camera.
-  put(o, G.cyl(K.r * 0.8, K.r * 0.9, K.h * 0.72, 20), mat(tone, { rough: 0.6 }), [0, 0.004 + K.h * 0.36, 0], { name: "prop.fill" });
+  const jh = K.h * 0.72 * level;
+  put(o, G.cyl(K.r * (0.9 - (0.1 * jh) / (K.h * 0.72)), K.r * 0.9, jh, 20), mat(tone, { rough: 0.6 }), [0, 0.004 + jh / 2, 0], { name: "prop.fill" });
   put(o, G.box(0.008, 0.06, 0.012), steel, [-K.r - 0.008, K.h * 0.55, 0]);
   put(o, G.cone(0.01, 0.02, 8), steel, [K.r * 0.85, K.h - 0.004, 0], { rot: [0, 0, -Math.PI / 2] });
   return o;
@@ -366,14 +382,17 @@ function iceDrop(): THREE.Group {
   return o;
 }
 
-function bowl(): THREE.Group {
-  const o = g("bev.matcha.bowl");
+function bowl(level = 1): THREE.Group {
+  const o = g(drainKind("bev.matcha.bowl", level));
   const K = TOOL.bowl;
   const m = mat(T.stoneware, { rough: 0.6, side: THREE.DoubleSide });
   put(o, G.lathe("bev.bowl", [[0.026, 0], [0.042, 0.02], [K.r, K.h]], 22), m, [0, 0, 0]);
   put(o, G.cyl(0.026, 0.026, 0.004, 18), m, [0, 0.002, 0]);
-  const top = K.h * 0.55;
-  put(o, G.lathe("bev.bowl.fill", [[0, 0.005], [0.0276, 0.005], [0.0386, 0.02], [(0.042 + (0.008 * (top - 0.02)) / 0.025) * 0.92, top], [0, top]], 22), mat(T.matcha, { rough: 0.7 }), [0, 0, 0], { name: "prop.fill" });
+  const top = 0.006 + (K.h * 0.55 - 0.006) * level;
+  // The matcha follows the bowl's wall (its profile below), a little inside it, at any level.
+  const wallAt = (y: number) => (y <= 0.02 ? 0.026 + (0.016 * y) / 0.02 : 0.042 + ((K.r - 0.042) * (y - 0.02)) / (K.h - 0.02));
+  const pts: [number, number][] = [[0, 0.005], [wallAt(0.005) * 0.92, 0.005], ...(top > 0.021 ? [[wallAt(0.02) * 0.92, 0.02] as [number, number]] : []), [wallAt(top) * 0.92, top], [0, top]];
+  put(o, G.lathe(`bev.bowl.fill.${top.toFixed(4)}`, pts, 22), mat(T.matcha, { rough: 0.7 }), [0, 0, 0], { name: "prop.fill" });
   return o;
 }
 
@@ -437,8 +456,19 @@ export const PROPS: Record<string, PropBuild> = {
   "bev.teapot": teapot,
   "bev.icecup": iceCup,
   "bev.ice": iceDrop,
-  "bev.matcha.bowl": bowl,
+  "bev.matcha.bowl": () => bowl(),
   "bev.whisk": whisk,
 };
+
+for (const b of BEVERAGES) {
+  DRAINS.set(`bev.bottle.${b.id}`, (l) => bottleOf(b, false, l));
+  DRAINS.set(`bev.bottle.${b.id}.open`, (l) => bottleOf(b, true, l));
+  DRAINS.set(`bev.pitcher.${b.id}`, (l) => pitcherOf(b, l));
+  DRAINS.set(`bev.jar.${b.id}`, (l) => jarOf(b, false, l));
+}
+DRAINS.set("bev.jug", (l) => jugOf(T.milk, "bev.jug", l));
+DRAINS.set("bev.jug.apple", (l) => jugOf(BEVERAGES.find((x) => x.id === "hot_apple_juice")!.colour, "bev.jug.apple", l));
+DRAINS.set("bev.matcha.bowl", (l) => bowl(l));
+for (const [kind, build] of DRAINS) for (let n = 1; n < DRAIN_STEPS; n++) PROPS[drainKind(kind, n / DRAIN_STEPS)] = () => build(n / DRAIN_STEPS);
 
 addProps(PROPS);

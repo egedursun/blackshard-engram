@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { TERRACE_PROPS } from "../../../fx/props/terrace";
+import { TEA_BREW, TERRACE_PROPS, brewKind, terraceLevel } from "../../../fx/props/terrace";
 import { TERRACE_ITEMS } from "../../../items/terrace";
 import type { Frame } from "../../frame";
 import type { Aim, Grip, Hold } from "../../face";
@@ -88,7 +88,11 @@ function prep(g: DrinkGeo, t: number): Frame {
   const pour: Vec3 = [rim[0], rim[1] + C.rimUp, rim[2]];
   const knob = local(g, S.x, top + S.lift + S.tap.y + 0.05, S.z + S.body + 0.06);
   const tray = trayPalm(g);
-  const kind = q.i < 3 || (q.i === 3 && q.k < 0.6) ? "tea_glass_empty" : q.i < 5 || (q.i === 5 && q.k < 0.55) ? "tea_glass_brew" : "tea_glass";
+  // The glass fills as it is poured into: the dark brew from the teapot to its share (with the pot's tilt), then the
+  // hot water from the tap (with the tap's turn) up to the glass's tea line.
+  const brew = q.i < 3 ? 0 : q.i === 3 ? TEA_BREW * smooth((q.k - 0.3) / 0.7) : TEA_BREW;
+  const water = q.i < 5 ? 0 : q.i === 5 ? smooth((q.k - 0.25) / 0.6) : 1;
+  const kind = water > 0 ? terraceLevel("tea_glass", TEA_BREW + (1 - TEA_BREW) * water) : brewKind(brew);
   lookTo(f, q.i === 0 ? tray : q.i === 5 ? knob : rim, 0.6);
   if (q.i === 0) {
     if (q.k < 0.85) reachTo(f, "L", mix3(rest.L, tray, q.k / 0.85, 0.05), 1, { elbow: DRINKING.elbowL });
@@ -139,6 +143,7 @@ function prep(g: DrinkGeo, t: number): Frame {
 export const TEA_SPEC: DrinkSpec = {
   id: "tea",
   vessel: "tea_glass",
+  levelKind: (l) => terraceLevel("tea_glass", l),
   saucer: "tea_saucer",
   prep: C.prepMarks[C.prepMarks.length - 1],
   walk: C.walk,

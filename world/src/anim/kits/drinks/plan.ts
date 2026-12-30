@@ -119,7 +119,8 @@ export function planFrame(beats: DBeat[], t: number, id: string, time = t, vesse
   const { list } = propsAt(beats, t);
   for (const p of list) {
     if (p.o <= 0.005) continue;
-    const mine = p.kind === `bev.${id}`;
+    // The drink's own glass, full or at a level (a glass put back after some sips).
+    const mine = p.kind === `bev.${id}` || p.kind.startsWith(`bev.${id}.f`);
     f.held.push(standingHeld(p, f.heading, p.fill !== undefined ? id : null, time, mine ? vessel : null));
   }
   return f;

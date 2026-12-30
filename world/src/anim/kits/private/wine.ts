@@ -43,7 +43,7 @@ export const WINE = {
   lean: 0.2,
   gaze: 1.0,
   sip: [0.3, 0.75] as [number, number],
-  drink: { sip: 0.12, low: 0.3 },
+  drink: { sip: 0.2, low: 0.1 },
   elbow: [-1, -0.4, 0.2] as Vec3,
   grip: { tip: [0, CORE_PROPS.wineGlass.stem + CORE_PROPS.wineGlass.bowl, -CORE_PROPS.wineGlass.rim], axis: [0, 1, 0], up: [0, 0, -1], grip: [0, 0.055, 0] } as Grip,
   nose: { point: "mouth", axis: [0.05, 1, -0.1], up: [0.5, 0, -1], shift: [-0.01, 0.03, 0.025] } as Aim,
