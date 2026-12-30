@@ -1,15 +1,17 @@
 // The engram's tablet outside the house (TABLET.md; the server's body/tablet.rs): the `tablet` move lays the tablet
 // over the play it holds (a paused activity, drawn still where the server held it) or over the engram standing, and
 // the `tablet_seat.*` moves sit the engram at a station seat to play a board game on it.
-import { blend, type Frame } from "../frame";
+import { blend, toRoot, toWorld, type Frame } from "../frame";
 import { IN_PLACE } from "../ekb";
 import { playAt } from "../play";
 import { smooth } from "../sequence";
 import { standing } from "./kit";
 import { deskFrame } from "./seat";
 import { kafePlan } from "./kafe/table";
-import { chairSit } from "./kamp/seat";
+import { DESK_SEAT } from "./kafe";
+import { chairSit, lapLeft, lowered } from "./kamp/seat";
 import { BAR_SEAT_EXIT, seatGeo } from "./barsokak/guest";
+import { cutFrame, deskStop, seatedCut, tableRest } from "./kafe/guest";
 import { dismounted, mounted, onStool } from "./bar/moves";
 import { SEAT_BAR } from "./barsokak/plan";
 import { holdTablet } from "./tablet/hold";
@@ -130,6 +132,24 @@ export const TABLET: MoveDef = {
   frame: tabletFrame,
 };
 
+function campSit(chair: Spot, k: number, t: number): Frame {
+  const f = chairSit(chair, k, t);
+  const q = smooth(Math.min(1, Math.max(0, (lowered(k) - 0.25) / 0.75)));
+  const w = smooth(Math.min(1, Math.max(0, (k - 0.4) / 0.2)));
+  const left = lapLeft(f, q);
+  const local = toRoot(f, left);
+  const right = toWorld(f, [-local[0], local[1], local[2]]);
+  f.hands.L = { p: left, w, elbow: [0.6, -1, -0.4] };
+  f.hands.R = { p: right, w, elbow: [-0.6, -1, -0.4] };
+  return f;
+}
+
+/// How far an enter got before the play was stopped (1 when it was stopped seated).
+function sat(info: Info, enter: number): number {
+  const st = info.stopped;
+  return st && st.phase === "enter" ? Math.min(1, st.t / enter) : 1;
+}
+
 type SeatBase = { item: string; enter: number; exit: number; frame(s: Spot, phase: Phase, t: number, info: Info): Frame };
 
 // How each station seat is sat on, from the seat's own kit: the café's and the restaurant's chairs as the café's
@@ -138,25 +158,36 @@ const SEATS: SeatBase[] = [
   ...["cafe_table", "restoran_table"].map(
     (item): SeatBase => ({
       item,
-      enter: 3.4,
-      exit: 3,
-      frame: (s, phase, t, info) => deskFrame(s, kafePlan(s), phase, t, 3.4, 3, info, (f) => f),
+      enter: DESK_SEAT.enter,
+      exit: DESK_SEAT.exit,
+      // Its whole getting up even when cut (the move walks out): the desk's own unhurried rise, not its cut.
+      // Getting up from the table as the café's own guests do once seated: back out of the table, aside, to the stand
+      // (the desk's sideways rise would sweep the knees through a narrow table's leg).
+      frame: (s, phase, t, info) =>
+        phase === "exit" && seatedCut(true, info.stopped)
+          ? cutFrame(s, kafePlan(s), Math.min(1, t / DESK_SEAT.exit), t)
+          : deskFrame(s, kafePlan(s), phase, t, DESK_SEAT.enter, DESK_SEAT.exit, { ...info, cut: phase === "exit", stopped: deskStop(info.stopped) }, (f) => tableRest(f, s, kafePlan(s))),
     }),
   ),
   {
     item: "kamp_chair",
     enter: 3.2,
     exit: 3.2,
-    frame: (s, phase, t) => chairSit(s, phase === "enter" ? t / 3.2 : phase === "exit" ? 1 - t / 3.2 : 1, t),
+    // Up from as far down as it got: an enter stopped early gets up from there. The hands come in between the chair's
+    // arms to the lap as the camp's own sitting does (kamp/drink.ts sitFrame).
+    frame: (s, phase, t, info) => campSit(s, phase === "enter" ? t / 3.2 : phase === "exit" ? sat(info, 3.2) * (1 - t / 3.2) : 1, t),
   },
   {
     item: "bar_stool",
     enter: SEAT_BAR.mount,
     exit: BAR_SEAT_EXIT,
-    frame: (s, phase, t) => {
+    frame: (s, phase, t, info) => {
       const g = seatGeo(s, "counter");
       if (phase === "enter") return mounted(g, t, t / SEAT_BAR.mount);
-      if (phase === "exit") return dismounted(g, t, t / BAR_SEAT_EXIT);
+      if (phase === "exit") {
+        const up = sat(info, SEAT_BAR.mount);
+        return up < 1 ? mounted(g, t, up * (1 - t / BAR_SEAT_EXIT)) : dismounted(g, t, t / BAR_SEAT_EXIT);
+      }
       return onStool(g, t);
     },
   },
@@ -171,7 +202,7 @@ const BENCHES: [string, string][] = [
   ["plaj_sunset_bench", "plaj_sunset"],
 ];
 
-function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, phase: Phase, t: number, info: Info) => Frame): MoveDef {
+function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, phase: Phase, t: number, info: Info) => Frame, full = false): MoveDef {
   const m: MoveDef = {
     id: `${SEAT_MOVE}.${item}`,
     group: "idle_time",
@@ -181,11 +212,21 @@ function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, ph
     loop: TABLET_TIMES.loop,
     exit,
     facing: "free",
+    // A chair's or a stool's whole getting up, also when it is cut: never a hurried stand. A bench gets up as the
+    // bench's own move does.
+    walkOut: full,
     frame(ctx, phase, t, info) {
       const at = local(phase, t, info, m);
       const now = (ctx.started ?? 0) + at;
-      const f = base(ctx, phase, t, info);
-      const k = phase === "enter" ? 0 : phase === "exit" ? 1 - smooth(Math.min(1, t / SEAT_HOLD)) : smooth(Math.min(1, (info.cycle * m.loop + t) / SEAT_HOLD));
+      // The seat's own move sees the frame it was stopped at without the tablet (which this move lays on itself).
+      const from = info.from ? { ...info.from, held: info.from.held.filter((h) => !h.kind.startsWith("tablet")) } : null;
+      const f = base(ctx, phase, t, { ...info, from });
+      const out = (into: number) => smooth(Math.min(1, into / SEAT_HOLD));
+      // Put away from as far out as it was when the play stopped (not out at all, stopped while sitting down), over
+      // the whole exit when it is cut.
+      const st = info.stopped;
+      const was = !st || st.phase === "enter" ? (st ? 0 : 1) : out(info.cycle * m.loop + st.t);
+      const k = phase === "enter" ? 0 : phase === "exit" ? was * (1 - smooth(Math.min(1, t / (info.cut ? m.exit : SEAT_HOLD)))) : out(info.cycle * m.loop + t);
       return k > 0 ? withScreen(ctx, f, k, now) : f;
     },
   };
@@ -194,16 +235,27 @@ function seatMove(item: string, enter: number, exit: number, base: (ctx: Ctx, ph
 
 let benches: MoveDef[] | null = null;
 
+// A seat's own move whose contacts (the chair's seat, the stool's ring, the table's edge) the tablet's seat move allows.
+const SEAT_LIKE: Record<string, string> = { cafe_table: "kafe_drink.water", restoran_table: "restoran_drink.water", bar_stool: "barsokak_drink.beer", kamp_chair: "kamp_guitar" };
+
 /// The bench moves, made once the moves they sit with exist (the registry's other kits).
 export function benchMoves(byId: (id: string) => MoveDef): MoveDef[] {
   benches ??= BENCHES.map(([item, id]) => {
     const b = byId(id);
-    return seatMove(item, b.enter, b.exit, (ctx, phase, t, info) => (phase === "loop" ? b.frame({ ...ctx, move: id }, "loop", 0, info) : b.frame({ ...ctx, move: id }, phase, t, info)));
+    const m = seatMove(item, b.enter, b.exit, (ctx, phase, t, info) => (phase === "loop" ? b.frame({ ...ctx, move: id }, "loop", 0, info) : b.frame({ ...ctx, move: id }, phase, t, info)));
+    // The bench's own move's exit blend and the contacts it allows (sitting on its slats), as it gets up the same way.
+    return Object.assign(m, { exitBlend: b.exitBlend, allow: b.allow, walkOut: b.walkOut });
   });
+  for (const s of SEAT_MOVES) {
+    const like = SEAT_LIKE[s.item!];
+    const b = like ? byId(like) : null;
+    if (b?.allow && !s.allow) s.allow = b.allow;
+    if (b?.exitBlend !== undefined && s.exitBlend === undefined) s.exitBlend = b.exitBlend;
+  }
   return benches;
 }
 
-export const SEAT_MOVES: MoveDef[] = SEATS.map((s) => seatMove(s.item, s.enter, s.exit, (ctx, phase, t, info) => s.frame(ctx.spot!, phase, t, info)));
+export const SEAT_MOVES: MoveDef[] = SEATS.map((s) => seatMove(s.item, s.enter, s.exit, (ctx, phase, t, info) => s.frame(ctx.spot!, phase, t, info), true));
 
 export const KITS: Kit[] = [{ kind: "tablet", moves: [TABLET, ...SEAT_MOVES] }];
 

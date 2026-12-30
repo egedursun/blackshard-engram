@@ -117,7 +117,8 @@ export function holdTablet(base: Frame, h: Hold): Frame {
     // Over the whole take-out, so a hand that comes a long way (from behind the head) never hurries.
     const into = k;
     // On an outward arc, so a hand coming from behind the head (lying on the lawn) passes beside it, not through it.
-    const arc = world(T.left.clone().multiplyScalar(-s * HOLD.arc).addScaledVector(T.fwd, HOLD.arc * 0.6), false);
+    // Up past the body and a little out to the arm's side, close in (a table's edge in front stays clear).
+    const arc = world(T.left.clone().multiplyScalar(-s * HOLD.arc * 0.6).addScaledVector(T.up, HOLD.arc).addScaledVector(T.fwd, -HOLD.arc * 0.3), false);
     const at0 = new THREE.Vector3(...was!.p).lerp(new THREE.Vector3(...world(grip)), into);
     const bulge = Math.sin(Math.PI * into);
     const p: Vec3 = [at0.x + (arc[0] - base.x) * bulge, at0.y + arc[1] * bulge, at0.z + (arc[2] - base.y) * bulge];
