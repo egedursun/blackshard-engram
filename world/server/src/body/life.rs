@@ -1379,7 +1379,8 @@ impl Stage {
 
     /// The act's move from its start to the end of its first whole loop (its enter and one loop).
     pub(crate) fn one_cycle_ms(&self, act: &Act) -> i64 {
-        anims::get(&life::act_anim(act.kind.name, act.variant, act.copy)).map_or(0, |a| self.scaled(((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64))
+        anims::get(&life::act_anim(act.kind.name, act.variant, act.copy))
+            .map_or(0, |a| self.scaled(((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64))
     }
 
     pub(crate) fn cook_end(&self, act: &Act) -> Option<i64> {
@@ -1985,7 +1986,10 @@ impl Stage {
                 // its last stop, where the screen's body ends: the server puts it there too.
                 let walked_back =
                     (act.stops.len() > 1 && anims::walks_out(&life::act_anim(act.kind.name, act.variant, act.copy))).then(|| act.stops[act.stops.len() - 1]);
-                let at = walked_back.or_else(|| self.halt_of(&act, now)).or_else(|| self.cook_stop(&act, now)).unwrap_or_else(|| Self::stop_at(&act, now));
+                let at = walked_back
+                    .or_else(|| self.halt_of(&act, now))
+                    .or_else(|| self.cook_stop(&act, now))
+                    .unwrap_or_else(|| Self::stop_at(&act, now));
                 if let Some(a) = self.actors.get_mut(AGENT) {
                     a.at = at;
                 }
@@ -3515,7 +3519,8 @@ mod tests {
                 let done = views.iter().find(|a| a.status == LifeStatus::Done).expect("it ends on its own");
                 let start = running.started_at.unwrap();
                 // From a nearly full need the activity still plays its move's enter and one whole loop.
-                let cycle = anims::get(&life::anim_of(name, variant)).map_or(0, |a| ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64);
+                let cycle =
+                    anims::get(&life::anim_of(name, variant)).map_or(0, |a| ((a.enter.unwrap_or(0.0) + a.cycle.unwrap_or(0.0)) * 1000.0).round() as i64);
                 let ran = ran.max(cycle.min(60_000));
                 assert!(
                     (running.ends_at.unwrap() - start - ran).abs() <= 1,

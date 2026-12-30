@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { fxMat } from "./glow";
+import { mergeSafe } from "../scene/geometry";
 
 export const PERSON_HEIGHT = 1.02;
 
@@ -21,14 +21,14 @@ function slices(x: number, y0: number, y1: number, w0: number, w1: number, d: nu
 export function personFigure(size: number, name = "fx.person"): THREE.Group {
   const g = new THREE.Group();
   g.name = name;
-  const body = mergeGeometries([
+  const body = mergeSafe([
     ...slices(0, 0.9, 1.02, 0.12, 0.12, 0.13),
     ...slices(0, 0.86, 0.9, 0.06, 0.06, 0.06),
     ...slices(0, 0.53, 0.8, 0.2, 0.24, 0.12),
     ...slices(0, 0.4, 0.53, 0.17, 0.19, 0.11),
     ...[-1, 1].flatMap((sx) => [...slices(sx * 0.05, 0.02, 0.4, 0.07, 0.075, 0.08), ...slices(sx * 0.155, 0.48, 0.79, 0.055, 0.06, 0.07, sx * 0.1)]),
-  ])!;
-  const shoulders = mergeGeometries([...slices(0, 0.8, 0.87, 0.34, 0.3, 0.14)])!;
+  ]);
+  const shoulders = mergeSafe([...slices(0, 0.8, 0.87, 0.34, 0.3, 0.14)]);
   for (const geo of [body, shoulders]) geo.scale(size, size, size);
   for (const [geo, color] of [[body, "#22d3ee"], [shoulders, "#8b6cff"]] as const) {
     const o = new THREE.Mesh(geo, fxMat(color, 0.9, 0.95));

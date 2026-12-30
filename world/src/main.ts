@@ -77,6 +77,7 @@ import { Motion, type Watched } from "./scene/motion";
 import { FrameLoop } from "./scene/loop";
 import { SPECK, cullSpecks, speckled, specksDue, unitsToPx } from "./scene/specks";
 import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
+import { RenderGuard, postRenderError } from "./scene/render-guard";
 import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
@@ -748,10 +749,18 @@ const hearFrom = (lead: { x: number; y: number } | null) => {
   audio.listen(ground.x, ground.z, controls.view.width);
   if (lead) audio.place(VOICE.anchor, lead.x, lead.y);
 };
-const loop = new FrameLoop((f) => requestAnimationFrame(f), render, () => {
-  last = performance.now();
-});
 const frameStats = new FrameStats(performance.now());
+const renderGuard = new RenderGuard(() => stage.scene, postRenderError(), undefined, () => frameStats.errors++);
+const loop = new FrameLoop(
+  (f) => requestAnimationFrame(f),
+  render,
+  () => {
+    last = performance.now();
+  },
+  undefined,
+  undefined,
+  (error) => renderGuard.failed(error),
+);
 if (live)
   reportFrames(
     frameStats,

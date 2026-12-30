@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, group, mat, put, shared, type V3 } from "../kit";
 import type { Size } from "../spec";
 import { BATTERY, CONSOLE, DIAL, LEAF_GAP, LEAF_HANDLE, PANEL, PLANT_TONES as T, RECYCLER, SCRUBBER } from "./dims";
+import { mergeSafe } from "../../scene/geometry";
 
 export const P = {
   shell: () => mat(T.shell, { rough: 0.4 }),
@@ -146,7 +146,7 @@ function rotorGeometry(): THREE.BufferGeometry {
   return shared("makine:rotor", () => {
     const a = new THREE.BoxGeometry(...N.blade).toNonIndexed();
     const b = new THREE.BoxGeometry(N.blade[2], N.blade[1] + 0.002, N.blade[0]).toNonIndexed();
-    return mergeGeometries([a, b], false)!;
+    return mergeSafe([a, b]);
   });
 }
 

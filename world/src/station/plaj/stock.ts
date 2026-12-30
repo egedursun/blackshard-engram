@@ -3,7 +3,6 @@ import { bookKind, lookOf } from "../../items/books";
 import { G, mat } from "../../items/kit";
 import { buildProp } from "../../fx/props";
 import { fade } from "../../fx/glow";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import "../../fx/props/books";
 import "../../fx/props/plaj";
 import { copiesOf } from "../../anim/spots";
@@ -19,6 +18,7 @@ import { PLAJ_CONTACT as C } from "./contact";
 import { PLAJ_PROP_TONES } from "../../fx/props/plaj";
 import type { Venue } from "../layout";
 import type { PlajPart } from "./part";
+import { mergeInto, mergeSafe } from "../../scene/geometry";
 
 // The beach's movable stock: the book on the buffet shelf's take board, the folded towels of the towel shelf's take
 // stack, the take set's pail and spade on the toy rack, and the sandcastle on its place. The shelf's, the shelf's and
@@ -51,7 +51,7 @@ function bake(root: THREE.Object3D, name: string): THREE.Mesh {
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geos.push(g);
   });
-  const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
+  const mesh = new THREE.Mesh(mergeSafe(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
   mesh.name = name;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -228,8 +228,7 @@ export function buildPlajStock(v: Venue): PlajPart {
         return m.geometry.clone().applyMatrix4(m.matrix);
       });
       for (const at of lying.at) geos.push(stoneGeo.clone().applyMatrix4(at));
-      rest.geometry.dispose();
-      rest.geometry = geos.length ? mergeGeometries(geos, false)! : new THREE.BufferGeometry();
+      mergeInto(rest, geos);
       rest.visible = geos.length > 0;
     }
     for (const o of fixed) o.visible = false;

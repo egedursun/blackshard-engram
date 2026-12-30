@@ -50,6 +50,7 @@ import { KafeSound } from "../kafe/sound";
 import { toWorld } from "../kafe/service";
 import type { PlajPart } from "./part";
 import { BUFFET_TONES as T } from "./buffet-models";
+import { geoSphere } from "../../scene/geometry";
 
 // The beach buffet's kiosk layer: the equipment on the back fitting (the café's drinks line measures, the ice cream
 // well, the board and its shelves, the cutlery pot, the dish return, the cold cabinet with its trays and snacks), the
@@ -318,7 +319,7 @@ class KioskMeshes {
     // The doors slide and the trays come out within the kiosk: one bound, taken with everything in place.
     for (const { mesh } of this.by.values()) {
       mesh.geometry.computeBoundingSphere();
-      mesh.geometry.boundingSphere!.radius += 0.5;
+      geoSphere(mesh.geometry).radius += 0.5;
     }
   }
 

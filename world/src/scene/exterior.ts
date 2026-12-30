@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { houseBounds, type Box } from "../house";
 import { G } from "../items/kit";
 import { materialClass } from "./instancer";
 import { BRAND, DERIVED, ITEM } from "./theme";
 import { FACET } from "../items/blocky-rules";
 import * as Facet from "../items/facet";
+import { geoBox, mergeSafe } from "./geometry";
 
 export const SITE_FRACTION = 0.052;
 export const LEDGE = 0.55;
@@ -98,7 +98,7 @@ class Kit {
     const clean = (g.index ? g.toNonIndexed() : g) as THREE.BufferGeometry;
     for (const key of Object.keys(clean.attributes)) if (key !== "position" && key !== "normal") clean.deleteAttribute(key);
     clean.computeBoundingBox();
-    this.parts.push({ name, band, box: clean.boundingBox!.clone() });
+    this.parts.push({ name, band, box: geoBox(clean).clone() });
     const cls = materialClass(m);
     if (cls) {
       const c = (m as THREE.MeshStandardMaterial).color;
@@ -123,7 +123,7 @@ class Kit {
   }
   meshes(): THREE.Mesh[] {
     return [...this.lists.entries()].map(([m, list]) => {
-      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
+      const mesh = new THREE.Mesh(mergeSafe(list), m);
       mesh.name = "exterior";
       mesh.castShadow = (m as THREE.MeshStandardMaterial).emissive.getHex() === 0;
       mesh.receiveShadow = true;
@@ -343,7 +343,7 @@ export function buildExterior(reducedMotion: boolean): Exterior {
     };
     kit.geo("solar panel", f.band, solarMat, place(g));
     kit.geo("solar frame", f.band, solarFrameMat, place(frame));
-    kit.geo("solar cells", f.band, solarLineMat, place(mergeGeometries(lines.map((l) => l.toNonIndexed()))!));
+    kit.geo("solar cells", f.band, solarLineMat, place(mergeSafe(lines.map((l) => l.toNonIndexed()))));
   };
 
   const hatch = (f: Frame, a: number) => {

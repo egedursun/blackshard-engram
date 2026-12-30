@@ -115,6 +115,10 @@ node --test release/changelog.test.mjs release/manifest.test.mjs release/signatu
 
 The end-to-end server chooses free ports and a temporary data folder, so it never touches a running World or BlackShard.
 
+### Render smoke
+
+`node scripts/render-smoke.mjs [dist]` checks that a built screen draws in headless WebKit, the engine of the desktop app's web view. It serves `dist` (default `world/dist`, from `npx vite build`) from a static server on a free port, with no World server behind it. It loads the house view and the whole-station view, and fails on any page error, console error, WebGL error or `render_error` report, or when a view draws fewer than 60 frames in 10 seconds. It prints `render-smoke: ok fps=<house>/<station>` or `render-smoke: FAIL <reason>`, exits non-zero on failure, closes its browser and takes under a minute. On a shared machine, run it under the capture lock, so only one browser runs at a time.
+
 ## Conventions
 
 - **No comments in code.** Names, types and small functions carry the meaning. Documentation lives in `world/docs`.

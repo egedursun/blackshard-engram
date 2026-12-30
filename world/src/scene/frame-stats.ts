@@ -31,6 +31,7 @@ export class FrameStats {
   drawsMax = 0;
   triangles = 0;
   trianglesMax = 0;
+  errors = 0;
   since: number;
 
   constructor(now: number) {
@@ -62,6 +63,7 @@ export class FrameStats {
     this.workMax = 0;
     this.drawsMax = 0;
     this.trianglesMax = 0;
+    this.errors = 0;
     this.since = now;
   }
 }
@@ -114,6 +116,7 @@ export function frameReport(s: FrameStats, now: number, scene: FrameScene): Fram
     follow: scene.follow,
     warming: scene.warming,
     restores: scene.restores,
+    errors: s.errors,
     panels: scene.panels,
   };
 }
@@ -163,7 +166,7 @@ export function reportFrames(
 ): void {
   every(() => {
     const t = now();
-    if (visible() && stats.frames > 0) send(frameReport(stats, t, scene()));
+    if (visible() && (stats.frames > 0 || stats.errors > 0)) send(frameReport(stats, t, scene()));
     stats.reset(t);
   }, FRAME_STATS.everyMs);
 }

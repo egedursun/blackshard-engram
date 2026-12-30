@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { REST } from "./wear-rules";
+import { geoBox } from "../scene/geometry";
 
 type Part = { joint: THREE.Object3D; m: THREE.Matrix4; half: THREE.Vector3; name: string };
 
@@ -19,7 +20,7 @@ const SOFT = /^body\.(hair|beard|stubble)/;
 
 function partOf(joint: THREE.Object3D, mesh: THREE.Mesh, through: THREE.Matrix4): Part {
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-  const bb = mesh.geometry.boundingBox!;
+  const bb = geoBox(mesh.geometry);
   const c = bb.getCenter(new THREE.Vector3());
   const half = bb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
   return { joint, m: through.clone().multiply(new THREE.Matrix4().makeTranslation(c.x, c.y, c.z)), half, name: mesh.name };
@@ -76,7 +77,7 @@ export function guardOf(joints: Record<string, THREE.Group>, hang: THREE.Object3
       if (!d.geometry.boundingBox) d.geometry.computeBoundingBox();
       d.scale.z = REST.lift.flat;
       d.updateMatrix();
-      drape.union(d.geometry.boundingBox!.clone().applyMatrix4(d.matrix));
+      drape.union(geoBox(d.geometry).clone().applyMatrix4(d.matrix));
     }
     lift = { hang, space, drape: drape.expandByScalar(REST.margin), meshes: drapes, pack };
   }

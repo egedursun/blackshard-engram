@@ -7,6 +7,7 @@ import type { WorkView } from "../protocol/WorkView";
 import { buildWork } from "./models";
 import { DISPLAY_OF, WORK } from "./rules";
 import { setHobby, stillView } from "./state";
+import { setGeometry } from "../scene/geometry";
 
 export type HobbyLayer = {
   group: THREE.Group;
@@ -114,7 +115,7 @@ export function hobbyLayer(search = ""): HobbyLayer {
       }
       const merged = merge(roots);
       mesh.geometry.dispose();
-      mesh.geometry = merged.geometry ?? new THREE.BufferGeometry();
+      setGeometry(mesh, merged.geometry);
       mesh.visible = !!merged.geometry;
       shown = { meshes: merged.geometry ? 1 : 0, vertices: merged.vertices, works: roots.length };
     },

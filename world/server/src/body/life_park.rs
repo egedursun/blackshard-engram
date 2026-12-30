@@ -411,11 +411,7 @@ fn park_pastimes_chained_walk_from_place_to_place_inside_the_park_and_never_snap
         match e {
             ServerEvent::ActorMove(m) if m.actor == AGENT && m.path.len() > 1 => {
                 if let Some(p) = at {
-                    assert!(
-                        distance(p, m.path[0]) < 0.05,
-                        "a walk starts where the body is: {p:?} -> {:?}",
-                        m.path[0]
-                    );
+                    assert!(distance(p, m.path[0]) < 0.05, "a walk starts where the body is: {p:?} -> {:?}", m.path[0]);
                 }
                 at = m.path.last().copied();
             }
@@ -430,7 +426,12 @@ fn park_pastimes_chained_walk_from_place_to_place_inside_the_park_and_never_snap
             _ => {}
         }
     }
-    assert!(out.events.iter().any(|e| matches!(e, ServerEvent::AnimationStart(a) if anims::get(&a.animation).is_some_and(|x| x.halts.is_some()))), "the chain has a lap in it");
+    assert!(
+        out.events
+            .iter()
+            .any(|e| matches!(e, ServerEvent::AnimationStart(a) if anims::get(&a.animation).is_some_and(|x| x.halts.is_some()))),
+        "the chain has a lap in it"
+    );
 }
 
 #[test]
@@ -530,7 +531,11 @@ fn ask_now(st: &mut Stage, kind: &str, variant: Option<&'static str>, now: i64, 
     st.life_request(&ask, now, out);
 }
 
-const EQUIPMENT: [(&str, &str); 3] = [("park_pull_up", "park_pull_up_bar_1"), ("park_dips", "park_parallel_bars_1"), ("park_stretch", "park_stretch_1")];
+const EQUIPMENT: [(&str, &str); 3] = [
+    ("park_pull_up", "park_pull_up_bar_1"),
+    ("park_dips", "park_parallel_bars_1"),
+    ("park_stretch", "park_stretch_1"),
+];
 
 /// A walk's length along its path.
 fn walk_length(path: &[Point]) -> f64 {
@@ -563,11 +568,21 @@ fn the_walk_to_each_piece_of_equipment_is_one_walk_straight_to_its_own_stand_fro
                 assert!(distance(*at, stand) < 1e-6, "{variant} from {from}: no walk only when already on the stand");
                 continue;
             };
-            assert!(distance(path[0], *at) < 1e-6, "{variant} from {from}: the walk starts where the body stands, not at {:?}", path[0]);
-            assert!(distance(*path.last().unwrap(), stand) < 1e-6, "{variant} from {from}: the walk ends on {item}'s stand");
+            assert!(
+                distance(path[0], *at) < 1e-6,
+                "{variant} from {from}: the walk starts where the body stands, not at {:?}",
+                path[0]
+            );
+            assert!(
+                distance(*path.last().unwrap(), stand) < 1e-6,
+                "{variant} from {from}: the walk ends on {item}'s stand"
+            );
             let (len, straight) = (walk_length(path), distance(*at, stand));
             if from != "home" {
-                assert!(len <= 1.5 * straight + 2.5, "{variant} from {from}: {len:.1} m for {straight:.1} m straight: {path:?}");
+                assert!(
+                    len <= 1.5 * straight + 2.5,
+                    "{variant} from {from}: {len:.1} m for {straight:.1} m straight: {path:?}"
+                );
             }
         }
     }
@@ -600,19 +615,36 @@ fn a_lap_stopped_for_the_equipment_walks_to_it_from_where_the_runner_halted_not_
             assert_eq!(w.len(), before + 1, "{lap} cut for {variant}: one walk after the cut: {:?}", &w[before..]);
             let path = &w[before];
             let (hx, hy) = anims::halt_at(&anim, (t - start) as f64 / 1000.0).expect("a lap has a halt table");
-            assert!(distance(path[0], Point { x: hx, y: hy }) < 1e-6, "{lap} cut for {variant}: the walk starts at the halt ({hx:.2},{hy:.2}), not {:?}", path[0]);
-            assert!(distance(path[0], stand_of(item)) > 10.0, "{lap} cut half a lap round halts far from the start post: {:?}", path[0]);
+            assert!(
+                distance(path[0], Point { x: hx, y: hy }) < 1e-6,
+                "{lap} cut for {variant}: the walk starts at the halt ({hx:.2},{hy:.2}), not {:?}",
+                path[0]
+            );
+            assert!(
+                distance(path[0], stand_of(item)) > 10.0,
+                "{lap} cut half a lap round halts far from the start post: {:?}",
+                path[0]
+            );
             assert!(distance(*path.last().unwrap(), stand_of(equipment)) < 1e-6);
             // From the lane, round the corner's hedge to its nearest walk in (never the post's way round, tens of metres).
-            assert!(walk_length(path) <= 1.5 * distance(path[0], stand_of(equipment)) + 7.0, "{lap} cut for {variant}: {path:?}");
+            assert!(
+                walk_length(path) <= 1.5 * distance(path[0], stand_of(equipment)) + 7.0,
+                "{lap} cut for {variant}: {path:?}"
+            );
             let post = path.iter().map(|p| distance(*p, stand_of(item))).fold(f64::INFINITY, f64::min);
-            assert!(post > 10.0, "{lap} cut for {variant}: the walk passes {post:.1} m from the start post: {path:?}");
+            assert!(
+                post > 10.0,
+                "{lap} cut for {variant}: the walk passes {post:.1} m from the start post: {path:?}"
+            );
             let exit = (a.exit.unwrap() * 1000.0) as i64;
             let moved = out.events.iter().find_map(|e| match e {
                 ServerEvent::ActorMove(m) if m.actor == AGENT && m.start >= t && m.path.len() > 1 => Some(m.start),
                 _ => None,
             });
-            assert!(moved.is_some_and(|m| m - t <= exit + 1000), "{lap} cut for {variant}: the walk sets off after the halt ({exit} ms), at {moved:?} from {t}");
+            assert!(
+                moved.is_some_and(|m| m - t <= exit + 1000),
+                "{lap} cut for {variant}: the walk sets off after the halt ({exit} ms), at {moved:?} from {t}"
+            );
         }
     }
 }
@@ -621,7 +653,11 @@ fn a_lap_stopped_for_the_equipment_walks_to_it_from_where_the_runner_halted_not_
 fn a_workout_asked_right_after_another_still_plays_its_move_through_one_whole_cycle() {
     // A started workout counts in full, so the second of two asked one after the other starts on a full need; it
     // still hangs and pulls, or dips, through its settling in and one whole loop instead of ending as it began.
-    for (first, second, item) in [("park_pull_up", "park_dips", "park_parallel_bars_1"), ("park_run", "park_pull_up", "park_pull_up_bar_1"), ("park_stretch", "park_dips", "park_parallel_bars_1")] {
+    for (first, second, item) in [
+        ("park_pull_up", "park_dips", "park_parallel_bars_1"),
+        ("park_run", "park_pull_up", "park_pull_up_bar_1"),
+        ("park_stretch", "park_dips", "park_parallel_bars_1"),
+    ] {
         let mut st = stage();
         place_at(&mut st, in_park());
         let mut out = Out::default();
@@ -644,7 +680,10 @@ fn a_workout_asked_right_after_another_still_plays_its_move_through_one_whole_cy
             _ => None,
         });
         let ran = stop.unwrap_or(ended) - begun;
-        assert!(ran >= cycle, "{second} after {first}: plays {ran} ms, less than its enter and one loop ({cycle} ms)");
+        assert!(
+            ran >= cycle,
+            "{second} after {first}: plays {ran} ms, less than its enter and one loop ({cycle} ms)"
+        );
         let need = st.life_values(ended)[needs::index("movement").unwrap()];
         assert!(need >= RULES.need_full as f64 - 0.5, "{second} after {first}: the need ends full, not {need}");
     }
