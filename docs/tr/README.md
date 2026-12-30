@@ -19,3 +19,5 @@ Bu, BlackShard'ın teknik belgeleridir. Uygulamayı kurmak ve kullanmak için [R
 | [Çok dillilik](internationalization.md) | Arayüzde ve çekirdekte çevirinin nasıl çalıştığı ve yeni bir dilin nasıl ekleneceği. |
 | [Geliştirme](development.md) | Kurulum, tarayıcı önizlemesi, kurallar, denetimler, test verisi ve sürüm yayınlama. |
 | [Katkıda bulunma](contributing.md) | Sorun bildirme ve değişiklik önerme (pull request) süreci. |
+
+Dijital ikizinin yaşayıp çalıştığı ev olan Engram World, [`world/`](../../world/README.md) klasöründe ayrı bir uygulamadır ve kendi [belgeleri](../../world/docs/tr/README.md) vardır.
