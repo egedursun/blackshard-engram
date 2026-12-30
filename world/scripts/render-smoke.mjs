@@ -7,7 +7,7 @@
 // scripted, server-free mode), opens it in one headless WebKit, and loads the house view and the whole-station view.
 // It fails on any page error, console error, WebGL error, or a view that draws fewer than SMOKE.minFrames frames in
 // SMOKE.watchMs. It prints one line, `render-smoke: ok fps=<house>/<station>` or `render-smoke: FAIL <reason>`, exits
-// non-zero on failure, always closes the browser, and finishes within SMOKE.budgetMs.
+// non-zero on failure, always closes the browser, and finishes within SMOKE.budgetMs (90 s by default, SMOKE_BUDGET_MS to change it).
 // Run it under the capture lock (one browser on the machine at a time): capture-lock.sh node world/scripts/render-smoke.mjs
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -22,7 +22,10 @@ const require = createRequire(join(world, "package.json"));
 
 // Each view is watched for half of the ten seconds; a view drawing fewer than minFrames in its five fails. The page is
 // opened at a pixel ratio of 1 so a busy machine still loads both views inside the minute.
-export const SMOKE = { watchMs: 5_000, minFrames: 30, settleMs: 500, loadMs: 25_000, budgetMs: 60_000, viewport: { width: 1280, height: 800 }, pixelRatio: 1 };
+// budgetMs: under the capture lock the browser runs at nice 20, and the scripted screen compiles every shader on its
+// first full frame, which on a Mac at a load of about 20 takes 30 to 45 s before the views can be watched (an idle Mac
+// needs a few). A healthy build then finishes in 45 to 61 s, so the default allows 90 s; SMOKE_BUDGET_MS overrides it.
+export const SMOKE = { watchMs: 5_000, minFrames: 30, settleMs: 500, loadMs: 25_000, budgetMs: Number(process.env.SMOKE_BUDGET_MS) || 90_000, viewport: { width: 1280, height: 800 }, pixelRatio: 1 };
 
 // Console lines that only say the server-free page could not reach an API or the socket; they are expected here.
 const NETWORK = /Failed to load resource|WebSocket connection|WebSocket network error|due to access control checks|Fetch API cannot load/i;
