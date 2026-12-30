@@ -90,7 +90,8 @@ export function container(c: Container, o: { cap?: boolean; open?: boolean; drin
     squareVessel(g, K, clearLid(T.cupFrost), { name: "prop.body" });
     // The printed band: a sleeve round the outside (the library's band of four bars), never a block through the drink.
     put(g, piecesGeometry(bandPieces({ ...K, h: K.h * 0.31 }, { h: K.h * 0.22, out: 0.001, drop: 0 })), mat(T.cupBand), [0, 0, 0], { name: "kamp.label" });
-    lidOrder(put(g, G.box(K.w + 0.006, K.lid * 0.4, K.w + 0.006), clearLid(T.cupLid), [0, K.h + K.lid * 0.2, 0], { name: "kamp.lid" }));
+    // The lid's rim sits a millimetre over the cup's walls, so the two never share a face.
+    lidOrder(put(g, G.box(K.w + 0.006, K.lid * 0.4, K.w + 0.006), clearLid(T.cupLid), [0, K.h + K.lid * 0.2 + 0.001, 0], { name: "kamp.lid" }));
     lidOrder(put(g, G.box(K.w * 0.7, K.lid * 0.7, K.w * 0.7), clearLid(T.cupLid), [0, K.h + K.lid * 0.4 + K.lid * 0.35, 0], { name: "kamp.lid" }));
     put(g, G.box(0.009, K.straw + K.h * 0.7, 0.009), mat(T.straw), [0.008, K.h * 0.3 + (K.straw + K.h * 0.7) / 2 + K.lid - 0.015, 0], { name: "prop.straw" });
     if (o.drink) squareFill(g, K, liquidDepth("lidcup"), mat(o.drink), { gap: LIQUID_GAP });

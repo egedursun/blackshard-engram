@@ -37,7 +37,7 @@ describe("the tent's shell", () => {
     const live = buildLive(s.place);
     const walls = meshes(live, (n) => n === "tent.wall");
     expect(walls.length).toBe(3);
-    for (const w of walls) expect((w.geometry as THREE.BufferGeometry).type).toBe("ExtrudeGeometry");
+    for (const w of walls) expect((w.geometry as THREE.BufferGeometry).getAttribute("position").count).toBeLessThan(40);
   });
 
   it("names which pieces ghost: the flysheet and the gable facing the camera and every line of the frame", () => {
