@@ -553,6 +553,10 @@ export function fireTidy(g: Lighting, st: FireState, from: Frame | null, lt: num
   }
   const Lk: Key[] = [];
   if (st.box) {
+    // From where the cut found the hand (the box already in it), as the right hand does: started from rest at weight
+    // 0, the arm dropped and swept back up past the shoulder to the box, the elbow flipping on the way
+    // (kamp_guitar.light cut at 4.8 m/s: the forearm 0.14 m in one frame).
+    if (fromL) Lk.push({ at: 0, ease: 0, to: () => fromL });
     Lk.push({ at: 0, ease: 0.3, to: (tt) => onPose(boxP(tt), GRIP.box) });
     Lk.push({ at: X.box[1] - 0.15, ease: 1.2, to: () => null });
   } else if (fromL) {

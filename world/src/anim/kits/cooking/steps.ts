@@ -5,6 +5,7 @@ import { DRAIN_STEPS, drainKind } from "../../../fx/props/beverages";
 import type { Frame, Held } from "../../frame";
 import { smooth } from "../../sequence";
 import { bump, clamp01, held, lerp3 } from "../kit";
+import { levelProps } from "../drinks/level";
 import { origin, plantStep, posed } from "../corridor/common";
 import { hold, lookAt } from "../plant/common";
 import { bow } from "../salon/common";
@@ -212,10 +213,13 @@ const vesselOn: StepFrame = (sc, t, s, o) => {
   const items: Held[] = [];
   if (k < 1) items.push(place(f, kind, pos, cy(), { scale: kind === "cook.pot" ? POT_SCALE : kind === "cook.pan" ? PAN_SCALE : 1 }));
   else items.push(...vesselHeld(f, sc, v, at, cy(), 0, 0, ease(t, 2.4, 3.3)));
-  // The jug's own water goes down while it pours (the bottle's oil does not show).
-  const shown = pk === "bev.jug" ? drainKind(pk, 1 - JUG_POURED * ease(t, 2.75, 3.1)) : pk;
-  if (pour > 0) items.push(pourHeld(f, shown, pp, tilt, pour));
-  items.push(...stream(f, pp.tip, at[1] + 0.02, load === "water" ? "#bfd9e6" : "#e2b542", ease(t, 2.75, 2.85) * (1 - ease(t, 3.0, 3.1))));
+  // The jug's own water goes down while it pours (the bottle's oil does not show): evenly over the whole stream, the
+  // jug's levels on either side of it cross-faded (drinks/level.ts levelProps). Stepped through its levels in 0.35 s,
+  // each level's jug came and went at full opacity in two or three frames (the snaps gate's prop pop).
+  const left = 1 - JUG_POURED * clamp01((t - 2.75) / 0.5);
+  const shown = pk === "bev.jug" ? levelProps(left, DRAIN_STEPS, (l) => drainKind(pk, l)) : [{ kind: pk, opacity: 1 }];
+  if (pour > 0) for (const x of shown) items.push({ ...pourHeld(f, x.kind, pp, tilt, pour * x.opacity), ...("blend" in x && x.blend ? { blend: x.blend } : {}) });
+  items.push(...stream(f, pp.tip, at[1] + 0.02, load === "water" ? "#bfd9e6" : "#e2b542", ease(t, 2.75, 2.85) * (1 - ease(t, 3.05, 3.25))));
   return finish(f, [...items, ...drawScene(f, sc, { ...s, vessel: null })]);
 };
 
