@@ -86,11 +86,25 @@ The house is docked inside a larger space station, and the station wraps the hou
 
 When the engram is outside, its notes say where it is (a venue, a road or the airlock), what the venue holds or that it is not open yet, and how far it is to walk home through the airlock.
 
+### The tablet outside
+
+Past the airlock's outer door (on the station's roads and in its venues) the engram never walks home for a tool. It carries a tablet and uses every tool on it where it is: every station tool of the house, the documents, outside services, codex, the helper robots and its phone tools (asking you something, writing, keeping quiet). Inside the airlock and in the house the tools stay at their room stations, and the phone tools on the phone. The `live` tool and World's other own tools stay with the body.
+
+- **When it shows.** The tablet is drawn only while it is used. It comes out with the job's first tool, stays in both hands through every tool of that job, and goes away when the job ends. When you write to the engram outside, it comes out as the answer starts and the engram taps as it writes.
+- **How it is held.** Standing, sitting or lying, the engram holds it in both hands at chest height with its head tilted to the screen. A walk halts where it is and goes on afterwards. On a lounger, a towel, the lawn, in the hammock or in the tent it stays lying and holds the tablet over its chest.
+- **What it was doing.** A short activity (a drink, the toilet) finishes first. A long one is paused where it is and goes on from the same moment once the tablet is put away: the meal from the same plate (at a café or restaurant table the plate waits on the table and nobody clears it), the book at the same page, the castle from where it was. Whatever its hands held (a picnic plate, a guitar, a rod, the spade) is first set down beside it, on the lap, on the seat or on the ground, and picked up again after. A lap halts where the engram is, a bar exercise steps off the bar, and both go on from where they were. A swim swims to the pool's nearest edge and climbs out over it; afterwards the engram gets back in there and swims on. A tent sleep is woken and counted as at home; the engram uses the tablet lying in its bag and crawls out when the job ends.
+- **The screen.** Each kind of tool has its own screen: a browser's layout, a canvas, notes and a waveform, terminal lines, a turning DNA helix, a memory orb, a photo grid, a robot status board, and so on. It never shows what the tool reads or writes. At night the screen's light falls on the face.
+- **Sound.** A soft rustle as it comes out and goes away, and light taps and an occasional swipe while it is used, quieter with distance.
+- **Robots.** A helper robot is started, and a chore handed to a robot, by a remote order on the tablet: the robot leaves its bay at the moment of the order, walks to the job, does it and comes back exactly as for an order at the robot order console.
+- **Games.** A board game (chess, draughts, backgammon or Go) is played on the tablet: where the engram sits or lies, or at the nearest bench or chair if it stands. The board shows on the tablet's screen, and you play from the panel as usual. For a skill game (darts, pool, bowling or archery) the engram walks home to play.
+
+The status line says "On the tablet, …" before what the tool does.
+
 ## A tool step, step by step
 
 When the engram uses a tool in BlackShard, its character walks to that tool's item and the tool runs when it gets there. The walk is added to the answer: usually a few seconds, at most about 30 from one end of the house to the other. In **Settings › Movement and items** you can set the walking speed (0.5 to 4.8 m/s, 2 by default) or switch to teleporting, where each change of item takes one second. A new speed applies at once, also to a walk already under way. When no screen is visible, nothing waits at all.
 
-If a tool needs your approval, a lock lights over its item and the card in the panel waits for you.
+If a tool needs your approval, a lock lights over its item and the card in the panel waits for you. Outside the house the tool is used on the engram's tablet instead, with no walk (see [The tablet outside](#the-tablet-outside)), and an approval waits on the tablet's screen.
 
 ## The engram's day
 

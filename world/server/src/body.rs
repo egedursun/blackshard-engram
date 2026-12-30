@@ -528,12 +528,18 @@ impl Stage {
                 old.get(i + 1).filter(|next| next.duration_ms == 0).map_or(own, |halt| own.min(halt.start))
             })
             .collect();
-        let mut kept: Vec<ActorMove> = old
-            .into_iter()
-            .zip(ends)
-            .filter(|(_, end)| *end >= m.start || halt.is_some_and(|h| *end >= h))
-            .map(|(w, _)| w)
-            .collect();
+        let mut keep: Vec<bool> = ends.iter().map(|end| *end >= m.start || halt.is_some_and(|h| *end >= h)).collect();
+        // A kept walk that started from a halt keeps that halt and the walk it halted: the screen joined the walk to
+        // where it drew that stop, so a fresh screen needs them to draw the walk from the same place.
+        for i in (1..old.len()).rev() {
+            if keep[i] && old[i].duration_ms > 0 && old[i - 1].duration_ms == 0 && old[i - 1].start <= old[i].start {
+                keep[i - 1] = true;
+                if i >= 2 {
+                    keep[i - 2] = true;
+                }
+            }
+        }
+        let mut kept: Vec<ActorMove> = old.into_iter().zip(keep).filter(|(_, k)| *k).map(|(w, _)| w).collect();
         if kept.len() >= CHAIN_MAX {
             kept.drain(..kept.len() + 1 - CHAIN_MAX);
         }

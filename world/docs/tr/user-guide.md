@@ -60,11 +60,25 @@ Koridorda satranç masası, bir gezegen modeli, galeriler, vitrinler, bir heykel
   <img src="../screenshots/gameroom.jpg" alt="Oyun odası" width="49%" />
 </p>
 
+### Dışarıda tablet
+
+Hava kilidinin dış kapısından sonra (istasyonun yollarında ve mekânlarında) engram bir araç için eve dönmez. Yanında bir tablet taşır ve her aracı olduğu yerde onda kullanır: evin bütün istasyon araçları, belgeler, dış hizmetler, codex, yardımcı robotlar ve telefon araçları (sana soru sormak, yazmak, sessiz kalmak). Hava kilidinin içinde ve evde araçlar odalarındaki istasyonlarda, telefon araçları telefonda kalır. `live` aracı ve World'ün öbür kendi araçları bedenle yapılır.
+
+- **Ne zaman görünür.** Tablet yalnızca kullanılırken çizilir. İşin ilk aracıyla çıkar, o işin bütün araçları boyunca iki elde kalır ve iş bitince kaybolur. Engrama dışarıdayken yazdığında cevap başlarken çıkar ve engram yazdıkça dokunur.
+- **Nasıl tutulur.** Ayakta, otururken ya da uzanırken engram tableti iki eliyle göğüs hizasında tutar, başı ekrana eğiktir. Yürürken olduğu yerde durur, sonra yoluna devam eder. Şezlongda, havluda, çimende, hamakta ya da çadırda uzandığı gibi kalır ve tableti göğsünün üstünde tutar.
+- **Ne yapıyordu.** Kısa bir etkinlik (içecek, tuvalet) önce biter. Uzun bir etkinlik olduğu yerde bekler ve tablet kaldırılınca aynı andan sürer: yemek aynı tabaktan (kafe ya da restoran masasında tabak masada bekler, kimse toplamaz), kitap aynı sayfadan, kale kaldığı yerden. Ellerindeki şey (piknik tabağı, gitar, olta, kürek) önce yanına, kucağına, oturduğu yere ya da yere bırakılır, sonra yeniden alınır. Koşu turu olduğu yerde durur, bardaki egzersiz bardan iner; ikisi de kaldığı yerden sürer. Yüzerken engram havuzun en yakın kenarına yüzer ve kenardan çıkar; sonra oradan yeniden girer ve yüzmeye devam eder. Çadırdaki uyku evdeki gibi uyanır ve sayılır; engram tableti uyku tulumunda uzanarak kullanır, iş bitince çadırdan çıkar.
+- **Ekran.** Her araç türünün kendi ekranı vardır: tarayıcı düzeni, tuval, nota ve dalga, terminal satırları, dönen DNA sarmalı, hafıza küresi, fotoğraf galerisi, robot durum panosu gibi. Aracın okuduğu ya da yazdığı hiçbir şey görünmez. Gece ekranın ışığı yüzüne vurur.
+- **Ses.** Çıkarken ve kaldırılırken yumuşak bir hışırtı, kullanırken hafif dokunuşlar ve ara sıra bir kaydırma; uzaklaştıkça azalır.
+- **Robotlar.** Yardımcı robot başlatmak ve bir ev işini robota vermek tabletten uzaktan emirle olur: robot emrin verildiği anda yuvasından çıkar, işe yürür, işi yapar ve döner; robot emir konsolunda verilen emirle birebir aynıdır.
+- **Oyunlar.** Masa oyunları (satranç, dama, tavla, Go) tablette oynanır: engram oturuyor ya da uzanıyorsa olduğu yerde, ayaktaysa en yakın bankta ya da sandalyede. Tahta tabletin ekranında görünür, sen paneldeki gibi oynarsın. Beceri oyunları (dart, bilardo, bowling, okçuluk) için engram eve yürür.
+
+Durum satırı aracın cümlesinin başına "Tablette" ekler.
+
 ## Adım adım bir araç adımı
 
 Engram BlackShard'da bir araç kullandığında karakteri o aracın eşyasına yürür ve araç oraya varınca çalışır. Yürüyüş cevaba eklenir: genellikle birkaç saniye, evin bir ucundan öbürüne en fazla 30 saniye kadar. **Ayarlar › Hareket ve eşyalar**'da yürüme hızını (0,5-4,8 m/s, varsayılan 2) ayarlayabilir ya da her eşya değişiminin bir saniye sürdüğü ışınlanmaya geçebilirsin. Yeni hız hemen geçerli olur, sürmekte olan bir yürüyüş için de. Hiçbir ekran görünmüyorsa hiçbir şey beklemez.
 
-Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler.
+Bir araç onayını bekliyorsa eşyasının üstünde bir kilit yanar ve paneldeki kart seni bekler. Evin dışında araç yürüyüş olmadan engramın tabletinde kullanılır (bkz. [Dışarıda tablet](#dışarıda-tablet)); onay da tabletin ekranında bekler.
 
 ## Engramın günü
 

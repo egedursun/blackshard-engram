@@ -53,6 +53,23 @@ On macOS the app holds an activity token while the server runs, so App Nap does 
 
 If no screen is visible, tools never wait: the body is placed straight at the item. Handing chores to robots is the exception, because the order belongs at the robot order console: the engram walks there in the walk's real time and gives the order on arrival, whether or not a screen is watching. A window that comes back to the front counts as visible as soon as it has focus, before any click. If the world is closed, tools run in BlackShard as usual and only the activity log records them.
 
+**Outside the house: the tablet** (`server/src/body/tablet.rs`, `src/anim/kits/tablet.ts`). When the body is past the airlock's outer door (`here::outside`: a venue or a road, never the airlock), `Stage::tool_step` turns every station, codex, outside-service and phone step of the engram into a `Target::Tablet` step: no walk and no copy. The step's reply comes when the tablet is in the hands. One tablet session per job holds the body:
+- it opens with the job's first tablet step, or at the start of the person's chat (a typing step from `body_took`);
+- it updates the same `tablet` play for each tool (`AnimationStart.tablet`: the tool, the wait, the play it is held over and when);
+- it closes when the job ends (`drop_job`).
+
+What the body was doing is held, not cut:
+- A running activity is paused (`Act::held`): its clock stands still, and on resume its `Running` span moves on by the tablet's time.
+- A served order waits for its loop's seam, so the cup or the cutlery is down.
+- What the hands hold is set down beside the body and picked up again (`set_down`).
+- A lap halts (`standing`).
+- A bar exercise steps off its bar and gets back on with the time it had left.
+- A swim climbs out at the nearest edge, read from the swim move's `edges` table in `animations.json`.
+- A tent sleep is woken and counted as at home (`life_cut_kept`); the body stays in its bag and crawls out at the job's end.
+- A walk halts and walks on.
+
+The move times the server uses come from the tablet move's own `spans` (the set-down, the pick-up, the climb). `agent_run` and a `live` chore hand-off become remote orders: the robot leaves on the order's tap (`lever_at`), with the same dock exit, walk and work as at the console (`can_hand` takes the order on the tablet). A board game outside (`board_sync`) is played in place on the tablet when the engram sits or lies, or as a `tablet_seat.*` act at the nearest station seat. A standing activity waits behind the game with its time left. The activity record names `tablet` as the item. The facts, the `live` text and the game tool's text say all this, with places taken from the place registry.
+
 Helpers that BlackShard starts with `agent_run` get a robot body instead of the engram's. A robot leaves one of the ten bays in the robot room, or comes up from the store below when all ten are busy, and its report flies back to the engram in a green capsule.
 
 ## The world server
@@ -164,8 +181,9 @@ Every actor's motion is a chain of segments: walks, turns and plays (a move's en
 2. **A walk starts where the last one leaves the body.** The server's `Stage::walk` checks every path against where the actor's last planned walk leaves it at the walk's start, and routes the missing leg in front when they differ by more than `REJOIN_M` (a robot turned back while still on its way out, a return planned before the outward walk ends). The screen joins every walk to where it actually draws the body, so a walk that begins during an exit or a cut never draws a straight line through a wall or across the room.
 3. **The screen never snaps.** If a play's first frame stands away from the rendered root anyway, the screen walks a short gap at the walk's own pace (a bridge walk, up to `BOUNDARY.walk`) or fades across a long one as teleport mode does, and starts the play on arrival, instead of blending or planting the root across it.
 4. **A reconnect replays the same last segments.** A snapshot hands each actor's last stopped play (`ended`) and its last walks and halts (`replanned`: the walks a new walk took over while they were under way, and a halt with the walk it stopped, which stand the body where the screen drew the stop) to the screen with the current walk and play, and keeps a robot's settle until its way into the bay is drawn, so a screen that connects or comes back to the front draws every body where a watching screen does.
-5. **Teleport mode is the only jump.** It fades out and in; nothing else moves a root faster than the fastest legal walk.
-6. **Nothing catches up by playing faster** (`src/live/catchup.ts`). When the screen falls behind the server (the window hidden or in the background, a stalled frame, events told late), the gap is resolved where nobody sees it:
+5. **A play held under the tablet hands over in place.** The tablet's play names the play it is held over, and the screen draws that play still underneath, with no exit and no enter. When it goes on, it is sent at the moment it resumes with how far into its own clock it is (`AnimationStart.resumed`), so its events never come before the tablet's and it starts exactly where the tablet's put-away left the body.
+6. **Teleport mode is the only jump.** It fades out and in; nothing else moves a root faster than the fastest legal walk.
+7. **Nothing catches up by playing faster** (`src/live/catchup.ts`). When the screen falls behind the server (the window hidden or in the background, a stalled frame, events told late), the gap is resolved where nobody sees it:
    - An event about a moment the screen never showed (it arrives while the window is hidden, or starts before the window came back and no frame was drawn since) keeps its server times, so the first frame back shows every actor where it is now.
    - A late walk the screen was showing for may play at most `CATCH_UP.squeeze` times its planned pace and never above the fastest walk, however late an exit ends; it ends late instead, and the next segment's bridge takes up the difference.
    - The venues' robots and layers read only the placed items' state (`TABLE_STATES`, `PARK_STATES` and their clocks). A copy drawn off the scene, like the warm-up's lit copies, is `detached` and never publishes to it (`tests/live/prime-venues.test.ts`).
