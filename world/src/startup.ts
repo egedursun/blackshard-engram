@@ -1,4 +1,5 @@
 import type { StartupReport } from "./protocol/StartupReport";
+import { poster } from "./scene/frame-stats";
 
 // The page's startup timeline, told once to the server as one `startup` log line (server/src/startup.rs), so every real
 // launch in the owner's log shows where its time went. Marks are milliseconds since the page's navigation began
@@ -133,13 +134,7 @@ function round(v: number | undefined): number {
 }
 
 export function postStartup(fetcher: typeof fetch = fetch): (r: StartupReport) => void {
-  return (report) => {
-    try {
-      void fetcher(STARTUP.route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
-    } catch {
-      void 0;
-    }
-  };
+  return poster<StartupReport>(STARTUP.route, fetcher);
 }
 
 function pageResources(): readonly { name: string; responseEnd: number }[] {

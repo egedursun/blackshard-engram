@@ -4,6 +4,7 @@ import { wearExtras } from "./accessories";
 import { patterned } from "./pattern";
 import { DIM, softBox } from "./rig";
 import { BOTTOMS, CUT, ONES, PATTERN, TOPS, type BottomCut, type OneCut, type TopCut, type Waist } from "./wear-rules";
+import { geoBox, setGeometry } from "../scene/geometry";
 
 export type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h: number; d: number };
 
@@ -26,7 +27,7 @@ const AXIS_X = new THREE.Vector3(1, 0, 0);
 export function boxOf(m: THREE.Mesh): Box {
   const g = m.geometry;
   if (!g.boundingBox) g.computeBoundingBox();
-  const s = g.boundingBox!.getSize(new THREE.Vector3());
+  const s = geoBox(g).getSize(new THREE.Vector3());
   return { m, x: m.position.x, y: m.position.y, z: m.position.z, w: s.x, h: s.y, d: s.z };
 }
 
@@ -60,7 +61,7 @@ function bevelOf(b: Box): number {
 
 function shrunk(b: Box, by: number, mat: THREE.Material): void {
   const r = Math.min(bevelOf(b), (b.w - by) / 2 - 1e-3);
-  b.m.geometry = softBox(b.w - by, b.h, b.d - by, r);
+  setGeometry(b.m, softBox(b.w - by, b.h, b.d - by, r));
   b.m.material = mat;
 }
 
@@ -134,7 +135,7 @@ function sleeves(t: Tailor, cut: TopCut, c: Cloth): void {
     const top = arm.y + arm.h / 2;
     const len = arm.h * CUT.short;
     const r = bevelOf(arm);
-    arm.m.geometry = softBox(arm.w, len, arm.d, r);
+    setGeometry(arm.m, softBox(arm.w, len, arm.d, r));
     arm.m.position.y = top - len / 2;
     arm.m.material = c.main;
     const H = CUT.hemBand;
@@ -277,14 +278,14 @@ function blazer(t: Tailor, top: TopCut, g: Garment, jacket: Garment): void {
     const H = B.hem;
     const topY = hemBox.y + hemBox.h / 2;
     const low = band.y - band.h / 2 - H.low;
-    hemBox.m.geometry = softBox(hemBox.w, topY - low, hemBox.d, 0.012);
+    setGeometry(hemBox.m, softBox(hemBox.w, topY - low, hemBox.d, 0.012));
     hemBox.m.position.y = (topY + low) / 2;
     band.m.removeFromParent();
     put(hips, band.w, H.band, band.d, j.deep, band.x, low + H.band / 2, band.z, "body.jacket.band", 0.006, false);
     for (const strip2 of meshes(hips, "body.top.inner")) {
       const b = boxOf(strip2);
       const y1 = b.y + b.h / 2;
-      strip2.geometry = softBox(b.w, y1 - low - H.band, b.d, 0.001);
+      setGeometry(strip2, softBox(b.w, y1 - low - H.band, b.d, 0.001));
       strip2.position.y = (y1 + low + H.band) / 2;
     }
   }
@@ -450,7 +451,7 @@ function bareLeg(t: Tailor, side: "L" | "R", from: number | null): void {
   const top = T.y + T.h / 2;
   const r = bevelOf(T);
   const rest = T.h - from + r;
-  T.m.geometry = softBox(T.w - CUT.bare, rest, T.d - CUT.bare, Math.min(r, (T.w - CUT.bare) / 2 - 1e-3));
+  setGeometry(T.m, softBox(T.w - CUT.bare, rest, T.d - CUT.bare, Math.min(r, (T.w - CUT.bare) / 2 - 1e-3)));
   T.m.position.y = top - T.h + rest / 2;
   T.m.material = skin;
 }
@@ -1230,7 +1231,7 @@ function wearBottom(t: Tailor, g: Garment, cut: BottomCut | undefined = BOTTOMS[
         const { skin } = skinOf(t);
         const sTop = S.y + S.h / 2;
         const len = S.h - CUT.ankle;
-        S.m.geometry = softBox(S.w - G.shin, len, S.d - G.shin, Math.min(bevelOf(S), (S.w - G.shin) / 2 - 1e-3));
+        setGeometry(S.m, softBox(S.w - G.shin, len, S.d - G.shin, Math.min(bevelOf(S), (S.w - G.shin) / 2 - 1e-3)));
         S.m.position.y = sTop - len / 2;
         const a = CUT.ankle + 0.01;
         put(sh, S.w - CUT.bare - G.shin, a, S.d - CUT.bare - G.shin, skin, S.x, sTop - S.h + a / 2, S.z, "body.shin", 0.01);
@@ -1428,7 +1429,7 @@ function split(parent: THREE.Object3D, b: Box, y: number, low: THREE.Material): 
     return;
   }
   const r = Math.min(bevelOf(b), (top - y) / 2 - 1e-4, (y - bottom) / 2 - 1e-4);
-  b.m.geometry = softBox(b.w, top - y, b.d, r);
+  setGeometry(b.m, softBox(b.w, top - y, b.d, r));
   b.m.position.y = (top + y) / 2;
   put(parent, b.w, y - bottom, b.d, low, b.x, (y + bottom) / 2, b.z, b.m.name, r);
 }

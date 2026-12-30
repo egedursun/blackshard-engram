@@ -3,7 +3,6 @@ import { bookKind, lookOf } from "../../items/books";
 import { G, mat } from "../../items/kit";
 import { buildProp } from "../../fx/props";
 import { fade } from "../../fx/glow";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import "../../fx/props/books";
 import "../../fx/props/plaj";
 import { copiesOf } from "../../anim/spots";
@@ -19,6 +18,7 @@ import { PLAJ_CONTACT as C } from "./contact";
 import { PLAJ_PROP_TONES } from "../../fx/props/plaj";
 import type { Venue } from "../layout";
 import type { PlajPart } from "./part";
+import { mergeSafe, setGeometry } from "../../scene/geometry";
 import { NO_GHOST, isHideable } from "../ghostwalls";
 
 // The beach's movable stock: the book on the buffet shelf's take board, the folded towels of the towel shelf's take
@@ -52,7 +52,7 @@ function bake(root: THREE.Object3D, name: string): THREE.Mesh {
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     geos.push(g);
   });
-  const mesh = new THREE.Mesh(mergeGeometries(geos, false)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
+  const mesh = new THREE.Mesh(mergeSafe(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }));
   mesh.name = name;
   mesh.castShadow = false;
   mesh.receiveShadow = true;
@@ -231,13 +231,12 @@ export function buildPlajStock(v: Venue): PlajPart {
       });
       for (const at of lying.at) geos.push(stoneGeo.clone().applyMatrix4(at));
       // The wall ghosting (ghostwalls.ts) puts piece ids on some copies' geometry (the towel shelves' stacks) and not
-      // on the stones', and mergeGeometries merges nothing unless every part has the same attributes, so they are left
-      // out. The merged rest is no ghost piece of its own; a hideable material gets zero ids (no piece) for it.
-      // If the parts still cannot merge, nothing is merged: every copy keeps drawing as its own mesh.
+      // on the stones'; they are left out (mergeSafe keeps only what every part carries). The merged rest is no ghost
+      // piece of its own; a hideable material gets zero ids (no piece) for it.
       for (const g of geos) g.deleteAttribute("pieceId");
-      const merged = geos.length ? mergeGeometries(geos, false) : null;
+      const merged = geos.length ? mergeSafe(geos) : null;
       rest.geometry.dispose();
-      rest.geometry = merged ?? new THREE.BufferGeometry();
+      setGeometry(rest, merged);
       if (merged && isHideable(rest.material)) merged.setAttribute("pieceId", new THREE.BufferAttribute(new Float32Array(merged.attributes.position.count), 1));
       rest.visible = !!merged;
       restMerged = !!merged;

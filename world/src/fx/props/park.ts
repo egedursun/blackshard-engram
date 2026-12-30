@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, mat, put } from "../../items/kit";
 import { HOT, type Poured } from "../../items/beverages";
 import { PARK_DIMS } from "../../station/park/dims";
@@ -8,6 +7,7 @@ import type { PropBuild } from "./core";
 import { addProps } from "./index";
 import { STREAM } from "../pour";
 import * as Facet from "../../items/facet";
+import { mergeSafe } from "../../scene/geometry";
 
 // The park buffet's props (anim/kits/park/buffet*.ts, station/park/buffet.ts): the picnic basket in its parts (body,
 // lid with the handle and the straps, the folded blanket), the blanket's cells as it folds and the spread blanket,
@@ -181,7 +181,7 @@ function shellGeometry(): THREE.BufferGeometry {
     parts.push(part(C.w, C.h - C.floor, C.wall, [0, C.floor + (C.h - C.floor) / 2, s * (C.w / 2 - C.wall / 2)]));
     parts.push(part(C.wall, C.h - C.floor, C.w - 2 * C.wall, [s * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0]));
   }
-  const g = mergeGeometries(parts, false)!;
+  const g = mergeSafe(parts);
   shells.set("cup", g);
   return g;
 }

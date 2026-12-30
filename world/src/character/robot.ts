@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DIM, JOINTS, OFFSET, ORDER, PARENT, headTopOf, softBox, type JointName, type Rig } from "./rig";
+import { geoSphere, mergeSafe } from "../scene/geometry";
 
 export const ROBOT_PALETTE = {
   plate: "#f2f5f9",
@@ -71,7 +71,7 @@ function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>
     parts.set(name, [...(parts.get(name) ?? []), g]);
   }
   for (const [name, list] of parts) {
-    const merged = mergeGeometries(list, false)!;
+    const merged = mergeSafe(list);
     merged.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ROBOT_BOUNDS.y, 0), ROBOT_BOUNDS.r);
     skins.set(name, merged);
     for (const g of list) g.dispose();
@@ -83,7 +83,7 @@ function mergeIntoSkin(root: THREE.Group, joints: Record<JointName, THREE.Group>
     skin.name = `robot.skin.${m.name}`;
     skin.castShadow = true;
     skin.receiveShadow = true;
-    skin.boundingSphere = geometry.boundingSphere!.clone();
+    skin.boundingSphere = geoSphere(geometry).clone();
     root.add(skin);
     skin.bind(skeleton, new THREE.Matrix4());
   }

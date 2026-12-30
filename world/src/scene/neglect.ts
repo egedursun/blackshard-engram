@@ -11,6 +11,7 @@ import { COUNTER_H, LOUNGE_TABLE_H, TABLE_H, shelfTops } from "../items/salon";
 import type { Placement } from "../items/spec";
 import type { ChoreView } from "../protocol";
 import { RUG_STYLE, TONES } from "./theme";
+import { setGeometry } from "./geometry";
 
 export const NEGLECT = {
   tick: 30_000,
@@ -548,7 +549,7 @@ function materialOf(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
 
 function place(mesh: THREE.Mesh, geo: THREE.BufferGeometry | null): void {
   mesh.geometry.dispose();
-  mesh.geometry = geo ?? new THREE.BufferGeometry();
+  setGeometry(mesh, geo);
   mesh.visible = !!geo;
 }
 

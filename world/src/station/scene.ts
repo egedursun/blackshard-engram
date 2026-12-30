@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../house";
 import { G } from "../items/kit";
 import { TERRACE_FLOOR } from "../scene/exterior";
 import { station, type StationWall, type Venue } from "./layout";
 import { BED, STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
+import { geoBox, mergeSafe } from "../scene/geometry";
 
 type P = { x: number; y: number };
 
@@ -45,7 +45,7 @@ class Kit {
     if (material.transparent) {
       // Glass stands a few millimetres clear of the frames, rails and roofs it meets, so no pane shares a face with them.
       g.computeBoundingBox();
-      const b = g.boundingBox!;
+      const b = geoBox(g);
       const c = b.getCenter(new THREE.Vector3());
       const size = b.getSize(new THREE.Vector3());
       const k = (v: number) => (v > GLASS_CLEAR * 4 ? (v - GLASS_CLEAR * 2) / v : 1);
@@ -73,14 +73,14 @@ class Kit {
   meshes(name: string): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
     if (this.solid.length) {
-      const mesh = new THREE.Mesh(mergeGeometries(this.solid, false)!, SOLID);
+      const mesh = new THREE.Mesh(mergeSafe(this.solid), SOLID);
       mesh.name = name;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       out.push(mesh);
     }
     if (this.glass.length) {
-      const mesh = new THREE.Mesh(mergeGeometries(this.glass, false)!, GLASS);
+      const mesh = new THREE.Mesh(mergeSafe(this.glass), GLASS);
       mesh.name = `${name}.glass`;
       out.push(mesh);
     }
@@ -578,15 +578,12 @@ export function buildStationScene(options: { reducedMotion?: boolean } = {}): St
     const mid = (x0 + x1) / 2;
     specs.push({ a: x0, b: mid, z, dir: -1 }, { a: mid, b: x1, z, dir: 1 });
   }
-  const unitFrame = mergeGeometries(
-    [
+  const unitFrame = mergeSafe([
       [1, 0.05, 0, 0.975],
       [1, 0.05, 0, 0.025],
       [0.04, 1, -0.48, 0.5],
       [0.04, 1, 0.48, 0.5],
-    ].map(([fw, fh, fx, fy]) => new THREE.BoxGeometry(fw, fh, A.leaf).translate(fx, fy, 0)),
-    false,
-  )!;
+    ].map(([fw, fh, fx, fy]) => new THREE.BoxGeometry(fw, fh, A.leaf).translate(fx, fy, 0)));
   const panes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, A.leaf * 0.5).translate(0, 0.5, 0), leafMat, specs.length);
   const frames = new THREE.InstancedMesh(unitFrame, leafFrame, specs.length);
   panes.name = "station.door.glass";

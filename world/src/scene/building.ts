@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOOR_SIDE, house, houseBounds, overlaps, type Box, type HouseWall, type Side } from "../house";
 import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
@@ -12,6 +11,7 @@ import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, WINDOW_GLOW, type FloorPattern, type Quality } from "./theme";
 import { FACET } from "../items/blocky-rules";
 import * as Facet from "../items/facet";
+import { mergeSafe } from "./geometry";
 
 export const FULL_WALL_HEIGHT = 3.0;
 export const CUT_WALL_HEIGHT = house.wall_cut_height;
@@ -337,7 +337,7 @@ class Collector {
   }
   meshes(name: string, shadow = true): THREE.Mesh[] {
     return [...this.lists.entries()].map(([m, list]) => {
-      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
+      const mesh = new THREE.Mesh(mergeSafe(list), m);
       mesh.name = name;
       mesh.castShadow = shadow && !m.transparent;
       mesh.receiveShadow = true;

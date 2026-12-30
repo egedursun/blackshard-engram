@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TONES } from "../scene/theme";
 import { FLUSH, G, mat, put, shared } from "./kit";
 import type { Extra, ModelSpec, Placement, Size } from "./spec";
@@ -7,6 +6,7 @@ import { forwardOf, rightOf } from "../layout";
 import { OPEN_FRONT, hinged } from "./access-rules";
 import * as Facet from "./facet";
 import { rod } from "./facets";
+import { mergeSafe } from "../scene/geometry";
 
 export const GEAR_TONES = TONES.gear;
 
@@ -588,7 +588,7 @@ function dartboard(s: Size): THREE.Group {
       faces.set(m, [...(faces.get(m) ?? []), sector(r0, r1, a, span)]);
     }
   }
-  [red, green, cream, dark].forEach((m, k) => put(g, shared(`gear.board:${d.board.toFixed(3)}:${k}`, () => mergeGeometries(faces.get(m)!, false)!), m, [0, d.center, face], { name: "dart.sector", shadow: false }));
+  [red, green, cream, dark].forEach((m, k) => put(g, shared(`gear.board:${d.board.toFixed(3)}:${k}`, () => mergeSafe(faces.get(m)!)), m, [0, d.center, face], { name: "dart.sector", shadow: false }));
   put(g, G.circle(d.board * 0.075, 20), green, [0, d.center, face + 0.001], { name: "dart.bull", shadow: false });
   put(g, G.circle(d.board * 0.03, 16), red, [0, d.center, face + 0.002], { name: "dart.bull", shadow: false });
   put(g, G.torus(d.board, 0.003, 40), chrome(), [0, d.center, face + 0.002], { name: "dart.wire" });

@@ -34,6 +34,19 @@ pub enum Field<'a> {
     Id(&'a str),
     Num(i64),
     Word(&'static str),
+    // Code text from the screen (an error message, a stack line, a mesh name): letters, digits and a few code
+    // punctuation marks only, at most TEXT_CHARS of them, so nothing typed by a person can pass through.
+    Text(&'a str),
+}
+
+pub const TEXT_CHARS: usize = 240;
+
+pub fn code_text(text: &str) -> String {
+    text.chars()
+        .map(|c| if c == '\n' || c == '\t' { ' ' } else { c })
+        .filter(|c| c.is_ascii_alphanumeric() || " ._:/()'#=<>+-,|@[]".contains(*c))
+        .take(TEXT_CHARS)
+        .collect()
 }
 
 pub fn write(sink: &dyn Sink, event: &'static str, fields: &[(&'static str, Field)]) {
@@ -43,6 +56,7 @@ pub fn write(sink: &dyn Sink, event: &'static str, fields: &[(&'static str, Fiel
             Field::Id(id) => Value::from(id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect::<String>()),
             Field::Num(n) => Value::from(*n),
             Field::Word(w) => Value::from(*w),
+            Field::Text(t) => Value::from(code_text(t)),
         };
         line.insert((*name).into(), value);
     }

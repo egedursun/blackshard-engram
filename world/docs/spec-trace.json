@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:877",
+     "at": "src/main.ts:886",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:877",
+     "at": "src/main.ts:886",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:877",
+     "at": "src/main.ts:886",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:997",
+     "at": "src/main.ts:1006",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:877",
+     "at": "src/main.ts:886",
      "has": "if (live && world) {"
     }
    ],
@@ -3007,11 +3007,11 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:336",
+     "at": "src/world.ts:337",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/marks.ts:571",
+     "at": "src/fx/marks.ts:572",
      "has": "lock: fixed(\"lock\""
     },
     {
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:880",
+     "at": "src/main.ts:889",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -7184,7 +7184,7 @@
      "has": "export function atStand"
     },
     {
-     "at": "src/anim/kits/private/gym.ts:301",
+     "at": "src/anim/kits/private/gym.ts:302",
      "has": "return benchWalk(g, t, q.k, true"
     }
    ],
@@ -12034,7 +12034,7 @@
    "text": "Tool results and keys are never written to the log.",
    "impl": [
     {
-     "at": "server/src/log.rs:39",
+     "at": "server/src/log.rs:52",
      "has": "pub fn write"
     }
    ],
@@ -12310,7 +12310,7 @@
      "has": "private item(s: ItemState): void {"
     },
     {
-     "at": "src/world.ts:336",
+     "at": "src/world.ts:337",
      "has": "for (const [id, c] of cues.items) {"
     }
    ],
@@ -13222,7 +13222,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:1030",
+     "at": "src/main.ts:1039",
      "has": "if (controls.follow) {"
     },
     {
@@ -13230,7 +13230,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:910",
+     "at": "src/main.ts:919",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13300,7 +13300,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:636",
+     "at": "src/main.ts:637",
      "has": "const houseView"
     }
    ],
@@ -13317,7 +13317,7 @@
    "text": "Simple human and humanoid silhouettes, equally simple items, a clean white space-station look.",
    "impl": [
     {
-     "at": "src/character/rig.ts:548",
+     "at": "src/character/rig.ts:545",
      "has": "export function buildRig"
     },
     {
@@ -13558,7 +13558,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:1070",
+     "at": "src/main.ts:1079",
      "has": "const hook"
     }
    ],
@@ -13574,7 +13574,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:272",
+     "at": "src/scene/instancer.ts:273",
      "has": "export function buildBatches"
     }
    ],
@@ -13592,7 +13592,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:118",
+     "at": "src/main.ts:119",
      "has": "const media"
     },
     {
@@ -13608,7 +13608,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:588",
+     "at": "src/main.ts:589",
      "has": "const motion"
     }
    ],
@@ -14369,7 +14369,7 @@
      "has": "update("
     },
     {
-     "at": "src/main.ts:893",
+     "at": "src/main.ts:902",
      "has": "building.update("
     }
    ],
@@ -14551,7 +14551,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:272",
+     "at": "src/scene/instancer.ts:273",
      "has": "export function buildBatches"
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:832",
+     "at": "src/main.ts:841",
      "has": "const live"
     },
     {
@@ -14576,7 +14576,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:902",
+     "at": "src/main.ts:911",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14756,7 +14756,7 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:267",
+     "at": "src/world.ts:268",
      "has": "b.title.set("
     }
    ],
@@ -14783,7 +14783,7 @@
      "has": "const lit"
     },
     {
-     "at": "src/world.ts:336",
+     "at": "src/world.ts:337",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
@@ -14810,11 +14810,11 @@
      "has": "st.copies[c].lock = state =="
     },
     {
-     "at": "src/world.ts:336",
+     "at": "src/world.ts:337",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/fx/marks.ts:571",
+     "at": "src/fx/marks.ts:572",
      "has": "lock: fixed(\"lock\""
     },
     {
@@ -14842,11 +14842,11 @@
      "has": "queue:"
     },
     {
-     "at": "src/fx/marks.ts:331",
+     "at": "src/fx/marks.ts:332",
      "has": "function queue"
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:241",
      "has": "const n"
     },
     {
@@ -15869,7 +15869,7 @@
    "text": "Logging is structured JSON lines carrying job id, event and duration, without content.",
    "impl": [
     {
-     "at": "server/src/log.rs:39",
+     "at": "server/src/log.rs:52",
      "has": "pub fn write"
     },
     {
@@ -17531,7 +17531,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:910",
+     "at": "src/main.ts:919",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17922,7 +17922,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:877",
+     "at": "src/main.ts:886",
      "has": "if (live && world) {"
     }
    ],
@@ -18210,7 +18210,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "src/scene/occlusion.ts:55",
+     "at": "src/scene/occlusion.ts:56",
      "has": "export function occluders"
     }
    ],
@@ -18450,11 +18450,11 @@
      "has": "export function titleLayer"
     },
     {
-     "at": "src/world.ts:336",
+     "at": "src/world.ts:337",
      "has": "for (const [id, c] of cues.items) {"
     },
     {
-     "at": "src/world.ts:240",
+     "at": "src/world.ts:241",
      "has": "const n"
     }
    ],
@@ -18702,11 +18702,11 @@
      "has": "id: \"think\","
     },
     {
-     "at": "src/fx/marks.ts:297",
+     "at": "src/fx/marks.ts:298",
      "has": "function think"
     },
     {
-     "at": "src/fx/marks.ts:630",
+     "at": "src/fx/marks.ts:631",
      "has": "export function markLayer"
     }
    ],
@@ -18743,11 +18743,11 @@
      "has": "id: \"talk\","
     },
     {
-     "at": "src/fx/marks.ts:314",
+     "at": "src/fx/marks.ts:315",
      "has": "function talk"
     },
     {
-     "at": "src/fx/marks.ts:630",
+     "at": "src/fx/marks.ts:631",
      "has": "export function markLayer"
     }
    ],
@@ -18785,11 +18785,11 @@
      "has": "id: \"queue\","
     },
     {
-     "at": "src/fx/marks.ts:331",
+     "at": "src/fx/marks.ts:332",
      "has": "function queue"
     },
     {
-     "at": "src/fx/marks.ts:630",
+     "at": "src/fx/marks.ts:631",
      "has": "export function markLayer"
     }
    ],
@@ -18830,11 +18830,11 @@
      "has": "const lock"
     },
     {
-     "at": "src/fx/marks.ts:630",
+     "at": "src/fx/marks.ts:631",
      "has": "export function markLayer"
     },
     {
-     "at": "src/fx/marks.ts:571",
+     "at": "src/fx/marks.ts:572",
      "has": "lock: fixed(\"lock\""
     }
    ],
@@ -20105,7 +20105,7 @@
      "has": "export function zzzStrength"
     },
     {
-     "at": "src/fx/marks.ts:458",
+     "at": "src/fx/marks.ts:459",
      "has": "export function zGeometry"
     }
    ],
@@ -20138,7 +20138,7 @@
      "has": "\"id\": \"shower\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:705",
+     "at": "src/anim/kits/private/bath.ts:706",
      "has": "moves:"
     },
     {
@@ -20176,7 +20176,7 @@
      "has": "\"id\": \"brush\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:705",
+     "at": "src/anim/kits/private/bath.ts:706",
      "has": "moves:"
     }
    ],
@@ -20243,7 +20243,7 @@
      "has": "\"id\": \"exercise.pull_up\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:722",
+     "at": "src/anim/kits/private/gym.ts:723",
      "has": "moves:"
     }
    ],
@@ -20274,7 +20274,7 @@
      "has": "\"id\": \"exercise.weights\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:728",
+     "at": "src/anim/kits/private/gym.ts:729",
      "has": "id: \"exercise.weights\","
     }
    ],
@@ -20305,7 +20305,7 @@
      "has": "\"id\": \"exercise.jump_rope\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:722",
+     "at": "src/anim/kits/private/gym.ts:723",
      "has": "moves:"
     }
    ],
@@ -20336,7 +20336,7 @@
      "has": "\"id\": \"exercise.punch_bag\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:722",
+     "at": "src/anim/kits/private/gym.ts:723",
      "has": "moves:"
     }
    ],
@@ -20367,7 +20367,7 @@
      "has": "\"id\": \"exercise.treadmill\""
     },
     {
-     "at": "src/anim/kits/private/gym.ts:722",
+     "at": "src/anim/kits/private/gym.ts:723",
      "has": "moves:"
     }
    ],
@@ -20398,11 +20398,11 @@
      "has": "\"id\": \"toilet\""
     },
     {
-     "at": "src/anim/kits/private/bath.ts:712",
+     "at": "src/anim/kits/private/bath.ts:713",
      "has": "id: \"toilet\","
     },
     {
-     "at": "src/anim/kits/private/bath.ts:631",
+     "at": "src/anim/kits/private/bath.ts:632",
      "has": "const door"
     },
     {
@@ -22489,7 +22489,7 @@
      "has": "const askUser"
     },
     {
-     "at": "src/fx/marks.ts:630",
+     "at": "src/fx/marks.ts:631",
      "has": "export function markLayer"
     },
     {
@@ -22509,7 +22509,7 @@
      "has": "export function AskedCard"
     },
     {
-     "at": "src/fx/marks.ts:574",
+     "at": "src/fx/marks.ts:575",
      "has": "question: fixed(\"question\""
     }
    ],
@@ -22788,11 +22788,11 @@
      "has": "\"id\": \"trigger_create\""
     },
     {
-     "at": "src/anim/kits/command/switches.ts:579",
+     "at": "src/anim/kits/command/switches.ts:580",
      "has": "export const SWITCH_KIT"
     },
     {
-     "at": "src/anim/kits/command/switches.ts:452",
+     "at": "src/anim/kits/command/switches.ts:453",
      "has": "if (id === \"trigger_create\") {"
     }
    ],
@@ -22825,11 +22825,11 @@
      "has": "\"id\": \"trigger_update\""
     },
     {
-     "at": "src/anim/kits/command/switches.ts:579",
+     "at": "src/anim/kits/command/switches.ts:580",
      "has": "export const SWITCH_KIT"
     },
     {
-     "at": "src/anim/kits/command/switches.ts:243",
+     "at": "src/anim/kits/command/switches.ts:244",
      "has": "const WORK"
     }
    ],
@@ -22862,11 +22862,11 @@
      "has": "\"id\": \"trigger_list\""
     },
     {
-     "at": "src/anim/kits/command/switches.ts:579",
+     "at": "src/anim/kits/command/switches.ts:580",
      "has": "export const SWITCH_KIT"
     },
     {
-     "at": "src/anim/kits/command/switches.ts:243",
+     "at": "src/anim/kits/command/switches.ts:244",
      "has": "const WORK"
     }
    ],
@@ -22899,11 +22899,11 @@
      "has": "\"id\": \"trigger_history\""
     },
     {
-     "at": "src/anim/kits/command/switches.ts:579",
+     "at": "src/anim/kits/command/switches.ts:580",
      "has": "export const SWITCH_KIT"
     },
     {
-     "at": "src/anim/kits/command/switches.ts:530",
+     "at": "src/anim/kits/command/switches.ts:531",
      "has": "if (id === \"trigger_history\") {"
     }
    ],
@@ -22936,11 +22936,11 @@
      "has": "\"id\": \"trigger_delete\""
     },
     {
-     "at": "src/anim/kits/command/switches.ts:579",
+     "at": "src/anim/kits/command/switches.ts:580",
      "has": "export const SWITCH_KIT"
     },
     {
-     "at": "src/anim/kits/command/switches.ts:557",
+     "at": "src/anim/kits/command/switches.ts:558",
      "has": "if (id === \"trigger_delete\") {"
     }
    ],
@@ -23191,7 +23191,7 @@
      "has": "const agentStop"
     },
     {
-     "at": "src/fx/marks.ts:398",
+     "at": "src/fx/marks.ts:399",
      "has": "function orbRed"
     }
    ],
