@@ -176,6 +176,20 @@ fn next_tick(st: &Stage, t: i64) -> i64 {
     }
 }
 
+/// Ticks with the engram's own driver running as the app runs it, its tool calls answered.
+fn drive(st: &mut Stage, mut t: i64, ms: i64, rec: &mut Rec) -> i64 {
+    let end = t + ms;
+    while t < end {
+        t += TICK_MS / 4;
+        st.advance(AGENT, t, true, &mut rec.out);
+        for (tx, r) in rec.out.replies.drain(..) {
+            let _ = tx.send(r);
+        }
+        step(st, t, true, rec);
+    }
+    t
+}
+
 fn idle(st: &mut Stage, mut t: i64, ms: i64, open: bool, rec: &mut Rec) -> i64 {
     let end = t + ms;
     while t < end {
@@ -206,6 +220,9 @@ enum Mode {
     Restart,
     /// The world closes while the first activity runs and opens again.
     Close,
+    /// Outside, a job's tool comes on its way, in its enter or in its loop: the tablet is used over it (held, set
+    /// down, stood up from a lap, climbed out of the pool) and put away when the job ends, and the activity goes on.
+    Tablet(At),
 }
 
 fn reach(st: &mut Stage, t: i64, kind: &str, at: At, out: &mut Rec) -> i64 {
@@ -305,6 +322,24 @@ fn run(s: &Scenario) -> Ran {
             t = idle(&mut st, t, HOLD_MS, true, out);
             ask(&mut st, None, true, false, t, out);
         }
+        Mode::Tablet(at) => {
+            st.life_job_gone("j1", t);
+            t = reach(&mut st, t, a, at, out);
+            st.life_job_came("j2", t, &mut out.out);
+            let rule = crate::tools::map("web_search", &json!({}), crate::protocol::JobKind::Trigger, &Default::default()).rule;
+            let _rx = st.tool_step(AGENT, "j2", None, "tablet-call", &rule, false, true, t, &mut out.out);
+            // A short activity finishes first and a long one's enter is let end: the tablet comes out after them.
+            let cap = t + ARRIVE_CAP_MS;
+            while !st.tablet.session.as_ref().is_some_and(|s| s.tool.is_some()) && t < cap {
+                t = drive(&mut st, t, TICK_MS, out);
+            }
+            t = drive(&mut st, t, 6_000, out);
+            let _ = st.tablet_tool_end("tablet-call", t, &mut out.out);
+            st.drop_job(AGENT, "j2", crate::body::Reply::Run, Some(anims::IDLE), t, &mut out.out);
+            st.life_job_gone("j2", t);
+            t = drive(&mut st, t, 12_000, out);
+            ask(&mut st, None, true, false, t, out);
+        }
         Mode::Close => {
             t = reach(&mut st, t, a, At::Loop, out);
             let from = t;
@@ -349,6 +384,11 @@ fn scenarios() -> Vec<Scenario> {
     let in_beach =
         |name: &str| name == life::EXERCISE || name == life::READ || name == life::WARDROBE || crate::plaj::serves(name) || crate::plaj::is_pastime(name);
     let beach_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_beach(x.name)).collect();
+    // The camp's and the gallery's kinds, for the tablet held over them there.
+    let camp = house().item("kamp_chair_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_camp = |name: &str| name == life::SLEEP || crate::kamp::serves(name, None) || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("kamp_"));
+    let gallery = house().item("galeri_bench_1").map(|t| point(t.stand)).unwrap_or(home);
+    let in_gallery = |name: &str| life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("galeri_"));
     let n = all.len();
     let ats = [At::Walk, At::Enter, At::Loop];
     let mut out = Vec::new();
@@ -422,6 +462,27 @@ fn scenarios() -> Vec<Scenario> {
                     first: first.clone(),
                     second: None,
                     mode: Mode::Close,
+                });
+            }
+        }
+        // Outside, every kind its venue serves (from that venue) is held for a job's tool on the tablet, at its walk,
+        // its enter or its loop in turn, and goes on after (TABLET.md).
+        for (venue, at_venue) in [("cafe", cafe), ("park", park), ("beach", beach), ("camp", camp), ("gallery", gallery)] {
+            let here = match venue {
+                "cafe" => crate::kafe::serves(k.name),
+                "park" => in_park(k.name),
+                "beach" => in_beach(k.name),
+                "camp" => in_camp(k.name),
+                _ => in_gallery(k.name),
+            };
+            if here {
+                let at = ats[(i + 2) % ats.len()];
+                out.push(Scenario {
+                    name: format!("{} from {venue} {:?} on the tablet", k.name, Mode::Tablet(at)),
+                    start: at_venue,
+                    first: request(*k, None, None),
+                    second: None,
+                    mode: Mode::Tablet(at),
                 });
             }
         }

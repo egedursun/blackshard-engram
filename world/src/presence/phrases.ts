@@ -145,6 +145,8 @@ const AT_BEACH: Record<string, Phrase> = Object.fromEntries([
 ]);
 
 export const ACTIVITY_PHRASES: Record<string, Phrase> = {
+  // A board game on the tablet at a station seat (the tablet's own line is status.tsx's tabletLine).
+  ...Object.fromEntries(["park_bench", "galeri_bench", "galeri_pool_seat", "plaj_sunset_bench", "kamp_chair", "cafe_table", "restoran_table", "bar_stool"].map((s) => [`tablet_seat.${s}`, { tr: "Tablette seninle oyun oynuyor", en: "On the tablet, playing a game with you" }])),
   idle: { tr: "Dinleniyor", en: "Taking it easy" },
   walk: { tr: "Yürüyor", en: "Walking" },
   stretch: { tr: "Esniyor", en: "Stretching" },
@@ -383,6 +385,22 @@ export function phraseOf(animation: string | null, lang: Lang): string | null {
   if (group) return TOOL_GROUPS[group][lang];
   if (TOOLS[base] || ACTIVITIES[base]) return STATES.working[lang];
   return null;
+}
+
+// A phrase's first letter in lower case, as it follows "Tablette" or "On the tablet,", unless it starts an acronym
+// ("DNA'sını inceliyor").
+function lowered(text: string, lang: Lang): string {
+  if (text.length > 1 && text[1] === text[1].toLocaleUpperCase(lang === "tr" ? "tr-TR" : "en-GB") && /\p{L}/u.test(text[1])) return text;
+  return text.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + text.slice(1);
+}
+
+/// The status line while the engram uses its tablet outside (TABLET.md, the lead's decision): the tool group's phrase
+/// after "Tablette" / "On the tablet,"; its answer being written, a game on the tablet, or its thinking between tools.
+export function tabletLine(tool: string | null, game: boolean, answering: boolean, lang: Lang): string {
+  const group = tool && tool !== "typing" ? toolGroup(tool) : null;
+  const inner = group ? TOOL_GROUPS[group] : tool === "typing" || (answering && !game) ? STATES.writing : game ? TOOL_GROUPS.games : STATES.thinking;
+  const text = lowered(inner[lang], lang);
+  return lang === "tr" ? `Tablette ${text}` : `On the tablet, ${text}`;
 }
 
 export function robotsWaitLine(n: number, lang: Lang): string {

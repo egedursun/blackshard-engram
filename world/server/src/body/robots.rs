@@ -98,7 +98,7 @@ impl Stage {
         }
     }
 
-    fn lever_at(&self, hold: bool) -> i64 {
+    pub(crate) fn lever_at(&self, hold: bool) -> i64 {
         if !hold {
             return 0;
         }
@@ -107,6 +107,7 @@ impl Stage {
             .filter_map(|a| a.playing.as_ref())
             .filter(|p| p.id == crate::robots::AGENT_RUN)
             .filter_map(|p| anims::beat_ms(&p.id, "lever").map(|b| p.start + self.scaled(b)))
+            .chain(self.tablet_order_at())
             .max()
             .unwrap_or(0)
     }
@@ -314,6 +315,7 @@ impl Stage {
             dress: None,
             track: None,
             dish: None,
+            tablet: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -338,6 +340,8 @@ impl Stage {
             track: None,
             dish: None,
             walk_mms: None,
+            tablet: None,
+            resumed: None,
         })));
     }
 
@@ -443,6 +447,7 @@ impl Stage {
             dress: None,
             track: None,
             dish: None,
+            tablet: None,
         });
         if let Some(old) = old {
             out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -467,6 +472,8 @@ impl Stage {
             track: None,
             dish: None,
             walk_mms: None,
+            tablet: None,
+            resumed: None,
         })));
     }
 
@@ -535,6 +542,7 @@ impl Stage {
                 dress: None,
                 track: None,
                 dish: None,
+                tablet: None,
             });
             if let Some(old) = old {
                 out.events.push(ServerEvent::AnimationStop(AnimationStop {
@@ -559,6 +567,8 @@ impl Stage {
                 track: None,
                 dish: None,
                 walk_mms: None,
+                tablet: None,
+                resumed: None,
             })));
         }
     }

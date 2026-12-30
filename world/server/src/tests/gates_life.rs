@@ -1656,6 +1656,7 @@ fn board_of(game: &str) -> crate::protocol::BoardView {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
+    // Outside the house, sitting or lying, the game goes on the tablet instead (checked below).
     let sim = Sim::new(RULES).await;
     sim.on(|st| st.life.settings.leisure = false);
     let games: Vec<&str> = ["chess", "dama", "tavla"]
@@ -1677,6 +1678,43 @@ async fn a_staged_game_cuts_every_activity_kind_and_goes_first() {
         };
         let (now, _, _) = sim.until_running(t, id, None, false);
         t = now;
+        // Sitting or lying outside the house, a board game is played on the tablet right there and the activity is held
+        // until it is over (TABLET.md); the board feed keeps syncing while it waits for the tablet to come out (at the
+        // activity's loop seam). A skill game is still played at home, as below.
+        let resting_outside = sim.on(|st| {
+            crate::body::tablet::board_on_tablet(life::staged_for(game))
+                && st.life.running.as_ref().is_some_and(crate::body::tablet::resting)
+                && st.on_tablet(t)
+        });
+        if resting_outside {
+            let game_owner = crate::body::tablet::Owner::Game;
+            let deadline = t + 300_000;
+            while t < deadline && !sim.on(|st| st.tablet_of(&game_owner)) {
+                sim.on(|st| st.board_sync(Some(board_of(game)), true, t, None, false, &mut Out::default()));
+                t += 500;
+                sim.tick(t, None);
+            }
+            if !sim.on(|st| st.tablet_of(&game_owner)) {
+                problems.push(format!("{}: outside, a {game} game did not come up on the tablet", kind.name));
+            }
+            if !sim.running().is_some_and(|a| a.id == id) {
+                problems.push(format!("{}: outside, a {game} game on the tablet did not hold it", kind.name));
+            }
+            sim.on(|st| st.board_sync(None, true, t, None, false, &mut Out::default()));
+            // The game over, the held activity goes on from where it was and ends on its own. This harness only ticks
+            // life; the body's driver resumes the held activity (`advance` calls `tablet_due` first), so it is done here.
+            let mut left = 4 * 3600;
+            while left > 0 && sim.running().is_some_and(|a| a.id == id) {
+                t += 1000;
+                sim.on(|st| st.tablet_due(t, &mut Out::default()));
+                sim.tick(t, None);
+                left -= 1;
+            }
+            if sim.running().is_some_and(|a| a.id == id) {
+                problems.push(format!("{}: outside, after a {game} game on the tablet it never ended", kind.name));
+            }
+            continue;
+        }
         sim.on(|st| st.board_sync(Some(board_of(game)), true, t, None, false, &mut Out::default()));
         if sim.running().is_some_and(|a| a.id == id) {
             problems.push(format!("{}: a {game} game left it running", kind.name));

@@ -2054,7 +2054,15 @@
       "table": "staged",
       "item": "chess_table",
       "moves": [
-        "board_game"
+        "board_game",
+        "tablet_seat.park_bench",
+        "tablet_seat.galeri_bench",
+        "tablet_seat.galeri_pool_seat",
+        "tablet_seat.plaj_sunset_bench",
+        "tablet_seat.kamp_chair",
+        "tablet_seat.cafe_table",
+        "tablet_seat.restoran_table",
+        "tablet_seat.bar_stool"
       ]
     },
     {
@@ -2062,7 +2070,15 @@
       "table": "staged",
       "item": "go_table",
       "moves": [
-        "go_game"
+        "go_game",
+        "tablet_seat.park_bench",
+        "tablet_seat.galeri_bench",
+        "tablet_seat.galeri_pool_seat",
+        "tablet_seat.plaj_sunset_bench",
+        "tablet_seat.kamp_chair",
+        "tablet_seat.cafe_table",
+        "tablet_seat.restoran_table",
+        "tablet_seat.bar_stool"
       ]
     },
     {

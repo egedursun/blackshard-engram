@@ -484,6 +484,9 @@ impl App {
         let artifacts = self.body_artifacts(job.world_id);
         let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
         let actor = if job.kind == JobKind::Helper { "robot" } else { AGENT };
+        // Outside the house the engram's station tools are used on its tablet: the record names the tablet.
+        let tablet = job.embodied == Body::Agent && mapped.item().is_some() && self.is_open(job.world_id) && self.tablet_here(job.world_id);
+        let item = if tablet { Some(crate::body::tablet::TABLET) } else { mapped.item() };
         if self.late_call(&job) {
             store::start_activity(
                 &self.db(),
@@ -492,7 +495,7 @@ impl App {
                     job_id: &job.id,
                     call_id: &call_id,
                     name: &part.name,
-                    item: mapped.item(),
+                    item,
                     actor,
                     source: job.kind.as_str(),
                     input: &part.input.to_string(),
@@ -516,7 +519,7 @@ impl App {
                 job_id: &job.id,
                 call_id: &call_id,
                 name: &part.name,
-                item: mapped.item(),
+                item,
                 actor,
                 source: job.kind.as_str(),
                 input: &part.input.to_string(),
