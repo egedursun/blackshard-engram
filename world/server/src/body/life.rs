@@ -4810,9 +4810,10 @@ mod tests {
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
     // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
     // the walking grid), then the park's laps halting where they stop and the fitness corner's walks in from the east
-    // path and the loop (the park's equipment fix), then the place registry: the gallery's and the park's kinds renamed to say what the
-    // body does, a gallery pastime fixing what it looks at when it starts.
-    const SEEDED_DAY: u64 = 0x1a6e_05b9_13f9_a711;
+    // path and the loop (the park's equipment fix), then the place registry: the gallery's, the park's and three house
+    // kinds renamed to say what the body does (view_sculpture, listen_music, run_model_train), a gallery pastime fixing
+    // what it looks at when it starts.
+    const SEEDED_DAY: u64 = 0x8b96_a18d_131f_bf13;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

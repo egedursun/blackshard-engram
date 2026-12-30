@@ -13,7 +13,7 @@ const PASTIMES: [string, string, string][] = [
   ["lounge", "sofa", "Köşe koltuk"],
   ["spin", "swivel_chair", "Döner koltuk"],
   ["puzzle", "coffee_table", "Sehpa"],
-  ["music", "music_player", "Müzik çalar"],
+  ["listen_music", "music_player", "Müzik çalar"],
   ["stargaze", "glass_wall", "Cam duvar"],
   ["plants", "plant_wall", "Bitki duvarı"],
   ["handheld", "armchair", "Tekli koltuk"],

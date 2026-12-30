@@ -55,6 +55,6 @@ describe("the music room's furnishing", () => {
 
   it("lists music among the music room's pastimes now that it has a record shelf", () => {
     const facts = ROOM_FACTS.find((r) => r.key === "muzik")!;
-    expect(facts.pastimes).toEqual(expect.arrayContaining(["music", "guitar", "violin", "piano", "harp", "flute"]));
+    expect(facts.pastimes).toEqual(expect.arrayContaining(["listen_music", "guitar", "violin", "piano", "harp", "flute"]));
   });
 });

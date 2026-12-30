@@ -1058,7 +1058,11 @@
       "name": "listen_music",
       "table": "pastime",
       "item": "music_player",
-      "moves": []
+      "moves": [
+        "listen_music",
+        "listen_music.record_shelf",
+        "listen_music.jukebox"
+      ]
     },
     {
       "name": "stargaze",
@@ -1291,7 +1295,9 @@
       "name": "view_sculpture",
       "table": "pastime",
       "item": "sculpture",
-      "moves": []
+      "moves": [
+        "view_sculpture"
+      ]
     },
     {
       "name": "window_seat",
@@ -1647,7 +1653,9 @@
       "name": "run_model_train",
       "table": "pastime",
       "item": "train_table",
-      "moves": []
+      "moves": [
+        "run_model_train"
+      ]
     },
     {
       "name": "jigsaw",
