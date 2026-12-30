@@ -7,6 +7,10 @@ import { doorOpen, SAUNA_BEATS } from "./cabins";
 import { rollerAt } from "./rest";
 
 const DOOR_SWING = 1.45;
+// The changing cabin's leaf opens a full right angle inward, so it stands flat against the doorway's hinge side, clear
+// of the arms of the engram dressing at the mirror; its framed edge is visible (items/spa/models.ts cabinShell), so a
+// leaf left at 83 degrees would show the forearm passing through it.
+const CHANGING_SWING = Math.PI / 2;
 
 function hash(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -72,7 +76,7 @@ export function doorFx(live: Live): FxUpdate {
     const a = s.actor;
     const at = a ? local(live, a.x, a.y) : null;
     const open = at ? doorOpen({ x: at.x, y: at.z }, { x: centre.x, y: centre.z }) : 0;
-    door.rotation.y = (live.kind === CHANGING.item ? 1 : -1) * DOOR_SWING * smooth(open);
+    door.rotation.y = live.kind === CHANGING.item ? CHANGING_SWING * smooth(open) : -DOOR_SWING * smooth(open);
   };
 }
 

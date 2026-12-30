@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, M, mat } from "../kit";
 import { BRAND, GEM, NEUTRAL, TONES, mixHex } from "../../scene/theme";
+import { mergeSafe } from "../../scene/geometry";
 
 const T = TONES.robots;
 
@@ -41,10 +41,7 @@ let windowGeo: THREE.BufferGeometry | null = null;
 
 function brush(): THREE.BufferGeometry {
   const B = MOP_BODY.brush;
-  brushGeo ??= mergeGeometries(
-    [0, 1, 2].map((k) => G.box(B.r, B.t, B.w).clone().translate(B.r / 2, 0, 0).rotateY((k * Math.PI * 2) / 3)),
-    false,
-  )!;
+  brushGeo ??= mergeSafe([0, 1, 2].map((k) => G.box(B.r, B.t, B.w).clone().translate(B.r / 2, 0, 0).rotateY((k * Math.PI * 2) / 3)));
   return brushGeo;
 }
 

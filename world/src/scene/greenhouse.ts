@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
 import { TONES } from "./theme";
 import { GREENHOUSE_ROOM } from "./building";
 import * as Facet from "../items/facet";
+import { mergeSafe } from "./geometry";
 
 export { GREENHOUSE_ROOM };
 
@@ -245,7 +245,7 @@ function floor(r: HouseRoom): THREE.BufferGeometry {
     g.translate(x, S.gravel.y + s * 0.2, z);
     out.push(tinted(g, i % 3 ? T.gravel : T.steel));
   }
-  return mergeGeometries(out.map((g) => (g.index ? g.toNonIndexed() : g)), false)!;
+  return mergeSafe(out.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
 function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.BufferGeometry; leaves: THREE.BufferGeometry } {
@@ -289,7 +289,7 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
       leaves.push(tinted(blob, k % 2 ? T.leafLight : T.leaf));
     }
   });
-  return { pots: mergeGeometries(pots.map((g) => (g.index ? g.toNonIndexed() : g)), false)!, leaves: mergeGeometries(leaves.map((g) => (g.index ? g.toNonIndexed() : g)), false)! };
+  return { pots: mergeSafe(pots.map((g) => (g.index ? g.toNonIndexed() : g))), leaves: mergeSafe(leaves.map((g) => (g.index ? g.toNonIndexed() : g))) };
 }
 
 function climbers(r: HouseRoom, openings: Opening[]): THREE.BufferGeometry {
@@ -335,7 +335,7 @@ function climbers(r: HouseRoom, openings: Opening[]): THREE.BufferGeometry {
       }
     }
   }
-  return mergeGeometries(out.map((g) => (g.index ? g.toNonIndexed() : g)), false)!;
+  return mergeSafe(out.map((g) => (g.index ? g.toNonIndexed() : g)));
 }
 
 export function greenhouseShell(room: HouseRoom, openings: Opening[] = greenhouseOpenings()): THREE.Group {
@@ -354,7 +354,7 @@ export function greenhouseShell(room: HouseRoom, openings: Opening[] = greenhous
   const roofMat = new THREE.MeshPhysicalMaterial({ color: T.glass, roughness: 0.04, metalness: 0, transparent: true, opacity: SHELL.roofGlass, depthWrite: false, side: THREE.DoubleSide });
   const terracotta = new THREE.MeshStandardMaterial({ color: T.terracotta, roughness: 0.75 });
   const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
-  const flat = (geos: THREE.BufferGeometry[]) => mergeGeometries(geos.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; }), false)!;
+  const flat = (geos: THREE.BufferGeometry[]) => mergeSafe(geos.map((g) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; }));
   const add = (name: string, g: THREE.BufferGeometry, m: THREE.Material, shadow: boolean, order = 0) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.name = name;

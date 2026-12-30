@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Box } from "../../house";
 import { M, mat } from "../../items/kit";
 import { materialClass } from "../../scene/instancer";
@@ -8,6 +7,7 @@ import type { SoundBank } from "../../sfx/bank";
 import { buildService, type Service, type ServiceEntry } from "./service";
 import { KafeSound } from "./sound";
 import { KAFE_TONES as T } from "./theme";
+import { mergeSafe } from "../../scene/geometry";
 
 // The café building and its frontage, drawn from the same recipe data the walkers use (walls and features of
 // scripts/venues/kafe.mjs): plaster back walls, cut-height partitions with the kitchen pass, a glazed shopfront
@@ -116,7 +116,7 @@ export function merged(parts: Parts, name: string): THREE.Mesh[] {
   for (const [surface, { geos }] of parts) {
     const sheer = surface === "glass" || surface === "frosted";
     const m = sheer ? SHEER[surface]() : CLASS[surface]();
-    const geometry = mergeGeometries(geos, false)!;
+    const geometry = mergeSafe(geos);
     if (sheer) geometry.deleteAttribute("color");
     const mesh = new THREE.Mesh(geometry, m);
     mesh.name = `${name}.${surface}`;
@@ -427,7 +427,7 @@ function awning(f: KafeFeature, facadeZ: number): { mesh: THREE.Mesh; frame: THR
   v.translate((a0 + a1) / 2, A.low - A.valance / 2, outZ);
   paintStripes(v);
   geos.push(v);
-  const geo = mergeGeometries(geos, false)!;
+  const geo = mergeSafe(geos);
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 1, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geo, m);

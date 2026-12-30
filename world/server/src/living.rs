@@ -628,6 +628,7 @@ pub(crate) fn store_life(tx: &Connection, world: i64, writes: &[LifeWrite], now:
             LifeWrite::Look(look) => crate::wardrobe::choose(tx, world, look, now_ms()).map_err(|_| rusqlite::Error::InvalidQuery),
             LifeWrite::Dry(dry) => crate::swimwear::keep_dry(tx, world, dry.as_deref(), now_ms()),
             LifeWrite::Errand(row) => activity::save_errand(tx, world, row),
+            LifeWrite::Resume(r) => crate::chores::set_resume(tx, world, r),
             LifeWrite::Work(work) => crate::hobby::save(tx, world, work),
             LifeWrite::Garden(garden) => crate::greenhouse::save(tx, world, garden, now),
             LifeWrite::Drunk(drunk) => drunk.save(tx, world),
@@ -768,6 +769,78 @@ impl App {
         let running = store::running_jobs(&self.db(), world).unwrap_or_default();
         let holder = running.iter().find(|j| j.embodied == Body::Agent).map(|j| j.id.clone());
         (holder, running.into_iter().map(|j| j.id).collect())
+    }
+
+    /// Sends idle robots to chores by themselves, through the hand-off the engram makes (`Stage::hand_on_its_own`):
+    /// first back to every chore a robot was doing when the server stopped, for the same asker; then to every chore
+    /// that has stood at build-up 3 for `AUTO_ROBOT_MS` with nobody on it. With no robot idle it waits for the next
+    /// look; a chore the engram is on or has queued is left to it. Runs only while the world is open, day and night.
+    pub fn chores_auto(self: &Arc<Self>, world: i64) {
+        if !self.is_open(world) {
+            return;
+        }
+        self.life_ensure(world);
+        let now = self.chores_now();
+        let (states, resumes) = {
+            let db = self.db();
+            match (crate::chores::load(&db, world), crate::chores::resumes(&db, world)) {
+                (Ok(states), Ok(resumes)) => (states, resumes),
+                _ => return,
+            }
+        };
+        let due = crate::chores::due(&states, now);
+        let takeovers = crate::chores::takeovers(&states, now);
+        if resumes.is_empty() && takeovers.is_empty() {
+            return;
+        }
+        let hold = self.holding(world);
+        let (cleared, resumed, taken) = self.with_stage(world, |st, out| {
+            use crate::body::chores::OnItsOwn;
+            let at = now_ms();
+            let (mut cleared, mut resumed, mut taken) = (Vec::new(), Vec::new(), Vec::new());
+            for r in &resumes {
+                if !due.iter().any(|d| d.chore.id == r.chore) {
+                    cleared.push(r.chore);
+                    continue;
+                }
+                match st.hand_on_its_own(r.chore, r.job.as_deref(), &r.source, at, hold, out) {
+                    OnItsOwn::Sent => {
+                        cleared.push(r.chore);
+                        resumed.push(r.clone());
+                    }
+                    OnItsOwn::Taken => cleared.push(r.chore),
+                    OnItsOwn::NoRobot => {}
+                }
+            }
+            for t in &takeovers {
+                if st.hand_on_its_own(t.chore.id, None, crate::rules::chores::AUTO_SOURCE, at, hold, out) == OnItsOwn::Sent {
+                    taken.push(*t);
+                }
+            }
+            (cleared, resumed, taken)
+        });
+        {
+            let db = self.db();
+            for chore in &cleared {
+                self.kept("chore_resume", crate::chores::clear_resume(&db, world, chore));
+            }
+        }
+        for r in &resumed {
+            self.note(
+                "chore_resumed",
+                &[("world", Field::Num(world)), ("chore", Field::Word(r.chore)), ("source", Field::Id(&r.source))],
+            );
+        }
+        for t in &taken {
+            self.note(
+                "chore_auto_robot",
+                &[
+                    ("world", Field::Num(world)),
+                    ("chore", Field::Word(t.chore.id)),
+                    ("waited_ms", Field::Num(t.worst_ms)),
+                ],
+            );
+        }
     }
 
     pub fn life_tick_all(self: &Arc<Self>) {
@@ -911,6 +984,18 @@ impl App {
                 out,
             )
         });
+        let every = i64::try_from(self.rules.chore_auto_every_ms).unwrap_or(i64::MAX);
+        let auto = open
+            && self.body.guard().get_mut(&world).is_some_and(|st| {
+                let due = st.life.auto_at.is_none_or(|at| now >= at);
+                if due {
+                    st.life.auto_at = Some(now.saturating_add(every));
+                }
+                due
+            });
+        if auto {
+            self.chores_auto(world);
+        }
         let rounds = self.body.guard().get_mut(&world).map(|st| st.mops.take_rounds()).unwrap_or_default();
         for r in rounds {
             self.note(
@@ -991,6 +1076,8 @@ impl App {
         }
         let chores = crate::chores::load(&self.db(), world).unwrap_or_else(|_| crate::chores::fresh(0));
         seen.chores = crate::chores::due(&chores, self.chores_now());
+        let told_from = now - crate::rules::chores::AUTO_TOLD_MS as i64;
+        seen.taken = crate::chores::taken(&self.db(), world, told_from).unwrap_or_default();
         crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules)
     }
 

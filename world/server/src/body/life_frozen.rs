@@ -373,6 +373,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
         queue,
         errands,
         errands_at,
+        auto_at,
         beat_at,
         settle_at,
         awaited_by,
@@ -425,7 +426,7 @@ fn every_life_timer_moves_with_the_closed_span_and_every_other_part_of_life_is_l
     let moved_by_the_closed_span = (needs, frozen, garden, drunk, used, visits, drones, camp);
     let set_again_on_open = (free_at, leisure_at, moved_at, spot_at, long_at);
     let ended_on_close = (running, queue, errands, beat_at, settle_at, awaited_by, credit_until, listeners);
-    let the_clock_itself = (last_tick, last_write, skew, held, offset_ms, errands_at);
+    let the_clock_itself = (last_tick, last_write, skew, held, offset_ms, errands_at, auto_at);
     let real_world_news = (tv_news, tv_news_at, songs, hung);
     let no_time_in_it = (
         (chore_robots, worked, kept, loaded, world, open, settings, last_leisure, rng, recent),

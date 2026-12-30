@@ -4,6 +4,7 @@ import type { Seen } from "./motion";
 import { NEUTRAL } from "./theme";
 import type { SeasonMix } from "../protocol";
 import { ROLES, seasonColor, type Role } from "./seasonal";
+import { geoBox, mergeSafe } from "./geometry";
 
 export type Piece = {
   id: string;
@@ -126,7 +127,7 @@ export function isDetail(geometry: THREE.BufferGeometry, material: THREE.Materia
   const std = material as THREE.MeshStandardMaterial;
   if (std.emissiveIntensity > 0 && std.emissive && std.emissive.getHex() !== 0) return false;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
-  const b = geometry.boundingBox!;
+  const b = geoBox(geometry);
   return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) < DETAIL.size;
 }
 
@@ -187,7 +188,7 @@ function merge(parts: Part[]): Part[] {
   }
   return [...buckets.values()].map((list) => ({
     material: list[0].material,
-    geometry: list.length === 1 ? list[0].geometry : mergeGeometries(list.map((l) => l.geometry), false)!,
+    geometry: list.length === 1 ? list[0].geometry : mergeSafe(list.map((l) => l.geometry)),
     shadow: list.some((l) => l.shadow),
     tints: list[0].tints,
     spin: list[0].spin,

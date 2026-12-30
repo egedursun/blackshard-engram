@@ -181,6 +181,7 @@ export type { QuestionReply } from "./QuestionReply";
 export type { QuestionState } from "./QuestionState";
 export type { QuestionView } from "./QuestionView";
 export type { Refusal } from "./Refusal";
+export type { RenderError } from "./RenderError";
 export type { RobotItemView } from "./RobotItemView";
 export type { RobotState } from "./RobotState";
 export type { RobotsView } from "./RobotsView";

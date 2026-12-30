@@ -523,6 +523,10 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 29,
         sql: SCHEMA_DRY_LOOK,
     },
+    Migration {
+        version: 30,
+        sql: crate::chores::SCHEMA_AUTO,
+    },
 ];
 
 #[derive(Debug)]

@@ -14,6 +14,10 @@ export class FrameLoop {
   private timer: unknown = null;
   private focused = true;
   private direct = false;
+  private nexted = false;
+  // Every frame runs through here: a frame that throws is reported and the loop asks for the next one anyway, so one
+  // bad object can never stop the scene for good (#632: a mesh left without geometry stopped every frame after it).
+  private readonly frame: () => void;
 
   constructor(
     private readonly ask: Ask,
@@ -21,7 +25,22 @@ export class FrameLoop {
     private readonly woke: () => void = () => {},
     private readonly wait: Wait = (f, ms) => setTimeout(f, ms),
     private readonly cancel: (t: unknown) => void = (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
-  ) {}
+    private readonly failed: (error: unknown) => void = () => {},
+  ) {
+    this.frame = () => {
+      this.nexted = false;
+      try {
+        this.tick();
+      } catch (error) {
+        try {
+          this.failed(error);
+        } catch {
+          void 0;
+        }
+        if (!this.nexted) this.next();
+      }
+    };
+  }
 
   get resting(): boolean {
     return this.parked;
@@ -36,6 +55,7 @@ export class FrameLoop {
   }
 
   next(still = false, due = Infinity): void {
+    this.nexted = true;
     this.direct = false;
     if (!this.shown) {
       this.parked = true;
@@ -46,7 +66,7 @@ export class FrameLoop {
       this.idle = true;
       this.timer = this.wait(() => {
         this.timer = null;
-        this.ask(this.tick);
+        this.ask(this.frame);
       }, Math.max(0, Math.min(REST.peek, due)));
       return;
     }
@@ -54,12 +74,12 @@ export class FrameLoop {
     if (!this.focused) {
       this.timer = this.wait(() => {
         this.timer = null;
-        this.ask(this.tick);
+        this.ask(this.frame);
       }, BLURRED.frameMs);
       return;
     }
     this.direct = true;
-    this.ask(this.tick);
+    this.ask(this.frame);
   }
 
   get blurred(): boolean {
@@ -76,7 +96,7 @@ export class FrameLoop {
     this.timer = null;
     this.direct = false;
     this.woke();
-    this.ask(this.tick);
+    this.ask(this.frame);
   }
 
   setShown(visible: boolean): void {
@@ -92,6 +112,6 @@ export class FrameLoop {
     this.calm = 0;
     this.direct = false;
     this.woke();
-    this.ask(this.tick);
+    this.ask(this.frame);
   }
 }

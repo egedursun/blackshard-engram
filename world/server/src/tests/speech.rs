@@ -1,11 +1,9 @@
-use std::time::{Duration, Instant};
-
 use serde_json::{json, Value};
 
 use super::answered;
 use super::body::{paced, scene, Scene};
 use crate::rules::AGENT;
-use crate::testkit::{Turn, Voicing, SPOKEN_MS_PER_CHAR};
+use crate::testkit::{lag, Turn, Voicing, SPOKEN_MS_PER_CHAR};
 
 async fn call(sc: &Scene, method: reqwest::Method, path: &str, body: Option<Value>) -> (u16, Value) {
     let mut request =
@@ -24,11 +22,8 @@ async fn prepare(sc: &Scene, id: i64) -> (u16, Value) {
     call(sc, reqwest::Method::POST, &format!("/api/messages/{id}/speech"), None).await
 }
 
-async fn drain(sc: &mut Scene, ms: u64) {
-    let until = Instant::now() + Duration::from_millis(ms);
-    while Instant::now() < until {
-        let _ = tokio::time::timeout(Duration::from_millis(20), sc.s.next()).await;
-    }
+fn talk_ended(seen: &[Value]) -> bool {
+    talks(seen).last().is_some_and(|t| t.0 == "animation_stop")
 }
 
 fn talks(seen: &[Value]) -> Vec<(String, i64)> {
@@ -99,7 +94,7 @@ async fn an_answer_is_read_aloud_through_blackshard_once_and_then_served_from_th
     let (status, _) = call(&sc, reqwest::Method::DELETE, &format!("/api/conversations/{conversation}"), None).await;
     assert!(status < 300, "{status}");
     assert!(!kept.exists(), "deleting the conversation deletes its voice too");
-    drain(&mut sc, 50).await;
+    sc.s.caught_up().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -134,8 +129,10 @@ async fn the_body_talks_from_the_moment_the_voice_starts_for_as_long_as_it_plays
         answer: text.into(),
         ..Turn::default()
     });
+    let from = sc.s.seen.len();
     let id = answered(&mut sc.s, "hava nasıl").await["event"]["message_id"].as_i64().unwrap();
-    drain(&mut sc, 3_000).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(from, "the answer's own talk to end", talk_ended).await;
     let (status, spoken) = prepare(&sc, id).await;
     assert_eq!(status, 200, "{spoken}");
     let ms = spoken["duration_ms"].as_i64().unwrap();
@@ -159,7 +156,8 @@ async fn the_body_talks_from_the_moment_the_voice_starts_for_as_long_as_it_plays
         start - asked
     );
     assert_eq!(talk["until"].as_i64().unwrap(), start + ms);
-    drain(&mut sc, ms as u64 + 1_500).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the voiced talk to end", talk_ended).await;
     let seen = talks(&sc.s.seen[before..]);
     let began = seen.iter().find(|t| t.0 == "animation_start").expect("the body talks with the voice").1;
     assert!((began - start).abs() <= 50, "lips start with the audio: {began} vs {start}");
@@ -188,7 +186,8 @@ async fn the_body_talks_from_the_moment_the_voice_starts_for_as_long_as_it_plays
     let (status, _) = call(&sc, reqwest::Method::POST, "/api/voice/stop", Some(json!({}))).await;
     assert_eq!(status, 200);
     let stopped = crate::db::now_ms();
-    drain(&mut sc, 500).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the stopped talk to end", talk_ended).await;
     let seen = talks(&sc.s.seen[before..]);
     let ended = seen.iter().find(|t| t.0 == "animation_stop").expect("stopping the voice stops the talk").1;
     assert!(

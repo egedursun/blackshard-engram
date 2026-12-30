@@ -8,6 +8,7 @@ import { SIT, easedWalk, facePoint, pathOf, seated, sitPhase, spotOf } from "../
 import type { Ctx, FxState, Info, Kit, Live, Phase, Stopped } from "../types";
 import { fadeHeld, clamp01, lookTo, lying, near, pt, reachTo, runBody, seg, smooth, stand, step, even, through, cruise } from "./util";
 import * as Facet from "../../../items/facet";
+import { setGeometry } from "../../../scene/geometry";
 
 export const PULL = {
   enter: 1.6,
@@ -487,7 +488,7 @@ function ropeFx(live: Live) {
     });
     void right;
     rope.geometry.dispose();
-    rope.geometry = Facet.tube(new THREE.CatmullRomCurve3(pts.map(toLocal)), 40, 0.007, 6, false);
+    setGeometry(rope, Facet.tube(new THREE.CatmullRomCurve3(pts.map(toLocal)), 40, 0.007, 6, false));
   };
 }
 

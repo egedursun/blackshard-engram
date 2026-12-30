@@ -6,7 +6,7 @@ use super::answered;
 use crate::protocol::{Body, JobKind};
 use crate::rules::{Rules, AGENT};
 use crate::store;
-use crate::testkit::{eventually, of_type, quick, start_with, Fake, FakeTool, Screen, TestWorld, Turn, SOON, WAIT};
+use crate::testkit::{eventually, hold_screens, lag, of_type, quick, start_with, Fake, FakeTool, Screen, TestWorld, Turn, SOON, WAIT};
 
 pub struct Scene {
     pub w: TestWorld,
@@ -51,13 +51,9 @@ fn arrival(v: &Value) -> i64 {
     v["event"]["start"].as_i64().unwrap() + v["event"]["duration_ms"].as_i64().unwrap()
 }
 
-async fn drain(s: &mut Screen, ms: u64) {
-    let until = Instant::now() + Duration::from_millis(ms);
-    while Instant::now() < until {
-        if tokio::time::timeout(Duration::from_millis(20), s.next()).await.is_err() {
-            continue;
-        }
-    }
+fn agent_starts(seen: &[Value], animation: &str) -> bool {
+    seen.iter()
+        .any(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == animation)
 }
 
 fn chat_wire(sc: &Scene) -> Value {
@@ -150,12 +146,18 @@ async fn acceptance_3_five_searches_in_a_row_on_one_item_walk_once_and_play_one_
     sc.fake.job_start(&job).await.unwrap();
     let before = sc.s.seen.len();
     let calls: Vec<String> = (0..5).map(|n| format!("s{n}")).collect();
+    let paused = hold_screens(&sc.w.app);
     let holds = futures_util::future::join_all(calls.iter().map(|c| timed(&sc.fake, &job, c, "SearchIndexTool", json!({ "query": c })))).await;
     assert!(holds.iter().all(|(a, _)| *a == json!({ "decision": "run" })));
     for c in &calls {
         sc.fake.tool_end(&job, c, "SearchIndexTool", "done", "bulundu").await.unwrap();
     }
-    drain(&mut sc.s, 300).await;
+    paused.release_in(300);
+    sc.s.until_seen(before, "the walk and the search", |seen| {
+        seen.iter().any(|v| v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT) && agent_starts(seen, "SearchIndexTool")
+    })
+    .await;
+    sc.s.caught_up().await;
     let seen = &sc.s.seen[before..];
     let walks = seen
         .iter()
@@ -192,7 +194,8 @@ async fn a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_doe
     sc.fake.job_start(&job).await.unwrap();
     timed(&sc.fake, &job, "a", "SearchIndexTool", json!({})).await;
     sc.fake.tool_end(&job, "a", "SearchIndexTool", "done", "").await.unwrap();
-    drain(&mut sc.s, 200).await;
+    lag(&sc.w.app, 300);
+    sc.s.caught_up().await;
     let before = sc.s.seen.len();
     timed(&sc.fake, &job, "b", "SearchIndexTool", json!({})).await;
     sc.fake.tool_end(&job, "b", "SearchIndexTool", "done", "").await.unwrap();
@@ -201,7 +204,9 @@ async fn a_repeated_tool_never_waits_again_and_another_tool_on_the_same_item_doe
     assert!(again < first_cycle / 2, "the same tool again on the same item waits {again} ms");
     timed(&sc.fake, &job, "c", "CountTool", json!({})).await;
     let other = sc.w.holds(sc.c, &job)[2];
-    drain(&mut sc.s, 100).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the count", |seen| agent_starts(seen, "CountTool")).await;
+    sc.s.caught_up().await;
     let seen = &sc.s.seen[before..];
     assert!(
         seen.iter().all(|v| !(v["event"]["type"] == "actor_move" && v["event"]["actor"] == AGENT)),
@@ -1215,7 +1220,11 @@ async fn an_answer_written_while_the_denied_shrug_still_plays_is_voiced_once_the
     });
     let before = sc.s.seen.len();
     answered(&mut sc.s, "bana ulaş").await;
-    drain(&mut sc.s, 3_500).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the shrug and the talk", |seen| {
+        agent_starts(seen, "denied") && agent_starts(seen, "talk")
+    })
+    .await;
     let starts: Vec<(String, i64)> = sc.s.seen[before..]
         .iter()
         .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)
@@ -1315,7 +1324,12 @@ async fn a_job_that_ends_while_the_agent_talks_lets_the_talk_finish_its_first_tu
     });
     let before = sc.s.seen.len();
     answered(&mut sc.s, "orada mısın").await;
-    drain(&mut sc.s, 2_500).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the talk and its end", |seen| {
+        seen.iter()
+            .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "talk")
+    })
+    .await;
     let agent: Vec<&Value> = sc.s.seen[before..]
         .iter()
         .filter(|v| v["event"]["actor"] == AGENT && (v["event"]["type"] == "animation_start" || v["event"]["type"] == "animation_stop"))
@@ -1345,7 +1359,11 @@ async fn an_answer_written_after_the_job_ended_during_the_shrug_still_waits_for_
     sc.fake.job_end(&job, "done", "").await.unwrap();
     eventually("the job ends", || sc.w.jobs(sc.world).iter().all(|j| j.status != "running")).await;
     sc.w.app.body_talk(sc.world, &world_job);
-    drain(&mut sc.s, 4_000).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the shrug and the talk", |seen| {
+        agent_starts(seen, "denied") && agent_starts(seen, "talk")
+    })
+    .await;
     let starts: Vec<(String, i64)> = sc.s.seen[before..]
         .iter()
         .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)
@@ -1386,7 +1404,8 @@ async fn an_answer_written_after_the_job_ended_mid_tool_turn_waits_for_that_turn
     let before = sc.s.seen.len();
     let called = crate::db::now_ms();
     sc.w.app.body_talk(sc.world, &world_job);
-    drain(&mut sc.s, 4_000).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the talk", |seen| agent_starts(seen, "talk")).await;
     assert!(
         called < turn_end,
         "the answer comes while the tool's first turn still plays: {} ms left",
@@ -1410,7 +1429,11 @@ async fn an_answer_that_starts_the_moment_the_agent_shrugs_waits_for_the_shrug()
     let before = sc.s.seen.len();
     sc.w.app.body_shrug(sc.world, &world_job);
     sc.w.app.body_talk(sc.world, &world_job);
-    drain(&mut sc.s, 4_000).await;
+    lag(&sc.w.app, 300);
+    sc.s.until_seen(before, "the shrug and the talk", |seen| {
+        agent_starts(seen, "denied") && agent_starts(seen, "talk")
+    })
+    .await;
     let starts: Vec<(String, i64)> = sc.s.seen[before..]
         .iter()
         .filter(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT)

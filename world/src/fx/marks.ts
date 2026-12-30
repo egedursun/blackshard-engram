@@ -4,6 +4,7 @@ import { ISO, SCREEN_UP } from "../scene/camera";
 import { boxHaloMaterial } from "./glow";
 import { pixelText } from "./glyph";
 import { DOZE, MARK_COLORS, MARK_GLYPHS, MARK_MOTION, MARK_PLATE, MARK_SIZE, MARK_TALK, MARK_TONE, type Bitmap } from "./mark-rules";
+import { setGeometry } from "../scene/geometry";
 
 export { DOZE, MARK_COLORS, MARK_GLYPHS, MARK_MOTION, MARK_PLATE, MARK_SIZE } from "./mark-rules";
 
@@ -342,7 +343,7 @@ function queue(): Built {
     depth = plate(sheet, p, "speech");
     glyph(sheet, pixelText(String(n)), p);
     body.geometry.dispose();
-    body.geometry = sheet.geometry();
+    setGeometry(body, sheet.geometry());
   };
   draw(1);
   shown = 1;

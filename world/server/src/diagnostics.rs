@@ -14,6 +14,7 @@ use crate::log::Field;
 
 pub const AUDIO_STATE_ROUTE: &str = "/api/audio-state";
 pub const FRAME_STATS_ROUTE: &str = "/api/frame-stats";
+pub const RENDER_ERROR_ROUTE: &str = "/api/render-error";
 pub const SNAP_ROUTE: &str = "/api/snap";
 pub const HITCH_ROUTE: &str = "/api/hitch";
 
@@ -128,6 +129,7 @@ pub struct FrameReport {
     pub follow: bool,
     pub warming: bool,
     pub restores: f64,
+    pub errors: f64,
     pub panels: Vec<String>,
 }
 
@@ -303,6 +305,7 @@ pub fn note_frames(app: &App, r: &FrameReport) {
             ("follow", Field::Num(i64::from(r.follow))),
             ("warming", Field::Num(i64::from(r.warming))),
             ("restores", Field::Num(whole(r.restores))),
+            ("errors", Field::Num(whole(r.errors))),
             ("panels", Field::Id(&panels)),
         ],
     );
@@ -409,6 +412,36 @@ async fn frame_stats(State(app): State<Arc<App>>, body: Result<Json<FrameReport>
     StatusCode::NO_CONTENT.into_response()
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct RenderError {
+    pub message: String,
+    pub stack: String,
+    pub mesh: String,
+    pub repeats: f64,
+    pub quarantined: f64,
+}
+
+pub fn note_render_error(app: &App, r: &RenderError) {
+    app.note(
+        "render_error",
+        &[
+            ("message", Field::Text(&r.message)),
+            ("stack", Field::Text(&r.stack)),
+            ("mesh", Field::Text(&r.mesh)),
+            ("repeats", Field::Num(whole(r.repeats))),
+            ("quarantined", Field::Num(whole(r.quarantined))),
+        ],
+    );
+}
+
+async fn render_error(State(app): State<Arc<App>>, body: Result<Json<RenderError>, JsonRejection>) -> Response {
+    let Ok(Json(report)) = body else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    note_render_error(&app, &report);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 async fn audio_state(State(app): State<Arc<App>>, body: Result<Json<AudioReport>, JsonRejection>) -> Response {
     let Ok(Json(report)) = body else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -421,6 +454,7 @@ pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route(AUDIO_STATE_ROUTE, post(audio_state))
         .route(FRAME_STATS_ROUTE, post(frame_stats))
+        .route(RENDER_ERROR_ROUTE, post(render_error))
         .route(SNAP_ROUTE, post(snap))
         .route(HITCH_ROUTE, post(hitch))
         .with_state(app)
@@ -429,6 +463,7 @@ pub fn router(app: Arc<App>) -> Router {
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {
     AudioReport::export_all(config).map_err(|e| e.to_string())?;
     FrameReport::export_all(config).map_err(|e| e.to_string())?;
+    RenderError::export_all(config).map_err(|e| e.to_string())?;
     SnapReport::export_all(config).map_err(|e| e.to_string())?;
     HitchReport::export_all(config).map_err(|e| e.to_string())
 }
