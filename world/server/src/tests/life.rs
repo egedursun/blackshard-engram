@@ -621,10 +621,7 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
     // (TABLET.md, checked in body::life::tablet_outside), so the message is sent during one at home.
     let running =
         sc.s.until("an engine pastime at home", |v| {
-            v["event"]["type"] == "activity_state"
-                && v["event"]["engine"] == true
-                && v["event"]["status"] == "running"
-                && !outside_item(&v["event"]["item"])
+            v["event"]["type"] == "activity_state" && v["event"]["engine"] == true && v["event"]["status"] == "running" && !outside_item(&v["event"]["item"])
         })
         .await;
     let name = running["event"]["activity"].as_str().unwrap().to_string();

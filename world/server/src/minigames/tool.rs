@@ -30,8 +30,17 @@ pub fn description(lang: Lang) -> String {
     let games: Vec<String> = GameKind::ALL
         .iter()
         .map(|k| {
-            let item = crate::life::STAGED.iter().find(|(s, _)| *s == crate::life::staged_for(k.as_str())).map(|(_, i)| *i).unwrap_or_default();
-            format!("{} ({}; {})", lang.pick(game_words(k.words())), k.as_str(), crate::places::value_name(item, lang))
+            let item = crate::life::STAGED
+                .iter()
+                .find(|(s, _)| *s == crate::life::staged_for(k.as_str()))
+                .map(|(_, i)| *i)
+                .unwrap_or_default();
+            format!(
+                "{} ({}; {})",
+                lang.pick(game_words(k.words())),
+                k.as_str(),
+                crate::places::value_name(item, lang)
+            )
         })
         .collect();
     let boards: Vec<String> = GameKind::ALL
@@ -43,7 +52,10 @@ pub fn description(lang: Lang) -> String {
         .pick(crate::text::minigames::OUTSIDE)
         .replace("{station}", lang.pick(crate::places::STATION))
         .replace("{boards}", &boards.join(", "));
-    format!("{} {outside}", lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", ")))
+    format!(
+        "{} {outside}",
+        lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", "))
+    )
 }
 
 pub fn tool(lang: Lang) -> Tool {

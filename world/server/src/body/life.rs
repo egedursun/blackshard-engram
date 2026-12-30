@@ -2090,11 +2090,8 @@ impl Stage {
             }
             if tablet && (act.engine || (!mine && !act.kind.short)) {
                 // Outside: a long activity is held for the tablet once its enter is over (body/tablet.rs).
-                if let Some(at) = self.tablet_ready_at(now).filter(|_| hold) {
-                    return Some(Next::Sleep(at, wake));
-                } else {
-                    return None;
-                }
+                let at = self.tablet_ready_at(now).filter(|_| hold)?;
+                return Some(Next::Sleep(at, wake));
             } else if act.engine || (!mine && !act.kind.short) {
                 self.life_cut(now, Some(&job), Reason::Cut, out);
             } else if !hold {

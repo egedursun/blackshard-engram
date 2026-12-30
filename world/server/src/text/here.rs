@@ -594,11 +594,31 @@ pub const DOING: [(&str, &str, &str); 155] = [
         "gölet iskelesinde oturup suyu izliyorum",
         "I am sitting on the pond's jetty, watching the water",
     ),
-    ("galeri_view_artwork", "galeride koleksiyondan bir esere bakıyorum", "I am looking at a work of the collection in the gallery"),
-    ("galeri_view_own_drawing", "galeride kendi çizimlerimden birine bakıyorum", "I am looking at one of my own drawings in the gallery"),
-    ("galeri_view_sculpture", "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum", "I am walking slowly round a sculpture in the sculpture garden"),
-    ("galeri_sit_bench", "galeri salonunda bir bankta oturup duvarlara bakıyorum", "I am sitting on a bench in the gallery hall, looking at the walls"),
-    ("galeri_sit_pool", "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum", "I am sitting at the edge of the reflection pool, watching the sculpture garden"),
+    (
+        "galeri_view_artwork",
+        "galeride koleksiyondan bir esere bakıyorum",
+        "I am looking at a work of the collection in the gallery",
+    ),
+    (
+        "galeri_view_own_drawing",
+        "galeride kendi çizimlerimden birine bakıyorum",
+        "I am looking at one of my own drawings in the gallery",
+    ),
+    (
+        "galeri_view_sculpture",
+        "heykel bahçesinde bir heykelin çevresinde yavaşça dolaşıyorum",
+        "I am walking slowly round a sculpture in the sculpture garden",
+    ),
+    (
+        "galeri_sit_bench",
+        "galeri salonunda bir bankta oturup duvarlara bakıyorum",
+        "I am sitting on a bench in the gallery hall, looking at the walls",
+    ),
+    (
+        "galeri_sit_pool",
+        "yansıma havuzunun kenarında oturup heykel bahçesini izliyorum",
+        "I am sitting at the edge of the reflection pool, watching the sculpture garden",
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -813,7 +833,11 @@ pub fn item_name(kind: &str) -> Option<(&'static str, &'static str)> {
 }
 
 pub const DOING_NAMED: [(&str, &str, &str); 4] = [
-    ("bar", "barda kendime {drink} hazırlayıp içiyorum", "I am making myself {a_drink} at the bar and drinking it"),
+    (
+        "bar",
+        "barda kendime {drink} hazırlayıp içiyorum",
+        "I am making myself {a_drink} at the bar and drinking it",
+    ),
     ("drink", "mutfakta {drink} içiyorum", "I am drinking {a_drink} in the kitchen"),
     (
         "coffee",

@@ -100,10 +100,17 @@ struct Playing {
 }
 
 enum Target {
-    Item { kind: &'static str, anim: String },
-    InPlace { anim: String },
+    Item {
+        kind: &'static str,
+        anim: String,
+    },
+    InPlace {
+        anim: String,
+    },
     /// Outside the house: the tool is used on the tablet where the engram is (body/tablet.rs).
-    Tablet { anim: String },
+    Tablet {
+        anim: String,
+    },
 }
 
 enum Phase {
@@ -1185,7 +1192,9 @@ impl Stage {
                     if hold && now < ready {
                         return Next::Sleep(ready, wake);
                     }
-                    let Some(mut step) = self.actors.get_mut(aid).and_then(|a| a.steps.pop_front()) else { continue };
+                    let Some(mut step) = self.actors.get_mut(aid).and_then(|a| a.steps.pop_front()) else {
+                        continue;
+                    };
                     if anim != tablet::TYPING {
                         self.tablet_turn(&job, &call, &anim, now.max(ready), out);
                         // A step no tool call waits on (World's own phone tools) has no end to wait for.
@@ -2028,7 +2037,10 @@ impl App {
         }
         self.with_stage(world, |st, out| {
             let now = now_ms();
-            let own = st.actors.get(AGENT).is_some_and(|a| a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job)));
+            let own = st
+                .actors
+                .get(AGENT)
+                .is_some_and(|a| a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job)));
             if own && st.on_tablet(now) {
                 st.tablet_step(job, &format!("{anim}-{}", st.seq), anim);
                 out.kicks.push(AGENT.to_string());

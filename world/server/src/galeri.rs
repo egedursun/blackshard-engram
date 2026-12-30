@@ -29,7 +29,13 @@ pub const POOL: &str = "galeri_sit_pool";
 pub const ARTWORK: &str = "galeri_artwork";
 pub const POOL_SEAT: &str = "galeri_pool_seat";
 /// The gallery's pastimes and their items.
-pub const PASTIMES: [(&str, &str); 5] = [(PAINTING, ARTWORK), (DRAWING, DRAWING_ITEM), (SCULPTURE, SCULPTURE_ITEM), (BENCH, BENCH_ITEM), (POOL, POOL_SEAT)];
+pub const PASTIMES: [(&str, &str); 5] = [
+    (PAINTING, ARTWORK),
+    (DRAWING, DRAWING_ITEM),
+    (SCULPTURE, SCULPTURE_ITEM),
+    (BENCH, BENCH_ITEM),
+    (POOL, POOL_SEAT),
+];
 /// How many of the engram's drawings the wall hangs (scripts/venues/galeri.mjs GALERI.slots).
 pub const SLOTS: usize = 5;
 pub const REFRESH_MS: i64 = 2 * 60 * 1000;
@@ -45,33 +51,131 @@ pub fn at_galeri(item: &Item) -> bool {
 
 /// The slot a drawing copy is (`galeri_drawing_3` is the third), counted from 0.
 pub fn slot_of(item: &Item) -> Option<usize> {
-    (item.item == DRAWING_ITEM).then(|| item.id.rsplit('_').next()?.parse::<usize>().ok()?.checked_sub(1)).flatten()
+    (item.item == DRAWING_ITEM)
+        .then(|| item.id.rsplit('_').next()?.parse::<usize>().ok()?.checked_sub(1))
+        .flatten()
 }
+
+/// A pair of Turkish and English texts.
+pub type Both = (&'static str, &'static str);
+
+/// A work's title and what it shows, or a sculpture's name and form, each in both languages.
+pub type Work = (Both, Both);
 
 /// The World's fixed collection, in its variants' order (station/galeri/models.ts WORKS; scripts/venues/galeri.mjs gives
 /// `galeri_artwork_n` variant n - 1): each work's title and what it shows, in both languages.
-pub const COLLECTION: [((&str, &str), (&str, &str)); 9] = [
-    (("Isınan kareler", "Warming squares"), ("altın bir zeminde, aşağıya doğru içe basamaklanan kırmızı kareler", "red squares stepping in toward the bottom on a gold ground")),
-    (("İki bant", "Two bands"), ("koyu bir zeminin üstünde mavi ve yeşil iki yumuşak renk bandı", "two soft bands of blue and green over a dark ground")),
-    (("Ana renkler ızgarası", "Grid of primaries"), ("siyah çubuklarla bölünmüş ana renkler ve beyaz", "primary colours and white divided by black bars")),
-    (("Merdiven", "Staircase"), ("gökyüzünün önünde sağa doğru yükselen bloklar", "blocks rising to the right against the sky")),
+pub const COLLECTION: [Work; 9] = [
+    (
+        ("Isınan kareler", "Warming squares"),
+        (
+            "altın bir zeminde, aşağıya doğru içe basamaklanan kırmızı kareler",
+            "red squares stepping in toward the bottom on a gold ground",
+        ),
+    ),
+    (
+        ("İki bant", "Two bands"),
+        (
+            "koyu bir zeminin üstünde mavi ve yeşil iki yumuşak renk bandı",
+            "two soft bands of blue and green over a dark ground",
+        ),
+    ),
+    (
+        ("Ana renkler ızgarası", "Grid of primaries"),
+        (
+            "siyah çubuklarla bölünmüş ana renkler ve beyaz",
+            "primary colours and white divided by black bars",
+        ),
+    ),
+    (
+        ("Merdiven", "Staircase"),
+        ("gökyüzünün önünde sağa doğru yükselen bloklar", "blocks rising to the right against the sky"),
+    ),
     (("Ufuk", "Horizon"), ("deniz, kum ve alçakta kare bir güneş", "sea, sand and a low square sun")),
-    (("Yorgan", "Quilt"), ("leylak ve grilerden dörde dört bir dama, bir karesi altın", "a four-by-four checker of lilac and greys, one square gold")),
-    (("Takımyıldız", "Constellation"), ("gece mavisinde dağılmış küçük kareler ve büyük, solgun bir kare", "small squares scattered on night blue and one large pale square")),
-    (("Çizgili ritim", "Striped rhythm"), ("genişlikleri yükselen bir ritimle dizilmiş dikey şeritler", "vertical stripes in a rising rhythm of widths")),
-    (("Köşegen", "Diagonal"), ("ikiye bölünmüş bir zemini çaprazlayan kareler", "a diagonal of squares crossing a split ground")),
+    (
+        ("Yorgan", "Quilt"),
+        (
+            "leylak ve grilerden dörde dört bir dama, bir karesi altın",
+            "a four-by-four checker of lilac and greys, one square gold",
+        ),
+    ),
+    (
+        ("Takımyıldız", "Constellation"),
+        (
+            "gece mavisinde dağılmış küçük kareler ve büyük, solgun bir kare",
+            "small squares scattered on night blue and one large pale square",
+        ),
+    ),
+    (
+        ("Çizgili ritim", "Striped rhythm"),
+        (
+            "genişlikleri yükselen bir ritimle dizilmiş dikey şeritler",
+            "vertical stripes in a rising rhythm of widths",
+        ),
+    ),
+    (
+        ("Köşegen", "Diagonal"),
+        ("ikiye bölünmüş bir zemini çaprazlayan kareler", "a diagonal of squares crossing a split ground"),
+    ),
 ];
 
 /// The garden's sculptures, in their variants' order (station/galeri/models.ts SCULPTURES): each one's name and form.
-pub const SCULPTURES: [((&str, &str), (&str, &str)); 8] = [
-    (("Kule", "Tower"), ("yükseldikçe küçülüp dönen, renkli bantlı katlar", "tiers that shrink and turn as they rise, banded in colour")),
-    (("Kapı", "Gate"), ("iki mermer dikme ve bir lento, açıklıkta asılı bronz bir küp", "two marble posts and a lintel with a bronze cube hung in the opening")),
-    (("Kafes", "Lattice"), ("kare çubuklardan açık bir küp, iki hücresi dolu", "an open cube of square bars with two solid cells")),
-    (("Denge", "Balance"), ("kayrak bir tamburun üstünde köşesine dikilmiş bronz bir küp", "a bronze cube balanced on its corner over a slate drum")),
-    (("Yürüyen figür", "Walking figure"), ("adım atarken öne eğilen köşeli bronz bir yürüyüşçü, mermer başı dönük", "a blocky bronze walker leaning into a stride, its marble head turned")),
-    (("Sarmal", "Spiral"), ("kayrak bir omurganın çevresinde merdiven gibi dönen mermer levhalar", "marble slabs stepping round a slate spine like a stair")),
-    (("Yarık monolit", "Split monolith"), ("uzun bir levhanın iki kayrak yarısı, aralarında altın bir ışık", "two slate halves of a tall slab with a gold seam of light between them")),
-    (("Kare halka", "Square ring"), ("köşesi üstüne dikilmiş bronz bir kare halka, ortasında mermer bir kare", "a bronze square ring stood on one corner holding a marble square")),
+pub const SCULPTURES: [Work; 8] = [
+    (
+        ("Kule", "Tower"),
+        (
+            "yükseldikçe küçülüp dönen, renkli bantlı katlar",
+            "tiers that shrink and turn as they rise, banded in colour",
+        ),
+    ),
+    (
+        ("Kapı", "Gate"),
+        (
+            "iki mermer dikme ve bir lento, açıklıkta asılı bronz bir küp",
+            "two marble posts and a lintel with a bronze cube hung in the opening",
+        ),
+    ),
+    (
+        ("Kafes", "Lattice"),
+        (
+            "kare çubuklardan açık bir küp, iki hücresi dolu",
+            "an open cube of square bars with two solid cells",
+        ),
+    ),
+    (
+        ("Denge", "Balance"),
+        (
+            "kayrak bir tamburun üstünde köşesine dikilmiş bronz bir küp",
+            "a bronze cube balanced on its corner over a slate drum",
+        ),
+    ),
+    (
+        ("Yürüyen figür", "Walking figure"),
+        (
+            "adım atarken öne eğilen köşeli bronz bir yürüyüşçü, mermer başı dönük",
+            "a blocky bronze walker leaning into a stride, its marble head turned",
+        ),
+    ),
+    (
+        ("Sarmal", "Spiral"),
+        (
+            "kayrak bir omurganın çevresinde merdiven gibi dönen mermer levhalar",
+            "marble slabs stepping round a slate spine like a stair",
+        ),
+    ),
+    (
+        ("Yarık monolit", "Split monolith"),
+        (
+            "uzun bir levhanın iki kayrak yarısı, aralarında altın bir ışık",
+            "two slate halves of a tall slab with a gold seam of light between them",
+        ),
+    ),
+    (
+        ("Kare halka", "Square ring"),
+        (
+            "köşesi üstüne dikilmiş bronz bir kare halka, ortasında mermer bir kare",
+            "a bronze square ring stood on one corner holding a marble square",
+        ),
+    ),
 ];
 
 /// One of the engram's drawings as BlackShard lists it.
@@ -114,7 +218,12 @@ pub fn drawings_of(page: &Value) -> Option<Vec<Drawing>> {
             .filter_map(|v| {
                 let id = v.get("id").and_then(Value::as_str).filter(|id| crate::made::valid_id(id))?;
                 let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_string();
-                Some(Drawing { id: id.to_string(), title: text("title"), prompt: text("prompt"), created_at: v.get("created_at").and_then(Value::as_i64).unwrap_or(0) })
+                Some(Drawing {
+                    id: id.to_string(),
+                    title: text("title"),
+                    prompt: text("prompt"),
+                    created_at: v.get("created_at").and_then(Value::as_i64).unwrap_or(0),
+                })
             })
             .take(SLOTS)
             .collect(),
@@ -127,13 +236,19 @@ pub fn design_of(item: &Item) -> Option<usize> {
 }
 
 /// The work of the collection a copy shows: its title and what it shows.
-pub fn work_of(item: &Item) -> Option<((&'static str, &'static str), (&'static str, &'static str))> {
-    (item.item == ARTWORK).then(|| design_of(item)).flatten().map(|v| COLLECTION[v % COLLECTION.len()])
+pub fn work_of(item: &Item) -> Option<Work> {
+    (item.item == ARTWORK)
+        .then(|| design_of(item))
+        .flatten()
+        .map(|v| COLLECTION[v % COLLECTION.len()])
 }
 
 /// The sculpture a copy is: its name and form.
-pub fn sculpture_of(item: &Item) -> Option<((&'static str, &'static str), (&'static str, &'static str))> {
-    (item.item == SCULPTURE_ITEM).then(|| design_of(item)).flatten().map(|v| SCULPTURES[v % SCULPTURES.len()])
+pub fn sculpture_of(item: &Item) -> Option<Work> {
+    (item.item == SCULPTURE_ITEM)
+        .then(|| design_of(item))
+        .flatten()
+        .map(|v| SCULPTURES[v % SCULPTURES.len()])
 }
 
 /// The drawing a slot copy shows now (the slot's place in BlackShard's newest-first list), chosen when the activity
@@ -176,8 +291,16 @@ pub fn object_line(kind: &str, object: Option<&str>, now: bool, lang: crate::tex
             let item = crate::layout::house().item(object)?;
             let (title, shows) = work_of(item)?;
             Some(match (lang, now) {
-                (Lang::Tr, true) => format!("galeri salonunda World'ün koleksiyonundan “{}” adlı esere bakıyorum: {}", pick(title), pick(shows)),
-                (Lang::En, true) => format!("I am looking at “{}”, a work of the World's collection, in the gallery hall: {}", pick(title), pick(shows)),
+                (Lang::Tr, true) => format!(
+                    "galeri salonunda World'ün koleksiyonundan “{}” adlı esere bakıyorum: {}",
+                    pick(title),
+                    pick(shows)
+                ),
+                (Lang::En, true) => format!(
+                    "I am looking at “{}”, a work of the World's collection, in the gallery hall: {}",
+                    pick(title),
+                    pick(shows)
+                ),
                 (Lang::Tr, false) => format!("galeride World'ün koleksiyonundan “{}” adlı esere baktım", pick(title)),
                 (Lang::En, false) => format!("looked at “{}”, a work of the World's collection, in the gallery", pick(title)),
             })
@@ -186,8 +309,16 @@ pub fn object_line(kind: &str, object: Option<&str>, now: bool, lang: crate::tex
             let item = crate::layout::house().item(object)?;
             let (name, form) = sculpture_of(item)?;
             Some(match (lang, now) {
-                (Lang::Tr, true) => format!("heykel bahçesinde “{}” heykelinin çevresinde yavaşça dolaşıp ona bakıyorum: {}", pick(name), pick(form)),
-                (Lang::En, true) => format!("I am walking slowly round the sculpture “{}” in the sculpture garden, looking at it: {}", pick(name), pick(form)),
+                (Lang::Tr, true) => format!(
+                    "heykel bahçesinde “{}” heykelinin çevresinde yavaşça dolaşıp ona bakıyorum: {}",
+                    pick(name),
+                    pick(form)
+                ),
+                (Lang::En, true) => format!(
+                    "I am walking slowly round the sculpture “{}” in the sculpture garden, looking at it: {}",
+                    pick(name),
+                    pick(form)
+                ),
                 (Lang::Tr, false) => format!("heykel bahçesinde “{}” heykelinin çevresinde dolaştım", pick(name)),
                 (Lang::En, false) => format!("walked round the sculpture “{}” in the sculpture garden", pick(name)),
             })

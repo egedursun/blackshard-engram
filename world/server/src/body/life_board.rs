@@ -8,7 +8,11 @@ impl Stage {
         let kind = want.as_ref().map(|w| life::staged_for(&w.game));
         // Outside the house a board game is played on the tablet, where the engram sits (TABLET.md "Oyunlar").
         let here = self.actors.get(AGENT).map(|a| a.position(now));
-        let staged_out = self.life.running.as_ref().is_some_and(|a| a.copy.is_some_and(|c| crate::body::tablet::seat_move(a.kind.name, Some(c)).is_some()));
+        let staged_out = self
+            .life
+            .running
+            .as_ref()
+            .is_some_and(|a| a.copy.is_some_and(|c| crate::body::tablet::seat_move(a.kind.name, Some(c)).is_some()));
         let outside = here.is_some_and(crate::body::tablet::outside) || self.tablet_of(&crate::body::tablet::Owner::Game) || staged_out;
         if outside && kind.is_none_or(crate::body::tablet::board_on_tablet) {
             self.life.board = want;

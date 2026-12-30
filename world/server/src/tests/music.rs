@@ -32,10 +32,18 @@ async fn listen(sc: &Scene, job: &Value, activity: Value) -> String {
     let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [activity], "now": true }), job).await;
     assert!(!failed, "{answer}");
     eventually("the music ends", || {
-        sc.w.activity(sc.world).iter().filter(|a| a.name == crate::life::MUSIC && a.status == "done").count() > before
+        sc.w.activity(sc.world)
+            .iter()
+            .filter(|a| a.name == crate::life::MUSIC && a.status == "done")
+            .count()
+            > before
     })
     .await;
-    let row = sc.w.activity(sc.world).into_iter().rfind(|a| a.name == crate::life::MUSIC && a.status == "done").unwrap();
+    let row =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .rfind(|a| a.name == crate::life::MUSIC && a.status == "done")
+            .unwrap();
     row.item.unwrap_or_default()
 }
 

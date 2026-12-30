@@ -434,7 +434,12 @@ mod tests {
             params![w, r#"[{"id":"a","name":"Ayşe"},{"id":"b","name":"Can"},{"id":"c","name":"Deniz"}]"#, now - 200],
         )
         .expect("room");
-        for (id, kind, ended) in [(1, "listen_music", now - 300), (2, "listen_music", now - 250), (3, "plants", now - 100), (4, "tv", now - 50)] {
+        for (id, kind, ended) in [
+            (1, "listen_music", now - 300),
+            (2, "listen_music", now - 250),
+            (3, "plants", now - 100),
+            (4, "tv", now - 50),
+        ] {
             conn.execute(
                 "INSERT INTO life_activities (id, world_id, type, status, started_at, ended_at) VALUES (?1, ?2, ?3, 'done', 0, ?4)",
                 params![id, w, kind, ended],

@@ -189,7 +189,16 @@ fn a_chain_of_gallery_pastimes_walks_from_copy_to_copy_inside_the_gallery_and_ne
             _ => {}
         }
     }
-    assert_eq!(seen, ["galeri_view_artwork", "galeri_view_sculpture", "galeri_sit_pool", "galeri_sit_bench", "galeri_view_own_drawing"]);
+    assert_eq!(
+        seen,
+        [
+            "galeri_view_artwork",
+            "galeri_view_sculpture",
+            "galeri_sit_pool",
+            "galeri_sit_bench",
+            "galeri_view_own_drawing"
+        ]
+    );
 }
 
 #[test]
@@ -256,10 +265,25 @@ fn in_the_gallery_the_engram_reads_where_it_is_its_parts_and_what_it_does_and_no
     let lines = crate::here::lines(&seen, &look, &crate::here::tests::today(), &RULES);
     let has = |l: &[String], s: &str| l.iter().any(|x| x.contains(s));
     assert!(has(&lines.tr, "İstasyonda, galerideyim."), "{:?}", lines.tr);
-    assert!(has(&lines.tr, "Mekân: İstasyon · Galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."), "{:?}", lines.tr);
-    assert!(has(&lines.en, "The venue: Station · Gallery; its parts: gallery hall, reflection pool, sculpture garden."), "{:?}", lines.en);
+    assert!(
+        has(&lines.tr, "Mekân: İstasyon · Galeri; bölümleri: galeri salonu, yansıma havuzu, heykel bahçesi."),
+        "{:?}",
+        lines.tr
+    );
+    assert!(
+        has(
+            &lines.en,
+            "The venue: Station · Gallery; its parts: gallery hall, reflection pool, sculpture garden."
+        ),
+        "{:?}",
+        lines.en
+    );
     assert!(has(&lines.tr, "Bulunduğum bölüm: İstasyon · Galeri · Yansıma havuzu."), "{:?}", lines.tr);
-    assert!(has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"), "{:?}", lines.en);
+    assert!(
+        has(&lines.en, "sitting at the edge of the reflection pool, watching the sculpture garden"),
+        "{:?}",
+        lines.en
+    );
     assert!(has(&lines.en, "The way home:"), "{:?}", lines.en);
     for l in lines.tr.iter().chain(lines.en.iter()) {
         for word in ["should", "try ", "you could", "meli", "malısın"] {
@@ -296,23 +320,54 @@ fn looking_at_a_gallery_piece_the_engram_knows_which_one_and_says_so_after() {
         )
     };
     // One of its own drawings, hung in the first slot.
-    galeri::remember(&[galeri::Drawing { id: "lighthouse1".into(), title: "Deniz feneri".into(), prompt: "a lighthouse at dusk, blocky".into(), created_at: 1_798_416_000 }]);
+    galeri::remember(&[galeri::Drawing {
+        id: "lighthouse1".into(),
+        title: "Deniz feneri".into(),
+        prompt: "a lighthouse at dusk, blocky".into(),
+        created_at: 1_798_416_000,
+    }]);
     let mut st = stage();
     st.set_hung(Some(vec!["lighthouse1".into()]), 0);
     place_at(&mut st, point(house().item("galeri_drawing_1").unwrap().stand));
     let mut out = Out::default();
     ask_at(&mut st, &[galeri::DRAWING], 0, &mut out);
     let t = run_until(&mut st, 0, 1, &mut out);
-    assert_eq!(st.life.running.as_ref().unwrap().variant, Some("lighthouse1"), "the drawing is fixed when looking starts");
+    assert_eq!(
+        st.life.running.as_ref().unwrap().variant,
+        Some("lighthouse1"),
+        "the drawing is fixed when looking starts"
+    );
     let lines = facts(&st, t);
-    assert!(lines.tr.iter().any(|l| l.contains("kendi çizimime bakıyorum: BlackShard'da") && l.contains("“Deniz feneri”") && l.contains("a lighthouse at dusk")), "{:?}", lines.tr);
-    assert!(lines.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, which I made in BlackShard on ")), "{:?}", lines.en);
+    assert!(
+        lines
+            .tr
+            .iter()
+            .any(|l| l.contains("kendi çizimime bakıyorum: BlackShard'da") && l.contains("“Deniz feneri”") && l.contains("a lighthouse at dusk")),
+        "{:?}",
+        lines.tr
+    );
+    assert!(
+        lines
+            .en
+            .iter()
+            .any(|l| l.contains("my own drawing “Deniz feneri”, which I made in BlackShard on ")),
+        "{:?}",
+        lines.en
+    );
     // Rehung meanwhile, the activity still names the drawing it chose.
     st.set_hung(Some(vec!["other2".into()]), t);
     assert!(facts(&st, t + 250).en.iter().any(|l| l.contains("“Deniz feneri”")));
     let after = told(galeri::DRAWING, "lighthouse1");
-    assert!(after.tr.iter().any(|l| l.contains("BlackShard'da yaptığım “Deniz feneri” çizimime baktım")), "{:?}", after.tr);
-    assert!(after.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, made in BlackShard")), "{:?}", after.en);
+    assert!(
+        after.tr.iter().any(|l| l.contains("BlackShard'da yaptığım “Deniz feneri” çizimime baktım")),
+        "{:?}",
+        after.tr
+    );
+    assert!(
+        after.en.iter().any(|l| l.contains("my own drawing “Deniz feneri”, made in BlackShard")),
+        "{:?}",
+        after.en
+    );
     // A work of the collection: the one at the copy it stands in front of, by its title and what it shows.
     for n in [1usize, 6] {
         let copy = house().item(&format!("galeri_artwork_{n}")).unwrap();
@@ -325,10 +380,26 @@ fn looking_at_a_gallery_piece_the_engram_knows_which_one_and_says_so_after() {
         let act = st.life.running.as_ref().unwrap();
         assert_eq!(act.variant, act.copy.map(|c| c.id.as_str()), "the work is its copy");
         let at = act.copy.unwrap();
-        let ((title_tr, title_en), shows_en) = if at.id == copy.id { ((title_tr, title_en), shows_en) } else { let w = galeri::work_of(at).unwrap(); (w.0, w.1 .1) };
+        let ((title_tr, title_en), shows_en) = if at.id == copy.id {
+            ((title_tr, title_en), shows_en)
+        } else {
+            let w = galeri::work_of(at).unwrap();
+            (w.0, w.1 .1)
+        };
         let lines = facts(&st, t);
-        assert!(lines.tr.iter().any(|l| l.contains(&format!("“{title_tr}” adlı esere bakıyorum"))), "{:?}", lines.tr);
-        assert!(lines.en.iter().any(|l| l.contains(&format!("“{title_en}”, a work of the World's collection")) && l.contains(shows_en)), "{:?}", lines.en);
+        assert!(
+            lines.tr.iter().any(|l| l.contains(&format!("“{title_tr}” adlı esere bakıyorum"))),
+            "{:?}",
+            lines.tr
+        );
+        assert!(
+            lines
+                .en
+                .iter()
+                .any(|l| l.contains(&format!("“{title_en}”, a work of the World's collection")) && l.contains(shows_en)),
+            "{:?}",
+            lines.en
+        );
         let after = told(galeri::PAINTING, &at.id);
         assert!(after.en.iter().any(|l| l.contains(&format!("looked at “{title_en}”"))), "{:?}", after.en);
     }
@@ -342,7 +413,10 @@ fn looking_at_a_gallery_piece_the_engram_knows_which_one_and_says_so_after() {
     let at = st.life.running.as_ref().unwrap().copy.unwrap();
     let ((name_tr, _), _) = galeri::sculpture_of(at).unwrap();
     assert!(facts(&st, t).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde"))));
-    assert!(told(galeri::SCULPTURE, &at.id).tr.iter().any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde dolaştım"))));
+    assert!(told(galeri::SCULPTURE, &at.id)
+        .tr
+        .iter()
+        .any(|l| l.contains(&format!("“{name_tr}” heykelinin çevresinde dolaştım"))));
     // Every work and sculpture has a name and what it shows in both languages, and each design is a different one.
     for ((t, e), (st_, se)) in galeri::COLLECTION.iter().chain(galeri::SCULPTURES.iter()) {
         assert!(![t, e, st_, se].iter().any(|s| s.is_empty()));
@@ -376,7 +450,9 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
                 let said = match &r {
                     crate::places::Resolved::None => continue,
                     crate::places::Resolved::One(v) => format!("{} → {} ({})", k.name, crate::places::offer(v), crate::places::value_name(v, lang)),
-                    crate::places::Resolved::Many(_) => crate::places::ambiguity(&serde_json::json!({ "activities": [{ "type": k.name, "place": word }] }), at, lang),
+                    crate::places::Resolved::Many(_) => {
+                        crate::places::ambiguity(&serde_json::json!({ "activities": [{ "type": k.name, "place": word }] }), at, lang)
+                    }
                 };
                 any = true;
                 out.push_str(&format!("- {said}\n"));
@@ -393,9 +469,18 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
     let h = house();
     let mut spots: Vec<(String, Point)> = Vec::new();
     let salon = &h.raw.rooms["salon"];
-    spots.push(("Ev · Salon".into(), Point { x: salon.x + salon.w / 2.0, y: salon.y + salon.h / 2.0 }));
+    spots.push((
+        "Ev · Salon".into(),
+        Point {
+            x: salon.x + salon.w / 2.0,
+            y: salon.y + salon.h / 2.0,
+        },
+    ));
     for v in &h.outdoor.venues {
-        let c = |r: &[f64; 4]| Point { x: (r[0] + r[2]) / 2.0, y: (r[1] + r[3]) / 2.0 };
+        let c = |r: &[f64; 4]| Point {
+            x: (r[0] + r[2]) / 2.0,
+            y: (r[1] + r[3]) / 2.0,
+        };
         spots.push((format!("venue {}", v.id), c(&v.rect)));
         for s in &v.sections {
             spots.push((format!("venue {} · part {}", v.id, s.id), c(&s.rect)));
@@ -406,12 +491,25 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
         let mut st = stage();
         place_at(&mut st, p);
         let lines = crate::here::lines(&st.seen(0), &look, &crate::here::tests::today(), &RULES);
-        facts.push_str(&format!("\n## {name}\n\n### TR\n\n{}\n\n### EN\n\n{}\n", lines.tr.join("\n"), lines.en.join("\n")));
+        facts.push_str(&format!(
+            "\n## {name}\n\n### TR\n\n{}\n\n### EN\n\n{}\n",
+            lines.tr.join("\n"),
+            lines.en.join("\n")
+        ));
     }
     // The told lines of the gallery's looking.
-    galeri::remember(&[galeri::Drawing { id: "lighthouse1".into(), title: "Deniz feneri".into(), prompt: "a lighthouse at dusk, blocky".into(), created_at: 1_798_416_000 }]);
+    galeri::remember(&[galeri::Drawing {
+        id: "lighthouse1".into(),
+        title: "Deniz feneri".into(),
+        prompt: "a lighthouse at dusk, blocky".into(),
+        created_at: 1_798_416_000,
+    }]);
     facts.push_str("\n## Told lines after looking in the gallery\n\n");
-    for (kind, variant) in [(galeri::DRAWING, "lighthouse1"), (galeri::PAINTING, "galeri_artwork_5"), (galeri::SCULPTURE, "galeri_sculpture_7")] {
+    for (kind, variant) in [
+        (galeri::DRAWING, "lighthouse1"),
+        (galeri::PAINTING, "galeri_artwork_5"),
+        (galeri::SCULPTURE, "galeri_sculpture_7"),
+    ] {
         let lines = crate::life::note_lines(
             &crate::life::NoteFacts {
                 since: vec![crate::life::Told {
@@ -433,7 +531,10 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
         facts.push_str(&format!("- {kind}: {} / {}\n", lines.tr.join(" "), lines.en.join(" ")));
         for now in [true] {
             for lang in [Lang::Tr, Lang::En] {
-                facts.push_str(&format!("  - while it lasts ({lang:?}): {}\n", galeri::object_line(kind, Some(variant), now, lang).unwrap_or_default()));
+                facts.push_str(&format!(
+                    "  - while it lasts ({lang:?}): {}\n",
+                    galeri::object_line(kind, Some(variant), now, lang).unwrap_or_default()
+                ));
             }
         }
     }
@@ -445,14 +546,35 @@ fn the_engrams_texts_can_be_written_out_for_reading() {
 #[test]
 fn a_venue_parts_facts_list_its_own_items_and_every_venue_piece_names_the_kinds_that_use_it() {
     let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
-    let hall = house().outdoor.venues.iter().find(|v| v.id == galeri::ROOM).unwrap().sections.iter().find(|s| s.id == "galeri_salon").unwrap();
+    let hall = house()
+        .outdoor
+        .venues
+        .iter()
+        .find(|v| v.id == galeri::ROOM)
+        .unwrap()
+        .sections
+        .iter()
+        .find(|s| s.id == "galeri_salon")
+        .unwrap();
     let mut st = stage();
-    place_at(&mut st, Point { x: (hall.rect[0] + hall.rect[2]) / 2.0, y: (hall.rect[1] + hall.rect[3]) / 2.0 });
+    place_at(
+        &mut st,
+        Point {
+            x: (hall.rect[0] + hall.rect[2]) / 2.0,
+            y: (hall.rect[1] + hall.rect[3]) / 2.0,
+        },
+    );
     let lines = crate::here::lines(&st.seen(0), &look, &crate::here::tests::today(), &RULES);
     let here = lines.tr.iter().find(|l| l.starts_with("Buradaki eşyalar: ")).expect("items here");
-    assert!(here.contains("koleksiyondan bir eser") && !here.contains("havuz kenarı oturağı") && !here.contains("bahçe heykeli"), "{here}");
+    assert!(
+        here.contains("koleksiyondan bir eser") && !here.contains("havuz kenarı oturağı") && !here.contains("bahçe heykeli"),
+        "{here}"
+    );
     let others = lines.tr.iter().find(|l| l.starts_with("Öteki bölümler: ")).expect("the other parts");
-    assert!(others.contains("yansıma havuzu: havuz kenarı oturağı") && others.contains("; heykel bahçesi: bahçe heykeli"), "{others}");
+    assert!(
+        others.contains("yansıma havuzu: havuz kenarı oturağı") && others.contains("; heykel bahçesi: bahçe heykeli"),
+        "{others}"
+    );
     assert!(lines.en.iter().any(|l| l.starts_with("Items here: ")) && lines.en.iter().any(|l| l.starts_with("The other parts: ")));
     assert!(!lines.tr.iter().any(|l| l.starts_with("Odadaki eşyalar: ")));
     // Every kind that uses a station piece is named at it.

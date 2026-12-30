@@ -437,7 +437,7 @@ impl Stage {
         if now < due.at {
             return Some(due.at);
         }
-        let Some(due) = self.tablet.due.take() else { return None };
+        let due = self.tablet.due.take()?;
         let at = due.at;
         match due.held {
             Held::Standing => {}

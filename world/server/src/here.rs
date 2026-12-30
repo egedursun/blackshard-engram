@@ -13,7 +13,9 @@ use crate::wardrobe::{describe, has_facial_hair, Look};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Doing {
     Standing,
-    Walking { to: Option<Point> },
+    Walking {
+        to: Option<Point>,
+    },
     Life(&'static str),
     Dancing(&'static str, Option<&'static str>, usize),
     Eating(&'static str),
@@ -209,7 +211,11 @@ fn outdoor_lines(seen: &Seen, lang: Lang) -> Vec<String> {
                 .sections
                 .iter()
                 .find(|s| !s.pending && seen.at.x >= s.rect[0] && seen.at.x <= s.rect[2] && seen.at.y >= s.rect[1] && seen.at.y <= s.rect[3]);
-            let inside_q = inside.and_then(|s| crate::places::all().iter().find(|p| p.region == v.id.as_str() && p.section == Some(s.id.as_str())));
+            let inside_q = inside.and_then(|s| {
+                crate::places::all()
+                    .iter()
+                    .find(|p| p.region == v.id.as_str() && p.section == Some(s.id.as_str()))
+            });
             if let Some(part) = inside_q.map(|p| p.qualified(lang)) {
                 out.push(fill(w(lang, HereWords::InPart), &[("part", &part)]));
             }
@@ -285,9 +291,9 @@ pub fn live_names(kind: &str, bearded: bool) -> Vec<String> {
             }
             let variants = crate::life::variants(k.name);
             let uses = variants.iter().any(|v| {
-                crate::life::spots_of(k.name, *v).iter().any(|c| {
-                    c.item == kind || crate::kamp::stop_items(k.name, *v, c).is_some_and(|l| l.iter().any(|s| s.item == kind))
-                })
+                crate::life::spots_of(k.name, *v)
+                    .iter()
+                    .any(|c| c.item == kind || crate::kamp::stop_items(k.name, *v, c).is_some_and(|l| l.iter().any(|s| s.item == kind)))
             });
             if uses {
                 out.push(k.name.to_string());
@@ -826,7 +832,9 @@ pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules
     let mut out = vec![summary_line(seen, when, lang), place_line(seen, &found, lang, rules)];
     // In a part of a venue, only that part's items are here; the other parts are named with what they hold.
     let part = crate::places::of_point(seen.at).filter(|p| p.section.is_some());
-    let in_place = |q: &'static crate::places::Place| -> Vec<(&'static Item, f64)> { found.iter().filter(|(i, _)| crate::places::of_item(i) == Some(q)).cloned().collect() };
+    let in_place = |q: &'static crate::places::Place| -> Vec<(&'static Item, f64)> {
+        found.iter().filter(|(i, _)| crate::places::of_item(i) == Some(q)).cloned().collect()
+    };
     let shown = match part {
         Some(p) => in_place(p),
         None => found.clone(),
@@ -2096,11 +2104,21 @@ pub(crate) mod tests {
         let exported: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../src/protocol/item-names.json")).unwrap()).unwrap();
         assert!(names.contains("protocol/item-names.json"), "names.ts takes its item names from item-names.json");
-        let items_block = names.split("export const ITEMS").nth(1).and_then(|r| r.split("\n};").next()).unwrap_or_default();
+        let items_block = names
+            .split("export const ITEMS")
+            .nth(1)
+            .and_then(|r| r.split("\n};").next())
+            .unwrap_or_default();
         let rows: Vec<&str> = exported.as_str().unwrap_or_default().lines().collect();
         for (kind, tr, en) in crate::text::here::ITEMS {
-            assert!(rows.contains(&format!("{kind}|{tr}|{en}").as_str()), "{kind}: item-names.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol");
-            assert!(!items_block.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))), "{kind}: names.ts keeps its own copy of the name");
+            assert!(
+                rows.contains(&format!("{kind}|{tr}|{en}").as_str()),
+                "{kind}: item-names.json is stale; run ENGRAM_WORLD_WRITE_PROTOCOL=1 cargo test protocol"
+            );
+            assert!(
+                !items_block.lines().any(|l| l.trim_start().starts_with(&format!("{kind}: {{"))),
+                "{kind}: names.ts keeps its own copy of the name"
+            );
         }
         for name in house().raw.rooms.keys() {
             assert_ne!(room(name).id, CORRIDOR, "{name}");
