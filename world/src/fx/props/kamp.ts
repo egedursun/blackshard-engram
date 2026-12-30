@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { G, mat, put } from "../../items/kit";
 import { HELD_CLOTH } from "../held";
-import { STOCK, container, cup, food, plate, type Container, type GrillMeal } from "../../station/kamp/stock";
+import { container, cup, food, liquidInside, plate, type Container, type GrillMeal } from "../../station/kamp/stock";
 import type { PropBuild } from "./core";
 import { addProps } from "./index";
 
@@ -28,6 +28,10 @@ export function containerKind(c: Container, o: { open?: boolean; cap?: boolean }
 // to its depth (anim/kits/kamp/drink.ts liquidIn).
 export const CUP_KIND = "kamp.cup";
 export const LIQUID_KIND = "kamp.liquid";
+// The open jug's and the ready-made cup's drinks, the same way: the vessel empty, its drink its own liquid, so the
+// level falls as the jug pours and as the engram sips through the straw.
+export const JUG_LIQUID_KIND = "kamp.jug.liquid";
+export const LIDCUP_LIQUID_KIND = "kamp.lidcup.liquid";
 
 export function foodKind(meal: GrillMeal, cooked: number, onPlate: boolean): string {
   const n = Math.round(Math.max(0, Math.min(1, cooked)) * COOK_STEPS);
@@ -43,14 +47,23 @@ for (const c of CONTAINERS)
     const kind = containerKind(c, o);
     PROPS[kind] = () => named(kind, container(c, o));
   }
-// The liquid: the cup's inside, one metre tall (Held.stretch sets its depth), its colour the tint (HELD_CLOTH).
-PROPS[LIQUID_KIND] = () => {
-  const o = new THREE.Group();
-  o.name = `prop.${LIQUID_KIND}`;
-  const inner = STOCK.cup.w - STOCK.cup.wall * 2 - 0.002;
-  put(o, G.box(inner, 1, inner), mat("#ffffff", { rough: 0.2 }), [0, 0.5, 0], { name: HELD_CLOTH });
-  return o;
-};
+// How rough the camp's liquids are: satin, so a dark drink (coffee, cola) shows its own colour from the default camera
+// instead of mirroring the sky.
+export const LIQUID_ROUGH = 0.6;
+
+// A liquid: a vessel's inside, one metre tall (Held.stretch sets its depth), its colour the tint (HELD_CLOTH).
+function liquid(kind: string, c: "cup" | "jug" | "lidcup"): PropBuild {
+  return () => {
+    const o = new THREE.Group();
+    o.name = `prop.${kind}`;
+    const inside = liquidInside(c);
+    put(o, G.box(inside.w, 1, inside.d), mat("#ffffff", { rough: LIQUID_ROUGH }), [0, 0.5, 0], { name: HELD_CLOTH });
+    return o;
+  };
+}
+PROPS[LIQUID_KIND] = liquid(LIQUID_KIND, "cup");
+PROPS[JUG_LIQUID_KIND] = liquid(JUG_LIQUID_KIND, "jug");
+PROPS[LIDCUP_LIQUID_KIND] = liquid(LIDCUP_LIQUID_KIND, "lidcup");
 for (const m of GRILL_MEALS)
   for (let n = 0; n <= COOK_STEPS; n++) {
     const k = n / COOK_STEPS;

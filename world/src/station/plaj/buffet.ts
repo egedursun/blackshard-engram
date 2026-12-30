@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SQUARE, shellPieces, type Square } from "../../fx/props/vessels";
 import { solve, type Frame, type Held } from "../../anim/frame";
 import { glided, glideFrom, type Glide } from "../../live/catchup";
 import { smooth } from "../../anim/sequence";
@@ -50,6 +51,7 @@ import { KafeSound } from "../kafe/sound";
 import { toWorld } from "../kafe/service";
 import type { PlajPart } from "./part";
 import { BUFFET_TONES as T } from "./buffet-models";
+import { geoSphere } from "../../scene/geometry";
 
 // The beach buffet's kiosk layer: the equipment on the back fitting (the café's drinks line measures, the ice cream
 // well, the board and its shelves, the cutlery pot, the dish return, the cold cabinet with its trays and snacks), the
@@ -106,13 +108,18 @@ function equipment(k: Kiosk, out: Piece[] = []): void {
   const z0 = cz(k.back);
   const y = KIT.top;
   const box = (p: ReturnType<typeof tone.steel>, x: number, w: number, y0: number, h: number, z: number, d: number) => cub(p, x - w / 2, y0, z - d / 2, x + w / 2, y0 + h, z + d / 2);
+  // An open vessel of the shared library (fx/props/vessels.ts), its base centre at (x, y0, z): a floor and four walls,
+  // never a solid block.
+  const vessel = (p: ReturnType<typeof tone.steel>, v: Square, x: number, y0: number, z: number) => {
+    for (const q of shellPieces(v)) box(p, x + q.at[0], q.size[0], y0 + q.at[1] - q.size[1] / 2, q.size[1], z + q.at[2], q.size[2]);
+  };
   named("rack");
   // The glasses, two by two on a teak tray on the top between the blender and the fountain (nothing hangs over the
   // top: the robot leans over everything it works at).
   const G = STACK.glass;
   box(tone.teakDeep(), k.glasses, 0.26, y, STACK.rack, z0 + (G.front + G.back) / 2, 0.26);
   named("glass");
-  for (const dz of [G.front, G.back]) for (const dx of [-G.dx, G.dx]) box(tone.glass(), k.glasses + dx, 0.06, y + STACK.rack, 0.11, z0 + dz, 0.06);
+  for (const dz of [G.front, G.back]) for (const dx of [-G.dx, G.dx]) vessel(tone.glass(), SQUARE.shelfGlass, k.glasses + dx, y + STACK.rack, z0 + dz);
   named("blender");
   // The blender's motor base and its button (the jar on it is drawn by the robot's layer).
   box(tone.ink(), x0 + KIT.drinks.blender, 0.16, y, 0.12, zd + KIT.blender.z, 0.16);
@@ -156,7 +163,7 @@ function equipment(k: Kiosk, out: Piece[] = []): void {
   cub(tone.glass(), ix - hw + 0.004, y, z0 + ICE.lidZ - ICE.lid / 2, ix + hw - 0.004, y + ICE.hood, z0 + ICE.lidZ - ICE.lid / 2 + 0.008);
   for (const s of [-1, 1]) for (const e of [-1, 1]) box(tone.brass(), ix + s * (hw + 0.011), 0.014, y, ICE.hood + 0.016, z0 + ICE.lidZ + e * (ICE.lid / 2 - 0.007), 0.014);
   named("cup");
-  box(tone.glass(), k.ice.cup, 0.06, y, ICE.cupH, z0 + ICE.cupZ, 0.06);
+  vessel(tone.glass(), { ...SQUARE.scoopCup, h: ICE.cupH }, k.ice.cup, y, z0 + ICE.cupZ);
   named("board");
   // The prep board, the shelf over it with the plates and bowls, and the cutlery pot with its forks, spoons and
   // chopsticks standing in it.
@@ -164,7 +171,7 @@ function equipment(k: Kiosk, out: Piece[] = []): void {
   named("plate");
   for (let n = 0; n < STACK.plates; n++) box(tone.ceramic(), k.plates, 0.22, y + n * STACK.plate, 0.012, z0 + STACK.z, 0.22);
   named("bowl");
-  for (let n = 0; n < STACK.bowls; n++) box(tone.ceramic(), k.bowls, 0.16, y + n * STACK.bowl, 0.06, z0 + STACK.z, 0.16);
+  for (let n = 0; n < STACK.bowls; n++) vessel(tone.ceramic(), SQUARE.bowl, k.bowls, y + n * STACK.bowl, z0 + STACK.z);
   named("cutlery");
   const cut = cutleryBase(k);
   box(tone.sea(), cut[0], 0.09, y, 0.11, cut[2], 0.09);
@@ -318,7 +325,7 @@ class KioskMeshes {
     // The doors slide and the trays come out within the kiosk: one bound, taken with everything in place.
     for (const { mesh } of this.by.values()) {
       mesh.geometry.computeBoundingSphere();
-      mesh.geometry.boundingSphere!.radius += 0.5;
+      geoSphere(mesh.geometry).radius += 0.5;
     }
   }
 

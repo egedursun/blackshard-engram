@@ -173,11 +173,11 @@ describe("salon beats (Ek B.1)", () => {
   });
 
   it("music switches the player on, then dances small at the turntable with a hand on the record, turned three-quarters to the camera", () => {
-    const s = snap("music", loopAt("music", 0.5));
+    const s = snap("listen_music", loopAt("listen_music", 0.5));
     expect(fxAll(s, "fx.eq").some((b) => visible(b))).toBe(true);
     expect(fxAll(s, "fx.note").some((b) => visible(b, 0.05))).toBe(true);
-    const a = snap("music", loopAt("music", 0.1));
-    const b = snap("music", loopAt("music", 0.6));
+    const a = snap("listen_music", loopAt("listen_music", 0.1));
+    const b = snap("listen_music", loopAt("listen_music", 0.6));
     expect(Math.hypot(a.af.x - b.af.x, a.af.y - b.af.y)).toBeLessThan(0.01);
     const record = part(s, "turntable.record")!.getWorldPosition(new THREE.Vector3());
     expect(angleGap(s.af.heading, Math.atan2(record.x - s.af.x, record.z - s.af.y))).toBeLessThan(MUSIC_AIM);
@@ -188,7 +188,7 @@ describe("salon beats (Ek B.1)", () => {
     const away = angleGap(s.af.heading, CAMERA_HEADING);
     expect(away).toBeLessThan(MUSIC_BACK);
     expect(angleGap(Math.atan2(head.x, head.z), CAMERA_HEADING)).toBeLessThan(away - MUSIC_TURN);
-    const point = snap("music", 0.8);
+    const point = snap("listen_music", 0.8);
     expect(Math.hypot(point.af.x - s.af.x, point.af.y - s.af.y)).toBeGreaterThan(MUSIC_STEP);
   });
 

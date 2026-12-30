@@ -50,7 +50,7 @@ describe("the music pack state", () => {
     };
     const music = startMusic(engine, { part: "morning", season: "winter" }, poll);
     expect(music.ambient.view().waiting).toBe(false);
-    music.take([{ seq: 1, server_time: 0, event: { type: "activity_state", activity: "music", activity_id: 7, status: "running", variant: "pop-amarent-shine" } } as never]);
+    music.take([{ seq: 1, server_time: 0, event: { type: "activity_state", activity: "listen_music", activity_id: 7, status: "running", variant: "pop-amarent-shine" } } as never]);
     expect(music.player.view().playing).toBeNull();
     report(null);
     await flush();

@@ -115,6 +115,12 @@ node --test release/changelog.test.mjs release/manifest.test.mjs release/signatu
 
 The end-to-end server chooses free ports and a temporary data folder, so it never touches a running World or BlackShard.
 
+### Render smoke
+
+`e2e/startup.spec.ts` (run with `npm run e2e -- startup.spec`) is the startup gate: a fresh launch that signs in from a kept key must draw its first frame, sign in and become interactive within the startup budget in `scripts/startup.mjs` (set for an idle machine), log its `startup` line, and keep drawing frames while the camera pans afterwards. `node scripts/startup.mjs [log]` prints the `startup` lines of `engram-world.log` (the real data folder's by default) as a phase table and marks any phase over the budget, so a real launch can be checked; see [the architecture](architecture.md) for the sequence and [the HTTP API](http-api.md) for the fields.
+
+`node scripts/render-smoke.mjs [dist]` checks that a built screen draws in headless WebKit, the engine of the desktop app's web view. It serves `dist` (default `world/dist`, from `npx vite build`) from a static server on a free port, with no World server behind it. It loads the house view and the whole-station view, and fails on any page error, console error, WebGL error or `render_error` report, or when a view draws fewer than 30 frames in its 5 seconds (10 seconds of drawing in all). It prints `render-smoke: ok fps=<house>/<station>` or `render-smoke: FAIL <reason>`, exits non-zero on failure, closes its browser and finishes within 90 seconds (`SMOKE_BUDGET_MS` changes that). On a busy machine under the capture lock, most of that time is the first full frame compiling every shader. On a shared machine, run it under the capture lock, so only one browser runs at a time.
+
 ## Conventions
 
 - **No comments in code.** Names, types and small functions carry the meaning. Documentation lives in `world/docs`.

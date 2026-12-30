@@ -21,7 +21,7 @@ export const KITS: Kit[] = [
   { kind: "planet_model", moves: [planet], fx: STANDING_FX.planet_model },
   { kind: "console", moves: [consoleMove], fx: STANDING_FX.console },
   { kind: "planter", moves: [planter], fx: STANDING_FX.planter },
-  { kind: "sculpture", moves: [sculpture] },
+  { kind: "view_sculpture", moves: [sculpture] },
   { kind: "bench", moves: [bench] },
   { kind: "window_seat", moves: [windowSeat], fx: SEAT_FX.window_seat },
   { kind: "garden_bench", moves: [garden] },

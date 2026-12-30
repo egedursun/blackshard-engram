@@ -8,6 +8,7 @@ import { spot } from "../../spots";
 import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot, Staged } from "../types";
 import { CHESS, CHESS_EXIT, SEATED_AT_TABLE, beckon, chessExit, inHand, mull, reachMove, seatOfSide, seatedAt, sideOf, thinking } from "./chess";
 import { sitDown, travel, posed } from "./common";
+import { setGeometry } from "../../../scene/geometry";
 
 export const BOARD = {
   gesture: CHESS.move,
@@ -274,7 +275,7 @@ export function boardFx(live: Live) {
             const spotAt = top && early ? pointAt(moved.from, Math.max(0, v.mine[moved.from] ?? 0)) : pointAt(at, i, own);
             const lightSide = (v.color === "white") === own;
             const m = take(pieces, root, () => new THREE.Mesh());
-            m.geometry = geo("checker", () => G.cyl(BOARD.checker.r, BOARD.checker.r, BOARD.checker.h, 20));
+            setGeometry(m, geo("checker", () => G.cyl(BOARD.checker.r, BOARD.checker.r, BOARD.checker.h, 20)));
             m.material = lightSide ? white : ink;
             m.name = "board.checker";
             m.rotation.set(0, 0, 0);
@@ -301,11 +302,11 @@ export function boardFx(live: Live) {
       const p = cellAt(s, at, 0);
       if (v.game === "dama") {
         const king = cell === cell.toUpperCase();
-        m.geometry = geo(king ? "king" : "man", () => G.cyl(BOARD.disc.r, BOARD.disc.r, king ? BOARD.disc.h * 2 : BOARD.disc.h, 24));
+        setGeometry(m, geo(king ? "king" : "man", () => G.cyl(BOARD.disc.r, BOARD.disc.r, king ? BOARD.disc.h * 2 : BOARD.disc.h, 24)));
         place(m, [p[0], p[1] + (king ? BOARD.disc.h : BOARD.disc.h / 2), p[2]]);
       } else {
         const kind = cell[1] ?? "p";
-        m.geometry = geo(`chess-${kind}`, () => G.lathe(`board.piece.${kind}`, PIECE_PROFILES[kind] ?? PIECE_PROFILES.p, 16));
+        setGeometry(m, geo(`chess-${kind}`, () => G.lathe(`board.piece.${kind}`, PIECE_PROFILES[kind] ?? PIECE_PROFILES.p, 16)));
         m.castShadow = true;
         m.scale.setScalar(scale);
         place(m, p);

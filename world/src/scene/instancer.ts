@@ -4,6 +4,7 @@ import type { Seen } from "./motion";
 import { NEUTRAL } from "./theme";
 import type { SeasonMix } from "../protocol";
 import { ROLES, seasonColor, type Role } from "./seasonal";
+import { geoBox, mergeSafe } from "./geometry";
 
 export type Piece = {
   id: string;
@@ -32,6 +33,17 @@ export const SPIN_REACH = 0.8;
 type Part = { material: THREE.Material; geometry: THREE.BufferGeometry; shadow: boolean; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number };
 
 type Slot = { batch: number; geometry: number; tints: string[] | null; spin: number; pivot: THREE.Matrix4 | null; detail: boolean; season: Role | null; base: THREE.Color | null; soft: number };
+
+const slotOf = (m: Part, batch: number, geometry: number): Slot => ({ batch, geometry, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+
+// An empty batch for one material, sized for `instances` copies of `vertices` vertices in all.
+function batchOf(material: THREE.Material, instances: number, vertices: number): THREE.BatchedMesh {
+  const b = new THREE.BatchedMesh(instances, vertices, 0, material);
+  b.name = `batch.${(material as THREE.MeshStandardMaterial).name || material.type}`;
+  b.receiveShadow = true;
+  b.sortObjects = material.transparent;
+  return b;
+}
 
 export type Batches = {
   group: THREE.Group;
@@ -126,7 +138,7 @@ export function isDetail(geometry: THREE.BufferGeometry, material: THREE.Materia
   const std = material as THREE.MeshStandardMaterial;
   if (std.emissiveIntensity > 0 && std.emissive && std.emissive.getHex() !== 0) return false;
   if (!geometry.boundingBox) geometry.computeBoundingBox();
-  const b = geometry.boundingBox!;
+  const b = geoBox(geometry);
   return Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) < DETAIL.size;
 }
 
@@ -187,7 +199,7 @@ function merge(parts: Part[]): Part[] {
   }
   return [...buckets.values()].map((list) => ({
     material: list[0].material,
-    geometry: list.length === 1 ? list[0].geometry : mergeGeometries(list.map((l) => l.geometry), false)!,
+    geometry: list.length === 1 ? list[0].geometry : mergeSafe(list.map((l) => l.geometry)),
     shadow: list.some((l) => l.shadow),
     tints: list[0].tints,
     spin: list[0].spin,
@@ -302,7 +314,7 @@ export function buildBatches(pieces: Piece[]): Batches {
       pb.vertices += m.geometry.attributes.position.count;
       pb.instances += list.length;
       pb.shadow ||= m.shadow;
-      slots.push({ batch: b, geometry: pb.geometries.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+      slots.push(slotOf(m, b, pb.geometries.length - 1));
     }
     variantSlots.set(key, slots);
     stats.copiesByKey[key] = list.length;
@@ -311,11 +323,8 @@ export function buildBatches(pieces: Piece[]): Batches {
   }
 
   const batches = pending.map((p) => {
-    const b = new THREE.BatchedMesh(p.instances, p.vertices, 0, p.material);
-    b.name = `batch.${(p.material as THREE.MeshStandardMaterial).name || p.material.type}`;
+    const b = batchOf(p.material, p.instances, p.vertices);
     b.castShadow = p.shadow && !p.material.transparent;
-    b.receiveShadow = true;
-    b.sortObjects = p.material.transparent;
     const ids = p.geometries.map((g) => b.addGeometry(g));
     group.add(b);
     return { mesh: b, ids };
@@ -550,34 +559,56 @@ export function buildBatches(pieces: Piece[]): Batches {
     extend(more) {
       const keyed = new Map<string, Piece[]>();
       for (const p of more) keyed.set(p.key, [...(keyed.get(p.key) ?? []), p]);
+      // Every new variant is built first, so each batch grows once for the whole call: growing a BatchedMesh copies all
+      // of its geometry (or instance) buffers, and growing it once per added part made the station's load quadratic.
+      const fresh = new Map<string, Part[]>();
       for (const [key, list] of keyed) {
-        let slots = variantSlots.get(key);
-        if (!slots) {
-          const proto = list[0].build();
-          protos.set(key, proto);
-          const merged = merge(partsOf(proto).map(classify));
-          slots = [];
+        if (variantSlots.has(key)) continue;
+        const proto = list[0].build();
+        protos.set(key, proto);
+        fresh.set(key, merge(partsOf(proto).map(classify)));
+      }
+      type Growth = { material: THREE.Material; vertices: number; instances: number };
+      const grow = new Map<string, Growth>();
+      const growthOf = (material: THREE.Material): Growth => {
+        let g = grow.get(material.uuid);
+        if (!g) grow.set(material.uuid, (g = { material, vertices: 0, instances: 0 }));
+        return g;
+      };
+      for (const [key, list] of keyed) {
+        const merged = fresh.get(key);
+        if (merged)
           for (const m of merged) {
-            const verts = m.geometry.attributes.position.count;
-            let b = batchIndex.get(m.material.uuid);
-            if (b === undefined) {
-              b = batches.length;
-              batchIndex.set(m.material.uuid, b);
-              const mesh = new THREE.BatchedMesh(1, verts, 0, m.material);
-              mesh.name = `batch.${(m.material as THREE.MeshStandardMaterial).name || m.material.type}`;
-              mesh.receiveShadow = true;
-              mesh.sortObjects = m.material.transparent;
-              group.add(mesh);
-              batches.push({ mesh, ids: [] });
-              stats.batches++;
-            } else {
-              const mesh = batches[b].mesh as THREE.BatchedMesh & { _maxVertexCount: number };
-              mesh.setGeometrySize(mesh._maxVertexCount + verts, 0);
-            }
+            const g = growthOf(m.material);
+            g.vertices += m.geometry.attributes.position.count;
+            g.instances += list.length;
+          }
+        else for (const s of variantSlots.get(key)!) growthOf(batches[s.batch].mesh.material as THREE.Material).instances += list.length;
+      }
+      for (const [uuid, g] of grow) {
+        const b = batchIndex.get(uuid);
+        if (b === undefined) {
+          batchIndex.set(uuid, batches.length);
+          const mesh = batchOf(g.material, Math.max(1, g.instances), Math.max(1, g.vertices));
+          group.add(mesh);
+          batches.push({ mesh, ids: [] });
+          stats.batches++;
+          continue;
+        }
+        const mesh = batches[b].mesh as THREE.BatchedMesh & { _maxVertexCount: number; _maxInstanceCount: number };
+        if (g.vertices > 0) mesh.setGeometrySize(mesh._maxVertexCount + g.vertices, 0);
+        if (g.instances > 0) mesh.setInstanceCount(mesh._maxInstanceCount + g.instances);
+      }
+      for (const [key, list] of keyed) {
+        const merged = fresh.get(key);
+        if (merged) {
+          const slots: Slot[] = [];
+          for (const m of merged) {
+            const b = batchIndex.get(m.material.uuid)!;
             const bm = batches[b];
             bm.mesh.castShadow ||= m.shadow && !m.material.transparent;
             bm.ids.push(bm.mesh.addGeometry(m.geometry));
-            slots.push({ batch: b, geometry: bm.ids.length - 1, tints: m.tints, spin: m.spin, pivot: m.pivot, detail: m.detail, season: m.season, base: m.base, soft: m.soft });
+            slots.push(slotOf(m, b, bm.ids.length - 1));
           }
           variantSlots.set(key, slots);
           stats.variants++;
@@ -585,11 +616,7 @@ export function buildBatches(pieces: Piece[]): Batches {
           stats.geometriesByKey[key] = merged.length;
         }
         stats.copiesByKey[key] = (stats.copiesByKey[key] ?? 0) + list.length;
-        for (const s of slots) {
-          const mesh = batches[s.batch].mesh as THREE.BatchedMesh & { _maxInstanceCount: number };
-          mesh.setInstanceCount(mesh._maxInstanceCount + list.length);
-        }
-        for (const piece of list) place(piece, slots);
+        for (const piece of list) place(piece, variantSlots.get(key)!);
       }
       for (const p of more) pieceByOwner.set(p.owner, [...(pieceByOwner.get(p.owner) ?? []), p]);
       for (const b of batches) {

@@ -1055,13 +1055,13 @@
       ]
     },
     {
-      "name": "music",
+      "name": "listen_music",
       "table": "pastime",
       "item": "music_player",
       "moves": [
-        "music",
-        "music.record_shelf",
-        "music.jukebox"
+        "listen_music",
+        "listen_music.record_shelf",
+        "listen_music.jukebox"
       ]
     },
     {
@@ -1292,11 +1292,11 @@
       ]
     },
     {
-      "name": "sculpture",
+      "name": "view_sculpture",
       "table": "pastime",
       "item": "sculpture",
       "moves": [
-        "sculpture"
+        "view_sculpture"
       ]
     },
     {
@@ -1650,11 +1650,11 @@
       ]
     },
     {
-      "name": "model_train",
+      "name": "run_model_train",
       "table": "pastime",
       "item": "train_table",
       "moves": [
-        "model_train"
+        "run_model_train"
       ]
     },
     {
@@ -1915,12 +1915,12 @@
       ]
     },
     {
-      "name": "park_music",
+      "name": "park_listen_music",
       "table": "pastime",
       "item": "park_bench",
       "moves": [
-        "park_music.park_bench",
-        "park_music.park_lawn"
+        "park_listen_music.park_bench",
+        "park_listen_music.park_lawn"
       ]
     },
     {
@@ -1932,43 +1932,43 @@
       ]
     },
     {
-      "name": "galeri_painting",
+      "name": "galeri_view_artwork",
       "table": "pastime",
       "item": "galeri_artwork",
       "moves": [
-        "galeri_painting"
+        "galeri_view_artwork"
       ]
     },
     {
-      "name": "galeri_drawing",
+      "name": "galeri_view_own_drawing",
       "table": "pastime",
       "item": "galeri_drawing",
       "moves": [
-        "galeri_drawing"
+        "galeri_view_own_drawing"
       ]
     },
     {
-      "name": "galeri_sculpture",
+      "name": "galeri_view_sculpture",
       "table": "pastime",
       "item": "galeri_sculpture",
       "moves": [
-        "galeri_sculpture"
+        "galeri_view_sculpture"
       ]
     },
     {
-      "name": "galeri_bench",
+      "name": "galeri_sit_bench",
       "table": "pastime",
       "item": "galeri_bench",
       "moves": [
-        "galeri_bench"
+        "galeri_sit_bench"
       ]
     },
     {
-      "name": "galeri_pool",
+      "name": "galeri_sit_pool",
       "table": "pastime",
       "item": "galeri_pool_seat",
       "moves": [
-        "galeri_pool"
+        "galeri_sit_pool"
       ]
     },
     {

@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { ItemFx } from "../anim/actor";
 import { WATCH, WATCH_IDS } from "../anim/kits/cinema/seat";
 import { house } from "../house";
@@ -12,6 +11,7 @@ import type { TvView } from "../protocol/TvView";
 import { ScreenLayer, type ScreenSpot, type ScreenView } from "../fx/screen";
 import type { Seen } from "../scene/motion";
 import type { Painter, Show } from "../tv/show";
+import { mergeSafe } from "../scene/geometry";
 
 export const SHOW = {
   channel: "cinema",
@@ -188,7 +188,7 @@ export function mountCinema(): CinemaStage | null {
       for (let i = 0; i < row.steps; i++) strip(sx * (T.core / 2 + T.run * (i + 1) + 0.006), row.lift - i * T.rise - 0.03, laneZ, 0.006, T.lane - 0.08);
   }
   if (strips.length) {
-    const m = new THREE.Mesh(mergeGeometries(strips, false)!, lightMat);
+    const m = new THREE.Mesh(mergeSafe(strips), lightMat);
     m.name = "fx.cinema.lights.strips";
     m.renderOrder = SHOW.order.lights;
     lights.add(m);

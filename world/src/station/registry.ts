@@ -13,23 +13,34 @@ export type StationBrief = { hull: Box; site: Box; items: HouseItem[]; placement
 export const STATION_VIEW_TOP = 7.2;
 
 let brief: StationBrief | null = null;
+let shown = false;
 const listeners = new Set<() => void>();
 
 let floorBounds: Box | null = null;
 // The floors as stacked levels: each distinct top with every floor at least that high.
 let levels: { rise: number; boxes: Box[] }[] = [];
 
-export function registerStation(b: StationBrief): void {
+// Registers the station's layout. `announce` false keeps it unannounced (stationLoaded() false, no listener told) while
+// the screen still builds the station's scene in steps over a few frames; announceStation() then tells everyone.
+export function registerStation(b: StationBrief, announce = true): void {
   brief = b;
+  shown = false;
   const f = b.floors ?? [];
   floorBounds = f.length ? [Math.min(...f.map((x) => x.box[0])), Math.min(...f.map((x) => x.box[1])), Math.max(...f.map((x) => x.box[2])), Math.max(...f.map((x) => x.box[3]))] : null;
   const tops = [...new Set(f.map((x) => x.top))].sort((p, q) => p - q);
   levels = tops.map((top, i) => ({ rise: top - (i ? tops[i - 1] : 0), boxes: f.filter((x) => x.top >= top).map((x) => x.box) }));
+  if (announce) announceStation();
+}
+
+// The station is in the scene: actors may walk out to it now.
+export function announceStation(): void {
+  if (!brief || shown) return;
+  shown = true;
   for (const f of listeners) f();
 }
 
 export function stationLoaded(): boolean {
-  return brief !== null;
+  return shown;
 }
 
 export function stationHull(): Box | null {

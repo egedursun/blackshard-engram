@@ -3290,7 +3290,7 @@
     18.27,
     2.1
    ],
-   "name": "hacker istasyonu",
+   "name": "hacker konsolu",
    "pose": [
     18.42,
     1.2
@@ -3318,7 +3318,7 @@
     18.27,
     4.8
    ],
-   "name": "hacker istasyonu",
+   "name": "hacker konsolu",
    "pose": [
     18.42,
     3.9
@@ -3346,7 +3346,7 @@
     22.47,
     2.1
    ],
-   "name": "hacker istasyonu",
+   "name": "hacker konsolu",
    "pose": [
     22.62,
     1.2
@@ -3374,7 +3374,7 @@
     22.47,
     4.8
    ],
-   "name": "hacker istasyonu",
+   "name": "hacker konsolu",
    "pose": [
     22.62,
     3.9
@@ -4186,7 +4186,7 @@
     16.27,
     16.66
    ],
-   "name": "robot istasyonu",
+   "name": "robot emir konsolu",
    "pose": [
     15.37,
     16.66

@@ -1785,7 +1785,7 @@ async fn asked_in_a_chat_the_pastimes_that_take_a_choice_start_with_that_choice(
     let asked = [
         ("televizyon izle", json!({ "type": "tv", "channel": "belgesel" }), "tv", Some("belgesel")),
         ("biraz kestir", json!({ "type": "nap", "minutes": 10 }), "nap", None),
-        ("müzik dinle", json!({ "type": "music" }), "music", None),
+        ("müzik dinle", json!({ "type": "music" }), "listen_music", None),
         ("kitap oku", json!({ "type": "read", "book": { "title": "Suç ve Ceza" } }), "read", None),
     ];
     for (text, activity, kind, variant) in asked {

@@ -11,7 +11,8 @@ import { show } from "../salon/common";
 import { SYNTH_MOVES } from "../salon/synth";
 import { spot } from "../../spots";
 import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
-import { DRINK_TONES, surfaceY, TOOL, VESSEL } from "../../../fx/props/beverages";
+import { DRINK_TONES, fillKind, surfaceY, TOOL, VESSEL } from "../../../fx/props/beverages";
+import { sipLevel } from "./level";
 import type { Tool } from "./plan";
 import type { Allow, Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { handOn, lipsOf, Plan, planFrame, propsAt, vesselGrip, vesselIn, type DBeat } from "./plan";
@@ -73,7 +74,22 @@ function raisedAt(f: Pick<Frame, "x" | "y" | "heading">): Vec3 {
   return [f.x + right[0] * R.right + fwd[0] * R.fwd, R.up, f.y + right[2] * R.right + fwd[2] * R.fwd];
 }
 
-function sipping(st: Station, b: Poured, t: number): Frame {
+// The drink's level through a loop: down by a sip as the glass comes away from the lips (SIP.marks 4 to 5), so it
+// is one glass at one level all the while it touches the lips.
+export function houseLevel(cycle: number, t: number): number {
+  const q = seg(t, SIP.marks);
+  return sipLevel(cycle, q.i < 4 ? 0 : q.i === 4 ? smooth(q.k) : 1);
+}
+
+// The level an exit starts from: where the stop left it (the stop's own loop time), or full when it came before any
+// sip.
+function stopLevel(info: Info): number {
+  const st = info.stopped;
+  if (!st) return houseLevel(info.cycle ?? 0, SIP.marks[SIP.marks.length - 1]);
+  return st.phase === "loop" ? houseLevel(info.cycle ?? 0, st.t) : st.phase === "enter" ? 1 : houseLevel(info.cycle ?? 0, SIP.marks[SIP.marks.length - 1]);
+}
+
+function sipping(st: Station, b: Poured, t: number, cycle = 0): Frame {
   const f = stand(st.turn.p, st.turn.heading, t);
   const q = seg(t, SIP.marks);
   const sip = q.i === 2 ? smooth(q.k) : q.i === 3 ? 1 : q.i === 4 ? 1 - smooth(q.k) : 0;
@@ -93,26 +109,26 @@ function sipping(st: Station, b: Poured, t: number): Frame {
   const e0 = elbowOf("R");
   const e: Vec3 = [e0[0] + (SIP.elbow[0] - e0[0]) * lift, e0[1] + (SIP.elbow[1] - e0[1]) * lift, e0[2] + (SIP.elbow[2] - e0[2]) * lift];
   reachTo(f, "R", h.grip, 1, { elbow: e });
-  f.held = [{ kind: heldKind(b), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
+  f.held = [{ kind: fillKind(b.id, houseLevel(cycle, t)), hand: "R", opacity: 1, at: h.at, rot: bodyRot(h, f.heading) }];
   return f;
 }
 
 const exits = new Map<string, DBeat[]>();
 
-function exitPlan(s: Spot | null, st: Station, b: Poured): DBeat[] {
-  const key = `${s?.id ?? "zero"}:${b.id}`;
+function exitPlan(s: Spot | null, st: Station, b: Poured, kind = heldKind(b)): DBeat[] {
+  const key = `${s?.id ?? "zero"}:${b.id}:${kind}`;
   const hit = exits.get(key);
   if (hit) return hit;
   const E = SIP.exit;
   const p = new Plan();
   const v = b.vessel;
   const at = st.away;
-  p.beat({ dur: 0.001, root: st.turn, R: chestAt(st.turn), L: null, look: null, inR: vesselIn(heldKind(b), v), inL: null, glass: null, bottle: null });
+  p.beat({ dur: 0.001, root: st.turn, R: chestAt(st.turn), L: null, look: null, inR: vesselIn(kind, v), inL: null, glass: null, bottle: null });
   const hand = handOn(at, v, st.low.heading);
   p.beat({ dur: E.turn, root: st.low, R: [hand[0], hand[1] + 0.05, hand[2]], look: at });
   p.beat({ dur: E.down, R: hand });
-  p.beat({ dur: E.swap, inR: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 1, s: 1, yaw: st.low.heading }));
-  p.beat({ dur: E.off, root: st.home, R: null, look: null }, (sc) => sc.set("glass", { kind: heldKind(b), at, o: 0, s: st.hot ? 1 : 0.3, yaw: st.low.heading }));
+  p.beat({ dur: E.swap, inR: null }, (sc) => sc.set("glass", { kind, at, o: 1, s: 1, yaw: st.low.heading }));
+  p.beat({ dur: E.off, root: st.home, R: null, look: null }, (sc) => sc.set("glass", { kind, at, o: 0, s: st.hot ? 1 : 0.3, yaw: st.low.heading }));
   exits.set(key, p.beats);
   return p.beats;
 }
@@ -144,15 +160,16 @@ function drinkFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const beats = planOf(s, b);
   const prep = timeline(beats).total;
   if (phase === "enter") return planFrame(beats, Math.min(t, prep), b.id, t, b.vessel);
-  if (phase === "loop") return sipping(st, b, t);
+  if (phase === "loop") return sipping(st, b, t, info.cycle ?? 0);
   if (info.cut) {
-    const from = info.from ?? sipping(st, b, 0);
+    const from = info.from ?? sipping(st, b, 0, info.cycle ?? 0);
     return settled(from, stand(st.home.p, st.home.heading, t), t / exitSeconds());
   }
-  const f = planFrame(exitPlan(s, st, b), t, b.id, t, b.vessel);
+  // The glass goes back at the level the sips left.
+  const f = planFrame(exitPlan(s, st, b, fillKind(b.id, stopLevel(info))), t, b.id, t, b.vessel);
   const at = info.stopped?.phase === "loop" ? info.stopped.t : null;
   if (at === null || t >= SIP.exit.turn) return f;
-  return blend(sipping(st, b, at), f, smooth(t / SIP.exit.turn));
+  return blend(sipping(st, b, at, info.cycle ?? 0), f, smooth(t / SIP.exit.turn));
 }
 
 const SYNTH_ALLOW: Allow[] = [
@@ -242,14 +259,16 @@ const POURING: [RegExp, Tool][] = [
   [/^bev\.jar\./, "jar"],
   [/^bev\.jug/, "jug"],
   [/^bev\.teapot$/, "teapot"],
-  [/^bev\.matcha\.bowl$/, "bowl"],
+  [/^bev\.matcha\.bowl(\.d\d+)?$/, "bowl"],
 ];
 
 export const POUR_FLOW = [0.75, 0.95];
 
 function liquidOf(kind: string, b: Poured): string {
-  if (kind === "bev.jug") return DRINK_TONES.milk;
-  if (kind === "bev.matcha.bowl") return DRINK_TONES.matcha;
+  // A draining source (beverages.ts drainKind) pours the same drink at any level.
+  const base = kind.replace(/\.d\d+$/, "");
+  if (base === "bev.jug") return DRINK_TONES.milk;
+  if (base === "bev.matcha.bowl") return DRINK_TONES.matcha;
   return b.colour;
 }
 

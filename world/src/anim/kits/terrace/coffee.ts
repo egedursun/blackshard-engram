@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { TERRACE_PROPS, TERRACE_TONES } from "../../../fx/props/terrace";
+import { TERRACE_PROPS, TERRACE_TONES, terraceLevel } from "../../../fx/props/terrace";
 import { G, mat } from "../../../items/kit";
 import { TERRACE_ITEMS } from "../../../items/terrace";
 import type { Frame } from "../../frame";
@@ -73,6 +73,9 @@ function pourHold(target: Vec3 | null, origin: Vec3 | null, tilt: number, yaw: n
   return { at: [a.x, a.y, a.z], quat, grip: [grip.x, grip.y, grip.z] };
 }
 
+// How much of the cezve's coffee goes into the cup.
+const CEZVE_POURED = 0.85;
+
 function prep(g: DrinkGeo, t: number): Frame {
   const q = seg(t, C.prepMarks);
   const lean = q.i === 0 ? smooth(q.k) : q.i === 7 ? 1 - smooth(q.k) : 1;
@@ -119,16 +122,18 @@ function prep(g: DrinkGeo, t: number): Frame {
     const h = pourHold(cupTop, null, C.tilt * hump(q.k, 0, 1), yawPour);
     reachTo(f, "R", h.grip, 1, { elbow: C.elbowR });
     reachTo(f, "L", steady, 1, { elbow: DRINKING.elbowL });
-    f.held = [holdAt("cezve", f, h)];
+    // The coffee leaves the pot as it pours into the cup (the pot's foam lowering with the cup's rising).
+    f.held = [holdAt(terraceLevel("cezve", 1 - CEZVE_POURED * smooth(q.k)), f, h)];
     return f;
   }
   if (q.i === 6) {
+    // Back to the sand, nearly empty.
     const quat = new THREE.Quaternion().slerpQuaternions(over.quat, restPot.quat, smooth(q.k));
     const pos = mix3(over.at, restPot.at, q.k, 0.06);
     const grip = new THREE.Vector3(...C.handle).applyQuaternion(quat).add(new THREE.Vector3(...pos));
     reachTo(f, "R", [grip.x, grip.y, grip.z], 1, { elbow: C.elbowR });
     reachTo(f, "L", steady, 1, { elbow: DRINKING.elbowL });
-    if (q.k < 0.85) f.held = [holdAt("cezve", f, { at: pos, quat, grip: [grip.x, grip.y, grip.z] })];
+    if (q.k < 0.85) f.held = [holdAt(terraceLevel("cezve", 1 - CEZVE_POURED), f, { at: pos, quat, grip: [grip.x, grip.y, grip.z] })];
     return f;
   }
   const k = q.k;
@@ -147,6 +152,7 @@ function prep(g: DrinkGeo, t: number): Frame {
 export const COFFEE_SPEC: DrinkSpec = {
   id: "turkish_coffee",
   vessel: "coffee_cup",
+  levelKind: (l) => terraceLevel("coffee_cup", l),
   saucer: "coffee_saucer",
   prep: C.prepMarks[C.prepMarks.length - 1],
   walk: C.walk,
@@ -192,7 +198,7 @@ function coffeeFx(live: Live) {
   const stream = pourStream(live, "fx.cezve.stream", C.stream);
   return (st: FxState) => {
     const v = coffeeShown(st);
-    const spout = st.move === "turkish_coffee" ? heldSpout(st.actor, "cezve", C.lip) : null;
+    const spout = st.move === "turkish_coffee" ? heldSpout(st.actor, /^cezve(\.f\d+)?$/, C.lip) : null;
     stream.set(spout?.at ?? null, top + 0.01 + cup.h * C.inCup, spout ? flowOf(spout.tilt, C.flow[0], C.flow[1]) : 0);
     if (pot) {
       pot.visible = !!v.cezve;

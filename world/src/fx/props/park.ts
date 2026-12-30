@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { G, mat, put } from "../../items/kit";
+import { SQUARE, squareFill, squareVessel } from "./vessels";
 import { HOT, type Poured } from "../../items/beverages";
 import { PARK_DIMS } from "../../station/park/dims";
 import { FILL_STEPS } from "./beverages";
@@ -48,7 +48,7 @@ export const PARK_PROPS = {
   cell: { w: BL.w / 4, d: BL.d / 6, layer: 0.0027 },
   // The thermos: the flask's body, the neck the cup screws over, the cup (upright: its walls, its floor, its fill).
   flask: { w: TH.w, body: TH.h - TH.cup.h + 0.012, neck: 0.05, neckH: 0.02, mouth: 0.036 },
-  cup: { w: TH.cup.w, h: TH.cup.h, wall: 0.004, floor: 0.005, fill: 0.8 },
+  cup: { ...SQUARE.flaskCup, w: TH.cup.w, h: TH.cup.h, fill: 0.8 },
 };
 
 const P = PARK_PROPS;
@@ -167,29 +167,12 @@ function thermos(closed: boolean): THREE.Group {
   return o;
 }
 
-// The cup's shell: a square open cup, one mesh named as the vessel (its floor and four walls merged), so the liquid
-// and face-contact checks know its interior and its rim.
-const shells = new Map<string, THREE.BufferGeometry>();
-
-function shellGeometry(): THREE.BufferGeometry {
-  const hit = shells.get("cup");
-  if (hit) return hit;
-  const C = P.cup;
-  const part = (w: number, h: number, d: number, at: [number, number, number]) => new THREE.BoxGeometry(w, h, d).translate(at[0], at[1], at[2]);
-  const parts = [part(C.w, C.floor, C.w, [0, C.floor / 2, 0])];
-  for (const s of [-1, 1]) {
-    parts.push(part(C.w, C.h - C.floor, C.wall, [0, C.floor + (C.h - C.floor) / 2, s * (C.w / 2 - C.wall / 2)]));
-    parts.push(part(C.wall, C.h - C.floor, C.w - 2 * C.wall, [s * (C.w / 2 - C.wall / 2), C.floor + (C.h - C.floor) / 2, 0]));
-  }
-  const g = mergeGeometries(parts, false)!;
-  shells.set("cup", g);
-  return g;
-}
-
+// The cup's shell: the shared library's square open cup (fx/props/vessels.ts), one mesh named as the vessel (its floor
+// and four walls merged), so the liquid and face-contact checks know its interior and its rim.
 function cupShell(name: string): THREE.Group {
   const o = new THREE.Group();
   o.name = name;
-  put(o, shellGeometry(), capTone(), [0, 0, 0], { name: "prop.vessel" });
+  squareVessel(o, P.cup, capTone(), { name: "prop.vessel" });
   return o;
 }
 
@@ -208,12 +191,7 @@ function cup(b: Poured | null, n: number): THREE.Group {
   const o = g(cupKind(b?.id ?? null, n / FILL_STEPS));
   o.add(cupShell("prop.cup"));
   const C = P.cup;
-  if (b && n > 0) {
-    const top = cupSurface(n / FILL_STEPS);
-    const inner = C.w - 2 * C.wall - 0.004;
-    const h = top - C.floor - 0.001;
-    put(o, G.box(inner, h, inner), mat(b.colour, { rough: 0.15 }), [0, C.floor + 0.001 + h / 2, 0], { name: "prop.fill" });
-  }
+  if (b && n > 0) squareFill(o, C, cupSurface(n / FILL_STEPS) - C.floor - 0.001, mat(b.colour, { rough: 0.15 }), { gap: 0.002 });
   return o;
 }
 

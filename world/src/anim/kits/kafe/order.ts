@@ -8,7 +8,8 @@ import type { Frame, Held } from "../../frame";
 import { offsetBy } from "../drinks/plan";
 import { mealStyle } from "../salon/meals";
 
-export type Order = { kind: "meal"; meal: Meal } | { kind: "drink"; drink: Poured };
+// A drink's `left`: how much the guest left in it, once the guest has gone.
+export type Order = { kind: "meal"; meal: Meal } | { kind: "drink"; drink: Poured; left?: number };
 
 // A bar order is a house bar drink in its bar glass, brought to a high table by the bar's waiter; `left` is how much
 // the guest left in it, once the guest has gone. The service robots carry either.
@@ -24,5 +25,5 @@ export function itemHeld(o: AnyOrder, base: Vec3, yaw: number, heading: number, 
       .whole({ heading: yaw } as Frame, base, opacity, 1)
       .map((h) => ({ ...h, rot: h.rot ? ([h.rot[0], h.rot[1] + yaw - heading, h.rot[2]] as Vec3) : ([0, yaw - heading, 0] as Vec3) }));
   const grip = offsetBy(base, vesselOrigin(o.drink.vessel), yaw);
-  return [{ kind: fillKind(o.drink.id, fill), hand: null, opacity, at: grip, rot: [0, yaw - heading, 0] }];
+  return [{ kind: fillKind(o.drink.id, o.left ?? fill), hand: null, opacity, at: grip, rot: [0, yaw - heading, 0] }];
 }

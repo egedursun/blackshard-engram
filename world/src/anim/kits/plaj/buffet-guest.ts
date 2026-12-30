@@ -186,7 +186,7 @@ function holdOrder(f: Frame, o: PlajOrder, base: Vec3, yaw: number, w: number, f
 
 // The level of a drink: down a step with each sip (it changes while the glass rests on the lap, at a sip cycle's
 // end), never quite empty while the engram sits; what is left is what goes back to the counter.
-export const LEVEL = { full: 1, sip: 0.12, low: 0.15, fade: 0.2 };
+export const LEVEL = { full: 1, sip: 0.2, low: 0.1, fade: 0.2 };
 
 export function drinkLevel(cycle: number, _t: number, _loop: number): number {
   return Math.max(LEVEL.low, LEVEL.full - LEVEL.sip * cycle);
@@ -520,8 +520,9 @@ function setDown(o: PlajOrder, g: Geo, way: Way, heading: number, at: Vec3): Hel
 }
 
 // Held props from one frame's to another's: each of `b`'s moves from the same kind's place in `a`; one only in `a`
-// fades out, one only in `b` fades in, so nothing pops.
-export function blendHeld(a: Held[], b: Held[], k: number): Held[] {
+// fades out, one only in `b` fades in, so nothing pops. `gone` (default `k`) is how far the ones only in `a` have
+// faded, for a blend whose dropped pieces go back sooner than the rest moves.
+export function blendHeld(a: Held[], b: Held[], k: number, gone = k): Held[] {
   const used = new Set<number>();
   const out: Held[] = [];
   for (const h of b) {
@@ -539,7 +540,7 @@ export function blendHeld(a: Held[], b: Held[], k: number): Held[] {
     out.push({ ...h, at, rot: [turn(ra[0], rb[0]), turn(ra[1], rb[1]), turn(ra[2], rb[2])] });
   }
   a.forEach((h, n) => {
-    if (!used.has(n) && h.opacity * (1 - k) > 0.001) out.push({ ...h, opacity: h.opacity * (1 - k) });
+    if (!used.has(n) && h.opacity * (1 - gone) > 0.001) out.push({ ...h, opacity: h.opacity * (1 - gone) });
   });
   return out;
 }
@@ -587,7 +588,9 @@ function exitPlay(o: PlajOrder, g: Geo, T: Times, own: number, t: number, info: 
         const b = seatedCarry(o, g, t, way.fill, way.empty);
         const q = sm(u / G.unsettle, 0, 1);
         const f = blend(a, b, q);
-        f.held = blendHeld(a.held, b.held, q);
+        // What the hand held at the stop and the carry has not (a snack's piece on its way to the mouth) goes back
+        // into the pack in one short crossfade at the start, not over the whole settle back (PUT_BACK in the sweep).
+        f.held = blendHeld(a.held, b.held, q, sm(u, 0, G.drop));
         return f;
       }
       u -= G.unsettle;

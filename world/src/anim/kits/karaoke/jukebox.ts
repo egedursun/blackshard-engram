@@ -63,7 +63,7 @@ function jukeboxFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 }
 
 export const jukebox: MoveDef = {
-  id: "music.jukebox",
+  id: "listen_music.jukebox",
   group: "idle_time",
   item: "jukebox",
   held: null,

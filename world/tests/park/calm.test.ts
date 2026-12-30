@@ -98,7 +98,7 @@ describe("the stock copies hand over to the hand and back", () => {
 });
 
 describe("hands hold what they carry", () => {
-  const props: Record<string, RegExp> = { "read.park_bench": /^book\./, "read.park_lawn": /^book\./, park_sketch: /^sketchbook$/, park_yoga: /^mat_roll$/, park_meditation: /^mat_roll$/, "park_music.park_bench": /^park_headphones$/, "park_music.park_lawn": /^park_headphones$/ };
+  const props: Record<string, RegExp> = { "read.park_bench": /^book\./, "read.park_lawn": /^book\./, park_sketch: /^sketchbook$/, park_yoga: /^mat_roll$/, park_meditation: /^mat_roll$/, "park_listen_music.park_bench": /^park_headphones$/, "park_listen_music.park_lawn": /^park_headphones$/ };
   for (const [id, re] of Object.entries(props))
     it(`${id}: a palm touches the carried prop whenever it moves with the body`, () => {
       const m = move(id);
@@ -106,7 +106,7 @@ describe("hands hold what they carry", () => {
       const problems: string[] = [];
       for (const body of BODIES)
         for (const { t, af } of frames(id, item, { body })) {
-          if (af.phase === "loop" && !/^park_music/.test(id)) continue;
+          if (af.phase === "loop" && !/^park_listen_music/.test(id)) continue;
           for (const h of af.held.filter((x) => re.test(x.kind) && x.opacity >= 0.99)) {
             const o = buildProp(h.kind);
             o.applyMatrix4(heldMatrix(af, h));
@@ -128,7 +128,7 @@ describe("bodies rest on the park's surfaces", () => {
   const seated = (af: ActorFrame) => af.phase === "loop";
   it("sits the pelvis on the bench's slats (PARK_DIMS.bench.seat), 0 to 3 cm over, every body and build, every bench move", () => {
     const problems: string[] = [];
-    for (const id of ["park_bench", "read.park_bench", "park_sketch", "park_music.park_bench"])
+    for (const id of ["park_bench", "read.park_bench", "park_sketch", "park_listen_music.park_bench"])
       for (const body of BODIES)
         for (const build of BUILDS as Build[]) {
           const m = move(id);
@@ -145,7 +145,7 @@ describe("bodies rest on the park's surfaces", () => {
 
   it("never puts skin or clothes into the grass: lying, sitting and getting up on the lawn, every lawn", () => {
     const problems: string[] = [];
-    for (const id of ["park_lawn", "read.park_lawn", "park_music.park_lawn"])
+    for (const id of ["park_lawn", "read.park_lawn", "park_listen_music.park_lawn"])
       for (const s of copiesOf("park_lawn"))
         for (const body of BODIES) {
           let worst = { y: Infinity, part: "", t: 0 };
@@ -273,7 +273,7 @@ describe("drawing and listening", () => {
 
   it("wears the headphones on the ears while it listens, the pads against both ears", () => {
     const problems: string[] = [];
-    for (const id of ["park_music.park_bench", "park_music.park_lawn"]) {
+    for (const id of ["park_listen_music.park_bench", "park_listen_music.park_lawn"]) {
       const m = move(id);
       for (const body of BODIES) {
         const run = runFor(m, copiesOf(m.item!)[0].id, { body, loops: 1 });
@@ -327,7 +327,7 @@ describe("the calm moves' sounds", () => {
 
 describe("the calm moves' registry", () => {
   it("lists every calm move once, on the park's items, with the server's stops", () => {
-    expect(CALM.map((m) => m.id).sort()).toEqual(["park_bench", "park_lawn", "park_meditation", "park_music.park_bench", "park_music.park_lawn", "park_pond", "park_sketch", "park_yoga", "read.park_bench", "read.park_lawn"]);
+    expect(CALM.map((m) => m.id).sort()).toEqual(["park_bench", "park_lawn", "park_listen_music.park_bench", "park_listen_music.park_lawn", "park_meditation", "park_pond", "park_sketch", "park_yoga", "read.park_bench", "read.park_lawn"]);
     for (const [id, T] of Object.entries(TRIPS)) expect(move(id).stops, id).toEqual([T.source, T.kind, T.source]);
     for (const m of CALM) expect(spot(copiesOf(m.item!)[0].id).kind).toBe(m.item);
     void inHand;

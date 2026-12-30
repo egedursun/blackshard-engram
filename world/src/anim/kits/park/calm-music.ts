@@ -199,7 +199,7 @@ void smooth;
 void WEAR;
 
 export const musicBench: MoveDef = {
-  id: "park_music.park_bench",
+  id: "park_listen_music.park_bench",
   group: "idle_time",
   item: "park_bench",
   held: PHONES,
@@ -214,7 +214,7 @@ export const musicBench: MoveDef = {
 };
 
 export const musicLawn: MoveDef = {
-  id: "park_music.park_lawn",
+  id: "park_listen_music.park_lawn",
   group: "idle_time",
   item: "park_lawn",
   held: PHONES,

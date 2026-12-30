@@ -13,6 +13,7 @@ import type { Ctx, FxState, Info, Live, MoveDef, Phase, Spot } from "../types";
 import { GRIDS, PARTS } from "./hammock";
 import { GHOST_OPACITY } from "../../../scene/instancer";
 import { ISO } from "../../../scene/camera";
+import { tentGhost } from "../../../station/kamp/ghost";
 
 // Sleeping in a tent (the owner's decision of 29 Dec: when the engram stays the night at the camp it sleeps in a tent,
 // in a sleeping bag, under the house's sleep rules, which are the server's). The tents are always pitched. From the
@@ -488,35 +489,64 @@ export function ghostOf(st: Pick<FxState, "move" | "phase" | "t" | "stopped">): 
   return smooth(clamp01((s - a) / (b - a)));
 }
 
-// The flysheet on the camera's side (its outside facing the camera most), with a material of its own so only this
-// tent's fly fades, and a setter that fades it toward the house's ghost opacity.
-function nearFly(live: Live): ((k: number) => void) | null {
-  const flies: THREE.Mesh[] = [];
-  live.model.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && o.name === "tent.fly") flies.push(o as THREE.Mesh);
-  });
-  if (!flies.length) return null;
+// The tent's shell, as the house ghosts a wall: the flysheet and the gable that face the camera, and every line of the
+// frame (the ridge, its cap, the poles and the guys), each with a material of its own so only this tent fades, and a
+// setter that fades them together, whole pieces, toward the house's ghost opacity. The far flysheet and the far gable
+// stay solid behind the engram; the groundsheet, the pad, the sleeping bag, the pillow, the pack and the lantern are
+// never ghosted. The door flap on a ghosted front gable fades with it (station/kamp/flaps.ts tentGhost).
+export const TENT_SHELL = { faced: ["tent.fly", "tent.wall"], lines: ["tent.ridge", "tent.ridge.cap", "tent.pole", "tent.guy"] };
+
+export function shellPieces(live: Live): { ghosted: THREE.Mesh[]; solid: THREE.Mesh[]; front: boolean } {
   const P0 = KAMP_DIMS.tent;
   const hw = live.place.w / 2 - P0.inset;
+  const up = new THREE.Vector3(0, 1, 0);
   const facing = (m: THREE.Mesh) => {
-    const side = Math.sign(m.position.x) || 1;
-    const n = new THREE.Vector3(side * P0.ridge, hw, 0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), live.place.yaw);
-    return n.dot(ISO);
+    if (m.name === "tent.fly") {
+      const side = Math.sign(m.position.x) || 1;
+      return new THREE.Vector3(side * P0.ridge, hw, 0).normalize().applyAxisAngle(up, live.place.yaw).dot(ISO);
+    }
+    return new THREE.Vector3(0, 0, Math.sign(m.position.z) || 1).applyAxisAngle(up, live.place.yaw).dot(ISO);
   };
-  const fly = flies.reduce((a, b) => (facing(b) > facing(a) ? b : a));
-  const own = (fly.material as THREE.MeshStandardMaterial).clone();
-  fly.material = own;
-  const shadow = fly.castShadow;
+  const ghosted: THREE.Mesh[] = [];
+  const solid: THREE.Mesh[] = [];
+  live.model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (TENT_SHELL.lines.includes(m.name)) ghosted.push(m);
+    else if (TENT_SHELL.faced.includes(m.name)) (facing(m) > 0 ? ghosted : solid).push(m);
+  });
+  // Of the two flysheets only the one facing the camera most.
+  const flies = ghosted.filter((m) => m.name === "tent.fly");
+  if (flies.length > 1) {
+    const best = flies.reduce((x, y) => (facing(y) > facing(x) ? y : x));
+    for (const f of flies) if (f !== best) ghosted.splice(ghosted.indexOf(f), 1), solid.push(f);
+  }
+  const front = ghosted.some((m) => m.name === "tent.wall" && m.position.z > 0);
+  return { ghosted, solid, front };
+}
+
+function shellGhost(live: Live): ((k: number) => void) | null {
+  const { ghosted, front } = shellPieces(live);
+  if (!ghosted.length) return null;
+  const pieces = ghosted.map((m) => {
+    const own = (m.material as THREE.MeshStandardMaterial).clone();
+    m.material = own;
+    return { m, own, shadow: m.castShadow };
+  });
   let was = -1;
   return (k: number) => {
     if (k === was) return;
     const ghost = k > 0.001;
-    if (ghost !== was > 0.001) own.needsUpdate = true;
+    const flip = ghost !== was > 0.001;
     was = k;
-    own.transparent = ghost;
-    own.opacity = 1 + (GHOST_OPACITY - 1) * k;
-    own.depthWrite = !ghost;
-    fly.castShadow = shadow && !ghost;
+    for (const p of pieces) {
+      if (flip) p.own.needsUpdate = true;
+      p.own.transparent = ghost;
+      p.own.opacity = 1 + (GHOST_OPACITY - 1) * k;
+      p.own.depthWrite = !ghost;
+      p.m.castShadow = p.shadow && !ghost;
+    }
+    tentGhost(live.id, front ? k : 0);
   };
 }
 
@@ -539,7 +569,7 @@ export function tentFx(live: Live) {
   const boxes = Array.from({ length: BAG_SEGMENTS }, (_, i) => put(cover, G.bev(B.w, 1, seg + 0.002, 0.008), topMat, [0, 0.5, 0.16 - len / 2 + (i + 0.5) * seg], { name: "fx.tent.bag.top" }));
   const lining = put(cover, G.box(B.w - 0.06, 0.012, 0.3), linerMat, [0, B.h * 0.5 + 0.004, -B.len / 2 + 0.47], { name: "fx.tent.bag.lining" });
   cover.visible = false;
-  const near = nearFly(live);
+  const near = shellGhost(live);
   return (st: FxState) => {
     near?.(ghostOf(st));
     const used = inBag(st) && !!st.actor;
