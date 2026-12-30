@@ -9,8 +9,9 @@
 // SMOKE.watchMs. It prints one line, `render-smoke: ok fps=<house>/<station>` or `render-smoke: FAIL <reason>`, exits
 // non-zero on failure, always closes the browser, and finishes within SMOKE.budgetMs.
 // Run it under the capture lock (one browser on the machine at a time): capture-lock.sh node world/scripts/render-smoke.mjs
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,19 +93,44 @@ const PACE = () => {
   };
 };
 
+const started = Date.now();
+
+// The capture lock starts its command at background priority, where WebKit's first frames take most of a minute on a
+// busy Mac. The lock already makes this the only browser running, so the smoke puts itself and its own WebKit back at
+// normal priority (macOS only; elsewhere this does nothing).
+function foreground() {
+  if (process.platform !== "darwin") return;
+  const pids = [process.pid];
+  try {
+    for (const line of execFileSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" }).split("\n")) {
+      const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
+      if (m && /ms-playwright\/webkit/.test(m[3])) pids.push(Number(m[1]));
+    }
+  } catch {
+    return;
+  }
+  for (const pid of pids) {
+    try {
+      execFileSync("taskpolicy", ["-B", "-p", String(pid)], { stdio: "ignore" });
+    } catch {
+      void 0;
+    }
+  }
+}
+const phase = (what) => process.env.SMOKE_DEBUG && process.stderr.write(`[${((Date.now() - started) / 1000).toFixed(1)}s] ${what}\n`);
+
 async function main() {
-  const started = Date.now();
   const dist = resolve(process.argv[2] ?? join(world, "dist"));
   if (!existsSync(join(dist, "index.html"))) return `no built screen at ${dist} (run npm run build)`;
-  const layout = JSON.parse(readFileSync(join(world, "layout", "istasyon.json"), "utf8"));
-  const [x0, z0, x1, z1] = layout.hull;
   const server = await serve(dist);
   const base = `http://127.0.0.1:${server.address().port}`;
   const { webkit } = require("playwright");
   let browser = null;
   const fps = [];
   try {
+    phase("launch");
     browser = await webkit.launch({ headless: true });
+    phase("launched");
     const context = await browser.newContext({ viewport: SMOKE.viewport, deviceScaleFactor: SMOKE.pixelRatio });
     await context.addInitScript(PACE);
     const page = await context.newPage();
@@ -115,16 +141,31 @@ async function main() {
       if (/WebGL/i.test(text)) problems.push(`WebGL: ${text.slice(0, 160)}`);
       else if (m.type() === "error" && !NETWORK.test(text)) problems.push(`console error: ${text.slice(0, 160)}`);
     });
-    const views = [
-      ["house", "view=house"],
-      ["station", `view=area:${x0},${z0},${x1},${z1},7.2`],
-    ];
-    for (const [name, query] of views) {
-      await page.goto(`${base}/?panel=0&${query}`, { timeout: SMOKE.loadMs });
-      await page.waitForFunction(() => (window.__world?.frames ?? 0) > 0, null, { timeout: SMOKE.loadMs });
+    phase("goto");
+    await page.goto(`${base}/?panel=0`, { timeout: SMOKE.loadMs });
+    foreground();
+    phase("loaded");
+    // The house view first, then the whole station: the same page zoomed all the way out, as the owner does.
+    for (const name of ["house", "station"]) {
+      if (name === "station") {
+        await page.mouse.move(SMOKE.viewport.width / 3, SMOKE.viewport.height / 2);
+        for (let k = 0; k < 16; k++) await page.mouse.wheel(0, 400);
+      }
+      // The late items and the station load after the first frame; the scene must be drawing steadily before counting.
+      const base0 = await page.evaluate(() => window.__world?.frames ?? 0);
+      phase(`settling ${name} from frame ${base0}`);
+      for (let t = 0; ; t++) {
+        const f = await page.evaluate(() => window.__world?.frames ?? 0);
+        if (f > base0 + 20) break;
+        if (problems.length) return problems[0];
+        if (Date.now() - started > SMOKE.budgetMs) return `${name} view drew ${f - base0} frames before the time ran out`;
+        if (t % 4 === 0) phase(`  ${name} frames ${f}`);
+        await page.waitForTimeout(500);
+      }
       // Late items and the station load after the first frame; give them a moment before counting.
       await page.waitForTimeout(SMOKE.settleMs);
       if (problems.length) return problems[0];
+      phase(`drawing ${name}`);
       const from = await page.evaluate(() => window.__world.frames);
       await page.waitForTimeout(SMOKE.watchMs);
       const drawn = (await page.evaluate(() => window.__world.frames)) - from;
@@ -135,7 +176,9 @@ async function main() {
     }
     return { fps, seconds: Math.round((Date.now() - started) / 1000) };
   } finally {
+    phase("closing");
     await browser?.close().catch(() => {});
+    phase("closed");
     server.close();
   }
 }
