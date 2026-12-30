@@ -110,7 +110,7 @@ describe("the cinema", () => {
       ),
       park_lawn: "Getting up from lying on the grass takes several seconds: sitting up from the back, drawing the knees in and standing up off the ground; squeezed into a cut's second the body would fold through the turf.",
       park_pond: "Getting up from the jetty's end takes several seconds: the legs swing back in over the edge from above the water, the body turns and stands up on the deck and walks off it; a cut's second would pass the feet through the planks.",
-      "park_music.park_bench": "Taking the headphones off, folding them into the pocket and standing up off the bench takes a few seconds; a cut's second would leave the pair hanging in the air.",
+      "park_listen_music.park_bench": "Taking the headphones off, folding them into the pocket and standing up off the bench takes a few seconds; a cut's second would leave the pair hanging in the air.",
       // The park's laps, bars and stretching (anim/kits/park/exercise-*.ts).
       park_walk: "A walking lap can be stopped anywhere on the loop: the exit brakes on the lane and walks the shorter way back to the trail board (tens of metres), which no cut's second can hold.",
       "exercise.park_run": "A running lap can be stopped anywhere on the loop: the exit slows from a run on the lane and walks the shorter way back to the start post (tens of metres), which no cut's second can hold.",
@@ -123,7 +123,7 @@ describe("the cinema", () => {
           "A picnic or thermos carries its order home: it packs up (the blanket folded and strapped, the cup screwed on), walks back to the buffet counter (up to the move's walk budget) and sets it down there; the walk back alone cannot fit a cut's second.",
         ]),
       ),
-      "park_music.park_lawn": "Taking the headphones off, folding them into the pocket and getting up from sitting on the grass takes a few seconds; a cut's second would leave the pair hanging in the air and fold the legs through the turf.",
+      "park_listen_music.park_lawn": "Taking the headphones off, folding them into the pocket and getting up from sitting on the grass takes a few seconds; a cut's second would leave the pair hanging in the air and fold the legs through the turf.",
     };
     const walking = MOVES.filter((m) => m.walkOut).map((m) => m.id).sort();
     expect(walking).toEqual(Object.keys(reasons).sort());

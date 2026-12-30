@@ -184,6 +184,7 @@ mod tests {
             pose: [0.35, 0.23],
             pose_look: [0.35, 1.84],
             alt: None,
+            variant: None,
         }
     }
 

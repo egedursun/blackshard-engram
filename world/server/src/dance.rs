@@ -156,6 +156,6 @@ mod tests {
         assert_eq!(stop(rules::PRACTICE, Some(&t.id), 30_000), 0);
         assert_eq!(stop(rules::PRACTICE, Some(&t.id), ((end + 1.9) * 1000.0) as i64), 0);
         assert_eq!(stop(rules::PRACTICE, Some(&t.id), ((end + 2.1) * 1000.0) as i64), 1);
-        assert_eq!(stop("music", Some(&t.id), 90_000), 0);
+        assert_eq!(stop(crate::life::MUSIC, Some(&t.id), 90_000), 0);
     }
 }

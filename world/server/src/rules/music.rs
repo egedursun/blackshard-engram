@@ -5,5 +5,5 @@ pub const PLAYER: &str = "music_player";
 pub const RECORD: &str = "record_shelf";
 pub const CHAIR: &str = "listening_chair";
 pub const SPOTS: [&str; 3] = [PLAYER, RECORD, crate::rules::karaoke::JUKEBOX];
-pub const RECORD_MOVE: &str = "music.record_shelf";
-pub const JUKEBOX_MOVE: &str = "music.jukebox";
+pub const RECORD_MOVE: &str = "listen_music.record_shelf";
+pub const JUKEBOX_MOVE: &str = "listen_music.jukebox";

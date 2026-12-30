@@ -164,7 +164,7 @@ function blendFrames(a: Frame, b: Frame, k: number): Frame {
 import { blend as blendImport } from "../../frame";
 
 export const music: MoveDef = {
-  id: "music",
+  id: "listen_music",
   group: "idle_time",
   item: "music_player",
   held: null,
@@ -211,9 +211,9 @@ export function musicFx(live: Live) {
   ring.position.set(MUSIC.knob.x - 0.08, MUSIC.knob.y + 0.06, MUSIC.knob.z);
   live.overlay.add(ring);
   return (st: FxState) => {
-    const on = st.move === "music" && (st.phase === "loop" || (st.phase === "enter" && st.t > 0.95) || st.phase === "exit");
-    const level = st.move === "music" ? (st.phase === "exit" ? 1 - st.k : st.phase === "enter" ? sm(st.t, 0.95, 1.4) : 1) : 0;
-    const pulse = st.move === "music" && st.phase === "enter" ? bump(st.t, 0.9, 1.5) : 0;
+    const on = st.move === "listen_music" && (st.phase === "loop" || (st.phase === "enter" && st.t > 0.95) || st.phase === "exit");
+    const level = st.move === "listen_music" ? (st.phase === "exit" ? 1 - st.k : st.phase === "enter" ? sm(st.t, 0.95, 1.4) : 1) : 0;
+    const pulse = st.move === "listen_music" && st.phase === "enter" ? bump(st.t, 0.9, 1.5) : 0;
     ring.visible = pulse > 0.02;
     ring.scale.setScalar(0.05 + 0.6 * sm(st.t, 0.9, 1.5));
     fade(ring, pulse);

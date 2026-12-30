@@ -768,7 +768,7 @@ function sculptureExit(s: Spot, t: number, info: Info): Frame {
 }
 
 export const sculpture = moveDef(
-  "sculpture",
+  "view_sculpture",
   "sculpture",
   SCULPTURE_MOVE,
   (ctx, phase, t, info) => {

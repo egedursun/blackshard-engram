@@ -1602,6 +1602,13 @@ impl Stage {
         if act.kind.name == life::READ {
             act.variant = life::read_spot(Some(copy.item.as_str()));
         }
+        // What a gallery pastime looks at, fixed when it starts so its facts, told line and record name the same thing:
+        // the work or sculpture by its copy, the engram's own drawing by the drawing that hangs in the slot now.
+        match act.kind.name {
+            crate::galeri::PAINTING | crate::galeri::SCULPTURE => act.variant = Some(copy.id.as_str()),
+            crate::galeri::DRAWING => act.variant = crate::galeri::drawing_at(&self.life.hung, copy).map(crate::karaoke::intern),
+            _ => {}
+        }
         act.stops = crate::kamp::stops(act.kind.name, act.variant, copy)
             .or_else(|| life::cook_stops(act.kind.name, act.variant, copy))
             .unwrap_or_else(|| life::stops(act.kind.name, copy));
@@ -2348,7 +2355,7 @@ impl Stage {
 
     /// The gallery's drawing slots no drawing hangs in: never offered, never walked to.
     fn unhung(&self) -> impl Iterator<Item = &'static Item> + '_ {
-        life::copies(crate::galeri::DRAWING).into_iter().filter(|c| !self.life.hung.shows(c))
+        life::copies(crate::galeri::DRAWING_ITEM).into_iter().filter(|c| !self.life.hung.shows(c))
     }
 
     fn choose_made(&mut self, act: &mut Act) {
@@ -4803,8 +4810,10 @@ mod tests {
     // in the station, with its hall's one entrance (#614), and the beach (#plaj: its pastimes, lanes, buffet orders and
     // changing cabins), then the camp (#622: its pastimes in the engine's picks, the camp's chairs, tents and stands on
     // the walking grid), then the park's laps halting where they stop and the fitness corner's walks in from the east
-    // path and the loop (the park's equipment fix).
-    const SEEDED_DAY: u64 = 0x1a6e_05b9_13f9_a711;
+    // path and the loop (the park's equipment fix), then the place registry: the gallery's, the park's and three house
+    // kinds renamed to say what the body does (view_sculpture, listen_music, run_model_train), a gallery pastime fixing
+    // what it looks at when it starts.
+    const SEEDED_DAY: u64 = 0x8b96_a18d_131f_bf13;
 
     fn fingerprint(l: &Lived) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;

@@ -29,7 +29,7 @@ export const PLAYER = {
   record: "record_shelf",
   jukebox: "jukebox",
   needle: 3.6,
-  activity: "music",
+  activity: "listen_music",
   trackKey: "track",
   fadeInSeconds: 1.5,
   fadeOutSeconds: 2.5,

@@ -456,6 +456,6 @@ mod tests {
             "a fresh filter reads normal again"
         );
         let line = crate::station::line(&kept, false, Lang::En);
-        assert!(line.starts_with("The station: oxygen ") && line.contains("(normally "), "{line}");
+        assert!(line.starts_with("Life support: oxygen ") && line.contains("(normally "), "{line}");
     }
 }

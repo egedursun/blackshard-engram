@@ -1,0 +1,550 @@
+{
+  "places": [
+    {
+      "key": "ev.salon",
+      "region": "salon",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "salon",
+        "en": "living room"
+      },
+      "qualified": {
+        "tr": "Ev · Salon",
+        "en": "House · Living room"
+      }
+    },
+    {
+      "key": "ev.yatak",
+      "region": "yatak",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "yatak odası",
+        "en": "bedroom"
+      },
+      "qualified": {
+        "tr": "Ev · Yatak odası",
+        "en": "House · Bedroom"
+      }
+    },
+    {
+      "key": "ev.banyo",
+      "region": "banyo",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "banyo",
+        "en": "bathroom"
+      },
+      "qualified": {
+        "tr": "Ev · Banyo",
+        "en": "House · Bathroom"
+      }
+    },
+    {
+      "key": "ev.spor",
+      "region": "spor",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "spor odası",
+        "en": "gym"
+      },
+      "qualified": {
+        "tr": "Ev · Spor odası",
+        "en": "House · Gym"
+      }
+    },
+    {
+      "key": "ev.kutuphane",
+      "region": "kutuphane",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "kütüphane",
+        "en": "library"
+      },
+      "qualified": {
+        "tr": "Ev · Kütüphane",
+        "en": "House · Library"
+      }
+    },
+    {
+      "key": "ev.komuta",
+      "region": "komuta",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "komuta odası",
+        "en": "command room"
+      },
+      "qualified": {
+        "tr": "Ev · Komuta odası",
+        "en": "House · Command room"
+      }
+    },
+    {
+      "key": "ev.atolye",
+      "region": "atolye",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "atölye",
+        "en": "workshop"
+      },
+      "qualified": {
+        "tr": "Ev · Atölye",
+        "en": "House · Workshop"
+      }
+    },
+    {
+      "key": "ev.robot",
+      "region": "robot",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "robot odası",
+        "en": "robot room"
+      },
+      "qualified": {
+        "tr": "Ev · Robot odası",
+        "en": "House · Robot room"
+      }
+    },
+    {
+      "key": "ev.inceleme",
+      "region": "inceleme",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "inceleme odası",
+        "en": "review room"
+      },
+      "qualified": {
+        "tr": "Ev · İnceleme odası",
+        "en": "House · Review room"
+      }
+    },
+    {
+      "key": "ev.gorusme",
+      "region": "gorusme",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "görüşme odası",
+        "en": "meeting room"
+      },
+      "qualified": {
+        "tr": "Ev · Görüşme odası",
+        "en": "House · Meeting room"
+      }
+    },
+    {
+      "key": "ev.lab",
+      "region": "lab",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "laboratuvar",
+        "en": "lab"
+      },
+      "qualified": {
+        "tr": "Ev · Laboratuvar",
+        "en": "House · Lab"
+      }
+    },
+    {
+      "key": "ev.muzik",
+      "region": "muzik",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "müzik odası",
+        "en": "music room"
+      },
+      "qualified": {
+        "tr": "Ev · Müzik odası",
+        "en": "House · Music room"
+      }
+    },
+    {
+      "key": "ev.teras",
+      "region": "teras",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "teras",
+        "en": "terrace"
+      },
+      "qualified": {
+        "tr": "Ev · Teras",
+        "en": "House · Terrace"
+      }
+    },
+    {
+      "key": "ev.bar",
+      "region": "bar",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "bar",
+        "en": "bar"
+      },
+      "qualified": {
+        "tr": "Ev · Bar",
+        "en": "House · Bar"
+      }
+    },
+    {
+      "key": "ev.oyun",
+      "region": "oyun",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "oyun odası",
+        "en": "game room"
+      },
+      "qualified": {
+        "tr": "Ev · Oyun odası",
+        "en": "House · Game room"
+      }
+    },
+    {
+      "key": "ev.sinema",
+      "region": "sinema",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "sinema odası",
+        "en": "cinema room"
+      },
+      "qualified": {
+        "tr": "Ev · Sinema odası",
+        "en": "House · Cinema room"
+      }
+    },
+    {
+      "key": "ev.hobi",
+      "region": "hobi",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "hobi odası",
+        "en": "hobby room"
+      },
+      "qualified": {
+        "tr": "Ev · Hobi odası",
+        "en": "House · Hobby room"
+      }
+    },
+    {
+      "key": "ev.karaoke",
+      "region": "karaoke",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "karaoke odası",
+        "en": "karaoke room"
+      },
+      "qualified": {
+        "tr": "Ev · Karaoke odası",
+        "en": "House · Karaoke room"
+      }
+    },
+    {
+      "key": "ev.bowling",
+      "region": "bowling",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "bowling salonu",
+        "en": "bowling alley"
+      },
+      "qualified": {
+        "tr": "Ev · Bowling salonu",
+        "en": "House · Bowling alley"
+      }
+    },
+    {
+      "key": "ev.okculuk",
+      "region": "okculuk",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "okçuluk alanı",
+        "en": "archery range"
+      },
+      "qualified": {
+        "tr": "Ev · Okçuluk alanı",
+        "en": "House · Archery range"
+      }
+    },
+    {
+      "key": "ev.sera",
+      "region": "sera",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "sera",
+        "en": "greenhouse"
+      },
+      "qualified": {
+        "tr": "Ev · Sera",
+        "en": "House · Greenhouse"
+      }
+    },
+    {
+      "key": "ev.spa",
+      "region": "spa",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "spa merkezi",
+        "en": "spa center"
+      },
+      "qualified": {
+        "tr": "Ev · Spa merkezi",
+        "en": "House · Spa center"
+      }
+    },
+    {
+      "key": "ev.makine",
+      "region": "makine",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "yaşam destek odası",
+        "en": "life support room"
+      },
+      "qualified": {
+        "tr": "Ev · Yaşam destek odası",
+        "en": "House · Life support room"
+      }
+    },
+    {
+      "key": "ev.dans",
+      "region": "dans",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "dans stüdyosu",
+        "en": "dance studio"
+      },
+      "qualified": {
+        "tr": "Ev · Dans stüdyosu",
+        "en": "House · Dance studio"
+      }
+    },
+    {
+      "key": "ev.mutfak",
+      "region": "mutfak",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "mutfak atölyesi",
+        "en": "cooking studio"
+      },
+      "qualified": {
+        "tr": "Ev · Mutfak atölyesi",
+        "en": "House · Cooking studio"
+      }
+    },
+    {
+      "key": "ev.koridor",
+      "region": "koridor",
+      "section": null,
+      "house": true,
+      "name": {
+        "tr": "koridor",
+        "en": "corridor"
+      },
+      "qualified": {
+        "tr": "Ev · Koridor",
+        "en": "House · Corridor"
+      }
+    },
+    {
+      "key": "istasyon.kafe",
+      "region": "kafe",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "kafe sokak",
+        "en": "café street"
+      },
+      "qualified": {
+        "tr": "İstasyon · Kafe sokak",
+        "en": "Station · Café street"
+      }
+    },
+    {
+      "key": "istasyon.kafe.kafe",
+      "region": "kafe",
+      "section": "kafe",
+      "house": false,
+      "name": {
+        "tr": "kafe",
+        "en": "café"
+      },
+      "qualified": {
+        "tr": "İstasyon · Kafe sokak · Kafe",
+        "en": "Station · Café street · Café"
+      }
+    },
+    {
+      "key": "istasyon.kafe.restoran",
+      "region": "kafe",
+      "section": "restoran",
+      "house": false,
+      "name": {
+        "tr": "restoran",
+        "en": "restaurant"
+      },
+      "qualified": {
+        "tr": "İstasyon · Kafe sokak · Restoran",
+        "en": "Station · Café street · Restaurant"
+      }
+    },
+    {
+      "key": "istasyon.kafe.bar",
+      "region": "kafe",
+      "section": "bar",
+      "house": false,
+      "name": {
+        "tr": "bar",
+        "en": "bar"
+      },
+      "qualified": {
+        "tr": "İstasyon · Kafe sokak · Bar",
+        "en": "Station · Café street · Bar"
+      }
+    },
+    {
+      "key": "istasyon.park",
+      "region": "park",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "park",
+        "en": "park"
+      },
+      "qualified": {
+        "tr": "İstasyon · Park",
+        "en": "Station · Park"
+      }
+    },
+    {
+      "key": "istasyon.kamp",
+      "region": "kamp",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "kamp alanı",
+        "en": "camp"
+      },
+      "qualified": {
+        "tr": "İstasyon · Kamp alanı",
+        "en": "Station · Camp"
+      }
+    },
+    {
+      "key": "istasyon.plaj",
+      "region": "plaj",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "yapay plaj",
+        "en": "artificial beach"
+      },
+      "qualified": {
+        "tr": "İstasyon · Yapay plaj",
+        "en": "Station · Artificial beach"
+      }
+    },
+    {
+      "key": "istasyon.galeri",
+      "region": "galeri",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "galeri",
+        "en": "gallery"
+      },
+      "qualified": {
+        "tr": "İstasyon · Galeri",
+        "en": "Station · Gallery"
+      }
+    },
+    {
+      "key": "istasyon.galeri.galeri_salon",
+      "region": "galeri",
+      "section": "galeri_salon",
+      "house": false,
+      "name": {
+        "tr": "galeri salonu",
+        "en": "gallery hall"
+      },
+      "qualified": {
+        "tr": "İstasyon · Galeri · Galeri salonu",
+        "en": "Station · Gallery · Gallery hall"
+      }
+    },
+    {
+      "key": "istasyon.galeri.galeri_havuz",
+      "region": "galeri",
+      "section": "galeri_havuz",
+      "house": false,
+      "name": {
+        "tr": "yansıma havuzu",
+        "en": "reflection pool"
+      },
+      "qualified": {
+        "tr": "İstasyon · Galeri · Yansıma havuzu",
+        "en": "Station · Gallery · Reflection pool"
+      }
+    },
+    {
+      "key": "istasyon.galeri.galeri_bahce",
+      "region": "galeri",
+      "section": "galeri_bahce",
+      "house": false,
+      "name": {
+        "tr": "heykel bahçesi",
+        "en": "sculpture garden"
+      },
+      "qualified": {
+        "tr": "İstasyon · Galeri · Heykel bahçesi",
+        "en": "Station · Gallery · Sculpture garden"
+      }
+    },
+    {
+      "key": "istasyon.istasyon_yolu",
+      "region": "istasyon_yolu",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "istasyon yolu",
+        "en": "station road"
+      },
+      "qualified": {
+        "tr": "İstasyon · İstasyon yolu",
+        "en": "Station · Station road"
+      }
+    },
+    {
+      "key": "istasyon.hava_kilidi",
+      "region": "hava_kilidi",
+      "section": null,
+      "house": false,
+      "name": {
+        "tr": "hava kilidi",
+        "en": "airlock"
+      },
+      "qualified": {
+        "tr": "İstasyon · Hava kilidi",
+        "en": "Station · Airlock"
+      }
+    }
+  ]
+}

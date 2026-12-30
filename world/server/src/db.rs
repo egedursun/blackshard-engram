@@ -527,7 +527,35 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 30,
         sql: crate::chores::SCHEMA_AUTO,
     },
+    Migration {
+        version: 31,
+        sql: SCHEMA_RENAMED_KINDS,
+    },
 ];
+
+/// Stored rows of the kinds `life::RENAMED` renamed take the new id: the life activities and the activity record.
+pub const SCHEMA_RENAMED_KINDS: &str = "
+UPDATE life_activities SET type = 'galeri_view_artwork' WHERE type = 'galeri_painting';
+UPDATE life_activities SET type = 'galeri_view_own_drawing' WHERE type = 'galeri_drawing';
+UPDATE life_activities SET type = 'galeri_view_sculpture' WHERE type = 'galeri_sculpture';
+UPDATE life_activities SET type = 'galeri_sit_bench' WHERE type = 'galeri_bench';
+UPDATE life_activities SET type = 'galeri_sit_pool' WHERE type = 'galeri_pool';
+UPDATE life_activities SET type = 'park_listen_music' WHERE type = 'park_music';
+UPDATE activity_log SET name = 'galeri_view_artwork' WHERE name = 'galeri_painting';
+UPDATE activity_log SET name = 'galeri_view_own_drawing' WHERE name = 'galeri_drawing';
+UPDATE activity_log SET name = 'galeri_view_sculpture' WHERE name = 'galeri_sculpture';
+UPDATE activity_log SET name = 'galeri_sit_bench' WHERE name = 'galeri_bench';
+UPDATE activity_log SET name = 'galeri_sit_pool' WHERE name = 'galeri_pool';
+UPDATE activity_log SET name = 'park_listen_music' WHERE name = 'park_music';
+UPDATE life_activities SET type = 'view_sculpture' WHERE type = 'sculpture';
+UPDATE activity_log SET name = 'view_sculpture' WHERE name = 'sculpture';
+UPDATE life_activities SET type = 'listen_music' WHERE type = 'music';
+UPDATE activity_log SET name = 'listen_music' WHERE name = 'music';
+UPDATE life_activities SET type = 'run_model_train' WHERE type = 'model_train';
+UPDATE activity_log SET name = 'run_model_train' WHERE name = 'model_train';
+UPDATE activity_log SET name = 'listen_music.record_shelf' WHERE name = 'music.record_shelf';
+UPDATE activity_log SET name = 'listen_music.jukebox' WHERE name = 'music.jukebox';
+";
 
 #[derive(Debug)]
 pub enum DbError {
@@ -1435,6 +1463,28 @@ mod tests {
 
     fn count(conn: &Connection, table: &str) -> i64 {
         conn.query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn the_renamed_kinds_rows_take_their_new_ids_and_every_rename_is_migrated() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn, None, &MIGRATIONS[..MIGRATIONS.len() - 1]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO connections (id, name, base_url, mcp_token_hash, created_at) VALUES (1, 'c', 'http://x', 'h', 1);
+             INSERT INTO worlds (id, connection_id, created_at) VALUES (1, 1, 1);
+             INSERT INTO life_activities (world_id, type, status) VALUES (1, 'galeri_painting', 'done'), (1, 'park_music', 'cut'), (1, 'coffee', 'done');
+             INSERT INTO activity_log (world_id, kind, name, actor, source, status, started_at) VALUES (1, 'leisure', 'galeri_drawing', 'agent', 'engine', 'done', 1);",
+        )
+        .unwrap();
+        migrate(&conn, None, MIGRATIONS).unwrap();
+        let types: Vec<String> = conn.prepare("SELECT type FROM life_activities ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        assert_eq!(types, ["galeri_view_artwork", "park_listen_music", "coffee"]);
+        let name: String = conn.query_row("SELECT name FROM activity_log", [], |r| r.get(0)).unwrap();
+        assert_eq!(name, "galeri_view_own_drawing");
+        for (old, new) in crate::life::RENAMED {
+            assert!(SCHEMA_RENAMED_KINDS.contains(&format!("type = '{new}' WHERE type = '{old}'")), "{old}");
+            assert!(SCHEMA_RENAMED_KINDS.contains(&format!("name = '{new}' WHERE name = '{old}'")), "{old}");
+        }
     }
 
     #[test]

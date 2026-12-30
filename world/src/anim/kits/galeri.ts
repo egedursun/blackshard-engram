@@ -12,11 +12,11 @@ import { origin, plantStep, posed, sitDown, stand, towards, travel, turned } fro
 import type { Ctx, Info, Kit, MoveDef, Origin, Phase, Spot } from "./types";
 
 // The gallery's pastimes (scripts/venues/galeri.mjs places their items; server/src/galeri.rs runs them):
-// - galeri_painting / galeri_drawing: in front of a work (a piece of the collection or one of the engram's own
+// - galeri_view_artwork / galeri_view_own_drawing: in front of a work (a piece of the collection or one of the engram's own
 //   drawings), hands behind the back, a long look, then two slow steps in to read its label, and back;
-// - galeri_sculpture: a slow walk all the way round a sculpture on its pad, stopping at each quarter to look;
-// - galeri_bench: sitting on a hall bench, looking along the wall of works in front of it;
-// - galeri_pool: sitting on a stone seat at the pool's edge, back to the water, looking out over the garden.
+// - galeri_view_sculpture: a slow walk all the way round a sculpture on its pad, stopping at each quarter to look;
+// - galeri_sit_bench: sitting on a hall bench, looking along the wall of works in front of it;
+// - galeri_sit_pool: sitting on a stone seat at the pool's edge, back to the water, looking out over the garden.
 // Every move starts and ends at its copy's stand (or seat), so a chain of them walks between copies and never snaps.
 
 export const VIEW = {
@@ -175,8 +175,8 @@ function viewMove(id: string, item: string): MoveDef {
   };
 }
 
-export const painting = viewMove("galeri_painting", "galeri_artwork");
-export const drawing = viewMove("galeri_drawing", "galeri_drawing");
+export const painting = viewMove("galeri_view_artwork", "galeri_artwork");
+export const drawing = viewMove("galeri_view_own_drawing", "galeri_drawing");
 
 // ---- round a sculpture ----------------------------------------------------------------------------------------
 
@@ -268,7 +268,7 @@ function roundExit(s: Spot, t: number, info: Info): Frame {
 }
 
 export const sculpture: MoveDef = {
-  id: "galeri_sculpture",
+  id: "galeri_view_sculpture",
   group: "idle_time",
   item: "galeri_sculpture",
   held: null,
@@ -383,16 +383,16 @@ function poolLoop(s: Spot, f: Frame, t: number): Frame {
 const BENCH_ALLOW = [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^bench\.(cushion|frame)$/ }];
 const POOL_ALLOW = [{ body: /^(hips|thigh\.[LR]|spine)$/, part: /^seat\.(top|block)$/ }];
 
-export const bench = sitMove("galeri_bench", "galeri_bench", GALERI_SEAT.bench + 0.006, BENCH_SIT, benchLoop, BENCH_ALLOW);
-export const pool = sitMove("galeri_pool", "galeri_pool_seat", GALERI_SEAT.pool, POOL_SIT, poolLoop, POOL_ALLOW);
+export const bench = sitMove("galeri_sit_bench", "galeri_bench", GALERI_SEAT.bench + 0.006, BENCH_SIT, benchLoop, BENCH_ALLOW);
+export const pool = sitMove("galeri_sit_pool", "galeri_pool_seat", GALERI_SEAT.pool, POOL_SIT, poolLoop, POOL_ALLOW);
 
 export const GALERI_MOVES: MoveDef[] = [painting, drawing, sculpture, bench, pool];
 
 export const KITS: Kit[] = [
   { kind: "galeri_artwork", moves: [painting] },
-  { kind: "galeri_drawing", moves: [drawing] },
-  { kind: "galeri_sculpture", moves: [sculpture] },
-  { kind: "galeri_bench", moves: [bench] },
+  { kind: "galeri_view_own_drawing", moves: [drawing] },
+  { kind: "galeri_view_sculpture", moves: [sculpture] },
+  { kind: "galeri_sit_bench", moves: [bench] },
   { kind: "galeri_pool_seat", moves: [pool] },
 ];
 
