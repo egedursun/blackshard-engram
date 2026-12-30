@@ -386,7 +386,8 @@ fn scenarios() -> Vec<Scenario> {
     let beach_kinds: Vec<Kind> = all.iter().copied().filter(|x| in_beach(x.name)).collect();
     // The camp's and the gallery's kinds, for the tablet held over them there.
     let camp = house().item("kamp_chair_1").map(|t| point(t.stand)).unwrap_or(home);
-    let in_camp = |name: &str| name == life::SLEEP || crate::kamp::serves(name, None) || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("kamp_"));
+    let in_camp =
+        |name: &str| name == life::SLEEP || crate::kamp::serves(name, None) || life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("kamp_"));
     let gallery = house().item("galeri_bench_1").map(|t| point(t.stand)).unwrap_or(home);
     let in_gallery = |name: &str| life::LEISURE.iter().any(|(n, item)| *n == name && item.starts_with("galeri_"));
     let n = all.len();

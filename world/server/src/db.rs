@@ -1477,7 +1477,13 @@ mod tests {
         )
         .unwrap();
         migrate(&conn, None, MIGRATIONS).unwrap();
-        let types: Vec<String> = conn.prepare("SELECT type FROM life_activities ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        let types: Vec<String> = conn
+            .prepare("SELECT type FROM life_activities ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
         assert_eq!(types, ["galeri_view_artwork", "park_listen_music", "coffee"]);
         let name: String = conn.query_row("SELECT name FROM activity_log", [], |r| r.get(0)).unwrap();
         assert_eq!(name, "galeri_view_own_drawing");

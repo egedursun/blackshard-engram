@@ -60,19 +60,45 @@ fn build() -> Vec<Place> {
     let mut out = Vec::new();
     // The house's rooms first, in the rooms table's order (the corridor last).
     for r in here::ROOMS.iter().filter(|r| !crate::here::outdoors(r.id)) {
-        out.push(Place { key: format!("ev.{}", r.id), region: r.id, section: None, house: true, name: r.name });
+        out.push(Place {
+            key: format!("ev.{}", r.id),
+            region: r.id,
+            section: None,
+            house: true,
+            name: r.name,
+        });
     }
     // Then the station: every venue and its parts, in the layout's order, then its roads and the airlock.
     for v in &house().outdoor.venues {
         let r = room(&v.id);
-        out.push(Place { key: format!("istasyon.{}", r.id), region: r.id, section: None, house: false, name: r.name });
+        out.push(Place {
+            key: format!("istasyon.{}", r.id),
+            region: r.id,
+            section: None,
+            house: false,
+            name: r.name,
+        });
         for s in &v.sections {
-            let Some((id, tr, en)) = SECTIONS.iter().find(|(k, _, _)| *k == s.id) else { continue };
-            out.push(Place { key: format!("istasyon.{}.{id}", r.id), region: r.id, section: Some(id), house: false, name: (tr, en) });
+            let Some((id, tr, en)) = SECTIONS.iter().find(|(k, _, _)| *k == s.id) else {
+                continue;
+            };
+            out.push(Place {
+                key: format!("istasyon.{}.{id}", r.id),
+                region: r.id,
+                section: Some(id),
+                house: false,
+                name: (tr, en),
+            });
         }
     }
     for id in [here::ROAD, here::AIRLOCK] {
-        out.push(Place { key: format!("istasyon.{id}"), region: id, section: None, house: false, name: room(id).name });
+        out.push(Place {
+            key: format!("istasyon.{id}"),
+            region: id,
+            section: None,
+            house: false,
+            name: room(id).name,
+        });
     }
     out
 }
@@ -90,7 +116,10 @@ pub fn by_key(key: &str) -> Option<&'static Place> {
 fn place_at(region: &str, p: [f64; 2]) -> Option<&'static Place> {
     let venue = house().outdoor.venues.iter().find(|v| v.id == region);
     if let Some(v) = venue {
-        let part = v.sections.iter().find(|s| p[0] >= s.rect[0] && p[0] <= s.rect[2] && p[1] >= s.rect[1] && p[1] <= s.rect[3]);
+        let part = v
+            .sections
+            .iter()
+            .find(|s| p[0] >= s.rect[0] && p[0] <= s.rect[2] && p[1] >= s.rect[1] && p[1] <= s.rect[3]);
         if let Some(s) = part {
             if let Some(found) = all().iter().find(|q| q.region == v.id.as_str() && q.section == Some(s.id.as_str())) {
                 return Some(found);
@@ -282,7 +311,9 @@ pub fn collisions() -> Vec<(String, Vec<String>)> {
     }
     let h = house();
     for item in h.raw.items.iter().chain(h.outdoor.items.iter()) {
-        let (Some(name), Some(p)) = (here::item_name(&item.item), of_item(item)) else { continue };
+        let (Some(name), Some(p)) = (here::item_name(&item.item), of_item(item)) else {
+            continue;
+        };
         for w in name_words(name) {
             by.entry(w).or_default().insert(p.key.clone());
         }
@@ -303,9 +334,15 @@ pub const ID_JUSTIFIED: &[(&str, &str)] = &[
     ("park_yoga", "the same act as yoga, on a mat from the park's rack"),
     ("park_meditation", "the same act as meditation, on a mat in the park"),
     ("park_listen_music", "the same act as listen_music, on headphones in the park"),
-    ("galeri_view_sculpture", "the same act as view_sculpture, walking round a sculpture to look at it, in the sculpture garden"),
+    (
+        "galeri_view_sculpture",
+        "the same act as view_sculpture, walking round a sculpture to look at it, in the sculpture garden",
+    ),
     ("galeri_sit_bench", "sitting on a bench, as bench is, in the gallery hall facing the works"),
-    ("galeri_sit_pool", "pool here is the reflection pool sat beside, as its verb says, not the pool table"),
+    (
+        "galeri_sit_pool",
+        "pool here is the reflection pool sat beside, as its verb says, not the pool table",
+    ),
     ("dance_practice", "dance drilled at the barre and the mirror: the same studio, a set practice"),
     ("turkish_coffee", "a coffee made on hot sand: the coffee of coffee, another way"),
     ("water_plants", "watering the greenhouse plants; plants waters the living room's plant wall"),
@@ -336,7 +373,11 @@ pub fn lower(s: &str) -> String {
 }
 
 fn words_of(s: &str) -> Vec<String> {
-    lower(s).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
+    lower(s)
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Every word a place value goes by: its id, its item or room name and its whole location, in both languages.
@@ -356,7 +397,11 @@ pub fn offer(value: &str) -> String {
     if !life::copies(value).is_empty() {
         return value.to_string();
     }
-    all().iter().find(|p| p.region == value && p.section.is_none()).map(|p| p.key.clone()).unwrap_or_else(|| value.to_string())
+    all()
+        .iter()
+        .find(|p| p.region == value && p.section.is_none())
+        .map(|p| p.key.clone())
+        .unwrap_or_else(|| value.to_string())
 }
 
 /// The places a value stands at (a room or venue value, or every place an item value has a copy).
@@ -376,7 +421,10 @@ pub fn resolve(kind: &str, given: &str, at: Option<&'static Place>) -> Resolved 
     let values = life::places(kind);
     // A value as offered is itself (a room or venue by its key), and so is a value that is no word naming more than
     // one place; a value that is such a word (the house's room "bar", also the café street's bar) is taken as it.
-    if let Some(v) = values.iter().find(|v| offer(v) == given || (**v == given && !RESOLVE.iter().any(|(w, _)| w == *v))) {
+    if let Some(v) = values
+        .iter()
+        .find(|v| offer(v) == given || (**v == given && !RESOLVE.iter().any(|(w, _)| w == *v)))
+    {
         return Resolved::One(v);
     }
     let asked = words_of(given);
@@ -388,7 +436,13 @@ pub fn resolve(kind: &str, given: &str, at: Option<&'static Place>) -> Resolved 
     let soft = |w: &str| -> String {
         let mut c: Vec<char> = w.chars().collect();
         if let Some(last) = c.last_mut() {
-            *last = match *last { 'k' => 'ğ', 'p' => 'b', 't' => 'd', 'ç' => 'c', x => x };
+            *last = match *last {
+                'k' => 'ğ',
+                'p' => 'b',
+                't' => 'd',
+                'ç' => 'c',
+                x => x,
+            };
         }
         c.into_iter().collect()
     };
@@ -410,7 +464,15 @@ pub fn resolve(kind: &str, given: &str, at: Option<&'static Place>) -> Resolved 
         }
         _ => {
             let here: Vec<&'static str> = match at {
-                Some(at) => fits.iter().copied().filter(|v| value_places(v).iter().any(|p| p.region == at.region && (at.section.is_none() || p.section.is_none() || p.section == at.section))).collect(),
+                Some(at) => fits
+                    .iter()
+                    .copied()
+                    .filter(|v| {
+                        value_places(v)
+                            .iter()
+                            .any(|p| p.region == at.region && (at.section.is_none() || p.section.is_none() || p.section == at.section))
+                    })
+                    .collect(),
                 None => Vec::new(),
             };
             // In one place, the room or venue itself is the place meant; else the first of what stands there.
@@ -425,7 +487,10 @@ pub fn resolve(kind: &str, given: &str, at: Option<&'static Place>) -> Resolved 
     }
 }
 
-const AMBIGUOUS: (&str, &str) = ("\"{word}\" {kind} için birden çok yere uyuyor: {places}.", "\"{word}\" fits more than one place for {kind}: {places}.");
+const AMBIGUOUS: (&str, &str) = (
+    "\"{word}\" {kind} için birden çok yere uyuyor: {places}.",
+    "\"{word}\" fits more than one place for {kind}: {places}.",
+);
 
 /// The refusal for a live call whose place words fit more than one place: each such word, and every place it fits,
 /// by its value and its whole location.
@@ -433,11 +498,21 @@ pub fn ambiguity(args: &serde_json::Value, at: Option<&'static Place>, lang: Lan
     let list = args.get("activities").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
     let mut out = Vec::new();
     for item in &list {
-        let (Some(kind), Some(word)) = (item.get("type").and_then(serde_json::Value::as_str), item.get(crate::rules::PLACE_KEY).and_then(serde_json::Value::as_str)) else { continue };
+        let (Some(kind), Some(word)) = (
+            item.get("type").and_then(serde_json::Value::as_str),
+            item.get(crate::rules::PLACE_KEY).and_then(serde_json::Value::as_str),
+        ) else {
+            continue;
+        };
         let kind = life::renamed(kind).unwrap_or(kind);
         if let Resolved::Many(fits) = resolve(kind, word, at) {
             let places: Vec<String> = fits.iter().map(|v| format!("{} ({})", offer(v), value_name(v, lang))).collect();
-            out.push(lang.pick(AMBIGUOUS).replace("{word}", word).replace("{kind}", kind).replace("{places}", &places.join(", ")));
+            out.push(
+                lang.pick(AMBIGUOUS)
+                    .replace("{word}", word)
+                    .replace("{kind}", kind)
+                    .replace("{places}", &places.join(", ")),
+            );
         }
     }
     out.join(" ")
@@ -519,10 +594,23 @@ struct PlaceTable {
 /// src/protocol/item-names.json (every item's name, a line "id|tr|en" each), which the screen's names (src/names.ts) take instead
 /// of keeping copies of their own; the item names alone load with the screen, the places when a panel asks.
 pub fn export(dir: &std::path::Path) -> Result<(), String> {
-    let named = |p: (&str, &str)| Named { tr: p.0.to_string(), en: p.1.to_string() };
+    let named = |p: (&str, &str)| Named {
+        tr: p.0.to_string(),
+        en: p.1.to_string(),
+    };
     let places = all()
         .iter()
-        .map(|p| PlaceRow { key: p.key.clone(), region: p.region, section: p.section, house: p.house, name: named(p.name), qualified: Named { tr: p.qualified(Lang::Tr), en: p.qualified(Lang::En) } })
+        .map(|p| PlaceRow {
+            key: p.key.clone(),
+            region: p.region,
+            section: p.section,
+            house: p.house,
+            name: named(p.name),
+            qualified: Named {
+                tr: p.qualified(Lang::Tr),
+                en: p.qualified(Lang::En),
+            },
+        })
         .collect();
     let text = serde_json::to_string_pretty(&PlaceTable { places }).map_err(|e| e.to_string())?;
     std::fs::write(dir.join("places.json"), format!("{text}\n")).map_err(|e| e.to_string())?;

@@ -21,7 +21,11 @@ fn every_activity_stands_under_each_place_it_happens_at_with_what_the_body_does_
             let said = format!("{} — {}", k.name, lang.pick(l));
             let places = kind_places(k.name);
             if places.is_empty() {
-                assert!(lines.iter().any(|x| x.starts_with(lang.pick(ANYWHERE)) && x.contains(&said)), "{lang:?} {}", k.name);
+                assert!(
+                    lines.iter().any(|x| x.starts_with(lang.pick(ANYWHERE)) && x.contains(&said)),
+                    "{lang:?} {}",
+                    k.name
+                );
             }
             for p in places {
                 let said = format!("{} — {}", k.name, lang.pick(line_at(k.name, &p.key).unwrap()));
@@ -48,7 +52,12 @@ fn a_need_or_an_order_at_a_station_venue_says_how_the_venue_serves_it() {
     for p in all().iter().filter(|p| !p.house) {
         for k in askable().filter(|k| served.contains(&k.name)) {
             if kind_places(k.name).contains(&p) {
-                assert!(PLACE_LINES.iter().any(|(kk, pk, _, _)| *kk == k.name && *pk == p.key), "{} at {} has no line of its own", k.name, p.key);
+                assert!(
+                    PLACE_LINES.iter().any(|(kk, pk, _, _)| *kk == k.name && *pk == p.key),
+                    "{} at {} has no line of its own",
+                    k.name,
+                    p.key
+                );
             }
         }
     }
@@ -59,7 +68,12 @@ fn a_need_or_an_order_at_a_station_venue_says_how_the_venue_serves_it() {
     // The camp's: coffee in the cezve, sleep in a tent, a trout from the deck.
     let camp = live_description(Lang::En);
     let line = camp.lines().find(|l| l.starts_with("Station · Camp: ")).unwrap();
-    assert!(line.contains("coffee — you brew coffee in the cezve") && line.contains("sleep — you sleep in a tent") && line.contains("a trout you catch at the fishing deck"), "{line}");
+    assert!(
+        line.contains("coffee — you brew coffee in the cezve")
+            && line.contains("sleep — you sleep in a tent")
+            && line.contains("a trout you catch at the fishing deck"),
+        "{line}"
+    );
 }
 
 #[test]
@@ -91,8 +105,16 @@ fn every_place_has_one_key_and_one_whole_location_name_in_each_language() {
 #[test]
 fn every_word_naming_more_than_one_place_has_its_rule_and_every_rule_a_word_that_does() {
     let found = collisions();
-    let missing: Vec<String> = found.iter().filter(|(w, _)| !RESOLVE.iter().any(|(r, _)| r == w)).map(|(w, k)| format!("{w}: {}", k.join(", "))).collect();
-    assert!(missing.is_empty(), "words naming more than one place with no rule in RESOLVE:\n{}", missing.join("\n"));
+    let missing: Vec<String> = found
+        .iter()
+        .filter(|(w, _)| !RESOLVE.iter().any(|(r, _)| r == w))
+        .map(|(w, k)| format!("{w}: {}", k.join(", ")))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "words naming more than one place with no rule in RESOLVE:\n{}",
+        missing.join("\n")
+    );
     let stale: Vec<&str> = RESOLVE.iter().map(|(w, _)| *w).filter(|w| !found.iter().any(|(f, _)| f == w)).collect();
     assert!(stale.is_empty(), "rules for words that name one place: {stale:?}");
     // The gallery's words are among them: the corridor's picture gallery and sculpture against the station's.
@@ -135,12 +157,18 @@ fn a_place_word_resolves_to_the_one_place_it_names_or_to_where_the_engram_is_or_
 #[test]
 fn an_ambiguous_place_in_a_live_call_is_refused_with_every_place_it_fits_by_its_whole_location() {
     let args = json!({ "activities": [{ "type": "bar", "place": "bar" }] });
-    assert_eq!(crate::living::parse_requests_at(&args, &RULES, by_key("ev.koridor")).err(), Some(crate::text::Code::PlaceAmbiguous));
+    assert_eq!(
+        crate::living::parse_requests_at(&args, &RULES, by_key("ev.koridor")).err(),
+        Some(crate::text::Code::PlaceAmbiguous)
+    );
     let said = ambiguity(&args, by_key("ev.koridor"), Lang::Tr);
     assert!(said.contains("\"bar\" bar için birden çok yere uyuyor:"), "{said}");
     assert!(said.contains("ev.bar (Ev · Bar)") && said.contains("İstasyon · Kafe sokak · Bar"), "{said}");
     let said = ambiguity(&args, by_key("ev.koridor"), Lang::En);
-    assert!(said.contains("\"bar\" fits more than one place for bar:") && said.contains("Station · Café street · Bar"), "{said}");
+    assert!(
+        said.contains("\"bar\" fits more than one place for bar:") && said.contains("Station · Café street · Bar"),
+        "{said}"
+    );
     // From inside the house's bar it is that bar.
     let (asked, _) = crate::living::parse_requests_at(&args, &RULES, by_key("ev.bar")).unwrap();
     assert_eq!(asked[0].place, Some("bar"));
@@ -149,10 +177,20 @@ fn an_ambiguous_place_in_a_live_call_is_refused_with_every_place_it_fits_by_its_
 fn tool_texts(lang: Lang) -> Vec<(String, String, Value)> {
     let mut out: Vec<(String, String, Value)> = crate::living::tools(&RULES, lang)
         .into_iter()
-        .map(|t| (t.name.to_string(), t.description.as_deref().unwrap_or_default().to_string(), Value::Object((*t.input_schema).clone())))
+        .map(|t| {
+            (
+                t.name.to_string(),
+                t.description.as_deref().unwrap_or_default().to_string(),
+                Value::Object((*t.input_schema).clone()),
+            )
+        })
         .collect();
     let game = crate::minigames::tool::tool(lang);
-    out.push((game.name.to_string(), game.description.as_deref().unwrap_or_default().to_string(), Value::Object((*game.input_schema).clone())));
+    out.push((
+        game.name.to_string(),
+        game.description.as_deref().unwrap_or_default().to_string(),
+        Value::Object((*game.input_schema).clone()),
+    ));
     out
 }
 
@@ -187,7 +225,9 @@ fn every_world_tool_names_only_registry_kinds_and_places_and_lists_no_place_by_h
                     });
                     assert!(!whole, "{name}: names {old}");
                 } else {
-                    let listed = description.lines().any(|l| l.contains(&format!(": {old} — ")) || l.contains(&format!("; {old} — ")));
+                    let listed = description
+                        .lines()
+                        .any(|l| l.contains(&format!(": {old} — ")) || l.contains(&format!("; {old} — ")));
                     assert!(!listed && !crate::places::groups().1.contains(&old), "{name}: offers {old} as a kind");
                 }
             }
@@ -205,14 +245,25 @@ fn every_world_tool_names_only_registry_kinds_and_places_and_lists_no_place_by_h
                 assert!(props["place"].get("enum").is_none(), "the place takes words, resolved by the registry");
                 let hint = props["place"]["description"].as_str().unwrap();
                 for v in life::all_places() {
-                    assert!(hint.contains(&format!("{} ({}", offer(v), value_name(v, lang))), "{lang:?}: the place hint names {v} by its location");
+                    assert!(
+                        hint.contains(&format!("{} ({}", offer(v), value_name(v, lang))),
+                        "{lang:?}: the place hint names {v} by its location"
+                    );
                 }
             }
         }
         // The rules of the live tool, written by hand, say where nothing happens: that is the registry's list.
         let rules = lang.pick(crate::text::words(crate::text::Code::LiveDescription));
         if lang == Lang::En {
-            for said in ["happen in ", "happen at ", "happen on ", "happens in ", "is played on ", "is played at ", "are watching in "] {
+            for said in [
+                "happen in ",
+                "happen at ",
+                "happen on ",
+                "happens in ",
+                "is played on ",
+                "is played at ",
+                "are watching in ",
+            ] {
                 assert!(!rules.contains(said), "the live tool's rules say where something happens: “{said}”");
             }
         }
@@ -228,9 +279,38 @@ fn every_world_tool_names_only_registry_kinds_and_places_and_lists_no_place_by_h
     }
 }
 
-const MAKING: [&str; 16] = ["paint", "painting", "draw", "drawing", "sketch", "sculpt", "sculpture", "carve", "carving", "cook", "cooking", "write", "writing", "music", "compose", "model"];
+const MAKING: [&str; 16] = [
+    "paint",
+    "painting",
+    "draw",
+    "drawing",
+    "sketch",
+    "sculpt",
+    "sculpture",
+    "carve",
+    "carving",
+    "cook",
+    "cooking",
+    "write",
+    "writing",
+    "music",
+    "compose",
+    "model",
+];
 const DOING_VERBS: [&str; 6] = ["view", "sit", "listen", "watch", "look", "run"];
-const MAKES: [&str; 11] = ["you make", "you paint", "you build", "you sketch", "you knit", "you sew", "you carve", "you throw a pot", "you fold", "you do calligraphy", "you sing"];
+const MAKES: [&str; 11] = [
+    "you make",
+    "you paint",
+    "you build",
+    "you sketch",
+    "you knit",
+    "you sew",
+    "you carve",
+    "you throw a pot",
+    "you fold",
+    "you do calligraphy",
+    "you sing",
+];
 
 #[test]
 fn no_kind_id_reads_as_making_what_it_only_looks_at_or_as_another_kind_unless_its_reason_is_written() {
@@ -238,7 +318,14 @@ fn no_kind_id_reads_as_making_what_it_only_looks_at_or_as_another_kind_unless_it
     let mut questioned: Vec<String> = Vec::new();
     for id in &ids {
         let parts: Vec<&str> = id.split('_').collect();
-        let holds_kind = ids.iter().any(|other| other != id && id.split('_').collect::<Vec<_>>().windows(other.split('_').count()).any(|w| w.join("_") == *other));
+        let holds_kind = ids.iter().any(|other| {
+            other != id
+                && id
+                    .split('_')
+                    .collect::<Vec<_>>()
+                    .windows(other.split('_').count())
+                    .any(|w| w.join("_") == *other)
+        });
         let makes_word = parts.iter().any(|p| MAKING.contains(p));
         let says_verb = parts.iter().any(|p| DOING_VERBS.contains(p));
         let makes = line(id).is_some_and(|(_, en)| {
@@ -250,14 +337,23 @@ fn no_kind_id_reads_as_making_what_it_only_looks_at_or_as_another_kind_unless_it
         }
     }
     let unjustified: Vec<&String> = questioned.iter().filter(|q| !ID_JUSTIFIED.iter().any(|(j, _)| j == q)).collect();
-    assert!(unjustified.is_empty(), "kind ids that read as making what they only look at, or as another kind: {unjustified:?}");
+    assert!(
+        unjustified.is_empty(),
+        "kind ids that read as making what they only look at, or as another kind: {unjustified:?}"
+    );
     let stale: Vec<&str> = ID_JUSTIFIED.iter().map(|(j, _)| *j).filter(|j| !questioned.iter().any(|q| q == j)).collect();
     assert!(stale.is_empty(), "reasons for ids the audit does not question: {stale:?}");
     for (_, why) in ID_JUSTIFIED {
         assert!(!why.is_empty());
     }
     // The gallery's ids say what the body does.
-    for id in ["galeri_view_artwork", "galeri_view_own_drawing", "galeri_view_sculpture", "galeri_sit_bench", "galeri_sit_pool"] {
+    for id in [
+        "galeri_view_artwork",
+        "galeri_view_own_drawing",
+        "galeri_view_sculpture",
+        "galeri_sit_bench",
+        "galeri_sit_pool",
+    ] {
         assert!(ids.contains(&id), "{id}");
     }
 }
@@ -266,16 +362,43 @@ fn no_kind_id_reads_as_making_what_it_only_looks_at_or_as_another_kind_unless_it
 fn asked_what_it_can_do_in_the_gallery_the_engram_reads_looking_there_and_making_in_the_hobby_room() {
     // The live tool's text as the engram receives it, from the list of world tools.
     for (lang, hall, hobby, looks, paints) in [
-        (Lang::Tr, "İstasyon · Galeri · Galeri salonu: ", "Ev · Hobi odası: ", "galeri_view_artwork — World'ün koleksiyonundan asılı bir esere bakarsın; resim yapmazsın", "painting — şövalede resim yaparsın; bir tablo yaparsın"),
-        (Lang::En, "Station · Gallery · Gallery hall: ", "House · Hobby room: ", "galeri_view_artwork — you look at a work of the World's collection hung on the wall; you paint nothing", "painting — you paint at the easel; you make a painting"),
+        (
+            Lang::Tr,
+            "İstasyon · Galeri · Galeri salonu: ",
+            "Ev · Hobi odası: ",
+            "galeri_view_artwork — World'ün koleksiyonundan asılı bir esere bakarsın; resim yapmazsın",
+            "painting — şövalede resim yaparsın; bir tablo yaparsın",
+        ),
+        (
+            Lang::En,
+            "Station · Gallery · Gallery hall: ",
+            "House · Hobby room: ",
+            "galeri_view_artwork — you look at a work of the World's collection hung on the wall; you paint nothing",
+            "painting — you paint at the easel; you make a painting",
+        ),
     ] {
         let tools = crate::living::tools(&RULES, lang);
-        let live = tools.iter().find(|t| t.name == crate::living::LIVE).unwrap().description.as_deref().unwrap().to_string();
-        let line_of = |head: &str| live.lines().find(|l| l.starts_with(head)).unwrap_or_else(|| panic!("{lang:?}: no {head}")).to_string();
+        let live = tools
+            .iter()
+            .find(|t| t.name == crate::living::LIVE)
+            .unwrap()
+            .description
+            .as_deref()
+            .unwrap()
+            .to_string();
+        let line_of = |head: &str| {
+            live.lines()
+                .find(|l| l.starts_with(head))
+                .unwrap_or_else(|| panic!("{lang:?}: no {head}"))
+                .to_string()
+        };
         let gallery = line_of(hall);
         assert!(gallery.contains(looks), "{gallery}");
         assert!(gallery.contains("galeri_view_own_drawing — "), "{gallery}");
-        assert!(gallery.contains(if lang == Lang::Tr { "çizim yapmazsın" } else { "you draw nothing" }), "{gallery}");
+        assert!(
+            gallery.contains(if lang == Lang::Tr { "çizim yapmazsın" } else { "you draw nothing" }),
+            "{gallery}"
+        );
         assert!(!gallery.contains("painting — "), "the easel is not in the gallery: {gallery}");
         let hobby_line = line_of(hobby);
         assert!(hobby_line.contains(paints), "{hobby_line}");
@@ -293,7 +416,10 @@ fn an_old_id_of_a_renamed_kind_still_asks_for_its_new_one_and_no_table_keeps_the
         assert_eq!(asked[0].kind.name, new, "{old}");
         assert!(life::kind(old).is_none(), "{old} is still a kind");
         assert!(life::kind(new).is_some(), "{new}");
-        assert!(crate::text::here::doing(new).is_some() && crate::text::phrase_of(new).is_some(), "{new} has its words");
+        assert!(
+            crate::text::here::doing(new).is_some() && crate::text::phrase_of(new).is_some(),
+            "{new} has its words"
+        );
     }
 }
 
@@ -366,7 +492,10 @@ fn the_hand_written_rules_name_no_room_venue_or_item_where_anything_happens() {
         ));
         assert!(rules.contains(rule), "{lang:?}");
         assert!(!rules.contains("Kafe sokaktaki kafedeyken") && !rules.contains("While you are at the café"));
-        let chores = lang.pick(("6 saattir birikme 3/3'te kimse yapmadan bekleyen bir işi boştaki bir yardımcı robot", "waited at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot"));
+        let chores = lang.pick((
+            "6 saattir birikme 3/3'te kimse yapmadan bekleyen bir işi boştaki bir yardımcı robot",
+            "waited at build-up 3 of 3 for 6 hours with nobody on it is taken over by an idle helper robot",
+        ));
         assert!(rules.contains(chores), "{lang:?}");
         assert!(!rules.contains("World onları kendiliğinden yapmaz") && !rules.contains("the World never does them on its own"));
     }
@@ -391,7 +520,10 @@ fn no_activity_line_names_a_room_or_a_venue_and_each_place_has_its_own_where_the
         assert!(places.len() >= 3, "{kind}: {places:?}");
         let mut seen: Vec<&str> = Vec::new();
         for p in places {
-            let (_, _, _, en) = PLACE_LINES.iter().find(|(k, pk, _, _)| *k == kind && *pk == p.key).unwrap_or_else(|| panic!("{kind} at {} has no line of its own", p.key));
+            let (_, _, _, en) = PLACE_LINES
+                .iter()
+                .find(|(k, pk, _, _)| *k == kind && *pk == p.key)
+                .unwrap_or_else(|| panic!("{kind} at {} has no line of its own", p.key));
             assert!(!seen.contains(en), "{kind}: two places share a line");
             seen.push(en);
         }

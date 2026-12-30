@@ -72,8 +72,15 @@ async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (S
 fn offered() -> Vec<String> {
     let tools = crate::living::tools(&RULES, Lang::Tr);
     let live = tools.iter().find(|t| t.name == crate::living::LIVE).unwrap();
-    let hint = live.input_schema["properties"]["activities"]["items"]["properties"][PLACE_KEY]["description"].as_str().unwrap().to_string();
-    life::all_places().into_iter().filter(|p| hint.contains(&format!("{} (", crate::places::offer(p)))).map(str::to_string).collect()
+    let hint = live.input_schema["properties"]["activities"]["items"]["properties"][PLACE_KEY]["description"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    life::all_places()
+        .into_iter()
+        .filter(|p| hint.contains(&format!("{} (", crate::places::offer(p))))
+        .map(str::to_string)
+        .collect()
 }
 
 #[test]

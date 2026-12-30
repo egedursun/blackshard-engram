@@ -180,15 +180,30 @@ fn the_engram_reads_where_it_is_what_the_venue_holds_and_how_far_home_is() {
     assert!(lines.en.iter().any(|l| l.starts_with("The way home:") && l.contains(&metres)), "{:?}", lines.en);
     assert!(lines.en.iter().any(|l| l == "There are no robots in the station."), "{:?}", lines.en);
     assert!(
-        lines.en.iter().any(|l| l == "The venue: Station · Café street; its parts: café, restaurant, bar."),
+        lines
+            .en
+            .iter()
+            .any(|l| l == "The venue: Station · Café street; its parts: café, restaurant, bar."),
         "every part is open: {:?}",
         lines.en
     );
     // Standing in a part of the street, the engram reads which one, with its whole location; only facts, no advice.
     for (seat, tr, en) in [
-        ("restoran_table_8", "Bulunduğum bölüm: İstasyon · Kafe sokak · Restoran.", "The part I am in: Station · Café street · Restaurant."),
-        ("bar_stool_3", "Bulunduğum bölüm: İstasyon · Kafe sokak · Bar.", "The part I am in: Station · Café street · Bar."),
-        ("kafe_table_6", "Bulunduğum bölüm: İstasyon · Kafe sokak · Kafe.", "The part I am in: Station · Café street · Café."),
+        (
+            "restoran_table_8",
+            "Bulunduğum bölüm: İstasyon · Kafe sokak · Restoran.",
+            "The part I am in: Station · Café street · Restaurant.",
+        ),
+        (
+            "bar_stool_3",
+            "Bulunduğum bölüm: İstasyon · Kafe sokak · Bar.",
+            "The part I am in: Station · Café street · Bar.",
+        ),
+        (
+            "kafe_table_6",
+            "Bulunduğum bölüm: İstasyon · Kafe sokak · Kafe.",
+            "The part I am in: Station · Café street · Café.",
+        ),
     ] {
         let s = h.item(seat).unwrap().stand;
         let at = Point { x: s[0], y: s[1] };

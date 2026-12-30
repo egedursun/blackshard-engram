@@ -941,17 +941,26 @@ pub const PHRASES: [Phrase; 124] = [
     ),
     phrase(
         "galeri_view_sculpture",
-        ("heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım", "walked slowly round a sculpture in the sculpture garden"),
+        (
+            "heykel bahçesinde bir heykelin çevresinde yavaşça dolaştım",
+            "walked slowly round a sculpture in the sculpture garden",
+        ),
         ("heykel gezintim", "my walk round a sculpture"),
     ),
     phrase(
         "galeri_sit_bench",
-        ("galeri salonunda bir bankta oturup duvarlara baktım", "sat on a bench in the gallery hall, looking at the walls"),
+        (
+            "galeri salonunda bir bankta oturup duvarlara baktım",
+            "sat on a bench in the gallery hall, looking at the walls",
+        ),
         ("galeri bankında oturma", "a sit in the gallery"),
     ),
     phrase(
         "galeri_sit_pool",
-        ("yansıma havuzunun kenarında oturup heykel bahçesini izledim", "sat at the edge of the reflection pool, watching the sculpture garden"),
+        (
+            "yansıma havuzunun kenarında oturup heykel bahçesini izledim",
+            "sat at the edge of the reflection pool, watching the sculpture garden",
+        ),
         ("havuz kenarında oturma", "a sit by the pool"),
     ),
     phrase(
@@ -1708,8 +1717,16 @@ mod tests {
         // The two groups are the kinds table's own (places.rs `groups`), never a list typed by hand.
         let (needs, pleasure) = crate::places::groups();
         let live = text(Code::LiveDescription);
-        assert!(live.tr.contains(&format!("İhtiyaç karşılayanlar: {}. Yalnızca keyif için olanlar: {}. Bunlar hiçbir ihtiyacı değiştirmez.", needs.join(", "), pleasure.join(", "))));
-        assert!(live.en.contains(&format!("The ones that meet a need: {}. The ones just for pleasure: {}. These change no need.", needs.join(", "), pleasure.join(", "))));
+        assert!(live.tr.contains(&format!(
+            "İhtiyaç karşılayanlar: {}. Yalnızca keyif için olanlar: {}. Bunlar hiçbir ihtiyacı değiştirmez.",
+            needs.join(", "),
+            pleasure.join(", ")
+        )));
+        assert!(live.en.contains(&format!(
+            "The ones that meet a need: {}. The ones just for pleasure: {}. These change no need.",
+            needs.join(", "),
+            pleasure.join(", ")
+        )));
         assert_eq!(needs, ["eat", "drink", "sleep", "shower", "brush", "toilet", "exercise"]);
         assert!(pleasure.contains(&"galeri_view_artwork") && pleasure.contains(&"park_listen_music") && !pleasure.contains(&"dishes"));
         assert!(live.en.contains("cigarette lasts 3-5 minutes and cigar 10-20 minutes. face_wash, shave, beard_trim, hair_comb, hair_dry, face_mask, cream, makeup, nail_clip, nail_polish and perfume: each lasts 3-10 minutes. They don't change the beard, the hair, the makeup or the nail colour; only wardrobe changes the look. shave and beard_trim only happen when your look has a beard, moustache or stubble."));
