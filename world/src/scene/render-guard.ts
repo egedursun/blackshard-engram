@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { RenderError } from "../protocol/RenderError";
+import { poster } from "./frame-stats";
 
 // The safety net under the frame loop (scene/loop.ts catches a frame that throws). An error is reported once per
 // distinct message, as a render_error line in the log, and counted for frame_stats. When the same error comes back on
@@ -13,19 +14,13 @@ export function unboundable(mesh: THREE.Mesh): string | null {
   const g = mesh.geometry as THREE.BufferGeometry | null | undefined;
   if (!g) return "no geometry";
   if (!g.attributes?.position) return null;
+  const own = mesh as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
   try {
-    const own = mesh as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
-    if (own.boundingSphere !== undefined && own.computeBoundingSphere) {
-      if (!own.boundingSphere) own.computeBoundingSphere();
-      if (!own.boundingSphere || !Number.isFinite(own.boundingSphere.radius)) return "no bounds";
-    } else {
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      if (!g.boundingSphere || !Number.isFinite(g.boundingSphere.radius)) return "no bounds";
-    }
+    const s = own.boundingSphere !== undefined && own.computeBoundingSphere ? (own.computeBoundingSphere(), own.boundingSphere) : (g.computeBoundingSphere(), g.boundingSphere);
+    return s && Number.isFinite(s.radius) ? null : "no bounds";
   } catch (e) {
-    return `bounds threw: ${String(e)}`;
+    return String(e);
   }
-  return null;
 }
 
 /// Sets aside every visible mesh three.js could not cull. Returns their names.
@@ -46,13 +41,7 @@ export function quarantine(root: THREE.Object3D): string[] {
 export type Send = (report: RenderError) => void;
 
 export function postRenderError(fetcher: typeof fetch = fetch): Send {
-  return (report) => {
-    try {
-      void fetcher(GUARD.route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
-    } catch {
-      void 0;
-    }
-  };
+  return poster<RenderError>(GUARD.route, fetcher);
 }
 
 export class RenderGuard {
@@ -83,7 +72,7 @@ export class RenderGuard {
     }
     if (this.told.has(message) && !set.length) return;
     this.told.add(message);
-    const stack = String(e?.stack ?? "").split("\n").slice(0, GUARD.stackLines).map((l) => l.trim()).join(" | ");
+    const stack = String(e?.stack ?? "").split("\n").slice(0, GUARD.stackLines).join(" | ");
     this.log(`render_error ${message}`);
     this.send({ message, stack, mesh: set.join(" ") || "", repeats: this.repeats, quarantined: this.quarantined.length });
   }

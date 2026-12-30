@@ -146,14 +146,19 @@ export function heapMb(perf: Performance): number {
 
 export type Send = (report: FrameReport) => void;
 
-export function postFrames(fetcher: typeof fetch = fetch): Send {
+/// Posts a report to a screen diagnostics route and forgets it: a failed post is never the screen's problem.
+export function poster<T>(route: string, fetcher: typeof fetch = fetch): (report: T) => void {
   return (report) => {
     try {
-      void fetcher(FRAME_STATS.route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
+      void fetcher(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report), credentials: "same-origin", keepalive: true }).catch(() => undefined);
     } catch {
       void 0;
     }
   };
+}
+
+export function postFrames(fetcher: typeof fetch = fetch): Send {
+  return poster<FrameReport>(FRAME_STATS.route, fetcher);
 }
 
 export function reportFrames(

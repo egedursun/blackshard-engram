@@ -9,55 +9,40 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 type Bounded = THREE.Mesh & { boundingSphere?: THREE.Sphere | null; boundingBox?: THREE.Box3 | null };
 
-/// Gives `mesh` `geo` (an empty geometry when there is none), with its bounds computed, and makes an instanced, batched
-/// or skinned mesh measure itself again. The old geometry is left alone: the caller disposes it when it owns it.
-export function setGeometry(mesh: THREE.Mesh, geo: THREE.BufferGeometry | null | undefined): THREE.BufferGeometry {
-  const g = geo ?? new THREE.BufferGeometry();
+function bounded(g: THREE.BufferGeometry): THREE.BufferGeometry {
   if (g.attributes.position) {
-    if (!g.boundingBox) g.computeBoundingBox();
-    if (!g.boundingSphere) g.computeBoundingSphere();
+    g.boundingBox ?? g.computeBoundingBox();
+    g.boundingSphere ?? g.computeBoundingSphere();
   }
-  mesh.geometry = g;
-  const b = mesh as Bounded;
-  if (b.boundingSphere !== undefined) b.boundingSphere = null;
-  if (b.boundingBox !== undefined) b.boundingBox = null;
   return g;
 }
 
-function plain(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): boolean {
-  return !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute;
+/// Gives `mesh` `geo` (an empty geometry when there is none), with its bounds computed, and makes an instanced, batched
+/// or skinned mesh measure itself again. The old geometry is left alone: the caller disposes it when it owns it.
+export function setGeometry(mesh: THREE.Mesh, geo: THREE.BufferGeometry | null | undefined): THREE.BufferGeometry {
+  const g = bounded(geo ?? new THREE.BufferGeometry());
+  mesh.geometry = g;
+  const b = mesh as Bounded;
+  if (b.boundingSphere) b.boundingSphere = null;
+  if (b.boundingBox) b.boundingBox = null;
+  return g;
 }
 
-/// Merges geometries into one, and never returns nothing. Only the attributes every part carries, with the same size,
-/// are kept (a piece-id stamp on some parts, or an instanced attribute, would make three.js's merge give up), parts are
-/// made non-indexed when they mix, and the bounds are computed.
+/// Merges geometries into one, and never returns nothing. Only the attributes every part carries are kept (a piece-id
+/// stamp on some parts, or an instanced attribute, would make three.js's merge give up), parts are made non-indexed
+/// when they mix, and the bounds are computed.
 export function mergeSafe(geos: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
-  if (!geos.length) return new THREE.BufferGeometry();
-  const names = Object.keys(geos[0].attributes).filter((n) =>
-    geos.every((g) => {
-      const a = g.attributes[n];
-      const b = geos[0].attributes[n];
-      return !!a && plain(a) && plain(b) && a.itemSize === b.itemSize && a.normalized === b.normalized && (a.array as ArrayLike<number>).constructor === (b.array as ArrayLike<number>).constructor;
-    }),
-  );
-  const indexed = geos.every((g) => g.index);
+  const first = geos[0]?.attributes ?? {};
+  const shared = Object.keys(first).filter((n) => geos.every((g) => g.attributes[n] && !(g.attributes[n] as THREE.InstancedBufferAttribute).isInstancedBufferAttribute && g.attributes[n].itemSize === first[n].itemSize));
+  const flat = geos.some((g) => !g.index);
   const parts = geos.map((g) => {
+    const src = flat && g.index ? g.toNonIndexed() : g;
     const out = new THREE.BufferGeometry();
-    const src = indexed ? g : g.index ? g.toNonIndexed() : g;
-    for (const n of names) out.setAttribute(n, src.attributes[n]);
-    if (indexed && g.index) out.setIndex(g.index);
+    for (const n of shared) out.setAttribute(n, src.attributes[n]);
+    if (!flat) out.setIndex(g.index);
     return out;
   });
-  const merged = mergeGeometries(parts, false) ?? mergeGeometries(parts.map((p) => {
-    const only = new THREE.BufferGeometry();
-    only.setAttribute("position", (p.index ? p.toNonIndexed() : p).attributes.position);
-    return only;
-  }), false) ?? new THREE.BufferGeometry();
-  if (merged.attributes.position) {
-    merged.computeBoundingBox();
-    merged.computeBoundingSphere();
-  }
-  return merged;
+  return bounded((parts.length && mergeGeometries(parts)) || new THREE.BufferGeometry());
 }
 
 /// Replaces `mesh`'s geometry with the merge of `geos`, disposing the one it had.
