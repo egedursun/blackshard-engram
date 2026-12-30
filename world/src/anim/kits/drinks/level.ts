@@ -15,3 +15,20 @@ export function sipLevel(cycle: number, k: number): number {
   const a = beforeSip(cycle);
   return a + (beforeSip(cycle + 1) - a) * Math.max(0, Math.min(1, k));
 }
+
+// A level drawn with a vessel's stepped level props (`kindAt(level)` names the prop for a level, in `steps` steps):
+// the two props on either side of the level cross-faded by where the level lies between them, so a sip lowers the
+// drink without a prop popping on or off (the snaps gate's prop rule). On a step exactly, that one prop, whole.
+export function levelProps(level: number, steps: number, kindAt: (level: number) => string): { kind: string; opacity: number }[] {
+  const x = Math.max(0, Math.min(steps, level * steps));
+  const lo = Math.floor(x + 1e-9);
+  const w = x - lo;
+  const a = kindAt(lo / steps);
+  if (w < 1e-3) return [{ kind: a, opacity: 1 }];
+  const b = kindAt(Math.min(steps, lo + 1) / steps);
+  if (a === b) return [{ kind: a, opacity: 1 }];
+  return [
+    { kind: a, opacity: 1 - w },
+    { kind: b, opacity: w },
+  ];
+}

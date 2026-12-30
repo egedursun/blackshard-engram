@@ -211,6 +211,8 @@ function brewAt(t: number): { level: number; colour: string; foam: number } {
 
 // The foam's full thickness, and how far the brew rises in the heat (of its fill line).
 const FOAM_H = 0.006;
+// The foam's share below which it fades out, as the brew's level fades below 0.15 of its fill line.
+const FOAM_FADE = 0.15;
 const RISE = 0.12;
 
 function brewIn(p: Pose, t: number, heading: number): Held[] {
@@ -223,7 +225,8 @@ function brewIn(p: Pose, t: number, heading: number): Held[] {
   if (b.foam > 0.01) {
     const thick = FOAM_H * b.foam;
     const top: Pose = { at: onPose(p, [0, CZ.floor + 0.0005 + depth - thick + 0.001, 0]), quat: p.quat };
-    out.push(heldPose("kamp.brew", null, top, heading, 1, { stretch: thick, tint: FOAM }));
+    // It thins out with the brew as it is poured, fading as the brew below does (never there whole, then gone).
+    out.push(heldPose("kamp.brew", null, top, heading, clamp01(b.foam / FOAM_FADE), { stretch: thick, tint: FOAM }));
   }
   return out;
 }
