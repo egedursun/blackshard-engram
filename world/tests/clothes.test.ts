@@ -5,6 +5,7 @@ import { JOINTS, buildRig } from "../src/character/rig";
 import { BOTTOMS, CUT, ONES, TOPS } from "../src/character/wear-rules";
 import type { Look, Worn } from "../src/protocol";
 import { corners, partsOf, type OBB } from "./obb";
+import { LAYER } from "../src/anim/kits/chest-layers";
 
 const worn = (piece: string, colour: string): Worn => ({ piece, colour, pattern: "plain", tone: null });
 
@@ -336,7 +337,14 @@ describe("one-pieces and sets", () => {
       expect(ties.length).toBe(4);
       const chest = named(r.root, "body.chest")[0];
       const front = chest.position.z + size(chest).z / 2;
-      for (const m of ties.filter((m) => m.parent?.name === "chest")) expect(m.position.z + size(m).z / 2).toBeLessThanOrEqual(front + 0.0031);
+      const lapel = Math.min(...named(r.root, "body.collar.lapel").map((m) => m.position.z + size(m).z / 2));
+      const buttons = named(r.root, "body.top.button", "chest");
+      for (const m of ties.filter((m) => m.parent?.name === "chest")) {
+        const tie = m.position.z + size(m).z / 2;
+        const covered = buttons.filter((b) => Math.abs(b.position.y - m.position.y) < size(m).y / 2).map((b) => b.position.z + size(b).z / 2);
+        expect(tie).toBeGreaterThanOrEqual(Math.max(front, ...covered) + LAYER.sep - 1e-6);
+        expect(tie).toBeLessThanOrEqual(lapel - LAYER.sep + 1e-6);
+      }
       expect(new Set(ties.map(hex)).size).toBe(2);
     }
   });
