@@ -1,9 +1,9 @@
-// The tablet's arms (kits/tablet): a resting arm taken over by a reach, and a reach letting go back to a resting arm,
-// start and end on the arm as the pose holds it. Kept in the tablet's lazy chunk; frame.ts's solver and blend are
-// unchanged.
-import type { Vec3 } from "../../../character/pose";
-import { ELBOW_BACK, ELBOW_DOWN, ELBOW_OUT, restHands, type Frame } from "../../frame";
-import { fk, jointPoint, palmPoint, type Side } from "../../ik";
+// Arms a move takes over or lets go of (the tablet, the sandcastle's pail): a resting arm taken over by a reach, and a
+// reach letting go back to a resting arm, start and end on the arm as the pose holds it. In the moves' lazy chunk;
+// frame.ts's solver and blend are unchanged.
+import type { Vec3 } from "../../character/pose";
+import { ELBOW_BACK, ELBOW_DOWN, ELBOW_OUT, restHands, type Frame } from "../frame";
+import { fk, jointPoint, palmPoint, type Side } from "../ik";
 
 // The elbow pole of the pose's own arm (root space, as a hand's `elbow`): the way its elbow stands off the line from
 // the shoulder to the palm, at the default pole's length. The solver turns an upper arm about that line to its pole
@@ -29,4 +29,11 @@ export function resting(f: Frame): Frame {
   const hands = { ...f.hands };
   for (const side of ["L", "R"] as const) if (!hands[side]) hands[side] = { ...rest[side], arm: 0, elbow: ownElbow(f, side) };
   return { ...f, hands };
+}
+
+// A hand's elbow pole eased from the pose's own (at weight 0) to the one the move wants (at weight 1): a hand that
+// appears or lets go at weight 0 leaves the upper arm where the pose holds it.
+export function easedElbow(f: Frame, side: Side, want: Vec3, k: number): Vec3 {
+  const own = ownElbow(f, side);
+  return [own[0] + (want[0] - own[0]) * k, own[1] + (want[1] - own[1]) * k, own[2] + (want[2] - own[2]) * k];
 }

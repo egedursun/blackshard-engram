@@ -10,6 +10,33 @@ export type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h
 
 export type Nearby = { boxes: Float64Array<ArrayBufferLike>; count: number; stamp: number };
 
+// A skirt on a seated body (anim/kits/skirt-seat.ts, loaded with the moves, the only ones that sit): `fit`, fitted to
+// one skirt, gives `ride`, the lap tiers' tilt and length for the thighs' tilt (riding up over crossed shins), and
+// `lift`, how far the centre's front panel rises over crossed shins (0 when none cross); `gather` lays the things near
+// the skirt (Nearby) out in the centre panel's frame, `items` grown to fit, with their count. Until it loads, a skirt
+// lies as on a standing body.
+export type SkirtSeat = {
+  fit(s: Record<string, unknown>): { ride(from: number): number[]; lift(from: number, shins: Float64Array[], front: number, d: number): number[] };
+  gather(near: Nearby, tilt: number, drape: THREE.Object3D, hips: THREE.Object3D, reach: number, items: Float64Array): [Float64Array, number];
+};
+
+let cross: SkirtSeat | null = null;
+
+export function useSkirtSeat(c: SkirtSeat): void {
+  cross = c;
+}
+
+// Lays the chest's accessories in clear layers over the clothes (anim/kits/chest-layers.ts, loaded with the moves).
+// A look dressed before it loads is noted, so the looks are drawn again once it does.
+let layers: ((t: Tailor) => void) | null = null;
+let early = false;
+
+export function useChestLayers(c: ((t: Tailor) => void) | null): void {
+  layers = c;
+}
+
+export const dressedEarly = (): boolean => early;
+
 export type Tailor = {
   joints: Record<string, THREE.Group>;
   dress: Dress;
@@ -621,11 +648,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const d = at(legs[n].thigh, S[0], 0, -1, 0).sub(at(legs[n].thigh, S[1])).setX(0);
     out[n] = Math.max(-Math.PI / 2, Math.atan2(-d.z, -d.y));
   };
+  let crossFit: ReturnType<SkirtSeat["fit"]> | null = null;
+  const crossed = () => (crossFit ??= cross && cross.fit({ hipsJ, drape, legs, upper, tier, front, td: T.d - K.recess, wide: (i: number) => Math.min(hips.w, 2 * (half + widen(tier * (i + 1)))), inHips, obstacles, hands: [4, 7] }));
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
     pitch(0);
     pitch(1);
-    drape.rotation.x = Math.min(out[0], out[1]);
+    const r = crossed()?.ride(Math.min(out[0], out[1])) ?? [Math.min(out[0], out[1]), 1];
+    drape.rotation.x = r[0];
+    drape.scale.y = r[1];
     base(force);
   };
   const room = (n: number) => {
@@ -699,7 +730,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   const knots = new Float64Array(48);
   let walls = new Float64Array((obstacles.length + 16) * 5);
   let wallCount = 0;
-  let items = new Float64Array(16 * 24);
+  let items: Float64Array<ArrayBufferLike> = new Float64Array(16 * 24);
   const gaps = new Float64Array(V.holes * 2);
   let polys = new Float64Array((obstacles.length + 16) * 24);
   let polyN = new Uint8Array(obstacles.length + 16);
@@ -732,43 +763,10 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     slot[1] = x1;
   };
   let itemCount = 0;
-  const toPlate = new THREE.Matrix4();
-  const fromWorld = new THREE.Matrix4();
   const gather = (tilt: number) => {
-    itemCount = 0;
-    const near = t.nearby;
-    if (!near || near.count === 0) return;
-    toPlate.makeRotationX(tilt).setPosition(drape.position).premultiply(hipsJ.matrixWorld);
-    fromWorld.copy(toPlate).invert();
-    const w = hipsJ.matrixWorld.elements;
-    const e = fromWorld.elements;
-    const b = near.boxes;
-    for (let k = 0; k < near.count; k++) {
-      const o = k * 15;
-      const reach = Math.sqrt(b[o + 12] * b[o + 12] + b[o + 13] * b[o + 13] + b[o + 14] * b[o + 14]) + V.near;
-      const dx = b[o] - w[12];
-      const dy = b[o + 1] - w[13];
-      const dz = b[o + 2] - w[14];
-      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
-      if ((itemCount + 1) * 24 > items.length) {
-        const grown = new Float64Array(items.length * 2);
-        grown.set(items);
-        items = grown;
-      }
-      for (let i = 0; i < 8; i++) {
-        const sx = (i >> 2) & 1 ? 1 : -1;
-        const sy = (i >> 1) & 1 ? 1 : -1;
-        const sz = i & 1 ? 1 : -1;
-        const x = b[o] + sx * b[o + 12] * b[o + 3] + sy * b[o + 13] * b[o + 6] + sz * b[o + 14] * b[o + 9];
-        const y = b[o + 1] + sx * b[o + 12] * b[o + 4] + sy * b[o + 13] * b[o + 7] + sz * b[o + 14] * b[o + 10];
-        const z = b[o + 2] + sx * b[o + 12] * b[o + 5] + sy * b[o + 13] * b[o + 8] + sz * b[o + 14] * b[o + 11];
-        const q = itemCount * 24 + i * 3;
-        items[q] = e[0] * x + e[4] * y + e[8] * z + e[12];
-        items[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        items[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      }
-      itemCount++;
-    }
+    const got = cross && t.nearby ? cross.gather(t.nearby, tilt, drape, hipsJ, V.near, items) : null;
+    items = got ? got[0] : items;
+    itemCount = got ? got[1] : 0;
   };
   const affine = (j: THREE.Object3D, tilt: number, m: Float64Array) => {
     const o = at(j, S[0]).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
@@ -984,6 +982,8 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
         const o = w * 5;
         const across = Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]);
         const along = walls[o + 2] < high + V.rise && walls[o + 3] > low;
+        // Raised over crossed shins (SkirtSeat), the front panel lies on under an arm on the lap.
+        if (planes[n] > front && walls[o + 4] === 0) continue;
         if (walls[o + 4] === 2) {
           if (!(across > 0 && along)) continue;
           widthAt(w, low, high + V.rise);
@@ -1016,8 +1016,10 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
           const box = out.pool[count];
           box[0] = from;
           box[1] = low;
+          box[2] = planes[n] > T.z ? planes[n] - V.d : planes[n];
           box[3] = to;
           box[4] = high + V.rise;
+          box[5] = box[2] + V.d;
           if (out.list[count] !== box) out.list[count] = box;
           count++;
           made++;
@@ -1079,7 +1081,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const hemL = thighMap[0][1] + thighMap[0][7] * (hemY - ext * out[2]);
     const hemR = thighMap[1][1] + thighMap[1][7] * (hemY - ext * out[3]);
     reg[3] = Math.min(hemY, Math.max(hemL, hemR));
+    pitch(0);
+    pitch(1);
+    const up = crossed()?.lift(Math.min(out[0], out[1]), shinMap, front, V.d) ?? [0, 0];
+    planes[0] = front;
     lay(0);
+    if (up[0] > 0 && (lays[0].stop < rows || (up[1] && lays[0].shown.some((v) => !v)))) {
+      planes[0] = front + up[0];
+      lay(0);
+    }
     lay(1);
     const tuck = lays[0].stop < rows && lays[1].stop < rows;
     if (tuck) {
@@ -1107,6 +1117,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     sheet.userData.boxes = l.list;
     plate.add(sheet);
     const strip = put(plate, 1, K.band, V.d + 0.002, c.deep, 0, 0, plane + side * 0.001 - (side * (V.d + 0.002)) / 2, "body.skirt", 0.001, false);
+    const stripZ = strip.position.z;
     const own = plate.updateMatrixWorld.bind(plate);
     plate.updateMatrixWorld = (force?: boolean) => {
       const p = plan();
@@ -1115,7 +1126,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       sheet.visible = l.list.length > 0;
       strip.visible = l.strip[0] === 1;
       strip.scale.x = l.strip[2] - l.strip[1];
-      strip.position.set((l.strip[1] + l.strip[2]) / 2, p.hem + K.band / 2, strip.position.z);
+      strip.position.set((l.strip[1] + l.strip[2]) / 2, p.hem + K.band / 2, stripZ + planes[n] - plane);
       own(force);
     };
   });
@@ -1480,6 +1491,8 @@ export function clothe(t: Tailor): void {
   if (D.bottom) wearBottom(t, D.bottom);
   for (const x of D.extras) if (x.piece === "tie") tie(t, x);
   wearExtras(t, D);
+  if (layers) layers(t);
+  else early = true;
   shoes(t, D.shoes, O ? O.bottom : D.bottom ? BOTTOMS[D.bottom.piece] : undefined);
   if (D.socks) socks(t, D.socks);
 }

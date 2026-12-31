@@ -3,7 +3,7 @@
 // the `tablet_seat.*` moves sit the engram at a station seat to play a board game on it.
 import { blend, toRoot, toWorld, type Frame } from "../frame";
 import { IN_PLACE } from "../ekb";
-import { EXIT_BLEND, playAt } from "../play";
+import { EXIT_BLEND, LAP_HALT, playAt } from "../play";
 import { smooth } from "../sequence";
 import { standing } from "./kit";
 import { deskFrame } from "./seat";
@@ -26,17 +26,59 @@ export const SEAT_MOVE = "tablet_seat";
 export const TABLET_TIMES = { enter: 0.7, loop: 3, exit: 0.7 };
 // How long the tablet takes to come out at a seat once the engram sits, and to go away before it stands.
 const SEAT_HOLD = 0.7;
+// How long a lap that braked under the tablet takes to settle from its stopped stride into a stand (s): its feet come
+// together slowly enough that a sole on the ground never slides faster than a planted foot may.
+const LAP_STAND = 1.2;
 
 /// The play under the tablet, drawn still at the moment the server held it (or the engram standing where it is; a
 /// lap stands where it was held).
-export function baseOf(ctx: Ctx, t: number, up = 1): Frame {
+export function baseOf(ctx: Ctx, t: number, up = 1, since: number | null = null): Frame {
   const held = ctx.tablet?.held;
   if (held) {
-    const f = playAt({ ...held.play, stop: null }, held.at).frame;
-    // A lap comes to a stand from its stride as the tablet comes out, and back into it as it goes away.
-    return ctx.tablet?.standing ? blend(f, standing(f.x, f.y, f.heading, t), smooth(Math.min(1, Math.max(0, up)))) : f;
+    // A lap held further on than the tablet's start (the server's LAP_HALT) brakes to it steadily from its pace: its
+    // clock runs on, slowing to a stop at the hold, as its stride comes to a stand.
+    const brake = ctx.tablet?.standing && ctx.tablet.start !== undefined ? 2 * (held.at - ctx.tablet.start) : 0;
+    const s = since === null ? Infinity : since;
+    const at = brake > 0 && s < brake ? ctx.tablet!.start! + s - (s * s) / (2 * brake) : held.at;
+    const f = playAt({ ...held.play, stop: null }, at).frame;
+    // A lap comes to a stand from its stride as the tablet comes out, and back into it as it goes away. Braking, its
+    // own stride slows with its clock (its planted feet stay planted) and it stands once it has stopped.
+    const k = brake > 0 && since !== null ? (s - brake) / LAP_STAND : up;
+    if (!ctx.tablet?.standing) return f;
+    const q = Math.min(1, Math.max(0, k));
+    const stand = standing(f.x, f.y, f.heading, t);
+    return brake > 0 ? stepped(f, stand, q) : blend(f, stand, smooth(q));
   }
   return standing(ctx.origin.x, ctx.origin.y, ctx.origin.heading, t);
+}
+
+// How high a foot lifts as it steps from a stopped stride into the stand, and back (m, at most).
+const STEP_LIFT = 0.05;
+
+/// A stopped stride `f` to the stand `g` at `k` (0 to 1) by steps: the body blends over, and each foot steps in turn
+/// (the one off the ground first), lifted clear of the ground on its way, so a sole that is down never slides.
+function stepped(f: Frame, g: Frame, k: number): Frame {
+  const out = blend(f, g, smooth(k));
+  const sides = (["L", "R"] as const).filter((side) => f.feet[side] && g.feet[side]);
+  sides.sort((a, b) => f.feet[b]!.p[1] - f.feet[a]!.p[1]);
+  const feet = { ...out.feet };
+  sides.forEach((side, i) => {
+    const a = f.feet[side]!;
+    const b = g.feet[side]!;
+    const u = smooth(Math.min(1, Math.max(0, 2 * k - i)));
+    const far = Math.hypot(b.p[0] - a.p[0], b.p[2] - a.p[2]);
+    const lift = Math.min(STEP_LIFT, far) * Math.sin(Math.PI * u);
+    // The whole foot steps with its own `u` (its turn and its toe too, which turn the sole), not with the body.
+    const mix = (x: number | undefined, y: number | undefined) => (x ?? 0) + ((y ?? 0) - (x ?? 0)) * u;
+    feet[side] = {
+      ...(u < 0.5 ? a : b),
+      p: [a.p[0] + (b.p[0] - a.p[0]) * u, a.p[1] + (b.p[1] - a.p[1]) * u + lift, a.p[2] + (b.p[2] - a.p[2]) * u],
+      knee: out.feet[side]?.knee,
+      yaw: a.yaw === undefined && b.yaw === undefined ? undefined : mix(a.yaw, b.yaw),
+      toe: a.toe === undefined && b.toe === undefined ? undefined : mix(a.toe, b.toe),
+    };
+  });
+  return { ...out, feet };
 }
 
 /// The held swim's place, from the swim's own clock where it was held (on the edges table's half-second grid, as the
@@ -70,7 +112,7 @@ function underAt(ctx: Ctx, phase: Phase, t: number, local: number): Frame {
     return swimBase(swim, "loop", local);
   }
   const up = phase === "enter" ? (t - pre) / TABLET_TIMES.enter : phase === "exit" ? 1 - t / X : 1;
-  const base = baseOf(ctx, local, up);
+  const base = baseOf(ctx, local, up, phase === "exit" ? null : local);
   if (!ctx.tablet?.setDown) return base;
   if (phase === "enter" && t < pre) return setDown(base, t / SET_DOWN.span);
   if (phase === "exit" && t > X) return setDown(base, 1 - (t - X) / SET_DOWN.span);
@@ -90,6 +132,7 @@ function withScreen(ctx: Ctx, base: Frame, k: number, t: number, held = false): 
 }
 
 const EASE_SWIM = 0.6;
+const LET_GO = 1e-4;
 
 function easeFrom(held: Frame, f: Frame, t: number): Frame {
   return t < EASE_SWIM ? blend(held, f, smooth(Math.max(0, t) / EASE_SWIM)) : f;
@@ -103,7 +146,9 @@ function tabletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const at = local(phase, t, info, { enter: pre + E, loop: TABLET_TIMES.loop });
   const now = (ctx.started ?? 0) + at;
   const under = underAt(ctx, phase, t, at);
-  return k > 0 ? withScreen(ctx, under, k, now, true) : under;
+  // The put-away's last instant (k within float error of 0, as the play after it starts) has let go: no hands, so
+  // the play after it is not blended from a weightless hand (the blend held it at its rest point at full weight).
+  return k > LET_GO ? withScreen(ctx, under, k, now, true) : under;
 }
 
 const varied = new Map<string, MoveDef>();
@@ -126,7 +171,7 @@ export const TABLET: MoveDef = {
   exit: TABLET_TIMES.exit,
   facing: "free",
   // The spans the server times the tablet by (body/tablet.rs): the set-down, the pick-up and the climb out of the pool.
-  spans: { set_down: SET_DOWN.span, pick_up: SET_DOWN.span, climb: SWIM_OUT.climb },
+  spans: { set_down: SET_DOWN.span, pick_up: SET_DOWN.span, climb: SWIM_OUT.climb, halt: LAP_HALT },
   // The move timed for its variant: a set-down first and a pick-up after, or a swim to an edge and a climb.
   vary(key: string): MoveDef {
     let m = varied.get(key);

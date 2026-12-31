@@ -8,13 +8,17 @@ export const CUT_MAX = 1.0;
 export const CUT_MIN = 0.8;
 export const CUT_SPEED = 0.6;
 export const EXIT_BLEND = 0.75;
+// How long a lap (a move with a halt table) takes to brake to a stand under the tablet, and to get back up to its pace
+// when it laps on (s): a steady deceleration and acceleration, so it covers half that time's distance at its pace
+// either way (the server's body/tablet.rs holds it that much further on and shifts its clock by the same).
+export const LAP_HALT = 1;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 export const CARRY_ON = 0.25;
 export const CARRY_PROBE = 1 / 30;
 export const CARRY_SPEED = 0.4;
 
-export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; ramp?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
 
 export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
 
@@ -280,7 +284,11 @@ const ELBOW: Record<"L" | "R", [number, number, number]> = { L: [ELBOW_OUT, -ELB
 
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
-  const t = Math.max(0, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
+  // A play that ramps up (a lap going on from a stand): its clock accelerates steadily from rest over `ramp` seconds,
+  // then runs on half that behind (with no ramp, `r < 0` never holds and the clock is `r`). Its move and offset key it in the steady cache: only a resumed play of a move with a halt table ramps.
+  const T = play.ramp ?? 0;
+  const r = Math.max(0, rel);
+  const t = (r < T ? (r * r) / (2 * T) : r - T / 2) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
   const frame = steady(play, t, raw(play, t));
   if (t < m.enter) return { frame: faced(m, frame, smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };

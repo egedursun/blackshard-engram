@@ -85,6 +85,10 @@ export function bodyGrip(p: Pose): Vec3 {
   return onGuitar(p, [0.17, -0.1, GUITAR.body.deep / 2 + 0.03]);
 }
 
+// A strum's stroke across the strings (beats), and how far a ghost stroke back clears them (m).
+const STROKE = 0.32;
+const GHOST_LIFT = 0.03;
+
 export function guitarHands(f: Frame, p: Pose, beat: number): Frame {
   const M = GUITAR_MOVE;
   const fl = track(score, "L", beat, 0.35);
@@ -95,10 +99,19 @@ export function guitarHands(f: Frame, p: Pose, beat: number): Frame {
   f.hands.L = { p: left, w: 1, elbow: M.elbow.L, wrist: [0.25 + 0.12 * press, -1.3, -0.3] };
   const st = track(score, "R", beat, 0.2);
   const dir = st.from?.bow ?? 1;
-  const u = st.from ? smooth(clamp01(st.c.since / 0.32)) : 0;
-  const across = dir > 0 ? M.strum.across * (1 - 2 * u) : M.strum.across * (2 * u - 1);
+  const u = st.from ? smooth(clamp01(st.c.since / STROKE)) : 0;
+  let across = dir > 0 ? M.strum.across * (1 - 2 * u) : M.strum.across * (2 * u - 1);
+  // Two strokes the same way: between them the hand comes back off the strings (a ghost stroke, as long as a stroke,
+  // ending where the next one starts), so the next stroke never starts from the far side in one frame.
+  let off = 0;
+  if (st.from && st.to && (st.to.bow ?? 1) === dir) {
+    const span = Math.min(STROKE, st.c.since + st.c.until - STROKE);
+    const r = span > 0 ? smooth(clamp01(1 - st.c.until / span)) : 0;
+    across += (dir > 0 ? 2 : -2) * M.strum.across * r;
+    off = GHOST_LIFT * Math.sin(Math.PI * r);
+  }
   const hole = GUITAR.hole.x - 0.03;
-  const right = onGuitar(p, [hole, across, GUITAR.body.deep / 2 + M.strum.out]);
+  const right = onGuitar(p, [hole, across, GUITAR.body.deep / 2 + M.strum.out + off]);
   f.hands.R = { p: right, w: 1, elbow: M.elbow.R, wrist: [0.3, 0, 0.4 + M.strum.wrist * (across / M.strum.across) * 0.5] };
   return f;
 }
