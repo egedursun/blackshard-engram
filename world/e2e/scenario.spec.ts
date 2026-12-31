@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { Gpu } from "../src/scene/prime";
 import { DETAIL_MIN } from "../src/ui/master-detail";
-import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, shown, stands, type Info, type Log } from "./world";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, placed, played, setHidden, shown, softwareGl, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -49,9 +49,15 @@ async function chatJob(after: number): Promise<{ id: string; status: string; end
   return rows[0];
 }
 
+// A software rasterizer (SwiftShader, World CI's GL) draws about a frame a second, too few to show a short move such as
+// a shrug; there the 3D checks read the moves the screen placed on the actor's timeline (`placed`), and on hardware GL
+// the moves it drew.
+let software = false;
+
 async function openScreen(): Promise<Page> {
   const p = await context.newPage();
   await p.goto(`${world.world}/?probe=1&quality=low`);
+  software = await softwareGl(p);
   recorder.start(p);
   return p;
 }
@@ -207,9 +213,8 @@ test("the agent turns to the camera and talks while the answer is written, even 
   expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "talk")).toBe(true);
 });
 
-test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
-  const samples = recorder.between(marks.chat, marks.chatEnd);
-  const seen = samples.flatMap((s) => played(s, "agent"));
+test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", async () => {
+  const seen = software ? await placed(page, "agent", marks.chat, marks.chatEnd) : recorder.between(marks.chat, marks.chatEnd).flatMap((s) => played(s, "agent"));
   const at = (kind: string) => seen.findIndex((a) => near(a, stands(kind), 0.3));
   expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
   expect(at("hacker_station")).toBeGreaterThan(at("orb_cabinet"));
@@ -322,9 +327,9 @@ test("the server setup API refuses a browser that has no admin token", async () 
   expect([401, 403]).toContain(setup.status());
 });
 
-test("the 3D agent walks to the food synthesizer and plays the drink loop", () => {
-  const samples = recorder.between(marks.life, marks.lifeEnd);
-  expect(samples.some((s) => near(s.scene?.actors.agent, stands("synthesizer_food"), 0.3) && s.scene!.actors.agent.animation === "drink")).toBe(true);
+test("the 3D agent walks to the food synthesizer and plays the drink loop", async () => {
+  const seen = software ? await placed(page, "agent", marks.life, marks.lifeEnd) : recorder.between(marks.life, marks.lifeEnd).flatMap((s) => (s.scene?.actors.agent ? [s.scene.actors.agent] : []));
+  expect(seen.some((a) => near(a, stands("synthesizer_food"), 0.3) && a.animation === "drink")).toBe(true);
 });
 
 test("a robot started with agent_run leaves its dock, works, returns and reports back", async () => {
@@ -544,10 +549,11 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   marks.reopenEnd = Date.now();
 });
 
-test("the reopened 3D world starts with the agent stepping out of the cryo pod", () => {
+test("the reopened 3D world starts with the agent stepping out of the cryo pod", async () => {
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => played(s, "agent").some((a) => a.animation === "cryo_out"))).toBe(true);
+  const moves = software ? await placed(page, "agent", marks.reopen) : samples.flatMap((s) => played(s, "agent"));
+  expect(moves.some((a) => a.animation === "cryo_out")).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });

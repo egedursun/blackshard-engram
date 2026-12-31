@@ -1150,6 +1150,9 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
       // The item states shown since the last probe: sampled on the actors between the two frames, and every item_state told.
       const between = itemsBetween(bodies, since, now, live.takeTrail());
       hook.scene = sceneOf(live, cast, now, passed, since, between);
+      // The actors and the screen clock, for the e2e checks that read what was placed on a timeline, drawn or not.
+      hook.bodies ??= world.bodies;
+      hook.now ??= () => live.time();
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {

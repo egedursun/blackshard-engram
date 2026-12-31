@@ -146,6 +146,25 @@ export function played(s: Sample, actor: string): SceneActor[] {
   return [...(s.scene?.passed?.[actor] ?? []), ...(drawn ? [drawn] : [])];
 }
 
+// Every move the screen placed on an actor's timeline between two wall-clock times (ms), drawn or not, with where the
+// actor stood at its middle. A software GL draws about a frame a second and never shows a move as short as a shrug (the
+// catch-up rule does not replay a move that began and ended between two frames), so checks there read this instead.
+export async function placed(page: Page, actor: string, from: number, to = Date.now()): Promise<SceneActor[]> {
+  return page.evaluate(
+    ([name, a, b]) => {
+      const w = window.__world;
+      const body = w?.bodies?.get(name);
+      if (!body || !w?.now) return [];
+      const shift = w.now() - Date.now() / 1000;
+      return body.actor.playedBetween(a / 1000 + shift, b / 1000 + shift).map((p) => {
+        const f = body.actor.at(p.t);
+        return { x: f.x, y: f.y, animation: p.move, item: null };
+      });
+    },
+    [actor, from, to] as const,
+  );
+}
+
 export class Recorder {
   samples: Sample[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
