@@ -1,7 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { ROOM_DRAWS } from "../vite.config";
-import { NOTIFY_SHIM, info, type Info } from "./world";
+import { NOTIFY_SHIM, info, softwareGl, type Info } from "./world";
 
 let world: Info;
 
@@ -19,17 +19,6 @@ for (const [room, budget] of Object.entries(ROOM_DRAWS)) {
     await expect.poll(() => page.evaluate(() => window.__world?.frames ?? 0)).toBeGreaterThan(0);
     const draws = await page.evaluate(() => window.__world!.drawCalls);
     expect(draws, `${room}: ${draws} draw calls, budget ${budget}`).toBeLessThanOrEqual(budget);
-  });
-}
-
-// Whether the browser draws with a software rasterizer (SwiftShader, World CI's GL; llvmpipe). Frame time measured there
-// is the rasterizer's, not World's.
-async function softwareGl(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    const name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-    return /swiftshader|llvmpipe|software/i.test(name);
   });
 }
 

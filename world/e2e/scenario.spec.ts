@@ -183,7 +183,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   const job = await chatJob(marks.chat);
   expect(job.status).toBe("done");
   const rows = await control.sql<{ name: string; status: string; item: string | null }>(`SELECT name, status, item FROM activity_log WHERE job_id = '${job.id}' ORDER BY id`);
-  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:denied", "reach_out:denied"]);
+  // The person's deny leaves a "declined" row, a World rule's deny a "denied" one (activity.rs STATUSES).
+  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:declined", "reach_out:denied"]);
   expect(rows[0].item).toMatch(/^orb_cabinet/);
   expect(rows[1].item).toMatch(/^hacker_station/);
   const decisions = (await control.calls()).calls.filter((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool);
