@@ -1,35 +1,51 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-import { ROOM_DRAWS } from "../vite.config";
+import { ROOM_DRAWS, ROOM_DRAWS_STEADY } from "../vite.config";
 import { NOTIFY_SHIM, info, type Info } from "./world";
 
 let world: Info;
 
 const WATCH = { frames: 4, seconds: 1, timeout: 180_000 };
+// One room's page load, first frame and late layers on the software renderer, with room to spare on a busy machine.
+const ROOM_MS = 60_000;
 
 test.beforeAll(() => {
   world = info();
 });
 
-test("every room draws within its draw-call budget", async ({ page }) => {
+const roomUrl = (room: string, extra = "") => `${world.world}/?view=${room === "house" ? "house" : `room:${room}`}&t=0&panel=0&quality=low&probe=1${extra}`;
+
+// Each phase is read from the probe, never from whatever frame happens to be the latest: the first frame drawn (before
+// any layer loaded after the house arrives) and the first frame drawn once every one of those layers is in.
+async function measure(page: Page, budgets: Record<string, number>, read: "firstDrawCalls" | "steadyDrawCalls"): Promise<void> {
   const over: string[] = [];
   const seen: Record<string, number> = {};
-  for (const [room, budget] of Object.entries(ROOM_DRAWS)) {
-    const view = room === "house" ? "house" : `room:${room}`;
-    await page.goto(`${world.world}/?view=${view}&t=0&panel=0&quality=low&probe=1`);
-    await expect.poll(() => page.evaluate(() => window.__world?.frames ?? 0)).toBeGreaterThan(0);
-    const draws = await page.evaluate(() => window.__world!.drawCalls);
+  for (const [room, budget] of Object.entries(budgets)) {
+    await page.goto(roomUrl(room));
+    await expect.poll(() => page.evaluate((k) => window.__world?.[k] ?? -1, read), { timeout: WATCH.timeout }).toBeGreaterThan(0);
+    const draws = await page.evaluate((k) => window.__world![k]!, read);
     seen[room] = draws;
     if (draws > budget) over.push(`${room}: ${draws} draw calls, budget ${budget}`);
   }
   expect(over, JSON.stringify(seen)).toEqual([]);
+}
+
+test("every room draws within its draw-call budget on its first frame", async ({ page }) => {
+  test.setTimeout(Object.keys(ROOM_DRAWS).length * ROOM_MS);
+  await measure(page, ROOM_DRAWS, "firstDrawCalls");
+});
+
+test("every room draws within its steady draw-call budget once every late layer is in", async ({ page }) => {
+  test.setTimeout(Object.keys(ROOM_DRAWS_STEADY).length * ROOM_MS);
+  expect(Object.keys(ROOM_DRAWS_STEADY).sort()).toEqual(Object.keys(ROOM_DRAWS).sort());
+  await measure(page, ROOM_DRAWS_STEADY, "steadyDrawCalls");
 });
 
 test("the television screen costs nothing while it is off and holds still when the camera is far", async ({ page }) => {
   const probe = () => page.evaluate(() => window.__world?.tv ?? null);
   const draws = () => page.evaluate(() => window.__world?.drawCalls ?? 0);
-  const frames = () => page.evaluate(() => window.__world?.frames ?? 0);
   const clock = () => page.evaluate(() => ({ frames: window.__world?.frames ?? 0, time: window.__world?.time ?? 0 }));
+  const steady = () => page.evaluate(() => window.__world?.steadyDrawCalls ?? -1);
   const watch = async () => {
     await expect.poll(async () => (await probe())?.paints ?? 0, { timeout: WATCH.timeout }).toBeGreaterThan(0);
     const from = await clock();
@@ -43,14 +59,15 @@ test("the television screen costs nothing while it is off and holds still when t
       )
       .toBe(true);
   };
-  await page.goto(`${world.world}/?view=room:salon&t=0&panel=0&quality=low&probe=1`);
-  await expect.poll(frames).toBeGreaterThan(0);
+  await page.goto(roomUrl("salon"));
+  await expect.poll(steady, { timeout: WATCH.timeout }).toBeGreaterThan(0);
   expect(await probe()).toMatchObject({ on: false, shown: false, paints: 0 });
-  const off = await draws();
-  await page.goto(`${world.world}/?view=room:salon&t=0&panel=0&quality=low&probe=1&tv=test`);
+  const off = await steady();
+  await page.goto(roomUrl("salon", "&tv=test"));
+  await expect.poll(steady, { timeout: WATCH.timeout }).toBeGreaterThan(0);
   await expect.poll(async () => (await probe())?.paints ?? 0).toBeGreaterThan(0);
   expect(await draws()).toBeLessThanOrEqual(off + 1);
-  expect(await draws()).toBeLessThanOrEqual(ROOM_DRAWS.salon);
+  expect(await draws()).toBeLessThanOrEqual(ROOM_DRAWS_STEADY.salon);
   await page.goto(`${world.world}/?view=house&panel=0&quality=low&probe=1&tv=test`);
   await watch();
   expect(await probe()).toMatchObject({ on: true, near: false, paints: 1 });

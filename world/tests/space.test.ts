@@ -120,20 +120,21 @@ describe("space environment", () => {
     expect(-left.x).toBeGreaterThan(-left.z);
   });
 
-  it("shows the planet only through windows that face it, across neighbouring panes", () => {
+  it("shows the planet only through the window that faces it, framed whole across its width in the command room's", () => {
+    // The airlock took the corridor's north pane it used to share with the command room's, so it rests in one pane now.
     const seeing = openings.filter((o) => seesPlanet(o));
-    expect(seeing.length).toBeGreaterThanOrEqual(2);
+    expect(seeing).toHaveLength(1);
     const toward = PLANET_AT.clone().sub(SKY_CENTRE);
     const facing = toward.dot(new THREE.Vector3(0, 0, -1)) > toward.dot(new THREE.Vector3(-1, 0, 0)) ? "top" : "left";
-    for (const o of seeing) expect(o.side).toBe(facing);
-    const sorted = openings.filter((o) => o.side === facing).sort((p, q) => p.a - q.a);
-    const idx = seeing.map((o) => sorted.indexOf(o)).sort((p, q) => p - q);
-    for (let k = 1; k < idx.length; k++) expect(idx[k] - idx[k - 1]).toBe(1);
-    // At rest it stands across the mullion between the library's west window and the glass wall beside it.
-    const library = seeing.find((o) => o.b <= 12)!;
-    const glass = seeing.find((o) => o.a >= 13 && o.y0 === 0)!;
-    expect(sampleSky(wallPoint(library, library.b - 0.1, 1.8), view).planet).toBe(true);
-    expect(sampleSky(wallPoint(glass, glass.a + 0.1, 1.8), view).planet).toBe(true);
+    const [pane] = seeing;
+    expect(pane.side).toBe(facing);
+    const komuta = house.rooms.komuta;
+    expect(pane.a).toBeGreaterThanOrEqual(komuta.x);
+    expect(pane.b).toBeLessThanOrEqual(komuta.x + komuta.w);
+    const mid = (pane.y0 + pane.y1) / 2;
+    expect(sampleSky(wallPoint(pane, pane.a + 0.1, mid), view).planet).toBe(false);
+    expect(sampleSky(wallPoint(pane, pane.b - 0.1, mid), view).planet).toBe(false);
+    expect(sampleSky(wallPoint(pane, (pane.a + pane.b) / 2, mid), view).planet).toBe(true);
     expect(openings.filter((o) => seesPlanet(o, Math.PI))).toHaveLength(0);
   });
 

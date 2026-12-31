@@ -37,7 +37,6 @@ import type { SpaLayer } from "./items/spa/water";
 import type { DroneLayer } from "./items/drones/layer";
 import type { DronesView } from "./protocol/DronesView";
 import { POOLS } from "./scene/theme";
-import { eyesOf, faceSeen, faceShown } from "./scene/face";
 import { Ghosting, bodyPoints, framePoints, keepOf, ownerBounds, ownerParts } from "./scene/occlusion";
 import { CLOSE_VIEW_HEIGHT, DESK_VIEW_HEIGHT, ROOM_VIEW_HEIGHT, buildStage } from "./scene/stage";
 import { BRAND, qualityFrom } from "./scene/theme";
@@ -84,7 +83,6 @@ import { loadMoves, whenMoves } from "./anim/moves";
 import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
-import { passedBetween, sceneOf } from "./live/scene";
 import { floorAt, spot } from "./anim/spots";
 import { layoutFor, startBoot } from "./boot";
 import { wantsPanel } from "./panel/wants";
@@ -128,6 +126,11 @@ const quality = qualityFrom(window.location.search, detectQuality());
 const stage = launch.span("stage", () => buildStage(canvas, quality));
 const building = launch.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
+// Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
+// records the draw calls of the next frame: the steady scene the perf gate holds to ROOM_DRAWS_STEADY, beside the first
+// frame's draw calls it holds to ROOM_DRAWS (e2e/perf.spec.ts).
+const layers: Promise<unknown>[] = [moves, building.ready];
+let layersLoaded = false;
 
 const placed = placements();
 const bodyNow = () => opts.body ?? character.get();
@@ -135,6 +138,8 @@ let demo: ReturnType<typeof demoScript> | null = null;
 const bus = new Bus({ dial: webSocketDial(socketUrl(window.location)) });
 const live = liveMode(window.location.search) ? new LiveState(bus.clock, bodyNow()) : null;
 const probe = probing(window.location.search);
+let probeKit: typeof import("./probe-kit") | null = null;
+if (probe) void import("./probe-kit").then((m) => (probeKit = m));
 const scripted = !opts.demo && !live;
 const itemPieces = pieces(placed, scripted ? new Set([typewriter.id]) : new Set());
 const items = launch.span("items", () => buildBatches(itemPieces));
@@ -195,8 +200,7 @@ const lateItems = loadLateItems()
       focused = focusView(opts.focus);
       focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
     }
-    if (opts.frozenAt === null) loop.wake();
-    else render();
+    redraw();
     return import("./cinema/stage").then((m) => {
       const c = m.mountCinema();
       if (!c) return;
@@ -205,11 +209,12 @@ const lateItems = loadLateItems()
       cinemaStill = opts.cinema ? { channel: m.SHOW.channel, program: opts.cinema, since: 0, lines: [], lang: tvLang } : null;
       stage.scene.add(c.group);
       screen.link(c.screen);
-      c.screen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
+      c.screen.onLoad(redraw);
       loop.wake();
     });
   })
   .catch(() => {});
+layers.push(lateItems);
 let cinema: import("./cinema/stage").CinemaStage | null = null;
 // The station around the house loads after the house is on screen; until then the house is the whole map.
 let outdoor: import("./station").StationLayer | null = null;
@@ -233,14 +238,14 @@ const stationDone = lateItems
     layer.sky(daylight.input);
     outdoor = layer;
     // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
-    layer.redraw(() => (opts.frozenAt === null ? loop.wake() : render()));
+    layer.redraw(redraw);
     if (sfx) layer.listen(audio, sfx.bank);
     if (opts.focus && !focused) focused = focusView(opts.focus);
     launch.mark("station");
-    if (opts.frozenAt === null) loop.wake();
-    else render();
+    redraw();
   })
   .catch(() => {});
+layers.push(stationDone);
 let cinemaDemo: TvView | null = null;
 let cinemaStill: Show | null = null;
 const screen = new ScreenLayer();
@@ -363,7 +368,7 @@ if (live || choresFixed) {
       if (neglect?.set(latest, bus.clock.now())) loop.wake();
     }
   });
-  void import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
+  layers.push(import("./scene/neglect").then(({ NeglectLayer, NEGLECT }) => {
     const layer = new NeglectLayer({ reducedMotion: opts.reducedMotion });
     stage.scene.add(layer.group);
     neglect = layer;
@@ -371,7 +376,7 @@ if (live || choresFixed) {
     // in view.
     if (layer.set(latest, choresFixed ? 0 : bus.clock.now(), !!choresFixed || frameCountSoFar() === 0)) loop.wake();
     if (!choresFixed) setInterval(() => layer.tick(bus.clock.now()) && loop.wake(), NEGLECT.tick);
-  });
+  }));
 }
 const mopsFixed = mopsParam(window.location.search);
 let mopsView: MopsView | null = null;
@@ -387,17 +392,16 @@ if (live || mopsFixed) {
       loop.wake();
     }
   });
-  void import("./items/mops/layer")
+  layers.push(import("./items/mops/layer")
     .then(async ({ MopLayer }) => {
       const layer = new MopLayer(opts.reducedMotion);
       layer.set(mopsFixed ? (await import("./items/mops/demo")).demoMops(mopsFixed) : mopsView);
       stage.scene.add(layer.group);
       mops = layer;
       passThroughDoors("mops", () => layer.positions());
-      if (opts.frozenAt === null) loop.wake();
-      else render();
+      redraw();
     })
-    .catch(() => {});
+    .catch(() => {}));
 }
 const mopsNow = () => (mopsFixed ? mopsFixed.at : bus.clock.smooth());
 const view = new WorldViewModel(() => bus.clock.now());
@@ -425,7 +429,7 @@ bus.on((batch) => {
   }
 });
 if (house.rooms.sera)
-  void lateItems
+  layers.push(lateItems
     .then(() => Promise.all([import("./garden/layer"), import("./garden/catalog")]))
     .then(([{ GARDEN_REFRESH_MS, gardenLayer, gardenNow }, { gardenParam, restingGarden }]) => {
       const layer = gardenLayer();
@@ -440,7 +444,7 @@ if (house.rooms.sera)
         }, GARDEN_REFRESH_MS);
       if (opts.frozenAt !== null) render();
       loop.wake();
-    });
+    }));
 // The camp's fire (live/camp.ts): the camp scene reads it against the server clock.
 CAMP.now = () => bus.clock.now();
 bus.on((batch) => {
@@ -463,7 +467,7 @@ bus.on((batch) => {
   }
 });
 if (house.rooms.hobi)
-  void lateItems
+  layers.push(lateItems
     .then(() => import("./hobby/layer"))
     .then(({ hobbyLayer }) => {
       const layer = hobbyLayer(live ? "" : window.location.search);
@@ -471,21 +475,20 @@ if (house.rooms.hobi)
       hobbySet = (v) => layer.set(v);
       layer.set(hobbyView);
       loop.wake();
-    });
+    }));
 let stationView: StationView | null = (calendarParam(window.location.search) ?? RESTING).station ?? null;
 let stationChores: ChoreView[] = choresFixed ?? [];
 let station: StationLayer | null = null;
 let spa: SpaLayer | null = null;
 if (house.rooms.spa)
-  void lateItems
+  layers.push(lateItems
     .then(() => import("./items/spa/water"))
     .then(({ spaLayer }) => {
       const layer = spaLayer(opts.reducedMotion, quality);
       stage.scene.add(layer.group);
       spa = layer;
-      if (opts.frozenAt === null) loop.wake();
-      else render();
-    });
+      redraw();
+    }));
 bus.on((batch) => {
   if (!live) return;
   for (const env of batch) {
@@ -501,7 +504,7 @@ bus.on((batch) => {
   }
 });
 if (house.rooms.makine)
-  void lateItems
+  layers.push(lateItems
     .then(() => import("./items/makine/live"))
     .then(({ stationLayer }) => {
       const layer = stationLayer(() => bus.clock.now(), opts.reducedMotion);
@@ -509,9 +512,8 @@ if (house.rooms.makine)
       layer.set(stationView);
       layer.setChores(stationChores);
       station = layer;
-      if (opts.frozenAt === null) loop.wake();
-      else render();
-    });
+      redraw();
+    }));
 let dronesView: DronesView | null = null;
 let drones: DroneLayer | null = null;
 let dronesHeard = false;
@@ -527,7 +529,7 @@ bus.on((batch) => {
     loop.wake();
   }
 });
-void lateItems
+layers.push(lateItems
   .then(() => import("./items/drones/layer"))
   .then(({ droneLayer, dronesParam }) => {
     const layer = droneLayer({ still: dronesParam(window.location.search), reduced: opts.reducedMotion });
@@ -537,9 +539,8 @@ void lateItems
     drones = layer;
     passThroughDoors("drones", () => layer.positions());
     hearDrones();
-    if (opts.frozenAt === null) loop.wake();
-    else render();
-  });
+    redraw();
+  }));
 function hearDrones(): void {
   const bank = sfx?.bank;
   if (!drones || !bank || dronesHeard) return;
@@ -548,7 +549,7 @@ function hearDrones(): void {
 }
 let mirror: Mirror | null = null;
 if (house.rooms.dans && world)
-  void lateItems
+  layers.push(lateItems
     .then(() => import("./scene/mirror"))
     .then(({ buildMirror }) => {
       const m = buildMirror();
@@ -556,20 +557,23 @@ if (house.rooms.dans && world)
       m.addPieces(latePieces, items.prototype);
       stage.scene.add(m.group);
       mirror = m;
-      if (opts.frozenAt === null) loop.wake();
-      else render();
-    });
+      redraw();
+    }));
 let views: Views | null = null;
-void lateItems
+layers.push(lateItems
   .then(() => import("./scene/views"))
   .then(({ buildViews }) => {
     const v = buildViews(stage.renderer, stage.scene, building.space, opts.reducedMotion);
     stage.scene.add(v.group);
     for (const [k, parts] of v.owners) ghostParts.set(k, parts);
     views = v;
-    if (opts.frozenAt === null) loop.wake();
-    else render();
-  });
+    redraw();
+  }));
+// Every layer is in (or failed to load): the next drawn frame is the steady scene (see `layers` above).
+void Promise.allSettled(layers).then(() => {
+  layersLoaded = true;
+  redraw();
+});
 function viewsStep(): void {
   views?.step(stage.camera, (id) => ghosts.has(id));
 }
@@ -902,6 +906,12 @@ function draw(_dt: number): void {
   else stage.renderer.render(stage.scene, stage.camera);
 }
 
+// A frame for something that changed: the loop wakes, or a still (`?t=`) draws once.
+function redraw(): void {
+  if (opts.frozenAt === null) loop.wake();
+  else render();
+}
+
 function render(): void {
   const nowMs = performance.now();
   const gap = loop.steady && frames > 0 ? nowMs - last : null;
@@ -948,7 +958,6 @@ function render(): void {
     outdoorAt = lead ? { x: lead.x, y: lead.y } : null;
     items.update(animTime);
     station?.update(animTime);
-  spa?.update(animTime);
     spa?.update(animTime);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (focused) frameFocus(focused);
@@ -1125,6 +1134,10 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   const info = stage.renderer.info.render;
   const hook: WorldProbe = Object.assign(probeOf(window), { ready: true, time, phase, frames, frameMs: mean(deltas), drawCalls: info.calls, triangles: info.triangles, ghosts: [...ghosts.keys()], tv: { ...screen.stats }, game: { ...gameScreen.stats }, cinema: cinema ? { ...cinema.stats, screen: { ...cinema.screen.stats } } : null, drones: drones ? { ...drones.stats(), shown: drones.group.parent === stage.scene } : null });
+  if (drawn) {
+    hook.firstDrawCalls ??= info.calls;
+    if (layersLoaded) hook.steadyDrawCalls ??= info.calls;
+  }
   const memory = (hook.memory ??= { geometries: 0, textures: 0, programs: 0 });
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;
@@ -1136,17 +1149,18 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
     hook.actors = Object.fromEntries([...cast].map(([name, f]) => [name, { x: f.x, y: f.y, rootY: f.rootY, heading: f.heading, phase: f.phase, move: f.move, opacity: f.opacity }]));
     hook.lit = [...world.lives.keys()];
     hook.flights = world.flights.length;
-    if (probe) {
+    const kit = probeKit;
+    if (kit) {
       const now = live.time();
-      const passed = probedAt === null ? {} : passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
+      const passed = probedAt === null ? {} : kit.passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
       const since = probedAt ?? now;
       probedAt = now;
-      hook.scene = sceneOf(live, cast, now, passed, since);
+      hook.scene = kit.sceneOf(live, cast, now, passed, since);
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {
-        const f = faceSeen(rig.joints.head, eyesOf(rig.root), [world.group, items.group], faceRay);
-        hook.face = { angle: (f.angle * 180) / Math.PI, hidden: f.hidden, shown: faceShown(f), at: live.time() };
+        const f = kit.faceSeen(rig.joints.head, kit.eyesOf(rig.root), [world.group, items.group], faceRay);
+        hook.face = { angle: (f.angle * 180) / Math.PI, hidden: f.hidden, shown: kit.faceShown(f), at: live.time() };
       }
     }
   }
@@ -1164,5 +1178,5 @@ else {
   window.addEventListener("resize", render);
   void Promise.all([screen.ready(), gameScreen.ready()]).then(() => render());
 }
-screen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
-gameScreen.onLoad(() => (opts.frozenAt === null ? loop.wake() : render()));
+screen.onLoad(redraw);
+gameScreen.onLoad(redraw);
