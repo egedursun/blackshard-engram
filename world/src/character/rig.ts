@@ -780,6 +780,8 @@ export function buildRig(look: Look = lookFor("male"), opts: { merged?: boolean 
         girth.scale.z = 1 - Math.max(0, shallow) * y;
         girth.position.z = girthFront - (B.waist.d / 2) * girth.scale.z;
       }
+      // A lain-on pack pressed flat (anim/kits/chest-layers.ts, which loads with the moves, sets it).
+      j.chest.userData.reach?.(drape);
       if (!folds.length) return;
       const reach: Reach[] = [];
       for (const side of ["L", "R"] as const) {

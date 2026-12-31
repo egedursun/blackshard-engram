@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { lookFor, type BodyType, type Build } from "../../../character/outfit";
-import { buildRig, JOINTS } from "../../../character/rig";
+import { HAIR_STYLES, lookFor, proportionsFor, type BodyType, type Build } from "../../../character/outfit";
+import { buildRig, hairShape, JOINTS } from "../../../character/rig";
 import { KAMP_DIMS } from "../../../station/kamp/dims";
 import { hammockBed, hammockRest } from "../../../station/kamp/models";
 import { blend, rootMatrix, toRoot, toWorld, type Frame, type Solved } from "../../frame";
@@ -48,6 +48,10 @@ export const HAMMOCK = {
   clear: 0.012,
   // How steeply the cloth comes back up beside a body (rise per metre).
   ease: 0.6,
+  // Long hair and a ponytail lain on are pressed flat under the head and shoulders (their fold pushed this far toward
+  // the body, as on the lawn: park/calm-pose.ts LIE.hair); the cloth follows the body's own boxes, not the hair's. A
+  // backpack lain on is pressed flat against the back (chest-layers.ts PACK).
+  hair: 0.1,
   swing: 0.3,
 };
 
@@ -106,6 +110,7 @@ export function lyingIn(g: Geo, t: number, a = 0): Frame {
   nudge(f.body, "shin.R", M.knees);
   nudge(f.body, "neck", 0.18);
   nudge(f.body, "head", 0.08);
+  f.body.drape = { "hair:long:press": M.hair, "hair:ponytail:press": M.hair, "pack:press": 1 };
   // The hands rest together on the belly.
   const y = M.surface + 0.13 + r[1];
   for (const [side, k] of [
@@ -218,20 +223,15 @@ export const GRIDS: [number, number, number][] = GRID.flatMap((u) => ALONG.flatM
 // Points on the body's underside in the bed's own frame: every part box's grid points (the bed takes the lowest).
 export type Parts = Record<string, [number, number, number, number, number, number]>;
 
-// One body's parts as boxes in their joints' frames, measured once from its own rig (its build, its hair and clothes
-// as the screen draws it) with half a centimetre to spare: the bed is laid under the body actually in it, so a smaller
-// body is not left floating over a bed shaped for a bigger one.
+// One body's parts as boxes in their joints' frames, measured once from its own rig (its build and clothes as the
+// screen draws it) with half a centimetre to spare: the bed is laid under the body actually in it, so a smaller body is
+// not left floating over a bed shaped for a bigger one. The head takes in every hair style's own slabs too (a ponytail's
+// tie stands 6 cm out behind short hair, deeper than any hat's brim): the bed gives under the head whatever is on it.
 const MEASURED = new Map<string, Parts>();
 export const OWN_SPARE = 0.005;
 
-export function partsFor(body: BodyType | undefined, build?: Build): Parts {
-  if (!body) return PARTS;
-  const key = `${body}|${build ?? "medium"}`;
-  const known = MEASURED.get(key);
-  if (known) return known;
-  const rig = buildRig(lookFor(body, undefined, build));
+function measure(rig: ReturnType<typeof buildRig>, boxes: Map<string, THREE.Box3>): void {
   rig.root.updateMatrixWorld(true);
-  const boxes = new Map<string, THREE.Box3>();
   const joints = new Set<string>(JOINTS);
   rig.root.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -249,6 +249,21 @@ export function partsFor(body: BodyType | undefined, build?: Build): Parts {
     mesh.geometry.dispose();
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.dispose();
   });
+}
+
+export function partsFor(body: BodyType | undefined, build?: Build): Parts {
+  if (!body) return PARTS;
+  const key = `${body}|${build ?? "medium"}`;
+  const known = MEASURED.get(key);
+  if (known) return known;
+  const boxes = new Map<string, THREE.Box3>();
+  measure(buildRig(lookFor(body, undefined, build)), boxes);
+  const head = boxes.get("head");
+  const B = proportionsFor(body, build);
+  for (const style of HAIR_STYLES) {
+    const h = hairShape(style, B);
+    for (const [x0, y0, z0, x1, y1, z1] of [...h.shell, ...h.drape]) head?.union(new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)));
+  }
   const out: Parts = {};
   for (const j of Object.keys(PARTS)) {
     const b = boxes.get(j);

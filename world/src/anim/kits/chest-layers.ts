@@ -280,6 +280,25 @@ function backpack(t: Tailor, front: number, back: number): void {
   }
 }
 
+// A pack lain on (on the lawn: park/calm-pose.ts) is pressed flat against the back. Its solid pieces, the bag and its
+// pocket behind the back, go into a group of their own that the rig squashes toward the back by the pose's
+// "pack:press" (0 not at all, 1 down to `least` of their depth) each frame (rig.ts setReach); the straps stay put.
+export const PACK = { least: 0.15 };
+
+function pressable(chest: THREE.Group, back: number): void {
+  const solid = meshes(chest, "body.backpack").filter((m) => spanOf(m).max.z <= back);
+  if (!solid.length) return;
+  const g = new THREE.Group();
+  g.name = "body.backpack.pack";
+  chest.add(g);
+  for (const m of solid) g.add(m);
+  chest.userData.reach = (drape?: Record<string, number>) => {
+    const k = Math.min(1, Math.max(0, drape?.["pack:press"] ?? 0)) * (1 - PACK.least);
+    g.scale.z = 1 - k;
+    g.position.z = back * k;
+  };
+}
+
 /// Lays the chest's accessories back to front once everything is on.
 export function layChest(t: Tailor): void {
   const C = one(t.joints.chest, "body.chest");
@@ -290,6 +309,7 @@ export function layChest(t: Tailor): void {
   scarf(t);
   lapels(t.joints.chest, front);
   backpack(t, front, C.z - C.d / 2);
+  pressable(t.joints.chest, C.z - C.d / 2);
 }
 
 /// Turns the layering on. A look dressed before it loaded (the engram's own, served before the moves arrived) was
