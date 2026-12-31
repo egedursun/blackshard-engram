@@ -3468,9 +3468,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > guitar turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > guitar turns in from the walk without snaps or sliding feet",
-   "count": 4,
+   "count": 2,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.L, hand.R)"
+   "reason": "pop (forearm.L, hand.L)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > hair_comb turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -5134,9 +5134,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar turns in from the walk without snaps or sliding feet",
-   "count": 8,
+   "count": 7,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); blend (shin.L, thigh.L); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); blend (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar.light turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -6723,9 +6723,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_sandcastle turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_sandcastle turns in from the walk without snaps or sliding feet",
-   "count": 7,
+   "count": 6,
    "cause": "hand-over: a play and a walk hand over with no blend",
-   "reason": "blend (forearm.R, thigh.L, upperArm.R); pop (forearm.L, shin.L, thigh.L); corner (root)"
+   "reason": "blend (forearm.R, thigh.L, upperArm.R); pop (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_skip turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -12666,9 +12666,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > guitar moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > guitar moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 4,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.L, hand.R, …); stop (root)"
+   "reason": "pop (forearm.L, hand.L, upperArm.R); stop (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > hair_comb moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -14332,9 +14332,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 5,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar.light moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -15935,9 +15935,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_sandcastle moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_sandcastle moves without snaps, prop pops or sliding feet",
-   "count": 5,
+   "count": 3,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, shin.L, thigh.L, upperArm.L); corner (root)"
+   "reason": "pop (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_skip moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -19190,16 +19190,16 @@
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 0.5 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 0.5 m/s moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 5,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 4.8 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 4.8 m/s moves without snaps, prop pops or sliding feet",
-   "count": 7,
+   "count": 6,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root); speed (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root); speed (root)"
   },
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar.light at 0.5 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -19477,7 +19477,7 @@
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > plaj_sandcastle at 4.8 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > plaj_sandcastle at 4.8 m/s moves without snaps, prop pops or sliding feet",
-   "count": 8,
+   "count": 7,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (forearm.L, hand.L, shin.L, shin.R, …); corner (root); speed (root)"
   },
@@ -31643,7 +31643,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1041–1080: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1041–1080: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 141,
+   "count": 139,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.L); speed (root); stop (root)"
   },
@@ -31874,7 +31874,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1561–1600: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1561–1600: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 186,
+   "count": 184,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -31895,7 +31895,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1601–1640: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1601–1640: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 157,
+   "count": 154,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.L, foot.R, forearm.L, forearm.R, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -31909,7 +31909,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 161–200: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 161–200: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 143,
+   "count": 141,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.L); speed (root); stop (root)"
   },
@@ -32000,7 +32000,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 361–400: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 361–400: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 137,
+   "count": 135,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -32056,7 +32056,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 481–520: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 481–520: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 203,
+   "count": 201,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -32098,9 +32098,9 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 561–600: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 561–600: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 150,
+   "count": 145,
    "cause": "hand-over: a play and a walk hand over with no blend",
-   "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.L, foot.R, forearm.L, forearm.R, …); corner (root); speed (root); start (root); stop (root)"
+   "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.L, foot.R, forearm.L, forearm.R, …); corner (root); speed (root); stop (root)"
   },
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 561–600: every segment starts where the last one left the body, no root ever jumps and no motion hitches › robot:opponent-2": {
    "file": "live/boundary.test.ts",
@@ -32175,7 +32175,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 761–800: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 761–800: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 159,
+   "count": 158,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -32231,7 +32231,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 841–880: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 841–880: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 142,
+   "count": 144,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.R, …); corner (root); speed (root); stop (root)"
   },
@@ -32245,7 +32245,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 881–920: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 881–920: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 172,
+   "count": 170,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (forearm.L, forearm.R, hand.L, hand.R, …); corner (root); speed (root); stop (root)"
   },

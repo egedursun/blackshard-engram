@@ -62,7 +62,7 @@ Bedenin yaptığı şey kesilmez, bekletilir:
 - Süren etkinlik duraklatılır (`Act::held`): saati durur; sürünce `Running` aralığı tabletin süresi kadar ilerler.
 - Masada servis edilmiş sipariş döngüsünün dikişini bekler, böylece fincan ya da çatal bıçak masadadır.
 - Ellerdeki şey bedenin yanına bırakılır ve yeniden alınır (`set_down`).
-- Koşu turu durur (`standing`).
+- Koşu turu düzgünce yavaşlayıp durur ve yeniden hızlanır (`standing`; `src/anim/play.ts` içindeki `LAP_HALT`, sunucuda tabletin `halt` aralığı).
 - Bardaki egzersiz bardan iner, kalan süresiyle geri çıkar.
 - Yüzme, yüzme hareketinin `animations.json` içindeki `edges` tablosundan okunan en yakın kenardan çıkar.
 - Çadırdaki uyku evdeki gibi uyanır ve sayılır (`life_cut_kept`); beden tulumda kalır, iş bitince çıkar.

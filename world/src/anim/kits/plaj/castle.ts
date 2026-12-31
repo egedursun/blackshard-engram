@@ -3,6 +3,7 @@ import { rightOf } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame, type Held } from "../../frame";
 import { smooth } from "../../sequence";
+import { easedElbow } from "../arms";
 import { body, clamp01, held, lerp3 } from "../kit";
 import { grip, kneelTo, sm } from "../salon/common";
 import { dirOf } from "../spa/common";
@@ -373,7 +374,8 @@ function building(s: Spot, t: number, c: number): Frame {
     const rest = restHand(root, f.heading, pitch, sgn, C.ground);
     const want: Vec3 = [out, 0, -0.4];
     if (!h) {
-      f.hands[side] = grip(rest, { w: u, elbow: want });
+      // Appearing at weight 0, the hand starts on the pose's own elbow pole (the wanted one turned the upper arm in a frame).
+      f.hands[side] = grip(rest, { w: u, elbow: easedElbow(f, side, want, u) });
       continue;
     }
     const e = h.elbow ?? ([out * 0.8, -1, -0.2] as Vec3);
@@ -487,7 +489,9 @@ function settle(_ctx: Ctx, s: Spot, q: number, t: number): Frame {
   const k = smooth(clamp01((q - 0.45) / 0.35));
   const rest = s.model(PAIL_AT.x, C.ground + P.h + P.handle.h - 0.04, PAIL_AT.z);
   const l = lerp3(carried.hands.L!.p, rest, k);
-  f.hands.L = grip(l, { w: 1 - smooth(clamp01((q - 0.8) / 0.2)), elbow: [0.4, -1, -0.1] });
+  // Letting go of the pail, the left arm goes back to the pose's own elbow pole by the time its weight is 0.
+  const wL = 1 - smooth(clamp01((q - 0.8) / 0.2));
+  f.hands.L = grip(l, { w: wL, elbow: easedElbow(f, "L", [0.4, -1, -0.1], wL) });
   f.held = [q < 0.8 ? pailFrom(l) : pailHeld(s, PAIL_AT.x, 0, PAIL_AT.z, false)];
   const r = lerp3(carried.hands.R!.p, first.hands.R!.p, smooth(clamp01((q - 0.6) / 0.4)));
   return spading(f, r, 0.12 + 0.33 * (1 - smooth(clamp01((q - 0.6) / 0.4))), false);

@@ -7127,7 +7127,7 @@
    "text": "On a cut the loop ends at once and a sped-up exit plays in at most 1 s.",
    "impl": [
     {
-     "at": "src/anim/play.ts:21",
+     "at": "src/anim/play.ts:25",
      "has": "export function cutSeconds"
     },
     {
@@ -18540,7 +18540,7 @@
      "has": "export type ActorOptions"
     },
     {
-     "at": "src/anim/actor.ts:863",
+     "at": "src/anim/actor.ts:867",
      "has": "if (this.robot && f.eyes === undefined)"
     },
     {
@@ -18826,7 +18826,7 @@
      "has": "id: \"approval\","
     },
     {
-     "at": "src/anim/actor.ts:886",
+     "at": "src/anim/actor.ts:890",
      "has": "const lock"
     },
     {
@@ -18871,7 +18871,7 @@
      "has": "id: \"error\","
     },
     {
-     "at": "src/anim/actor.ts:885",
+     "at": "src/anim/actor.ts:889",
      "has": "const flash"
     }
    ],
