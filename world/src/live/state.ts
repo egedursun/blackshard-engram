@@ -142,7 +142,7 @@ export class LiveState {
         if (this.live) this.feed.event(e);
         break;
       case "plaj":
-        setPlajCastle(e.castle, this.clock.now() - Date.now());
+        setPlajCastle(e.castle, () => this.clock.now());
         break;
       default:
         break;
@@ -208,7 +208,7 @@ export class LiveState {
     this.docks.clear();
     for (const i of s.items) this.item(i);
     for (const d of s.docks) this.docks.set(d.dock, { robots: [...d.robots], light: d.light });
-    setPlajCastle(s.plaj?.castle ?? null, this.clock.now() - Date.now());
+    setPlajCastle(s.plaj?.castle ?? null, () => this.clock.now());
     const agent = s.actors.find((a) => a.actor === FEED.agent);
     const asleep = !agent || (!s.world.open && !agent.animation && !agent.walking);
     const actors = asleep ? [...s.actors.filter((a) => a.actor !== FEED.agent), cryoAgent(this.clock.now() - LIVE.asleep)] : s.actors;

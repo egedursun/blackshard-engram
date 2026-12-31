@@ -30,6 +30,9 @@ pub enum Doing {
     Plaj(&'static str, &'static str),
     // A camp act the camp serves (kamp.rs served): the kind and its variant ("" for none).
     Kamp(&'static str, &'static str),
+    /// The engram on its tablet outside the house (TABLET.md): a board game with the person (its kind, while the board
+    /// is up), or a job's tools; what it was doing is held where it sits or lies, or parked until the tablet is away.
+    Tablet(Option<crate::minigames::GameKind>),
     Sitting,
     Using,
     Cryo,
@@ -592,6 +595,11 @@ fn doing_line(seen: &Seen, lang: Lang) -> String {
             Some(d) => fill(w(lang, HereWords::Doing), &[("doing", lang.pick(d))]),
             None => w(lang, HereWords::Standing).to_string(),
         },
+        Doing::Tablet(Some(game)) => fill(
+            w(lang, HereWords::TabletGame),
+            &[("game", lang.pick(crate::text::minigames::game_words(game.words())))],
+        ),
+        Doing::Tablet(None) => w(lang, HereWords::TabletUse).to_string(),
         Doing::Walking { to } => {
             let mut out = w(lang, HereWords::Walking).to_string();
             let goal = seen.item.and_then(|id| house().item(id)).map(|i| (i.room.as_str(), Some(i.item.as_str())));

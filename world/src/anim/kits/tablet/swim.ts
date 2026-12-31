@@ -8,6 +8,7 @@
 import type { Point } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame } from "../../frame";
+import { resting } from "./arms";
 import { smooth } from "../../sequence";
 import { copiesOf } from "../../spots";
 import { standing } from "../kit";
@@ -114,8 +115,10 @@ export function climbOut(h: SwimHold, k: number, t: number): Frame {
   tread.rootY = P.coping - CLIMB.treadDown;
   const push = standing(near(-CLIMB.push).x, near(-CLIMB.push).y, out, t);
   push.rootY = P.coping - CLIMB.pushDown;
-  const kneel = kneelLow(standing(near(CLIMB.kneel).x, near(CLIMB.kneel).y, out, t), 1, 0.4);
-  const stand = standing(deck.x, deck.y, out, t);
+  // Kneeling and standing up, the hands let go of the coping as the arms hang (the blend from the push would take
+  // them to the default elbow pole and the arms turned 40° in a frame as the hands left).
+  const kneel = resting(kneelLow(standing(near(CLIMB.kneel).x, near(CLIMB.kneel).y, out, t), 1, 0.4));
+  const stand = resting(standing(deck.x, deck.y, out, t));
   const coping = (f: Frame, w: number) => {
     const left = { x: Math.cos(out), y: -Math.sin(out) };
     for (const [side, s] of [

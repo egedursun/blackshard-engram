@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { type Frame, type Held, restHands, solve, toWorld } from "../../frame";
+import { ownElbow } from "./arms";
 import { palmWorld } from "../../../fx/held";
 import { floorAt } from "../../spots";
 import { fk, jointPoint } from "../../ik";
@@ -23,7 +24,7 @@ export const HOLD = {
   grip: { side: 0.106, bottom: 0.042, behind: 0.012 },
   tap: { every: 0.62, depth: 0.014, reach: 0.055 },
   typing: { every: 0.24 },
-  swipe: { every: 3.4, span: 0.6, run: 0.05 },
+  swipe: { every: 3.4, span: 0.6, run: 0.05, ease: 0.12 },
   gaze: 0.8,
   reach: 0.4,
   arc: 0.12,
@@ -77,9 +78,11 @@ function heldRot(heading: number, right: THREE.Vector3, normal: THREE.Vector3, b
   return [e.x, e.y - heading, e.z];
 }
 
+// A tap's press, `every` seconds apart: a smooth bump over the first half of each period, flat between (its slope is
+// zero where it starts and ends, so the thumb never starts or stops moving at once).
 function pulse(t: number, every: number): number {
   const q = (t % every) / every;
-  return q < 0.5 ? Math.sin(q * 2 * Math.PI) : 0;
+  return q < 0.5 ? Math.sin(q * 2 * Math.PI) ** 2 : 0;
 }
 
 /// The base pose with the tablet in both hands, `h.k` of the way out.
@@ -99,7 +102,10 @@ export function holdTablet(base: Frame, h: Hold): Frame {
   const tapEvery = h.typing ? HOLD.typing.every : HOLD.tap.every;
   const tap = pulse(h.t, tapEvery) * (h.typing ? 1 : bumpEvery(h.t, 2.2, 0.9));
   const swipe = h.typing ? 0 : swipeAt(h.t);
-  const reach = HOLD.tap.reach * Math.max(tap, swipe > 0 ? 1 : 0);
+  // How far the thumb is in on the screen: a tap or a swipe's touch, both eased in and out (a swipe that touched at
+  // once and let go at once popped the right arm on every swipe), joined softly where they overlap.
+  const touch = 1 - (1 - tap) * (1 - (h.typing ? 0 : swipeTouch(h.t)));
+  const reach = HOLD.tap.reach * touch;
   const rest = restHands(base);
   for (const side of ["L", "R"] as const) {
     const s = side === "L" ? -1 : 1;
@@ -111,7 +117,7 @@ export function holdTablet(base: Frame, h: Hold): Frame {
     if (side === "R") {
       // The thumb's taps and swipes, only once the tablet is fully out (eased in, so the hand never jumps to them).
       const w = smooth(Math.min(1, Math.max(0, (k - 0.85) / 0.15)));
-      grip.addScaledVector(T.right, w * (-reach + swipe * HOLD.swipe.run)).addScaledVector(T.normal, w * (HOLD.grip.behind + HOLD.tap.depth * (1 - tap)) * Math.max(tap, swipe > 0 ? 1 : 0));
+      grip.addScaledVector(T.right, w * (-reach + swipe * HOLD.swipe.run * touch)).addScaledVector(T.normal, w * (HOLD.grip.behind + HOLD.tap.depth * (1 - tap)) * touch);
     }
     // From where the hand is in the paused pose (its own target, or where it hangs), so nothing jumps.
     const was = base.hands[side]?.w ? base.hands[side] : rest[side];
@@ -130,10 +136,14 @@ export function holdTablet(base: Frame, h: Hold): Frame {
       .addScaledVector(T.up, -0.9);
     // The elbow's pole turns from the paused pose's to the hold's through the outside (never through nothing, which
     // would let the arm flip): the lerp is pushed out to the arm's own side on the way.
-    const from = new THREE.Vector3(...(was?.elbow ?? ([s < 0 ? 0.45 : -0.45, -1, -0.35] as Vec3)));
+    // A resting arm's pole is the pose's own, so the solver takes the arm over as it hangs.
+    const from = new THREE.Vector3(...(base.hands[side]?.w ? (was!.elbow ?? ([s < 0 ? 0.45 : -0.45, -1, -0.35] as Vec3)) : ownElbow(base, side)));
     const pole = from.clone().lerp(elbow, into);
     pole.x += -s * 0.9 * Math.sin(Math.PI * into);
-    f.hands[side] = { p, w: 1, elbow: v(pole) };
+    // A hand that was resting takes hold as the tablet comes out and lets go as it goes (its weight and its wrist's
+    // turn-in from nothing), so the arm is the pose's own at either end; one that held something keeps its weight.
+    const w = (was?.w ?? 0) + (1 - (was?.w ?? 0)) * into;
+    f.hands[side] = { p, w, arm: w, elbow: v(pole) };
   }
   // What a hand still holds stays just where it is (a served glass resting on its counter at the loop's seam): it is
   // placed in the world at that hand's palm, as the screen drew it there, and the hand lets go of it.
@@ -165,11 +175,20 @@ export function holdTablet(base: Frame, h: Hold): Frame {
 
 function bumpEvery(t: number, every: number, span: number): number {
   const q = t % every;
-  return q < span ? Math.sin((q / span) * Math.PI) : 0;
+  return q < span ? Math.sin((q / span) * Math.PI) ** 2 : 0;
 }
 
 /// A swipe now and then across the screen: 0 when none, else how far through it the thumb is (0..1).
 export function swipeAt(t: number): number {
   const q = t % HOLD.swipe.every;
   return q < HOLD.swipe.span ? smooth(q / HOLD.swipe.span) : 0;
+}
+
+/// How far the thumb is down on the screen through a swipe (0..1): it touches over the swipe's first `HOLD.swipe.ease`
+/// seconds and lifts over its last, so the run across the screen starts and ends on the glass, never in a frame.
+export function swipeTouch(t: number): number {
+  const q = t % HOLD.swipe.every;
+  const S = HOLD.swipe;
+  if (q >= S.span) return 0;
+  return smooth(Math.min(1, q / S.ease)) * smooth(Math.min(1, (S.span - q) / S.ease));
 }

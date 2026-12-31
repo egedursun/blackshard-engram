@@ -94,17 +94,20 @@ describe("furniture moves only while an actor at that piece drives it", () => {
   it("every in-place or general move borrowing an item's spot leaves its furniture at rest, for every kit with moving parts", () => {
     const bad: string[] = [];
     for (const kit of FX_KITS) {
-      const m = kit.moves[0];
+      // A kit whose furniture only other moves drive (the camp's cooler, grill and chests, the stops of moves played
+      // at a camp chair or the fire) has no move of its own to start with: the body stands at it and only borrows it.
+      const m = kit.moves[0] ?? null;
       const id = used(kit);
-      const actor = new Actor({ start: startOf(id, m), robot: m.group === "robot" });
-      const stop = m.enter + m.loop;
-      actor.push({ type: "animation_start", start: 0, animation: m.id, item: id });
+      const s = spot(id);
+      const actor = new Actor({ start: m ? startOf(id, m) : { x: s.stand.x, y: s.stand.y, heading: s.look }, robot: m?.group === "robot" });
+      const stop = m ? m.enter + m.loop : 0;
+      if (m) actor.push({ type: "animation_start", start: 0, animation: m.id, item: id });
       let at = stop;
       for (const w of BORROWED) {
         actor.push({ type: "animation_start", start: at, animation: w.id, item: null });
         at += Math.min(4, w.enter + w.loop * 0.6);
       }
-      bad.push(...compare(actor, id, stop + exitSeconds(m, true) + AFTER_LIVE, at, `${kit.kind}/${m.id}`));
+      bad.push(...compare(actor, id, stop + (m ? exitSeconds(m, true) : 0) + AFTER_LIVE, at, `${kit.kind}/${m?.id ?? "borrowed"}`));
     }
     expect(BORROWED.map((m) => m.id)).toEqual(expect.arrayContaining(["think", "answer_wait", "approval", "error", "ask_user", "agent_wait"]));
     expect(bad).toEqual([]);

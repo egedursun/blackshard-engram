@@ -1,4 +1,5 @@
 import { blend, ELBOW_BACK, ELBOW_DOWN, ELBOW_OUT, type Frame } from "./frame";
+import type { Vec3 } from "../character/pose";
 import type { TvView } from "../protocol/TvView";
 import type { Ctx, MoveDef, Phase, Seats, Staged, Stopped } from "./kits/types";
 import { smooth } from "./sequence";
@@ -86,44 +87,66 @@ function raw(play: Play, t: number): Frame {
 // The gaze and the arms' hand-over channels, low-passed in play time. A move switches where it looks, or lets a
 // hand take hold or let go, from one frame to the next (its look target, its look and reach weights, its wrist,
 // twist and elbow aims are set per stage), and the head or the arm popped there. These channels are averaged over
-// a moving box of `STEADY.steps` grid samples `STEADY.step` seconds apart, its two ends weighted by where `t` falls
-// between grid points (as the drones' heading is), so a step becomes a ramp of `steps * step` seconds that is a
-// continuous function of time. The hand's own target is never averaged: a hand still lands where the move puts it.
+// a moving box of `STEADY.steps` grid samples `STEADY.step` seconds apart, centred on `t`, its two ends weighted by
+// where `t` falls between grid points (as the drones' heading is), so a step becomes a ramp of `steps * step` seconds
+// that is a continuous function of time, and a channel keyed smoothly is drawn in time with the hand. The hand's own
+// target is never averaged: a hand still lands where the move puts it.
 export const STEADY = { step: 0.04, steps: 4 };
 
 export type Channels = { look: Frame["look"]; hands: Frame["hands"] };
 
 // Grid samples are shared by every frame drawn near them (a frame needs one new sample every `step` on average).
-const sampled = new Map<string, Channels>();
+// They are kept per play context: a move's frames read the whole context (the board's staging, the dressing's
+// beats, the tablet's screen, the body and its build, the spot's copy), and the actor makes a new context whenever
+// any of it changes, so a sample is never reused for a play it was not taken from (a key of a few of its fields
+// handed one board move's elbow and gaze to the next move at the same table, one body's to the other's).
+const SAMPLES_MAX = 8192;
+const sampled = new WeakMap<Ctx, Map<string, Channels>>();
+const moveIds = new WeakMap<MoveDef, number>();
+let nextMove = 0;
 
+function samplesOf(play: Play): Map<string, Channels> {
+  let s = sampled.get(play.ctx);
+  if (!s) {
+    s = new Map();
+    sampled.set(play.ctx, s);
+  }
+  if (s.size > SAMPLES_MAX) s.clear();
+  return s;
+}
+
+// The play's own clock and move within its context (a timing variant of a move is its own definition).
 function playKey(play: Play): string {
-  const c = play.ctx;
-  const o = c.origin;
-  return `${play.move.id}|${play.start}|${play.offset ?? 0}|${play.skip ? 1 : 0}|${c.spot?.id ?? ""}|${o.x},${o.y},${o.heading}|${c.robot ? 1 : 0}|${c.back ?? 0}|${c.started ?? ""}|${c.dish ?? ""}|${c.track ?? ""}|${c.walk ?? ""}`;
+  let id = moveIds.get(play.move);
+  if (id === undefined) {
+    id = nextMove++;
+    moveIds.set(play.move, id);
+  }
+  return `${id}|${play.start}|${play.offset ?? 0}|${play.skip ? 1 : 0}`;
 }
 
 function exitChannels(play: Play, info: { cycle: number; cut: boolean; from: Frame; stopped: Stopped }, u: number, n: number): Channels {
-  const key = `${playKey(play)}|x${play.stop}|${play.cut ? 1 : 0}|${n}`;
-  let c = sampled.get(key);
+  const samples = samplesOf(play);
+  const key = `${playKey(play)}|x${play.stop}|${play.cut ? 1 : 0}|${play.fresh ? 1 : 0}|${n}`;
+  let c = samples.get(key);
   if (!c) {
     // A copy of the stop frame, so a move whose exit writes into `info.from` never changes the real exit's frames.
     const from = { ...info.from, held: info.from.held.map((h) => ({ ...h })), hands: { ...info.from.hands }, feet: { ...info.from.feet } };
     const f = play.move.frame(play.ctx, "exit", u, { ...info, from });
     c = { look: f.look, hands: f.hands };
-    if (sampled.size > 8192) sampled.clear();
-    sampled.set(key, c);
+    samples.set(key, c);
   }
   return c;
 }
 
 function channels(play: Play, n: number): Channels {
+  const samples = samplesOf(play);
   const key = `${playKey(play)}|${n}`;
-  let c = sampled.get(key);
+  let c = samples.get(key);
   if (!c) {
     const f = raw(play, n * STEADY.step);
     c = { look: f.look, hands: f.hands };
-    if (sampled.size > 8192) sampled.clear();
-    sampled.set(key, c);
+    samples.set(key, c);
   }
   return c;
 }
@@ -136,8 +159,13 @@ function steady(play: Play, t: number, f: Frame): Frame {
 // moving box of grid samples `sample(n)` (the channels at time `n * STEADY.step`); see STEADY.
 export function steadied(f: Frame, u: number, sample: (n: number) => Channels): Frame {
   const S = STEADY;
-  const g0 = Math.floor(u / S.step) * S.step;
-  const a = (u - g0) / S.step;
+  // The box is centred on `u` (its samples run from `steps / 2` before it to `steps / 2` after), so a channel the
+  // move keys smoothly (an elbow aim swung with its hand) is drawn in step with the hand's own target, which is never
+  // averaged: a box ending at `u` drew those channels 1.5 steps late, and a raised elbow trailed its hand far enough
+  // to swing 13 cm a frame (the wardrobe's, a robot's stretch) or out of the cryo pod's margin.
+  const mid = u + ((S.steps - 1) / 2) * S.step;
+  const g0 = Math.floor(mid / S.step) * S.step;
+  const a = (mid - g0) / S.step;
   const at: { c: Channels; w: number }[] = [];
   for (let k = S.steps - 1; k >= -1; k--) {
     const w = k === -1 ? a : k === S.steps - 1 ? 1 - a : 1;
@@ -178,7 +206,10 @@ export function steadied(f: Frame, u: number, sample: (n: number) => Channels): 
     // A hand the move has let go is gone: the solver reaches in full, so a kept hand would hold the arm out.
     const own = f.hands[side];
     if (held <= 0 || !own) continue;
-    out.hands[side] = { ...own, arm: arm / total, wrist: [wr[0] / held, wr[1] / held, wr[2] / held], elbow: [el[0] / held, el[1] / held, el[2] / held], twist: tw / held };
+    const elbow: Vec3 = [el[0] / held, el[1] / held, el[2] / held];
+    // A hand whose wrist the move shakes or flicks keeps that motion as keyed (a 6 Hz shake averages to nothing).
+    if (own.keyed) out.hands[side] = { ...own, arm: arm / total, elbow };
+    else out.hands[side] = { ...own, arm: arm / total, wrist: [wr[0] / held, wr[1] / held, wr[2] / held], elbow, twist: tw / held };
   }
   return out;
 }

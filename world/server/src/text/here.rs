@@ -678,9 +678,11 @@ pub enum HereWords {
     InPart,
     WayHome,
     Tablet,
+    TabletGame,
+    TabletUse,
 }
 
-pub const ALL: [HereWords; 52] = [
+pub const ALL: [HereWords; 54] = [
     HereWords::NextTo,
     HereWords::Nearest,
     HereWords::Standing,
@@ -733,6 +735,8 @@ pub const ALL: [HereWords; 52] = [
     HereWords::InPart,
     HereWords::WayHome,
     HereWords::Tablet,
+    HereWords::TabletGame,
+    HereWords::TabletUse,
 ];
 
 pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
@@ -745,6 +749,8 @@ pub fn here_words(words: HereWords) -> (&'static str, &'static str) {
         HereWords::Sitting => ("Şu an oturuyorum: {item}.", "Right now I am sitting on: {item}."),
         HereWords::Using => ("Şu an kullandığım eşya: {item}.", "Right now I am using: {item}."),
         HereWords::Cryo => ("Şu an kriyo kapsülündeyim.", "Right now I am in the cryo pod."),
+        HereWords::TabletGame => ("Şu an tabletimde {game} oynuyorum.", "Right now I am playing {game} on my tablet."),
+        HereWords::TabletUse => ("Şu an tabletimi kullanıyorum.", "Right now I am using my tablet."),
         HereWords::Doing => ("Şu an {doing}.", "Right now {doing}."),
         HereWords::RoomItems => ("Odadaki eşyalar: {items}.", "Items in the room: {items}."),
         HereWords::HereItems => ("Buradaki eşyalar: {items}.", "Items here: {items}."),
