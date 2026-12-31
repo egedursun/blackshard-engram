@@ -40,7 +40,7 @@ export function reached(st: Stopped | null, enter: number): number {
 
 // ---- park_bench: sitting and taking in the view ---------------------------------------------------------------------
 
-export const BENCH_REST = { enter: 2.6, loop: 16, exit: 2.4, settle: [0.55, 1] as [number, number] };
+export const BENCH_REST = { enter: 2.6, loop: 16, exit: 2.4, settle: [0.55, 1] as [number, number], arc: 0.06 };
 
 // The loop's looks (radians off the seat's heading, toward the camera at the loop's start and end) and its two
 // weight shifts: a lean onto the left hand on the slats, then a stretch back with the hands clasped behind the head.
@@ -84,7 +84,9 @@ export function benchRest(s: Spot, t: number): Frame {
   nudge(f.body, "neck", -0.22 * back);
   const L = f.hands.L!;
   const slat = s.front(-0.24, D.bench.seat + 0.035, 0.0, { x: f.x, y: f.y }, f.heading);
-  f.hands.L = { ...L, p: lerpV(L.p, slat, lean), elbow: lerpV(L.elbow ?? [0.6, -1, -0.4], [0.3, -1, 0.2], lean), wrist: lerpV(L.wrist ?? [0, 0, 0], [0.9, 0, -0.3], lean) };
+  // The hand lifts off the thigh on its way to the slats (BENCH_REST.arc), passing over the lap.
+  const over = lerpV(L.p, slat, lean);
+  f.hands.L = { ...L, p: [over[0], over[1] + BENCH_REST.arc * Math.sin(Math.PI * lean), over[2]], elbow: lerpV(L.elbow ?? [0.6, -1, -0.4], [0.3, -1, 0.2], lean), wrist: lerpV(L.wrist ?? [0, 0, 0], [0.9, 0, -0.3], lean) };
   // Leaning forward, the forearms on the thighs and the hands loosely together between the knees.
   for (const [side, sx] of [["L", 1], ["R", -1]] as const) {
     const h = f.hands[side]!;
