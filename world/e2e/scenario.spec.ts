@@ -183,7 +183,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   const job = await chatJob(marks.chat);
   expect(job.status).toBe("done");
   const rows = await control.sql<{ name: string; status: string; item: string | null }>(`SELECT name, status, item FROM activity_log WHERE job_id = '${job.id}' ORDER BY id`);
-  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:denied", "reach_out:denied"]);
+  // The person's deny leaves a "declined" row, a World rule's deny a "denied" one (activity.rs STATUSES).
+  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:declined", "reach_out:denied"]);
   expect(rows[0].item).toMatch(/^orb_cabinet/);
   expect(rows[1].item).toMatch(/^hacker_station/);
   const decisions = (await control.calls()).calls.filter((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool);
@@ -233,8 +234,10 @@ test("the agent's answer shows BlackShard's tool trace with each tool's outcome,
   const answer = agentRows(page).filter({ hasText: "Hafızada buldum" }).last();
   const trace = answer.locator("[data-tool-trace]");
   await expect(trace).toContainText("3 adım");
+  // BlackShard's trace (55c2a1632) opens from its header; the person's deny is "declined", World's rule "denied".
+  await trace.locator("button[aria-expanded]").first().click();
   await expect(trace.locator('[data-tool="SearchIndexTool"]')).toHaveAttribute("data-tool-status", "done");
-  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "denied");
+  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "declined");
   await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
   await expect(trace).not.toContainText("SearchIndexTool");
   const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");

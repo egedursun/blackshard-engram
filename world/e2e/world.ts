@@ -227,3 +227,14 @@ export async function clipped(page: Page, selector: string): Promise<string[]> {
     return out;
   });
 }
+
+// Whether the browser draws with a software rasterizer (SwiftShader, World CI's GL; llvmpipe). Frame time measured there
+// is the rasterizer's, not World's.
+export async function softwareGl(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    return /swiftshader|llvmpipe|software/i.test(name);
+  });
+}
