@@ -623,8 +623,8 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   };
   // The lap tiers in the drape's own frame (centre, half sizes), and the lower legs' boxes in their joints: sitting
   // with the shins crossed in front (on a picnic blanket), the tiers ride up over the shins and feet instead of
-  // lying flat through them, as little as clears them (K.ride: the most they rise, the step they rise in, the gap
-  // they keep).
+  // lying flat through them, gathering up shorter as they rise, as little raised as clears them (K.ride: the most they
+  // rise and its step, the shortest they gather to and its step, the gap they keep).
   const tiers = Array.from({ length: upper }, (_, i) => {
     const w = Math.min(hips.w, 2 * (half + widen(tier * (i + 1))));
     const td = T.d - K.recess;
@@ -641,24 +641,39 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       }
     }
   };
-  const blocked = (tilt: number) => {
+  const scaled = tiers.map(() => ({ c: [0, 0, 0], h: [0, 0, 0] }));
+  const blocked = (tilt: number, len = 1) => {
     lowAt(tilt);
-    for (const pts of lowPts) for (const tb of tiers) if (boxesMeet(tb.c, tb.h, pts)) return true;
+    for (let i = 0; i < tiers.length; i++) {
+      const a = tiers[i];
+      const b = scaled[i];
+      b.c[0] = a.c[0];
+      b.c[1] = a.c[1] * len;
+      b.c[2] = a.c[2];
+      b.h[0] = a.h[0];
+      b.h[1] = (a.h[1] - K.ride.gap) * len + K.ride.gap;
+      b.h[2] = a.h[2];
+    }
+    for (const pts of lowPts) for (const tb of scaled) if (boxesMeet(tb.c, tb.h, pts)) return true;
     return false;
   };
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
     pitch(0);
     pitch(1);
-    let tilt = Math.min(out[0], out[1]);
+    const from = Math.min(out[0], out[1]);
+    let tilt = from;
+    let len = 1;
     if (blocked(tilt)) {
-      const from = tilt;
-      for (let up = K.ride.step; up <= K.ride.most + 1e-9; up += K.ride.step) {
-        tilt = from - up;
-        if (!blocked(tilt)) break;
-      }
+      search: for (let up = 0; up <= K.ride.most + 1e-9; up += K.ride.step)
+        for (let l = 1; l >= K.ride.least - 1e-9; l -= K.ride.gather) {
+          tilt = from - up;
+          len = l;
+          if (!blocked(tilt, len)) break search;
+        }
     }
     drape.rotation.x = tilt;
+    drape.scale.y = len;
     base(force);
   };
   const room = (n: number) => {
@@ -722,6 +737,8 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     ];
   });
   const limbs = [legs[0].shin, legs[1].shin, ...["upperArm.L", "forearm.L", "hand.L", "upperArm.R", "forearm.R", "hand.R"].map((n) => t.joints[n])];
+  const HAND_L = 4;
+  const HAND_R = 7;
   const obstacles = limbs.flatMap((j, n) => {
     const parts = n < 2 ? ["body.knee", "body.shin"].flatMap((name) => meshes(j, name).slice(0, 1)) : j.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh);
     return parts.map(boxOf).map((b) => ({ n, stop: n < 2 ? 1 : 0, x: [b.x - b.w / 2, b.x + b.w / 2], y: [b.y - b.h / 2, b.y + b.h / 2], z: [b.z - b.d / 2, b.z + b.d / 2] }));
@@ -1017,6 +1034,9 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
         const o = w * 5;
         const across = Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]);
         const along = walls[o + 2] < high + V.rise && walls[o + 3] > low;
+        // Lying over crossed shins, the front panel lies on under a hand or an arm resting on the lap rather than
+        // leaving out the whole row.
+        if (n === 0 && planes[0] > front && walls[o + 4] === 0) continue;
         if (walls[o + 4] === 2) {
           if (!(across > 0 && along)) continue;
           widthAt(w, low, high + V.rise);
@@ -1049,8 +1069,10 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
           const box = out.pool[count];
           box[0] = from;
           box[1] = low;
+          box[2] = planes[n] > T.z ? planes[n] - V.d : planes[n];
           box[3] = to;
           box[4] = high + V.rise;
+          box[5] = box[2] + V.d;
           if (out.list[count] !== box) out.list[count] = box;
           count++;
           made++;
@@ -1109,10 +1131,49 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     }
     room(0);
     room(1);
+    // Sitting with the shins crossed in front (the lap tiers ride up, see `blocked`), a front panel the crossed shins
+    // and knees would stop, or a hand resting just over them (holding a bowl on the lap) would break up, lies over
+    // them instead, `K.ride.gap` above the highest of them (a hand within `K.ride.middle` of the middle and
+    // `K.ride.hand` over the shins; a hand out on a knee stays over the panel).
+    pitch(0);
+    pitch(1);
+    let lift = 0;
+    let lapHand = false;
+    if (blocked(Math.min(out[0], out[1]))) {
+      const topOf = (o: (typeof obstacles)[number]) => {
+        const m = shinMap[o.n];
+        let t = -Infinity;
+        for (let i = 0; i < 8; i++) t = Math.max(t, m[2] + m[5] * o.x[(i >> 2) & 1] + m[8] * o.y[(i >> 1) & 1] + m[11] * o.z[i & 1]);
+        return t;
+      };
+      let top = -Infinity;
+      for (const o of obstacles) if (o.stop === 1) top = Math.max(top, topOf(o));
+      // A hand resting on the lap just over the shins (holding a bowl there) stays under the panel too.
+      const shins = top;
+      const middle = (o: (typeof obstacles)[number]) => {
+        const m = shinMap[o.n];
+        let near = Infinity;
+        for (let i = 0; i < 8; i++) near = Math.min(near, Math.abs(m[0] + m[3] * o.x[(i >> 2) & 1] + m[6] * o.y[(i >> 1) & 1] + m[9] * o.z[i & 1]));
+        return near <= K.ride.middle;
+      };
+      for (const o of obstacles) if (o.n === HAND_L || o.n === HAND_R) {
+        const t = topOf(o);
+        if (t <= shins + K.ride.hand && middle(o)) {
+          top = Math.max(top, t);
+          lapHand = true;
+        }
+      }
+      lift = Math.max(0, top + K.ride.gap + V.d - front);
+    }
+    planes[0] = front;
     const hemL = thighMap[0][1] + thighMap[0][7] * (hemY - ext * out[2]);
     const hemR = thighMap[1][1] + thighMap[1][7] * (hemY - ext * out[3]);
     reg[3] = Math.min(hemY, Math.max(hemL, hemR));
     lay(0);
+    if (lift > 0 && (lays[0].stop < rows || (lapHand && lays[0].shown.some((v) => !v)))) {
+      planes[0] = front + lift;
+      lay(0);
+    }
     lay(1);
     const tuck = lays[0].stop < rows && lays[1].stop < rows;
     if (tuck) {
@@ -1140,6 +1201,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     sheet.userData.boxes = l.list;
     plate.add(sheet);
     const strip = put(plate, 1, K.band, V.d + 0.002, c.deep, 0, 0, plane + side * 0.001 - (side * (V.d + 0.002)) / 2, "body.skirt", 0.001, false);
+    const stripZ = strip.position.z;
     const own = plate.updateMatrixWorld.bind(plate);
     plate.updateMatrixWorld = (force?: boolean) => {
       const p = plan();
@@ -1148,7 +1210,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
       sheet.visible = l.list.length > 0;
       strip.visible = l.strip[0] === 1;
       strip.scale.x = l.strip[2] - l.strip[1];
-      strip.position.set((l.strip[1] + l.strip[2]) / 2, p.hem + K.band / 2, strip.position.z);
+      strip.position.set((l.strip[1] + l.strip[2]) / 2, p.hem + K.band / 2, stripZ + planes[n] - plane);
       own(force);
     };
   });
