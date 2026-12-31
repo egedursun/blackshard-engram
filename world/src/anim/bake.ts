@@ -63,7 +63,7 @@ export function bendAt(c: Curve, ct: number, loop: number): Bend {
   for (const [name, v] of Object.entries(c.ch)) {
     const x = sampled(v, width(name), c.n, s);
     if (name === "L" || name === "R") b[name] = { turn: x[0], slide: [x[1], x[2], x[3]] } as Hold;
-    else if (name === "kL" || name === "kR") b[name] = x[0];
+    else if (name === "kL" || name === "kR" || name === "aL" || name === "aR") b[name] = x[0];
     else if (name === "head") b.head = [x[0], x[1]];
     else (b.drape ??= {})[name] = x[0];
   }

@@ -72,10 +72,15 @@ export const GRASS = {
   knee: [0.25, 1, 0.45] as Vec3,
   lean: 0.12,
   hands: { x: 0.13, up: 0.47, z: 0.36 },
+  // A body whose thighs are deeper than the medium body's (fit.ts thighDeep) sets its feet `ahead` metres further
+  // out per metre of that depth, so the thighs lie flatter and the deeper waist leaning over them meets them no
+  // harder than the medium body's does.
+  deep: { ahead: 3 },
 };
 
-// `lift` raises a body whose seat lies deeper than its build's medium (lieFit seat), so its thighs stay on the grass.
-export function grassSit(x: number, y: number, heading: number, ground: number, t: number, lift = 0): Frame {
+// `lift` raises a body whose seat lies deeper than its build's medium (lieFit seat), so its thighs stay on the grass;
+// `deep` is how much deeper its thighs are (GRASS.deep).
+export function grassSit(x: number, y: number, heading: number, ground: number, t: number, lift = 0, deep = 0): Frame {
   const p = calmBody(0);
   p.hips = [0, GRASS.hips - 0.95 + lift, -GRASS.back];
   nudge(p, "spine", GRASS.lean);
@@ -84,9 +89,10 @@ export function grassSit(x: number, y: number, heading: number, ground: number, 
   const breath = Math.sin((t / 4.4) * Math.PI * 2);
   nudge(p, "chest", -0.012 * breath);
   const f = frame(x, y, heading, p);
+  const z = GRASS.feet.z + GRASS.deep.ahead * deep;
   f.feet = {
-    L: { p: [GRASS.feet.x, ANKLE, GRASS.feet.z], knee: GRASS.knee },
-    R: { p: [-GRASS.feet.x, ANKLE, GRASS.feet.z], knee: [-GRASS.knee[0], GRASS.knee[1], GRASS.knee[2]] },
+    L: { p: [GRASS.feet.x, ANKLE, z], knee: GRASS.knee },
+    R: { p: [-GRASS.feet.x, ANKLE, z], knee: [-GRASS.knee[0], GRASS.knee[1], GRASS.knee[2]] },
   };
   f.hands.L = { p: body(f, [GRASS.hands.x, GRASS.hands.up, GRASS.hands.z]), w: 1, elbow: [0.6, -1, -0.2], wrist: [0.4, 0, -0.2] };
   f.hands.R = { p: body(f, [-GRASS.hands.x, GRASS.hands.up, GRASS.hands.z]), w: 1, elbow: [-0.6, -1, -0.2], wrist: [0.4, 0, 0.2] };
