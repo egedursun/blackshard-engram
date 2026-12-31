@@ -81,10 +81,10 @@ function local(phase: Phase, t: number, info: Info, m: { enter: number; loop: nu
   return phase === "loop" ? m.enter + info.cycle * m.loop + t : phase === "exit" ? m.enter + info.cycle * m.loop + (info.stopped?.t ?? 0) + t : t;
 }
 
-function withScreen(ctx: Ctx, base: Frame, k: number, t: number): Frame {
+function withScreen(ctx: Ctx, base: Frame, k: number, t: number, held = false): Frame {
   const board = !!ctx.board?.view;
   const screen = screenAt(ctx.tablet, board, t - (ctx.tablet?.since ?? 0));
-  const f = holdTablet(base, { k, t, screen: screen.state, typing: ctx.tablet?.tool === TYPING });
+  const f = holdTablet(base, { k, t, screen: screen.state, typing: ctx.tablet?.tool === TYPING, held });
   if (screen.kind === "game") f.held.push(...boardOnScreen(base, ctx.board, Math.min(1, k * 2)));
   return f;
 }
@@ -103,7 +103,7 @@ function tabletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const at = local(phase, t, info, { enter: pre + E, loop: TABLET_TIMES.loop });
   const now = (ctx.started ?? 0) + at;
   const under = underAt(ctx, phase, t, at);
-  return k > 0 ? withScreen(ctx, under, k, now) : under;
+  return k > 0 ? withScreen(ctx, under, k, now, true) : under;
 }
 
 const varied = new Map<string, MoveDef>();

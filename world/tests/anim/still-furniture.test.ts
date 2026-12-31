@@ -113,11 +113,11 @@ describe("furniture moves only while an actor at that piece drives it", () => {
     expect(bad).toEqual([]);
   });
 
-  it("every move played at one copy never reaches the other copies of its kind, and they stay still", () => {
-    const bad: string[] = [];
-    for (const kit of FX_KITS) {
+  // One test per kit with copies, so each stays well inside the test timeout on a busy machine.
+  for (const kit of FX_KITS.filter((k) => k.moves.length && copiesOf(k.kind).length >= 2))
+    it(`every move played at one copy of ${kit.kind} never reaches the other copies of its kind, and they stay still`, () => {
+      const bad: string[] = [];
       const all = copiesOf(kit.kind);
-      if (all.length < 2) continue;
       for (const m of kit.moves) {
         const id = all[1].id;
         const actor = new Actor({ start: startOf(id, m), robot: m.group === "robot" });
@@ -131,9 +131,8 @@ describe("furniture moves only while an actor at that piece drives it", () => {
         }
         bad.push(...compare(actor, all[0].id, 0, end, `${kit.kind}/${m.id} other copy`));
       }
-    }
-    expect(bad).toEqual([]);
-  });
+      expect(bad).toEqual([]);
+    });
 
   it("a robot seated at a copy drives its chair even while the agent, who left it, waits beside it", () => {
     const id = copiesOf("obsidian_table")[0].id;

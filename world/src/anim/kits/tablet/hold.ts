@@ -42,6 +42,9 @@ export type Hold = {
   /// The screen's state index (fx/props/tablet.ts `screenState`).
   screen: number;
   typing: boolean;
+  /// Held over a paused play (the `tablet` move), whose resting hands take hold and let go with the take-out; at a
+  /// seat (the `tablet_seat.*` moves) the seat's own getting up hands the arms over, so the hands hold in full.
+  held?: boolean;
 };
 
 const v = (p: THREE.Vector3): Vec3 => [p.x, p.y, p.z];
@@ -140,9 +143,10 @@ export function holdTablet(base: Frame, h: Hold): Frame {
     const from = new THREE.Vector3(...(base.hands[side]?.w ? (was!.elbow ?? ([s < 0 ? 0.45 : -0.45, -1, -0.35] as Vec3)) : ownElbow(base, side)));
     const pole = from.clone().lerp(elbow, into);
     pole.x += -s * 0.9 * Math.sin(Math.PI * into);
-    // A hand that was resting takes hold as the tablet comes out and lets go as it goes (its weight and its wrist's
-    // turn-in from nothing), so the arm is the pose's own at either end; one that held something keeps its weight.
-    const w = (was?.w ?? 0) + (1 - (was?.w ?? 0)) * into;
+    // Over a paused play, a hand takes hold from the weight it had in the pose (nothing for a resting hand) as the
+    // tablet comes out and lets go back to it as it goes, so the arm is the pose's own at either end.
+    const had = base.hands[side]?.w ?? 0;
+    const w = h.held ? had + (1 - had) * into : 1;
     f.hands[side] = { p, w, arm: w, elbow: v(pole) };
   }
   // What a hand still holds stays just where it is (a served glass resting on its counter at the loop's seam): it is
@@ -166,7 +170,11 @@ export function holdTablet(base: Frame, h: Hold): Frame {
   const face = T.eyes.clone().lerp(c, HOLD.face.ahead);
   tablet.push({ kind: "tablet_glow", hand: null, at: world(face, true), rot, opacity: shown * k });
   f.held.push(...tablet);
-  f.look = { p: world(c), w: HOLD.gaze * k };
+  // The gaze turns from where the paused pose looked to the screen as the tablet comes out (a jump of its target, even
+  // at a small weight, popped the head).
+  const screen = world(c);
+  const from = base.look;
+  f.look = from && from.w > 0 ? { p: [from.p[0] + (screen[0] - from.p[0]) * k, from.p[1] + (screen[1] - from.p[1]) * k, from.p[2] + (screen[2] - from.p[2]) * k], w: from.w + (HOLD.gaze - from.w) * k } : { p: screen, w: HOLD.gaze * k };
   // Awake to read it: a sleeping pose opens its eyes and its sleep marks go.
   if (f.lids !== undefined) f.lids = f.lids * (1 - k);
   f.marks = f.marks.filter((m) => m.kind !== "zzz" && m.kind !== "doze");

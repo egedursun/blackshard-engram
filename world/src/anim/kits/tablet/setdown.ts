@@ -11,8 +11,8 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { buildProp, hasProp } from "../../../fx/props/index";
-import { solve, type Frame, type Held, toWorld } from "../../frame";
-import { fk, jointPoint } from "../../ik";
+import { restHands, solve, toRoot, type Frame, type Held, toWorld } from "../../frame";
+import { ARM_LOWER, ARM_UPPER, fk, jointPoint, REACH_SLACK } from "../../ik";
 import { smooth } from "../../sequence";
 import { floorAt } from "../../spots";
 
@@ -156,23 +156,99 @@ export function dropOf(f: Frame, kind: string, side: "L" | "R", scale = 1): { at
 }
 
 /// The paused pose with its held things set down, `k` of the way (0 in the hands, 1 down and the hands free); the
-/// pick-up is the same, run back.
+/// pick-up is the same, run back. The hand carries the thing to a drop point it can reach (the body leaning over to
+/// it when the pose's own reach falls short), lets go there, and comes back to rest as the body straightens; the thing
+/// stays exactly where the hand let it go.
 export function setDown(base: Frame, k: number): Frame {
   const held = inHands(base);
   if (!held.length || k <= 0) return base;
   const f: Frame = { ...base, hands: { ...base.hands }, held: [...base.held] };
   const y = liftOf(base);
-  for (const h of held) {
-    const drop = dropOf(base, h.held.kind, h.side, h.held.scale ?? 1);
-    const carry = smooth(Math.min(1, k / SET_DOWN.reach));
-    const at: Vec3 = [h.at[0] + (drop.at[0] - h.at[0]) * carry, h.at[1] + (drop.at[1] - h.at[1]) * carry, h.at[2] + (drop.at[2] - h.at[2]) * carry];
-    const rot: Vec3 = h.held.rot ? (h.held.rot.map((r, i) => r + (drop.rot[i] - r) * carry) as Vec3) : drop.rot;
+  const carry = smooth(Math.min(1, k / SET_DOWN.reach));
+  // Leaning in over the reach and back up after the release, and the hand from its grip at the drop back to rest.
+  const back = smooth(Math.min(1, Math.max(0, (k - SET_DOWN.release) / (1 - SET_DOWN.release))));
+  const rest = restHands(base);
+  const plans = held.map((h) => reachable(base, h, y));
+  const lean = Math.max(0, ...plans.map((p) => p.lean));
+  if (lean > 0) f.body = leaned(f.body, lean * carry * (1 - back));
+  const sk = fk(f.body);
+  const reach = ARM_UPPER + ARM_LOWER - REACH_SLACK - LEAN.margin;
+  held.forEach((h, i) => {
+    const plan = plans[i];
+    let at: Vec3 = [h.at[0] + (plan.at[0] - h.at[0]) * carry, h.at[1] + (plan.at[1] - h.at[1]) * carry, h.at[2] + (plan.at[2] - h.at[2]) * carry];
+    // On the way down the hand stays within the arm's reach of the shoulder as the body leans in (a straight path
+    // from the lap to the ground swings out past it), and the thing it holds goes with it.
+    const hand = new THREE.Vector3(...toRoot(f, [plan.grip[0] + at[0] - h.at[0], plan.grip[1] + at[1] - h.at[1], plan.grip[2] + at[2] - h.at[2]]));
+    const shoulder = jointPoint(sk, `upperArm.${h.side}`);
+    if (back <= 0 && hand.distanceTo(shoulder) > reach) {
+      const inReach = toWorld(f, shoulder.clone().addScaledVector(hand.clone().sub(shoulder).normalize(), reach).toArray() as Vec3);
+      at = [inReach[0] - plan.grip[0] + h.at[0], inReach[1] - plan.grip[1] + h.at[1], inReach[2] - plan.grip[2] + h.at[2]];
+    }
+    const rot: Vec3 = h.held.rot ? (h.held.rot.map((r, k) => r + (plan.rot[k] - r) * carry) as Vec3) : plan.rot;
     f.held[h.index] = { ...h.held, hand: null, at, rot };
-    // The hand goes with it to the drop point (keeping its own grip on it), lets go there, and stays by it for the
-    // tablet's take-out to start from.
+    const p: Vec3 = [plan.grip[0] + at[0] - h.at[0], plan.grip[1] + at[1] - h.at[1], plan.grip[2] + at[2] - h.at[2]];
+    const r = rest[h.side].p;
     const was = base.hands[h.side];
-    const grip: Vec3 = was?.w ? was.p : [h.at[0], h.at[1] - y, h.at[2]];
-    f.hands[h.side] = { p: [grip[0] + at[0] - h.at[0], grip[1] + at[1] - h.at[1], grip[2] + at[2] - h.at[2]], w: 1, elbow: was?.elbow ?? [h.side === "L" ? 0.8 : -0.8, -1, -0.3], wrist: was?.wrist };
-  }
+    f.hands[h.side] = {
+      p: [p[0] + (r[0] - p[0]) * back, p[1] + (r[1] - p[1]) * back, p[2] + (r[2] - p[2]) * back],
+      w: 1 - back,
+      arm: 1 - back,
+      elbow: was?.elbow ?? [h.side === "L" ? 0.8 : -0.8, -1, -0.3],
+      wrist: was?.wrist,
+    };
+  });
   return f;
+}
+
+/// How far the set-down leans the upper body forward (rad, spine and chest) at most, and the reach it keeps in hand.
+export const LEAN = { max: 0.9, step: 0.05, spine: 0.6, chest: 0.4, head: -0.35, margin: 0.01 };
+
+function leaned(body: Frame["body"], a: number): Frame["body"] {
+  const joints = { ...body.joints };
+  for (const [j, share] of [
+    ["spine", LEAN.spine],
+    ["chest", LEAN.chest],
+    ["head", LEAN.head],
+  ] as const) {
+    const v = joints[j];
+    joints[j] = [v[0] + a * share, v[1], v[2]];
+  }
+  return { ...body, joints };
+}
+
+type Reach = { at: Vec3; rot: Vec3; grip: Vec3; lean: number };
+
+const reachCache = new WeakMap<Frame, Map<number, Reach>>();
+
+/// Where the hand can set a held thing down: the pose's own drop point, reached with the least lean that brings the
+/// hand there; if even the deepest lean falls short, the drop point drawn in towards the shoulder until it is in reach.
+function reachable(base: Frame, h: ReturnType<typeof inHands>[number], y: number): Reach {
+  let byFrame = reachCache.get(base);
+  if (!byFrame) {
+    byFrame = new Map();
+    reachCache.set(base, byFrame);
+  }
+  const hit = byFrame.get(h.index);
+  if (hit) return hit;
+  const drop = dropOf(base, h.held.kind, h.side, h.held.scale ?? 1);
+  const was = base.hands[h.side];
+  const grip: Vec3 = was?.w ? was.p : [h.at[0], h.at[1] - y, h.at[2]];
+  const reach = ARM_UPPER + ARM_LOWER - REACH_SLACK - LEAN.margin;
+  // The hand's point (root space) when the thing is at `at`.
+  const handAt = (at: Vec3) => new THREE.Vector3(...toRoot(base, [grip[0] + at[0] - h.at[0], grip[1] + at[1] - h.at[1], grip[2] + at[2] - h.at[2]]));
+  const gap = (at: Vec3, lean: number) => handAt(at).distanceTo(jointPoint(fk(leaned(base.body, lean)), `upperArm.${h.side}`)) - reach;
+  let plan: Reach | null = null;
+  for (let lean = 0; lean <= LEAN.max + 1e-9 && !plan; lean += LEAN.step) if (gap(drop.at, lean) <= 0) plan = { at: drop.at, rot: drop.rot, grip, lean };
+  if (!plan) {
+    // In towards the shoulder over the ground (or the lap), keeping the surface's height.
+    const shoulder = toWorld(base, jointPoint(fk(leaned(base.body, LEAN.max)), `upperArm.${h.side}`).toArray() as Vec3);
+    let at = drop.at;
+    for (let i = 1; i <= 20 && gap(at, LEAN.max) > 0; i++) {
+      const q = i / 20;
+      at = [drop.at[0] + (shoulder[0] - drop.at[0]) * q, drop.at[1], drop.at[2] + (shoulder[2] - drop.at[2]) * q];
+    }
+    plan = { at, rot: drop.rot, grip, lean: LEAN.max };
+  }
+  byFrame.set(h.index, plan);
+  return plan;
 }
