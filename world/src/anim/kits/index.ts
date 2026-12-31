@@ -36,6 +36,7 @@ import type { Kit, MoveDef } from "./types";
 import { useBake, type Table } from "../bake";
 import { useSkirtSeat } from "../../character/clothes";
 import { skirtSeat } from "./skirt-seat";
+import "./chest-layers";
 import fitBake from "./fit-bake.json";
 import * as workshop from "./workshop";
 import "../../fx/props/bar";

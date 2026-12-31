@@ -37,6 +37,7 @@ export type CharacterStore = {
   choose(body: BodyType): CharacterPatch;
   serve(looks: BodyLooks | null | undefined): void;
   subscribe(f: (body: BodyType) => void): () => void;
+  redraw(): void;
 };
 
 export function characterStore(initial: CharacterSettings = { body: null }, profile: Profile | null = null, dev: BodyType | null = null): CharacterStore {
@@ -70,6 +71,10 @@ export function characterStore(initial: CharacterSettings = { body: null }, prof
     subscribe(f) {
       subs.add(f);
       return () => subs.delete(f);
+    },
+    // Draws every look again as it is (the chest's layering arrived after a look was dressed).
+    redraw() {
+      for (const f of subs) f(current);
     },
   };
 }
