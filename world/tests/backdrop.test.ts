@@ -116,9 +116,10 @@ describe("the space backdrop around the station", () => {
     const main = readFileSync(join(ROOT, "src/main.ts"), "utf8");
     expect(main).toMatch(/import\("\.\/sky\/backdrop"\)/);
     expect(main).not.toMatch(/from "\.\/sky\/backdrop"/);
-    const groups = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups;
+    const groups = (config as unknown as { build: { rolldownOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp | ((id: string) => boolean) }[] } } } } }).build.rolldownOptions.output.codeSplitting.groups;
     const file = join(ROOT, "src/sky/backdrop.ts");
-    for (const g of groups) expect(g.test.test(file), g.name).toBe(false);
+    // A group's test is a pattern or, like the ui group's, a function of the module id (rolldown takes both).
+    for (const g of groups) expect(typeof g.test === "function" ? g.test(file) : g.test.test(file), g.name).toBe(false);
     for (const r of [...STARTUP_ROOTS, ...LAZY]) expect(r.test(file)).toBe(false);
     const src = readFileSync(file, "utf8");
     expect(src).not.toMatch(/\.(arc|arcTo|ellipse|quadraticCurveTo|bezierCurveTo)\(/);

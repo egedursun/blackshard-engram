@@ -122,6 +122,38 @@ export function materialClass(m: THREE.Material): THREE.MeshStandardMaterial | n
   return c;
 }
 
+// An item part that glows draws in one lit class for its finish, whatever its glow level: the level rides on a `glow`
+// vertex attribute (as on the station's light strips), so a level is not a material, a batch and a draw call of its
+// own in every room that sees it. The light is the same: the class's emissive is the day's glow scale, as a level
+// class's was, times the part's level. A class kept whole (the side walls' fill, which glows to its own scale) stays.
+const litClasses = new Map<string, THREE.MeshStandardMaterial>();
+const kept = new Set<THREE.Material>();
+
+/// Keeps `m` (a class from materialClass) out of the shared lit classes; returns it.
+export function keepClass<T extends THREE.Material>(m: T): T {
+  kept.add(m);
+  return m;
+}
+
+function litClass(c: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const key = c.name.slice(0, c.name.lastIndexOf("|"));
+  let l = litClasses.get(key);
+  if (!l) {
+    l = new THREE.MeshStandardMaterial({ color: NEUTRAL.white, roughness: c.roughness, metalness: c.metalness, side: c.side, vertexColors: true, envMapIntensity: c.envMapIntensity, emissive: NEUTRAL.white });
+    l.polygonOffset = c.polygonOffset;
+    l.polygonOffsetFactor = c.polygonOffsetFactor;
+    l.polygonOffsetUnits = c.polygonOffsetUnits;
+    l.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float glow;\nvarying float vGlow;").replace("#include <begin_vertex>", "#include <begin_vertex>\n\tvGlow = glow;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vGlow;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = vColor.rgb * emissive.r * vGlow;");
+    };
+    l.name = `${key}|lit`;
+    glowing.add(l);
+    litClasses.set(key, l);
+  }
+  return l;
+}
+
 function painted(g: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGeometry {
   const n = g.attributes.position.count;
   const arr = new Float32Array(n * 3);
@@ -148,7 +180,10 @@ function classify(p: Part): Part {
   const c = materialClass(p.material);
   if (!c) return { ...p, season: null };
   const color = (p.material as THREE.MeshStandardMaterial).color;
-  return { ...p, material: c, base: p.season ? color.clone() : null, geometry: painted(p.geometry, p.season ? WHITE : color) };
+  const geometry = painted(p.geometry, p.season ? WHITE : color);
+  if (!glowing.has(c) || kept.has(c)) return { ...p, material: c, base: p.season ? color.clone() : null, geometry };
+  geometry.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count).fill(c.emissiveIntensity), 1));
+  return { ...p, material: litClass(c), base: p.season ? color.clone() : null, geometry };
 }
 
 export function roleOf(o: THREE.Object3D): Role | null {

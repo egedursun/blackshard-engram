@@ -16,7 +16,13 @@ export const MASK_ORDER = 20;
 
 const bounds = houseBounds();
 export const SKY_CENTRE = new THREE.Vector3((bounds[0] + bounds[2]) / 2, 0, (bounds[1] + bounds[3]) / 2);
-export const PLANET_AT = new THREE.Vector3(7.64, -6.03, -8);
+// The planet rests framed whole across its width in the command room's north window, its moon beside it. It used to
+// rest across the corridor's north pane and the command-room pane next to it, but the station's airlock took the
+// corridor's window, leaving only a sliver of the planet at the command window's edge. This is the same orbit, 4.5
+// degrees on (the same distance from SKY_CENTRE). The west wall's library window and the living room's glass wall
+// could frame it across two panes again, but the living room would then draw the planet and its atmosphere and go
+// over its draw-call budget (vite.config.ts ROOM_DRAWS); the command room drew them already.
+export const PLANET_AT = new THREE.Vector3(10.77, -6.03, -9.96);
 export const MOON_AT = new THREE.Vector3(12.5, -6.75, -9);
 export const SUN = new THREE.Vector3(-15, 36, 21).normalize();
 export const OUTSIDE_EDGE = new THREE.Vector2(bounds[0], bounds[1]);
