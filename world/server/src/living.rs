@@ -952,6 +952,7 @@ impl App {
     }
 
     pub fn life_tick_world(self: &Arc<Self>, world: i64) {
+        self.forget_keyed(world);
         let Some(row) = store::world(&self.db(), world).ok().flatten() else { return };
         self.life_ensure(world);
         let open = self.is_open(world);
