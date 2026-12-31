@@ -226,7 +226,14 @@ test("the 3D agent walks to the orb cabinet copy, then to the hacker station, pl
   expect(anims).toContain("walk");
   expect(anims).toContain("SearchIndexTool");
   expect(anims).toContain("approval");
-  expect(anims).toContain("denied");
+  if (software) {
+    // The shrug lasts a fraction of a second. A software GL's main thread can take it in only after it has ended, and
+    // the catch-up rule (#601) never places a move that began and ended unseen; there the check is that it was told.
+    const told = of((await feed(page)).filter((e) => e.seq > marks.chatSeq && e.seq <= marks.chatLast), "animation_start").filter((a) => a.event.actor === "agent");
+    expect(anims.includes("denied") || told.some((a) => a.event.animation === "denied")).toBe(true);
+  } else {
+    expect(anims).toContain("denied");
+  }
   expect(anims).toContain("talk");
 });
 
