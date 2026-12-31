@@ -49,21 +49,18 @@ type Fit = {
   hipsJ: THREE.Object3D;
   drape: THREE.Object3D;
   legs: Leg[];
-  upper: number;
-  tier: number;
-  front: number;
-  td: number;
-  wide: (i: number) => number;
   inHips: (top: THREE.Object3D, j: THREE.Object3D, out: THREE.Vector3) => THREE.Vector3;
   obstacles: Obstacle[];
-  hands: number[];
 };
 
 function fit(raw: Record<string, unknown>): ReturnType<SkirtSeat["fit"]> {
   const s = raw as unknown as Fit;
   const C = CROSS;
   // The lap tiers in the drape's own frame (centre, half sizes) and the lower legs' boxes in their joints.
-  const tiers = Array.from({ length: s.upper }, (_, i) => ({ c: [0, -s.tier * i - s.tier / 2, s.front - s.td / 2], h: [s.wide(i) / 2, (s.tier + 0.01) / 2 + C.gap, s.td / 2 + C.gap] }));
+  const tiers = s.drape.children.filter((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh).map((m) => {
+    const b = boxOf(m);
+    return { c: [b.x, b.y, b.z], h: [b.w / 2, b.h / 2 + C.gap, b.d / 2 + C.gap] };
+  });
   const scaled = tiers.map(() => ({ c: [0, 0, 0], h: [0, 0, 0] }));
   const lows = s.legs
     .flatMap((l) => [meshes(l.shin, "body.knee")[0], meshes(l.shin, "body.shin")[0], meshes(l.foot, "body.shoe")[0]])
@@ -105,9 +102,10 @@ function fit(raw: Record<string, unknown>): ReturnType<SkirtSeat["fit"]> {
       let high = -Infinity;
       for (const o of s.obstacles) if (o.stop === 1) high = Math.max(high, top(o));
       const shin = high;
-      let lap = 0;
+      // The hands' places among the skirt's obstacles (clothes.ts limbs: hand.L, hand.R).
+  let lap = 0;
       for (const o of s.obstacles)
-        if (s.hands.includes(o.n)) {
+        if (o.n === 4 || o.n === 7) {
           const t = top(o);
           const near = Math.min(...Array.from({ length: 8 }, (_, i) => Math.abs(map(o, 0, i))));
           if (t <= shin + C.hand && near <= C.middle) {
