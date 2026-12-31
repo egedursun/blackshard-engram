@@ -328,13 +328,15 @@ export const ACTIVITIES: Record<string, Name> = {
   kamp_sleep: { tr: "Çadırda uyku", en: "Sleeping in a tent" },
   ...variantNames("kamp_grill", { tr: "Mangalda", en: "On the grill" }, SERVED.filter((m) => KAMP_GRILL.includes(m.id))),
   ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD),
-  // The tablet outside the house (TABLET.md): its tools held over what the body does (a board game on it at a station
-  // seat is named by the seat: seatGame).
-  tablet: { tr: "Tablette çalışma", en: "Working on the tablet" },
 };
 
-// A board game on the tablet at a station seat (`tablet_seat.<seat>`, anim/ekb.ts TABLET_SEATS), named by its seat.
-function seatGame(id: string): Name | null {
+// The tablet outside the house (TABLET.md) is a move, not a kind in the server's table, so it is named apart from
+// ACTIVITIES: `tablet`, its tools held over what the body does, and `tablet_seat.<seat>` (anim/ekb.ts TABLET_SEATS),
+// a board game on it at a station seat, named by its seat.
+const TABLET_NAME: Name = { tr: "Tablette çalışma", en: "Working on the tablet" };
+
+function tabletName(id: string): Name | null {
+  if (id === "tablet") return TABLET_NAME;
   const seat = id.startsWith("tablet_seat.") ? PLACED[id.slice("tablet_seat.".length)] : undefined;
   return seat ? { tr: `Tablette oyun · ${seat.tr}`, en: `Game on the tablet · ${seat.en}` } : null;
 }
@@ -471,7 +473,7 @@ export function toolName(id: string): Name | null {
 
 export function activityName(id: string, variant?: string | null): Name | null {
   if (variant && ACTIVITIES[`${id}.${variant}`]) return ACTIVITIES[`${id}.${variant}`];
-  return ACTIVITIES[id] ?? seatGame(id);
+  return ACTIVITIES[id] ?? tabletName(id);
 }
 
 export function itemName(kind: string | null | undefined): Name | null {
