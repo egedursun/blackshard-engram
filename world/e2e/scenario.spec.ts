@@ -54,6 +54,9 @@ async function chatJob(after: number): Promise<{ id: string; status: string; end
 // the moves it drew.
 let software = false;
 
+// The drink move, or one of its drink's own moves (`drink.water`: the server picks a drink when the agent names none).
+const drinking = (move: string | null | undefined): boolean => move === "drink" || !!move?.startsWith("drink.");
+
 async function openScreen(): Promise<Page> {
   const p = await context.newPage();
   await p.goto(`${world.world}/?probe=1&quality=low`);
@@ -278,7 +281,7 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   await expect.poll(async () => (await drinkStates()).pop()).toBe("done");
   expect(await drinkStates()).toContain("running");
   const all = await feed(page);
-  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "drink" && a.event.item?.startsWith("synthesizer_food"))).toBe(true);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && drinking(a.event.animation) && a.event.item?.startsWith("synthesizer_food"))).toBe(true);
   expect(of(all, "needs", since).length).toBeGreaterThan(0);
   const logged = await control.sql<{ kind: string; status: string }>(`SELECT kind, status FROM activity_log WHERE world_id = ${worldId} AND name = 'drink'`);
   expect(logged).toEqual([{ kind: "life", status: "done" }]);
@@ -331,7 +334,7 @@ test("the server setup API refuses a browser that has no admin token", async () 
 
 test("the 3D agent walks to the food synthesizer and plays the drink loop", async () => {
   const seen = software ? await placed(page, "agent", marks.life, marks.lifeEnd) : recorder.between(marks.life, marks.lifeEnd).flatMap((s) => (s.scene?.actors.agent ? [s.scene.actors.agent] : []));
-  expect(seen.some((a) => near(a, stands("synthesizer_food"), 0.3) && a.animation === "drink")).toBe(true);
+  expect(seen.some((a) => near(a, stands("synthesizer_food"), 0.3) && drinking(a.animation))).toBe(true);
 });
 
 test("a robot started with agent_run leaves its dock, works, returns and reports back", async () => {
