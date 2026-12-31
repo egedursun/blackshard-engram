@@ -405,8 +405,9 @@ test("the 3D robot leaves its dock through the wide door and returns to the same
   } else {
     expect(samples.some((s) => s.scene?.capsules.some(report))).toBe(true);
   }
-  const last = samples[samples.length - 1].scene!;
-  expect(Object.values(last.docks).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
+  // The robot ends docked: the window stays open until the scene has drawn it there (a slow GL draws the dock after the
+  // job's end is told).
+  await expect.poll(() => Object.values(recorder.between(marks.robot).at(-1)?.scene?.docks ?? {}).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
 });
 
 test("watching tv through live: the agent takes the remote, the screen plays the chosen channel and links no new shader program", async () => {
