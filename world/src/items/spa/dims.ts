@@ -70,10 +70,8 @@ export const STEAM = {
   bench: { top: 0.46, back: { z: [-1.17, -0.67] as [number, number], x: [-1.52, 1.52] as [number, number] }, side: { x: [-1.52, -1.02] as [number, number], z: [-0.67, 0.55] as [number, number] } },
   outlet: { x: 1.18, z: -0.62 },
   seat: { x: -0.05, z: -0.9 },
-  // Wisps at the house's overlay floor (30%, tests/overlay-contrast.test.ts), few and small enough that at least
-  // half the light reaches the sitter's head through them (tests/spa-sight.test.ts).
-  puffs: 18,
-  opacity: 0.3,
+  puffs: 44,
+  opacity: 0.08,
   layers: 5,
 };
 
@@ -83,10 +81,9 @@ export const TABLE = { item: "massage_table", top: 0.74, pad: 0.08, leg: 0.07, c
 
 export const CHAIR = { item: "massage_chair", sit: 0.2, seat: 0.48, back: { tilt: 0.5, len: 0.72 }, rest: 0.2, foot: 0.35, pivot: -0.2, front: 0.3 };
 
-export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.19, top: 2.05, low: 0.35 };
+export const STEAM_FX = { rise: 0.45, life: 4.2, grow: 1.3, size: 0.28, top: 2.05, low: 0.35 };
 
-// The löyly puff at the house's overlay floor, its puffs smaller so the burst over the stones covers what it did at 16%.
-export const SAUNA_FX = { puffs: 12, life: 2.6, size: 0.15, opacity: 0.3 };
+export const SAUNA_FX = { puffs: 12, life: 2.6, size: 0.2, opacity: 0.16 };
 
 export const BUBBLES = { count: 64, size: 0.035, rise: 0.55, depth: 0.45, opacity: 0.55 };
 
