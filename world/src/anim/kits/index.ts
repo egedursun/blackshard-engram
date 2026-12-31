@@ -34,6 +34,8 @@ import * as tablet from "./tablet";
 import * as terrace from "./terrace";
 import type { Kit, MoveDef } from "./types";
 import { useBake, type Table } from "../bake";
+import { useSkirtSeat } from "../../character/clothes";
+import { skirtSeat } from "./skirt-seat";
 import fitBake from "./fit-bake.json";
 import * as workshop from "./workshop";
 import "../../fx/props/bar";
@@ -56,6 +58,7 @@ import "../../fx/props/tennis";
 import "../../fx/props/workshop";
 
 useBake(fitBake as Table);
+useSkirtSeat(skirtSeat);
 
 export const KITS: Kit[] = [general, robots, library, review, command, workshop, meeting, salon, priv, corridor, nap, music, terrace, gameroom, care, chores, cinema, hobby, greenhouse, bowling, archery, plant, dance, karaoke, spa, cooking, kafe, barsokak, park, galeri, plaj, kamp, tablet].flatMap((g) => g.KITS).concat(BAR_KITS);
 // The tablet's bench moves sit with the benches' own moves (the park's, the gallery's and the beach's).
