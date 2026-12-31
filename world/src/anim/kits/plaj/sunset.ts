@@ -11,7 +11,8 @@ import type { Ctx, Info, MoveDef, Phase, Spot } from "../types";
 // lagoon (west), the hands on the knees, then leaning back with them on the bench beside the hips, the gaze resting
 // on the horizon. Bench frame (Spot.model): +z is west, the horizon; x runs along the bench.
 
-export const SUNSET = { sit: 2.6, loop: 14, exit: 3.4, ease: 0.8, seat: 0.04 };
+// `arc`: how high a hand lifts off the knee on its way back to the bench, so it passes over the lap.
+export const SUNSET = { sit: 2.6, loop: 14, exit: 3.4, ease: 0.8, seat: 0.04, arc: 0.06 };
 
 // The seat: on the bench's middle, a little back from its front edge, facing the horizon.
 function seatOf(s: Spot): Seat {
@@ -47,7 +48,7 @@ function sitting(s: Spot, t: number, k = leanAt(t), sweep = sweepAt(t)): Frame {
     ] as const) {
       const on = body(f, [x, top + 0.01 - (f.rootY ?? 0), 0.0]);
       const h = f.hands[side]!;
-      f.hands[side] = { ...h, p: [h.p[0] + (on[0] - h.p[0]) * k, h.p[1] + (on[1] - h.p[1]) * k, h.p[2] + (on[2] - h.p[2]) * k], elbow: [side === "L" ? 0.6 : -0.6, -1, 0.4] };
+      f.hands[side] = { ...h, p: [h.p[0] + (on[0] - h.p[0]) * k, h.p[1] + (on[1] - h.p[1]) * k + SUNSET.arc * Math.sin(Math.PI * k), h.p[2] + (on[2] - h.p[2]) * k], elbow: [side === "L" ? 0.6 : -0.6, -1, 0.4] };
     }
   }
   f.look = { p: horizon(s), w: 0.85 };

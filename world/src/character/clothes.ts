@@ -308,7 +308,8 @@ function blazer(t: Tailor, top: TopCut, g: Garment, jacket: Garment): void {
     setGeometry(hemBox.m, softBox(hemBox.w, topY - low, hemBox.d, 0.012));
     hemBox.m.position.y = (topY + low) / 2;
     band.m.removeFromParent();
-    put(hips, band.w, H.band, band.d, j.deep, band.x, low + H.band / 2, band.z, "body.jacket.band", 0.006, false);
+    // The trousers' pockets and cord keep to their own waist under the longer hem (waistband): where the band was.
+    put(hips, band.w, H.band, band.d, j.deep, band.x, low + H.band / 2, band.z, "body.jacket.band", 0.006, false).userData.waist = band.y - band.h / 2;
     for (const strip2 of meshes(hips, "body.top.inner")) {
       const b = boxOf(strip2);
       const y1 = b.y + b.h / 2;
@@ -496,6 +497,8 @@ function waistband(t: Tailor, cut: BottomCut, c: Cloth, hips: Box): void {
   const band = one(hipsJ, "body.jacket.band");
   const hemBox = one(hipsJ, "body.jacket.hem");
   const below = band ? band.y - band.h / 2 : hemBox ? hemBox.y - hemBox.h / 2 : hips.y + hips.h / 2;
+  // The pockets and the cord start at the trousers' own waist, under a blazer's longer hem too (blazer).
+  const waist = band?.m.userData.waist ?? below;
   const front = hips.z + hips.d / 2;
   if (cut.belt) {
     const B = CUT.belt;
@@ -517,14 +520,14 @@ function waistband(t: Tailor, cut: BottomCut, c: Cloth, hips: Box): void {
   if (cut.cord) {
     const K = CUT.cord;
     for (const sx of [-1, 1]) {
-      put(hipsJ, K.w, K.h, K.d, c.stripe, sx * K.x, below - K.h / 2 + 0.006, face(front, K.d, 0.002), "body.bottom.cord", 0.002, false);
-      put(hipsJ, K.w + 0.003, K.tip, K.d + 0.003, c.deep, sx * K.x, below - K.h + 0.006, face(front, K.d + 0.003, 0.0035), "body.bottom.cord", 0.002, false);
+      put(hipsJ, K.w, K.h, K.d, c.stripe, sx * K.x, waist - K.h / 2 + 0.006, face(front, K.d, 0.002), "body.bottom.cord", 0.002, false);
+      put(hipsJ, K.w + 0.003, K.tip, K.d + 0.003, c.deep, sx * K.x, waist - K.h + 0.006, face(front, K.d + 0.003, 0.0035), "body.bottom.cord", 0.002, false);
     }
   }
   if (cut.pockets) {
     const F = CUT.frontPocket;
     for (const sx of [-1, 1]) {
-      const m = put(hipsJ, F.w, F.h, F.d, cut.seam ? c.stitch : c.deep, sx * (hips.w / 2) * (1 - F.x), below - F.h / 2, face(front, F.d, 0.0008), "body.bottom.pocket", 0.001, false);
+      const m = put(hipsJ, F.w, F.h, F.d, cut.seam ? c.stitch : c.deep, sx * (hips.w / 2) * (1 - F.x), waist - F.h / 2, face(front, F.d, 0.0008), "body.bottom.pocket", 0.001, false);
       m.rotation.z = -sx * F.tilt;
     }
   }
@@ -649,12 +652,13 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     out[n] = Math.max(-Math.PI / 2, Math.atan2(-d.z, -d.y));
   };
   let crossFit: ReturnType<SkirtSeat["fit"]> | null = null;
-  const crossed = () => (crossFit ??= cross && cross.fit({ hipsJ, drape, legs, upper, tier, front, td: T.d - K.recess, wide: (i: number) => Math.min(hips.w, 2 * (half + widen(tier * (i + 1)))), inHips, obstacles, hands: [4, 7] }));
+  const crossed = () => (crossFit ??= cross && cross.fit({ hipsJ, drape, legs, inHips, obstacles }));
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
     pitch(0);
     pitch(1);
-    const r = crossed()?.ride(Math.min(out[0], out[1])) ?? [Math.min(out[0], out[1]), 1];
+    const from = Math.max(out[0], out[1]);
+    const r = crossed()?.ride(from) ?? [from, 1];
     drape.rotation.x = r[0];
     drape.scale.y = r[1];
     base(force);
@@ -663,11 +667,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const me = legs[n];
     const o = legs[1 - n];
     const mine = at(me.thigh, S[0], (n === 0 ? 1 : -1) * D.out, hemY - ext / 2, 0);
-    gapTo(mine, at(o.thigh, S[1]), at(o.shin, S[2]));
+    // The other leg counts `D.flat` of its distance in front or behind as near, so a knee coming across in front of
+    // or behind the drop lifts it, where one beside it does not.
+    const fl = (v: THREE.Vector3) => v.setZ(v.z * D.flat);
+    const f = fl(S[11].copy(mine));
+    gapTo(f, fl(at(o.thigh, S[1])), fl(at(o.shin, S[2])));
     let near = GAP[0];
-    gapTo(mine, S[2], at(o.foot, S[3]));
+    gapTo(f, S[2], fl(at(o.foot, S[3])));
     near = Math.min(near, GAP[0]);
-    gapTo(mine, at(o.foot, S[4], 0, D.sole.y, D.sole.heel), at(o.foot, S[5], 0, D.sole.y, D.sole.toe));
+    gapTo(f, fl(at(o.foot, S[4], 0, D.sole.y, D.sole.heel)), fl(at(o.foot, S[5], 0, D.sole.y, D.sole.toe)));
     near = Math.min(near, GAP[0]);
     for (let i = 0; i < arms.length; i += 2) {
       gapTo(mine, at(arms[i], S[6]), at(arms[i + 1], S[7]));
@@ -984,9 +992,14 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
         const along = walls[o + 2] < high + V.rise && walls[o + 3] > low;
         // Raised over crossed shins (SkirtSeat), the front panel lies on under an arm on the lap.
         if (planes[n] > front && walls[o + 4] === 0) continue;
-        if (walls[o + 4] === 2) {
+        // An arm crossing the panel (a hand going from one knee to the other) makes a hole, as a held thing does, the
+        // panel closing `V.arm` in on the arm's sides, rather than leaving out the whole row.
+        if (walls[o + 4] !== 1) {
           if (!(across > 0 && along)) continue;
-          widthAt(w, low, high + V.rise);
+          if (walls[o + 4] === 0) {
+            slot[0] = walls[o] + V.arm;
+            slot[1] = walls[o + 1] - V.arm;
+          } else widthAt(w, low, high + V.rise);
           if (!(slot[1] > fitted[1] && slot[0] < fitted[2])) continue;
           if (holes === V.holes) {
             crowded = true;
@@ -1086,7 +1099,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const up = crossed()?.lift(Math.min(out[0], out[1]), shinMap, front, V.d) ?? [0, 0];
     planes[0] = front;
     lay(0);
-    if (up[0] > 0 && (lays[0].stop < rows || (up[1] && lays[0].shown.some((v) => !v)))) {
+    if (up[0] > 0 && (lays[0].stop < rows || up[1])) {
       planes[0] = front + up[0];
       lay(0);
     }
