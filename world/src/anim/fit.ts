@@ -685,7 +685,9 @@ export function fitBody(
   fitArms(pose, fk(pose), fit, held);
 }
 
-export type Bend = { L?: Hold; R?: Hold; kL?: number; kR?: number; head?: [number, number]; drape?: Record<string, number> };
+// `aL`/`aR` swing a leg out to its own side about the hip (radians), for a foot in the air only (the bake's choice):
+// a swinging leg kept clear of the other leg where the move's own path brings it across.
+export type Bend = { L?: Hold; R?: Hold; kL?: number; kR?: number; aL?: number; aR?: number; head?: [number, number]; drape?: Record<string, number> };
 
 export function bend(pose: Pose, b: Bend, w: number): void {
   if (w <= 0) return;
@@ -695,6 +697,12 @@ export function bend(pose: Pose, b: Bend, w: number): void {
     const out = swung(pose, fk(pose), side, w * k);
     pose.joints[`thigh.${side}`] = out.joints[`thigh.${side}`];
     pose.joints[`foot.${side}`] = out.joints[`foot.${side}`];
+  }
+  for (const side of SIDES) {
+    const a = b[side === "L" ? "aL" : "aR"];
+    if (!a) continue;
+    const j = pose.joints[`thigh.${side}`];
+    pose.joints[`thigh.${side}`] = [j[0], j[1], j[2] + w * a * (side === "L" ? 1 : -1)];
   }
   if (b.head) {
     const h = pose.joints.head;

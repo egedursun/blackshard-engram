@@ -4,7 +4,7 @@ import { spot } from "../../src/anim/spots";
 import { buildLive } from "../../src/fx/live";
 import { BEARD_STYLES, HAIR_STYLES, OUTFITS, SERVED, armBulk, bellyOf, lookFor, outfitOf, proportionsFor, type BodyType, type Build, type Look } from "../../src/character/outfit";
 import { bend, fitFor, holdFace, holdSeed, legSeed, type Bend, type Hold } from "../../src/anim/fit";
-import { fk } from "../../src/anim/ik";
+import { ANKLE, fk } from "../../src/anim/ik";
 import { FOLD } from "../../src/character/rig";
 import { clonePose } from "../../src/anim/frame";
 import type { Channels, Table } from "../../src/anim/bake";
@@ -21,6 +21,11 @@ export const SOLVE = {
   slides: [0.015, 0.03],
   knee: 0.4,
   kneeStep: 0.05,
+  // A leg whose foot is this far over its ankle height is in the air, and only there may it swing out about the hip
+  // (Bend aL/aR) up to `abduct` in `abductStep`s, where everything else leaves it in contact.
+  air: 0.05,
+  abduct: 0.3,
+  abductStep: 0.05,
   swing: 1.1,
   swingStep: 0.1,
   head: [0.08, 0.16],
@@ -44,7 +49,7 @@ export const HAIR = /^body\.(hair|beard|stubble)/;
 
 const NONE = new Map();
 
-type Sample = { place: Place; held: Record<"L" | "R", boolean>; face: Record<"L" | "R", boolean> };
+type Sample = { place: Place; held: Record<"L" | "R", boolean>; face: Record<"L" | "R", boolean>; air: Record<"L" | "R", boolean> };
 
 type Copy = { item: string | null; samples: Sample[]; was: Seen[] };
 
@@ -64,10 +69,12 @@ export function samplesOf(m: MoveDef, item: string | null, body: BodyType, build
       dyn = solidsOf(live.root);
     }
     const held = { L: (af.frame.hands.L?.w ?? 0) >= 0.5, R: (af.frame.hands.R?.w ?? 0) >= 0.5 };
+    const up = (side: "L" | "R") => (af.frame.feet[side]?.p[1] ?? -Infinity) + (af.frame.rootY ?? 0) > ANKLE + SOLVE.air;
     out.push({
       place: { pose: af.pose, x: af.x, y: af.y, rootY: af.rootY, heading: af.heading, props: [...statics, ...dyn], allow: m.allow, t },
       held,
       face: { L: held.L && holdFace(af.pose, "L"), R: held.R && holdFace(af.pose, "R") },
+      air: { L: up("L"), R: up("R") },
     });
   }
   return out;
@@ -120,10 +127,10 @@ function cost(parts: Part[], at: Place, was: Seen, bones: Set<string> | null, on
 export const ARM_BONES = { L: new Set(["upperArm.L", "forearm.L", "hand.L"]), R: new Set(["upperArm.R", "forearm.R", "hand.R"]) };
 const LEG_BONES = { L: new Set(["thigh.L", "shin.L", "foot.L"]), R: new Set(["thigh.R", "shin.R", "foot.R"]) };
 
-export type Params = { L: Hold | null; R: Hold | null; kL: number; kR: number; head: [number, number] | null; drape: Record<string, number> };
+export type Params = { L: Hold | null; R: Hold | null; kL: number; kR: number; aL: number; aR: number; head: [number, number] | null; drape: Record<string, number> };
 
 export function zero(): Params {
-  return { L: null, R: null, kL: 0, kR: 0, head: null, drape: {} };
+  return { L: null, R: null, kL: 0, kR: 0, aL: 0, aR: 0, head: null, drape: {} };
 }
 
 function toBend(p: Params): Bend {
@@ -132,6 +139,8 @@ function toBend(p: Params): Bend {
   if (p.R) b.R = p.R;
   if (p.kL) b.kL = p.kL;
   if (p.kR) b.kR = p.kR;
+  if (p.aL) b.aL = p.aL;
+  if (p.aR) b.aR = p.aR;
   if (p.head) b.head = p.head;
   if (Object.keys(p.drape).length) b.drape = p.drape;
   return b;
@@ -296,6 +305,39 @@ function ramped<T>(vals: T[], mag: (v: T) => number, scale: (v: T, f: number) =>
   return out;
 }
 
+// Last, a leg in the air that is still in contact (with the other leg, as where a move's own path swings a foot
+// across the standing leg) swings out about the hip, as little as clears it; the swing eases into its neighbouring
+// samples only while that foot is still in the air, so a planted foot never moves.
+function abductLegs(ctx: Ctx, P: Params[]): void {
+  const n = P.length;
+  const air = (i: number, side: "L" | "R") => ctx.copies.every((c) => c.samples[i].air[side]);
+  for (const side of ["L", "R"] as const) {
+    const key = side === "L" ? "aL" : "aR";
+    for (let i = 0; i < n; i++) {
+      if (!air(i, side) || evalAt(ctx, i, P[i], null, true) <= 0) continue;
+      const score = (a: number) => evalAt(ctx, i, { ...P[i], [key]: a }, null, true) + SOLVE.mag * Math.abs(a);
+      let low = score(0);
+      let best = 0;
+      for (const a of grid(SOLVE.abduct, SOLVE.abductStep)) {
+        if (!a) continue;
+        const c = score(a);
+        if (c < low - 1e-9) {
+          low = c;
+          best = a;
+        }
+      }
+      P[i][key] = best;
+    }
+    const was = P.map((p) => p[key]);
+    const r = ramped(was, Math.abs, (v, f) => v * f, 0);
+    for (let i = 0; i < n; i++) {
+      if (r[i] === was[i] || !air(i, side)) continue;
+      const tryP = { ...P[i], [key]: r[i] };
+      if (evalAt(ctx, i, tryP, null, true) <= evalAt(ctx, i, P[i], null, true)) P[i] = tryP;
+    }
+  }
+}
+
 export type Report = { move: string; key: string; left: number[]; worst: number };
 
 function bakeBuild(m: MoveDef, body: BodyType, build: Build, log: (s: string) => void): { ch: Channels; report: Report } {
@@ -418,6 +460,7 @@ function bakeBuild(m: MoveDef, body: BodyType, build: Build, log: (s: string) =>
           if (h || evalAt(ctx, i, { ...P[i], [side]: null }, ARM_BONES[side], true) <= evalAt(ctx, i, P[i], ARM_BONES[side], true)) P[i][side] = h;
         }
       }
+    abductLegs(ctx, P);
   }
   bakeDrapes(m, ctx, P, log);
   for (let i = 0; i < n; i++) P[i] = shipped(P[i]);
@@ -617,7 +660,7 @@ function q(x: number): number {
 function shipped(p: Params): Params {
   const r = (x: number) => q(x) / SOLVE.scale;
   const hold = (h: Hold | null): Hold | null => (h ? { turn: r(h.turn), slide: h.slide.map(r) as Hold["slide"] } : null);
-  return { L: hold(p.L), R: hold(p.R), kL: r(p.kL), kR: r(p.kR), head: p.head ? [r(p.head[0]), r(p.head[1])] : null, drape: Object.fromEntries(Object.entries(p.drape).map(([k, v]) => [k, r(v)])) };
+  return { L: hold(p.L), R: hold(p.R), kL: r(p.kL), kR: r(p.kR), aL: r(p.aL), aR: r(p.aR), head: p.head ? [r(p.head[0]), r(p.head[1])] : null, drape: Object.fromEntries(Object.entries(p.drape).map(([k, v]) => [k, r(v)])) };
 }
 
 function encode(P: Params[]): Channels {
@@ -626,7 +669,7 @@ function encode(P: Params[]): Channels {
     const v = P.flatMap((p) => (p[side] ? [q(p[side]!.turn), ...p[side]!.slide.map(q)] : [0, 0, 0, 0]));
     if (v.some((x) => x)) ch[side] = v;
   }
-  for (const k of ["kL", "kR"] as const) {
+  for (const k of ["kL", "kR", "aL", "aR"] as const) {
     const v = P.map((p) => q(p[k]));
     if (v.some((x) => x)) ch[k] = v;
   }
