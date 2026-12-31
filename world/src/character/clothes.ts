@@ -10,6 +10,22 @@ export type Box = { m: THREE.Mesh; x: number; y: number; z: number; w: number; h
 
 export type Nearby = { boxes: Float64Array<ArrayBufferLike>; count: number; stamp: number };
 
+// A skirt on a seated body (anim/kits/skirt-seat.ts, loaded with the moves, the only ones that sit): `fit`, fitted to
+// one skirt, gives `ride`, the lap tiers' tilt and length for the thighs' tilt (riding up over crossed shins), and
+// `lift`, how far the centre's front panel rises over crossed shins (0 when none cross); `gather` lays the things near
+// the skirt (Nearby) out in the centre panel's frame, `items` grown to fit, with their count. Until it loads, a skirt
+// lies as on a standing body.
+export type SkirtSeat = {
+  fit(s: Record<string, unknown>): { ride(from: number): number[]; lift(from: number, shins: Float64Array[], front: number, d: number): number[] };
+  gather(near: Nearby, tilt: number, drape: THREE.Object3D, hips: THREE.Object3D, reach: number, items: Float64Array): [Float64Array, number];
+};
+
+let cross: SkirtSeat | null = null;
+
+export function useSkirtSeat(c: SkirtSeat): void {
+  cross = c;
+}
+
 export type Tailor = {
   joints: Record<string, THREE.Group>;
   dress: Dress;
@@ -621,59 +637,15 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const d = at(legs[n].thigh, S[0], 0, -1, 0).sub(at(legs[n].thigh, S[1])).setX(0);
     out[n] = Math.max(-Math.PI / 2, Math.atan2(-d.z, -d.y));
   };
-  // The lap tiers in the drape's own frame (centre, half sizes), and the lower legs' boxes in their joints: sitting
-  // with the shins crossed in front (on a picnic blanket), the tiers ride up over the shins and feet instead of
-  // lying flat through them, gathering up shorter as they rise, as little raised as clears them (K.ride: the most they
-  // rise and its step, the shortest they gather to and its step, the gap they keep).
-  const tiers = Array.from({ length: upper }, (_, i) => {
-    const w = Math.min(hips.w, 2 * (half + widen(tier * (i + 1))));
-    const td = T.d - K.recess;
-    return { c: [0, -tier * i - tier / 2, front - td / 2], h: [w / 2, (tier + 0.01) / 2 + K.ride.gap, td / 2 + K.ride.gap] };
-  });
-  const lows = legs.flatMap((l) => [meshes(l.shin, "body.knee")[0], meshes(l.shin, "body.shin")[0], meshes(l.foot, "body.shoe")[0]]).filter((m): m is THREE.Mesh => !!m).map((m) => ({ j: m.parent!, b: boxOf(m) }));
-  const lowPts = lows.map(() => Array.from({ length: 8 }, () => new THREE.Vector3()));
-  const lowAt = (tilt: number) => {
-    for (let k = 0; k < lows.length; k++) {
-      const { j, b } = lows[k];
-      for (let i = 0; i < 8; i++) {
-        const p = lowPts[k][i].set(b.x + (i & 4 ? b.w : -b.w) / 2, b.y + (i & 2 ? b.h : -b.h) / 2, b.z + (i & 1 ? b.d : -b.d) / 2);
-        inHips(hipsJ, j, p).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
-      }
-    }
-  };
-  const scaled = tiers.map(() => ({ c: [0, 0, 0], h: [0, 0, 0] }));
-  const blocked = (tilt: number, len = 1) => {
-    lowAt(tilt);
-    for (let i = 0; i < tiers.length; i++) {
-      const a = tiers[i];
-      const b = scaled[i];
-      b.c[0] = a.c[0];
-      b.c[1] = a.c[1] * len;
-      b.c[2] = a.c[2];
-      b.h[0] = a.h[0];
-      b.h[1] = (a.h[1] - K.ride.gap) * len + K.ride.gap;
-      b.h[2] = a.h[2];
-    }
-    for (const pts of lowPts) for (const tb of scaled) if (boxesMeet(tb.c, tb.h, pts)) return true;
-    return false;
-  };
+  let crossFit: ReturnType<SkirtSeat["fit"]> | null = null;
+  const crossed = () => (crossFit ??= cross && cross.fit({ hipsJ, drape, legs, upper, tier, front, td: T.d - K.recess, wide: (i: number) => Math.min(hips.w, 2 * (half + widen(tier * (i + 1)))), inHips, obstacles, hands: [4, 7] }));
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
     pitch(0);
     pitch(1);
-    const from = Math.min(out[0], out[1]);
-    let tilt = from;
-    let len = 1;
-    if (blocked(tilt)) {
-      search: for (let up = 0; up <= K.ride.most + 1e-9; up += K.ride.step)
-        for (let l = 1; l >= K.ride.least - 1e-9; l -= K.ride.gather) {
-          tilt = from - up;
-          len = l;
-          if (!blocked(tilt, len)) break search;
-        }
-    }
-    drape.rotation.x = tilt;
-    drape.scale.y = len;
+    const r = crossed()?.ride(Math.min(out[0], out[1])) ?? [Math.min(out[0], out[1]), 1];
+    drape.rotation.x = r[0];
+    drape.scale.y = r[1];
     base(force);
   };
   const room = (n: number) => {
@@ -737,8 +709,6 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     ];
   });
   const limbs = [legs[0].shin, legs[1].shin, ...["upperArm.L", "forearm.L", "hand.L", "upperArm.R", "forearm.R", "hand.R"].map((n) => t.joints[n])];
-  const HAND_L = 4;
-  const HAND_R = 7;
   const obstacles = limbs.flatMap((j, n) => {
     const parts = n < 2 ? ["body.knee", "body.shin"].flatMap((name) => meshes(j, name).slice(0, 1)) : j.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh);
     return parts.map(boxOf).map((b) => ({ n, stop: n < 2 ? 1 : 0, x: [b.x - b.w / 2, b.x + b.w / 2], y: [b.y - b.h / 2, b.y + b.h / 2], z: [b.z - b.d / 2, b.z + b.d / 2] }));
@@ -749,7 +719,7 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
   const knots = new Float64Array(48);
   let walls = new Float64Array((obstacles.length + 16) * 5);
   let wallCount = 0;
-  let items = new Float64Array(16 * 24);
+  let items: Float64Array<ArrayBufferLike> = new Float64Array(16 * 24);
   const gaps = new Float64Array(V.holes * 2);
   let polys = new Float64Array((obstacles.length + 16) * 24);
   let polyN = new Uint8Array(obstacles.length + 16);
@@ -782,43 +752,10 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     slot[1] = x1;
   };
   let itemCount = 0;
-  const toPlate = new THREE.Matrix4();
-  const fromWorld = new THREE.Matrix4();
   const gather = (tilt: number) => {
-    itemCount = 0;
-    const near = t.nearby;
-    if (!near || near.count === 0) return;
-    toPlate.makeRotationX(tilt).setPosition(drape.position).premultiply(hipsJ.matrixWorld);
-    fromWorld.copy(toPlate).invert();
-    const w = hipsJ.matrixWorld.elements;
-    const e = fromWorld.elements;
-    const b = near.boxes;
-    for (let k = 0; k < near.count; k++) {
-      const o = k * 15;
-      const reach = Math.sqrt(b[o + 12] * b[o + 12] + b[o + 13] * b[o + 13] + b[o + 14] * b[o + 14]) + V.near;
-      const dx = b[o] - w[12];
-      const dy = b[o + 1] - w[13];
-      const dz = b[o + 2] - w[14];
-      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
-      if ((itemCount + 1) * 24 > items.length) {
-        const grown = new Float64Array(items.length * 2);
-        grown.set(items);
-        items = grown;
-      }
-      for (let i = 0; i < 8; i++) {
-        const sx = (i >> 2) & 1 ? 1 : -1;
-        const sy = (i >> 1) & 1 ? 1 : -1;
-        const sz = i & 1 ? 1 : -1;
-        const x = b[o] + sx * b[o + 12] * b[o + 3] + sy * b[o + 13] * b[o + 6] + sz * b[o + 14] * b[o + 9];
-        const y = b[o + 1] + sx * b[o + 12] * b[o + 4] + sy * b[o + 13] * b[o + 7] + sz * b[o + 14] * b[o + 10];
-        const z = b[o + 2] + sx * b[o + 12] * b[o + 5] + sy * b[o + 13] * b[o + 8] + sz * b[o + 14] * b[o + 11];
-        const q = itemCount * 24 + i * 3;
-        items[q] = e[0] * x + e[4] * y + e[8] * z + e[12];
-        items[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        items[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      }
-      itemCount++;
-    }
+    const got = cross && t.nearby ? cross.gather(t.nearby, tilt, drape, hipsJ, V.near, items) : null;
+    items = got ? got[0] : items;
+    itemCount = got ? got[1] : 0;
   };
   const affine = (j: THREE.Object3D, tilt: number, m: Float64Array) => {
     const o = at(j, S[0]).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
@@ -1034,9 +971,8 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
         const o = w * 5;
         const across = Math.min(walls[o + 1], fitted[2]) - Math.max(walls[o], fitted[1]);
         const along = walls[o + 2] < high + V.rise && walls[o + 3] > low;
-        // Lying over crossed shins, the front panel lies on under a hand or an arm resting on the lap rather than
-        // leaving out the whole row.
-        if (n === 0 && planes[0] > front && walls[o + 4] === 0) continue;
+        // Raised over crossed shins (SkirtSeat), the front panel lies on under an arm on the lap.
+        if (planes[n] > front && walls[o + 4] === 0) continue;
         if (walls[o + 4] === 2) {
           if (!(across > 0 && along)) continue;
           widthAt(w, low, high + V.rise);
@@ -1131,47 +1067,16 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     }
     room(0);
     room(1);
-    // Sitting with the shins crossed in front (the lap tiers ride up, see `blocked`), a front panel the crossed shins
-    // and knees would stop, or a hand resting just over them (holding a bowl on the lap) would break up, lies over
-    // them instead, `K.ride.gap` above the highest of them (a hand within `K.ride.middle` of the middle and
-    // `K.ride.hand` over the shins; a hand out on a knee stays over the panel).
-    pitch(0);
-    pitch(1);
-    let lift = 0;
-    let lapHand = false;
-    if (blocked(Math.min(out[0], out[1]))) {
-      const topOf = (o: (typeof obstacles)[number]) => {
-        const m = shinMap[o.n];
-        let t = -Infinity;
-        for (let i = 0; i < 8; i++) t = Math.max(t, m[2] + m[5] * o.x[(i >> 2) & 1] + m[8] * o.y[(i >> 1) & 1] + m[11] * o.z[i & 1]);
-        return t;
-      };
-      let top = -Infinity;
-      for (const o of obstacles) if (o.stop === 1) top = Math.max(top, topOf(o));
-      // A hand resting on the lap just over the shins (holding a bowl there) stays under the panel too.
-      const shins = top;
-      const middle = (o: (typeof obstacles)[number]) => {
-        const m = shinMap[o.n];
-        let near = Infinity;
-        for (let i = 0; i < 8; i++) near = Math.min(near, Math.abs(m[0] + m[3] * o.x[(i >> 2) & 1] + m[6] * o.y[(i >> 1) & 1] + m[9] * o.z[i & 1]));
-        return near <= K.ride.middle;
-      };
-      for (const o of obstacles) if (o.n === HAND_L || o.n === HAND_R) {
-        const t = topOf(o);
-        if (t <= shins + K.ride.hand && middle(o)) {
-          top = Math.max(top, t);
-          lapHand = true;
-        }
-      }
-      lift = Math.max(0, top + K.ride.gap + V.d - front);
-    }
-    planes[0] = front;
     const hemL = thighMap[0][1] + thighMap[0][7] * (hemY - ext * out[2]);
     const hemR = thighMap[1][1] + thighMap[1][7] * (hemY - ext * out[3]);
     reg[3] = Math.min(hemY, Math.max(hemL, hemR));
+    pitch(0);
+    pitch(1);
+    const up = crossed()?.lift(Math.min(out[0], out[1]), shinMap, front, V.d) ?? [0, 0];
+    planes[0] = front;
     lay(0);
-    if (lift > 0 && (lays[0].stop < rows || (lapHand && lays[0].shown.some((v) => !v)))) {
-      planes[0] = front + lift;
+    if (up[0] > 0 && (lays[0].stop < rows || (up[1] && lays[0].shown.some((v) => !v)))) {
+      planes[0] = front + up[0];
       lay(0);
     }
     lay(1);
@@ -1260,38 +1165,6 @@ function inHips(top: THREE.Object3D, j: THREE.Object3D, out: THREE.Vector3): THR
 }
 
 const GAP = new Float64Array(1);
-
-const SAT_AXES = Array.from({ length: 15 }, () => new THREE.Vector3());
-const SAT_E = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-
-// Whether an axis-aligned box (centre c, half sizes h) and a box given by its 8 corners (corner i at bits x=4, y=2,
-// z=1) overlap: the separating axis test over both boxes' axes and their crossings.
-function boxesMeet(c: number[], h: number[], pts: THREE.Vector3[]): boolean {
-  SAT_E[0].subVectors(pts[4], pts[0]).normalize();
-  SAT_E[1].subVectors(pts[2], pts[0]).normalize();
-  SAT_E[2].subVectors(pts[1], pts[0]).normalize();
-  let n = 0;
-  SAT_AXES[n++].set(1, 0, 0);
-  SAT_AXES[n++].set(0, 1, 0);
-  SAT_AXES[n++].set(0, 0, 1);
-  for (const e of SAT_E) SAT_AXES[n++].copy(e);
-  for (let a = 0; a < 3; a++) for (const e of SAT_E) SAT_AXES[n++].copy(a === 0 ? AXIS_X : a === 1 ? GA.set(0, 1, 0) : GB.set(0, 0, 1)).cross(e);
-  for (let k = 0; k < n; k++) {
-    const ax = SAT_AXES[k];
-    if (ax.lengthSq() < 1e-10) continue;
-    const r = h[0] * Math.abs(ax.x) + h[1] * Math.abs(ax.y) + h[2] * Math.abs(ax.z);
-    const m = c[0] * ax.x + c[1] * ax.y + c[2] * ax.z;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const p of pts) {
-      const v = p.dot(ax);
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    if (hi < m - r || lo > m + r) return false;
-  }
-  return true;
-}
 
 function gapTo(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
   GA.subVectors(b, a);
