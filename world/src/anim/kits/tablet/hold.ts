@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { type Frame, type Held, restHands, solve, toWorld } from "../../frame";
-import { ownElbow } from "./arms";
+import { ownElbow } from "../arms";
 import { palmWorld } from "../../../fx/held";
 import { floorAt } from "../../spots";
 import { fk, jointPoint } from "../../ik";

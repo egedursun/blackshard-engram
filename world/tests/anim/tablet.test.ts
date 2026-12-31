@@ -16,6 +16,7 @@ import { PALM } from "../../src/anim/ik";
 import { GLOW, TABLET_SIZE, facing } from "../../src/fx/props/tablet";
 import { buildProp } from "../../src/fx/props";
 import { move } from "../../src/anim/moves";
+import { LAP_HALT } from "../../src/anim/play";
 import { HOLD } from "../../src/anim/kits/tablet/hold";
 import { inHands, setDownSurface } from "../../src/anim/kits/tablet/setdown";
 import { SET_DOWN } from "../../src/anim/kits/tablet/setdown";
@@ -68,12 +69,14 @@ function play(c: Case): Played {
     swim = { seconds: swimHold(s, t).swim };
   }
   const pre = swim ? swim.seconds + SWIM_OUT.climb : c.setDown ? SET_DOWN.span : 0;
+  // A lap is held half its braking time further on, as the server holds it (body/tablet.rs), and laps on from there.
+  const holdFrom = c.standing ? hold + LAP_HALT / 2 : hold;
   const tablet = (tool: string | null): Extract<ActorEvent, { type: "animation_start" }> => ({
     type: "animation_start",
     start: hold,
     animation: "tablet",
     item: c.item,
-    tablet: { tool, waiting: null, since: hold, base: base ? { animation: base.id, start: 0, item: c.item } : null, holdFrom: base ? hold : null, setDown: !!c.setDown, standing: !!c.standing, swim },
+    tablet: { tool, waiting: null, since: hold, base: base ? { animation: base.id, start: 0, item: c.item } : null, holdFrom: base ? holdFrom : null, setDown: !!c.setDown, standing: !!c.standing, swim },
   });
   actor.push(tablet(null));
   const ready = hold + pre + TABLET_TIMES.enter;
@@ -82,7 +85,7 @@ function play(c: Case): Played {
   actor.push({ type: "animation_stop", at: away, animation: "tablet", cut: false });
   const back = away + TABLET_TIMES.exit + pre;
   const end = back + 4;
-  if (base) actor.push({ type: "animation_start", start: back, animation: base.id, item: c.item, resumed: hold });
+  if (base) actor.push({ type: "animation_start", start: back, animation: base.id, item: c.item, resumed: holdFrom });
   else actor.push({ type: "animation_start", start: back, animation: "idle", item: null });
   return { actor, hold, ready, away, back, end, pre };
 }

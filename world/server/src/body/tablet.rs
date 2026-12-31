@@ -197,6 +197,7 @@ impl Stage {
         let mut swim = None;
         let mut rest = None;
         let mut stepped = None;
+        let mut lap_tail = 0;
         let (held, base) = match self.life.running.as_ref().map(|a| a.phase) {
             _ if woken => (Held::Woken, shown),
             Some(ActPhase::Running { start, end }) => {
@@ -209,7 +210,11 @@ impl Stage {
                     }
                     Held::Swim
                 } else if act.kind.name == crate::life::EXERCISE && anims::get(&anim).is_some_and(|a| a.halts.is_some()) {
-                    if let (Some(p), Some(a)) = (self.halt_of(&act, now), self.actors.get_mut(AGENT)) {
+                    // The lap brakes to a stand as the tablet comes out (the screen's LAP_HALT, a steady stop), so it
+                    // is held half the braking time further on, where the braking leaves it.
+                    let tail = self.tablet_beat_ms("halt") / 2;
+                    lap_tail = tail;
+                    if let (Some(p), Some(a)) = (self.halt_of(&act, now + tail), self.actors.get_mut(AGENT)) {
                         a.at = p;
                     }
                     Held::Lap
@@ -249,7 +254,7 @@ impl Stage {
             owner,
             ready,
             held,
-            hold_from: base.as_ref().map(|_| since),
+            hold_from: base.as_ref().map(|_| since + lap_tail),
             base,
             tool: None,
             tool_at: since,
@@ -455,12 +460,16 @@ impl Stage {
             return;
         };
         let shift = at - from;
+        // A lap was held half its braking time on and gets back up to its pace from a stand (the screen's LAP_HALT,
+        // a steady start), so its own clock goes on as far behind: what it ran braking it loses starting again, and
+        // it laps on exactly from the moment the tablet came out, with no time gained or lost.
+        let clock = shift + if due.held == Held::Lap { self.tablet_beat_ms("halt") / 2 } else { 0 };
         let Some(act) = self.life.running.as_mut() else { return };
         act.held = None;
         if let ActPhase::Running { start, end } = act.phase {
             act.phase = ActPhase::Running {
-                start: start + shift,
-                end: end + shift,
+                start: start + clock,
+                end: end + clock,
             };
         }
         let act = act.clone();

@@ -8,7 +8,7 @@
 import type { Point } from "../../../layout";
 import { PLAJ_CONTACT as C } from "../../../station/plaj/contact";
 import { blend, type Frame } from "../../frame";
-import { resting } from "./arms";
+import { resting } from "../arms";
 import { smooth } from "../../sequence";
 import { copiesOf } from "../../spots";
 import { standing } from "../kit";

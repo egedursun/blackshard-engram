@@ -679,7 +679,11 @@ fn a_lap_halts_where_the_body_is_and_laps_on_from_the_exact_point() {
     let mut out = Out::default();
     let t = held_at(&mut st, "park_track_1", "exercise", Some("park_run"), "park_track", &mut out);
     let act = st.life.running.clone().unwrap();
-    let halt = st.halt_of(&act, t).expect("the lap's halt table");
+    let Phase::Running { end, .. } = act.phase else { panic!("the lap runs") };
+    // Held half its braking time on, where the screen's steady stop leaves it.
+    let tail = st.tablet_beat_ms("halt") / 2;
+    assert!(tail > 0, "the tablet times the lap's braking");
+    let halt = st.halt_of(&act, t + tail).expect("the lap's halt table");
     st.life_job_came("j2", t, &mut out);
     let _rx = tool(&mut st, "j2", "web_search", t, &mut out);
     let t2 = drive(&mut st, t, t + 3_000, Some("j2"), &mut out);
@@ -687,6 +691,7 @@ fn a_lap_halts_where_the_body_is_and_laps_on_from_the_exact_point() {
     let view = starts(&out, TABLET).pop().unwrap().tablet.unwrap();
     assert!(view.standing && view.base.is_some());
     let hold = view.hold_from.unwrap();
+    assert_eq!(hold, t + tail, "the screen draws the lap braking to where it is held");
     assert!(stops(&out, "exercise.park_run").is_empty(), "no lap exit back to the start");
     tool_end(&mut st, "web_search", t2, &mut out);
     job_gone(&mut st, "j2", t2, &mut out);
@@ -699,6 +704,11 @@ fn a_lap_halts_where_the_body_is_and_laps_on_from_the_exact_point() {
         (back, Some(hold - base.start)),
         "from the exact point it was held"
     );
+    // Starting again loses what braking ran on: the lap ends exactly as late as the tablet kept it.
+    let Some(Phase::Running { end: after, .. }) = st.life.running.as_ref().map(|a| a.phase) else {
+        panic!("laps on")
+    };
+    assert_eq!(after, end + (back - t), "no lap time gained or lost");
     assert!(rows(&out, LifeStatus::Cut).is_empty());
 }
 

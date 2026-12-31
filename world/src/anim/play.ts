@@ -8,13 +8,17 @@ export const CUT_MAX = 1.0;
 export const CUT_MIN = 0.8;
 export const CUT_SPEED = 0.6;
 export const EXIT_BLEND = 0.75;
+// How long a lap (a move with a halt table) takes to brake to a stand under the tablet, and to get back up to its pace
+// when it laps on (s): a steady deceleration and acceleration, so it covers half that time's distance at its pace
+// either way (the server's body/tablet.rs holds it that much further on and shifts its clock by the same).
+export const LAP_HALT = 1;
 export const HELD_FADE = 0.7;
 export const LIT_RAMP = 0.6;
 export const CARRY_ON = 0.25;
 export const CARRY_PROBE = 1 / 30;
 export const CARRY_SPEED = 0.4;
 
-export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
+export type Play = { move: MoveDef; ctx: Ctx; start: number; stop: number | null; cut: boolean; skip?: boolean; offset?: number; ramp?: number; fresh?: boolean; seats?: Seats | null; tv?: TvView | null; board?: Staged | null };
 
 export type PlayFrame = { frame: Frame; phase: Phase | "done"; t: number; cycle: number; k: number; cut: boolean; lit: number; stopped: Stopped | null; after: number };
 
@@ -146,7 +150,7 @@ function samplesOf(): Map<string, Channels> {
 
 // The play's own clock and move (a timing variant of a move is its own definition) and its context.
 function playKey(play: Play): string {
-  return `${idOf(play.move)}|${play.start}|${play.offset ?? 0}|${play.skip ? 1 : 0}|${ctxKey(play.ctx)}`;
+  return `${idOf(play.move)}|${play.start}|${play.offset ?? 0}|${play.ramp ?? 0}|${play.skip ? 1 : 0}|${ctxKey(play.ctx)}`;
 }
 
 function exitChannels(play: Play, info: { cycle: number; cut: boolean; from: Frame; stopped: Stopped }, u: number, n: number): Channels {
@@ -278,9 +282,18 @@ function aimsOf(box: { c: Channels; w: number }[], side: "L" | "R"): { wrist: Ve
 
 const ELBOW: Record<"L" | "R", [number, number, number]> = { L: [ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK], R: [-ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK] };
 
+// A play that ramps up (a lap going on from a stand): its clock accelerates steadily from rest over `ramp` seconds,
+// then runs on half that behind.
+function ramped(play: Play, rel: number): number {
+  const T = play.ramp ?? 0;
+  const r = Math.max(0, rel);
+  if (T <= 0) return r;
+  return r < T ? (r * r) / (2 * T) : r - T / 2;
+}
+
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
-  const t = Math.max(0, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
+  const t = ramped(play, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
   const frame = steady(play, t, raw(play, t));
   if (t < m.enter) return { frame: faced(m, frame, smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };

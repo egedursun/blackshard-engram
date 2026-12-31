@@ -3468,9 +3468,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > guitar turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > guitar turns in from the walk without snaps or sliding feet",
-   "count": 4,
+   "count": 2,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.L, hand.R)"
+   "reason": "pop (forearm.L, hand.L)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > hair_comb turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -5134,9 +5134,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar turns in from the walk without snaps or sliding feet",
-   "count": 8,
+   "count": 7,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); blend (shin.L, thigh.L); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); blend (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > kamp_guitar.light turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -6723,9 +6723,9 @@
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_sandcastle turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_sandcastle turns in from the walk without snaps or sliding feet",
-   "count": 7,
+   "count": 6,
    "cause": "hand-over: a play and a walk hand over with no blend",
-   "reason": "blend (forearm.R, thigh.L, upperArm.R); pop (forearm.L, shin.L, thigh.L); corner (root)"
+   "reason": "blend (forearm.R, thigh.L, upperArm.R); pop (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > plaj_skip turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -12666,9 +12666,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > guitar moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > guitar moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 4,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.L, hand.R, …); stop (root)"
+   "reason": "pop (forearm.L, hand.L, upperArm.R); stop (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > hair_comb moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -14332,9 +14332,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 5,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > kamp_guitar.light moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -15935,9 +15935,9 @@
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_sandcastle moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_sandcastle moves without snaps, prop pops or sliding feet",
-   "count": 5,
+   "count": 3,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, shin.L, thigh.L, upperArm.L); corner (root)"
+   "reason": "pop (shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > plaj_skip moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -19190,16 +19190,16 @@
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 0.5 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 0.5 m/s moves without snaps, prop pops or sliding feet",
-   "count": 6,
+   "count": 5,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root)"
   },
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 4.8 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar at 4.8 m/s moves without snaps, prop pops or sliding feet",
-   "count": 7,
+   "count": 6,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.L, forearm.R, hand.R, shin.L, …); corner (root); speed (root)"
+   "reason": "pop (forearm.L, forearm.R, shin.L, thigh.L); corner (root); speed (root)"
   },
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > kamp_guitar.light at 0.5 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
@@ -19477,7 +19477,7 @@
   "anim/snaps.test.ts › paced moves at the slowest and the fastest walk setting, played in full and cut > plaj_sandcastle at 4.8 m/s moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.test.ts",
    "test": "paced moves at the slowest and the fastest walk setting, played in full and cut > plaj_sandcastle at 4.8 m/s moves without snaps, prop pops or sliding feet",
-   "count": 8,
+   "count": 7,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (forearm.L, hand.L, shin.L, shin.R, …); corner (root); speed (root)"
   },
