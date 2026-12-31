@@ -1,7 +1,8 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf, rightOf, type Point } from "../../../layout";
 import { PARK_DIMS } from "../../../station/park/dims";
-import { toWorld, type Frame } from "../../frame";
+import { clonePose, toWorld, type Frame } from "../../frame";
+import { thighDeep } from "../../fit";
 import { ANKLE } from "../../ik";
 import { smooth } from "../../sequence";
 import { calmBody, nudge } from "../../stance";
@@ -20,10 +21,11 @@ const S = PARK_DIMS.stretch;
 // The palm point (ik.ts palmPoint) rests this far over a rail's top: the hand's own half thickness.
 export const PALM_OVER = 0.015;
 
-type Basis = { s: Spot; o: Point; F: Point; R: Point; heading: number };
+// `deep`: how much deeper the body's thighs are than the medium body's (fit.ts thighDeep).
+type Basis = { s: Spot; o: Point; F: Point; R: Point; heading: number; deep: number };
 
-function basis(s: Spot): Basis {
-  return { s, o: s.pose, F: forwardOf(s.poseLook), R: rightOf(s.poseLook), heading: s.poseLook };
+function basis(s: Spot, deep = 0): Basis {
+  return { s, o: s.pose, F: forwardOf(s.poseLook), R: rightOf(s.poseLook), heading: s.poseLook, deep };
 }
 
 const at = (b: Basis, right: number, forward: number): Point => ({ x: b.o.x + b.R.x * right + b.F.x * forward, y: b.o.y + b.R.y * right + b.F.y * forward });
@@ -200,6 +202,10 @@ export const STRETCH = {
   // The held foot: the thigh 20° behind upright, the knee folded 150° (inside the house knee limit), the ankle in reach.
   quad: { root: 0.46, foot: [0.09, 0.92, -0.22] as Vec3 },
   bend: { angle: 0.26, hands: 0.2, up: 1.0, period: 3 },
+  // A body whose thighs are deeper than the medium body's (Basis.deep) holds the quad stretch's foot `quad` metres
+  // further back per metre of that depth, so the heel comes up to the deeper back of the thigh rather than into it,
+  // and folds over the raised leg in the hamstring stretch `fold` less per metre.
+  deep: { quad: 1.5, fold: 5, lift: 5, ease: 0.3 },
   enter: 1.6,
   exit: 2.4,
 };
@@ -296,10 +302,11 @@ function posture(b: Basis, p: Posture, t: number): Frame {
     const ankle: Vec3 = [plant.x + b.F.x * off, S.low - ry, plant.y + b.F.y * off];
     const local = toRootLocal(f, ankle);
     f.feet[up] = { p: local, knee: [0, 1, 0.3], toe: th };
-    nudge(f.body, "hips", 0.35 * H.fold);
-    nudge(f.body, "spine", 0.35 * H.fold);
-    nudge(f.body, "chest", 0.2 * H.fold);
-    nudge(f.body, "head", -0.5 * H.fold);
+    const fold = H.fold * Math.max(0, 1 - STRETCH.deep.fold * b.deep);
+    nudge(f.body, "hips", 0.35 * fold);
+    nudge(f.body, "spine", 0.35 * fold);
+    nudge(f.body, "chest", 0.2 * fold);
+    nudge(f.body, "head", -0.5 * fold);
     // Both hands rest on the raised thigh above the knee.
     const hip = toWorld(f, [-sx(up) * 0.09, 0.92, 0]);
     const knee: Vec3 = [hip[0] + (ankle[0] - hip[0]) * 0.4, hip[1] + (ankle[1] - hip[1]) * 0.4 + 0.07, hip[2] + (ankle[2] - hip[2]) * 0.4];
@@ -327,8 +334,9 @@ function posture(b: Basis, p: Posture, t: number): Frame {
     const far: "L" | "R" = near === "R" ? "L" : "R";
     const fx = far === "L" ? 1 : -1;
     f.feet[near] = { p: [-fx * 0.1, ANKLE, 0], knee: [-fx * 0.1, 0, 1] };
-    f.feet[far] = { p: [fx * Q.foot[0], Q.foot[1], Q.foot[2]], knee: [fx * 0.05, -1, -0.35], toe: 0.6 };
-    const hold = toWorld(f, [fx * Q.foot[0], Q.foot[1] + 0.01, Q.foot[2] - 0.03]);
+    const back = Q.foot[2] - STRETCH.deep.quad * b.deep;
+    f.feet[far] = { p: [fx * Q.foot[0], Q.foot[1], back], knee: [fx * 0.05, -1, -0.35], toe: 0.6 };
+    const hold = toWorld(f, [fx * Q.foot[0], Q.foot[1] + 0.01, back - 0.03]);
     reachTo(f, far, hold, 1, { elbow: [fx * 0.4, -1, -0.6], wrist: [0, 0, 0] });
     const h = at(b, 0, rail);
     reachTo(f, near, [h.x, S.high + STRETCH.palm, h.y], 1, { elbow: [-fx * 0.6, -1, 0], wrist: [0.3, 0, 0] });
@@ -363,8 +371,9 @@ function freeQuad(b: Basis, rail: number, t: number): Frame {
   const near: "L" | "R" = far === "R" ? "L" : "R";
   const fx = far === "L" ? 1 : -1;
   f.feet[near] = { p: [-fx * 0.1, ANKLE, 0], knee: [-fx * 0.1, 0, 1] };
-  f.feet[far] = { p: [fx * Q.foot[0], Q.foot[1], Q.foot[2]], knee: [fx * 0.05, -1, -0.35], toe: 0.6 };
-  const hold = toWorld(f, [fx * Q.foot[0], Q.foot[1] + 0.01, Q.foot[2] - 0.03]);
+  const back = Q.foot[2] - STRETCH.deep.quad * b.deep;
+  f.feet[far] = { p: [fx * Q.foot[0], Q.foot[1], back], knee: [fx * 0.05, -1, -0.35], toe: 0.6 };
+  const hold = toWorld(f, [fx * Q.foot[0], Q.foot[1] + 0.01, back - 0.03]);
   reachTo(f, far, hold, 1, { elbow: [fx * 0.4, -1, -0.6], wrist: [0, 0, 0] });
   reachTo(f, near, toWorld(f, [-fx * 0.55, 1.3, 0.1]), 1, { elbow: [-fx, -0.3, 0], wrist: [0, 0, 0] });
   lookTo(f, viewer(f), 0.5);
@@ -396,11 +405,32 @@ function transition(b: Basis, a: Posture, p: Posture, k: number, t: number): Fra
   const from = posture(b, a, t);
   const to = posture(b, p, t);
   // The bends ease their swing in from upright.
-  return stepBlend(from, to, k);
+  const f = stepBlend(from, to, k);
+  // Into, out of or between the hamstring stretches a body with deeper thighs straightens its back for the step (all
+  // of the fold, eased in over the first STRETCH.deep.ease of the step and out over the last), and between the two
+  // it lifts its hands off the thigh too (`lift` metres per metre of depth), so the swinging leg passes the deeper
+  // waist and the hands instead of going up into them under a folded back.
+  const ham = (x: Posture) => x === "hamL" || x === "hamR";
+  if (b.deep > 0 && a !== p && (ham(a) || ham(p))) {
+    const D = STRETCH.deep;
+    const u = smooth(clamp01(Math.min(k, 1 - k) / D.ease));
+    const up = STRETCH.ham.fold * u;
+    f.body = clonePose(f.body);
+    nudge(f.body, "hips", -0.35 * up);
+    nudge(f.body, "spine", -0.35 * up);
+    nudge(f.body, "chest", -0.2 * up);
+    nudge(f.body, "head", 0.5 * up);
+    const off = ham(a) && ham(p) ? D.lift * b.deep * u : 0;
+    for (const side of ["L", "R"] as const) {
+      const h = f.hands[side];
+      if (h) f.hands[side] = { ...h, p: [h.p[0], h.p[1] + off, h.p[2]] };
+    }
+  }
+  return f;
 }
 
 function stretchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
-  const b = basis(spotOf(ctx));
+  const b = basis(spotOf(ctx), thighDeep(ctx.body, ctx.build));
   const home = standing(b.s.stand.x, b.s.stand.y, b.s.look, t);
   if (phase === "loop") return routine(b, t);
   if (phase === "enter") return stepBlend(home, posture(b, "stand", t), t / STRETCH.enter);

@@ -185,8 +185,8 @@ export function lawnRoot(s: Spot): Point & { heading: number } {
 }
 
 // Half way between sitting and lying: leaning back on straight arms, the legs sliding out.
-export function reclined(x: number, y: number, heading: number, ground: number, t: number, lift = 0): Frame {
-  const f = grassSit(x, y, heading, ground, t, lift);
+export function reclined(x: number, y: number, heading: number, ground: number, t: number, lift = 0, deep = 0): Frame {
+  const f = grassSit(x, y, heading, ground, t, lift, deep);
   f.body = clonePose(f.body);
   nudge(f.body, "spine", -0.5);
   nudge(f.body, "chest", -0.1);
@@ -213,17 +213,18 @@ export function lawnLying(s: Spot, t: number, fit?: LieFit): Frame {
   return f;
 }
 
-// k: 0 standing at the stand, 1 lying; the same path both ways.
-export function lawnDown(s: Spot, k: number, t: number, lying: (t: number) => Frame, seatedK: number = LAWN_REST.in.sit, roll = true, lift = 0): Frame {
+// k: 0 standing at the stand, 1 lying; the same path both ways. `lift` and `deep` fit the sitting to the body
+// (grassSit).
+export function lawnDown(s: Spot, k: number, t: number, lying: (t: number) => Frame, seatedK: number = LAWN_REST.in.sit, roll = true, lift = 0, deep = 0): Frame {
   const r = lawnRoot(s);
   const W = LAWN_REST.in.walk;
   const stand = upAt(s.stand, s.look, t);
   const at = onFloor(upAt(r, r.heading, t), GROUND.lawn);
   if (k < W) return plantedStep(stand, at, k / W);
-  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift);
+  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift, deep);
   if (k < seatedK) return groundDown(at, sit, (k - W) / (seatedK - W));
   const q = (k - seatedK) / (1 - seatedK);
-  const mid = reclined(r.x, r.y, r.heading, GROUND.lawn, t, lift);
+  const mid = reclined(r.x, r.y, r.heading, GROUND.lawn, t, lift, deep);
   const flat = lying(0);
   const f = q < 0.5 ? blend(sit, mid, smooth(q / 0.5)) : blend(mid, flat, smooth((q - 0.5) / 0.5));
   return roll ? rolled(f, sit, flat) : f;
