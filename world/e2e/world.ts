@@ -220,11 +220,15 @@ export const NOTIFY_SHIM = `
   window.Notification = RecordedNotification;
 `;
 
+// A hidden window as the browser has it: not visible and without focus. The screen counts a focused page as shown
+// whatever its visibility state says (live/visibility.ts), so the focus goes with it.
 export async function setHidden(page: Page, hidden: boolean): Promise<void> {
   await page.evaluate((h) => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
     Object.defineProperty(document, "hidden", { configurable: true, get: () => h });
+    Object.defineProperty(document, "hasFocus", { configurable: true, value: () => !h });
     document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event(h ? "blur" : "focus"));
   }, hidden);
 }
 
