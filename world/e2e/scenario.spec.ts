@@ -54,7 +54,8 @@ async function chatJob(after: number): Promise<{ id: string; status: string; end
 // the moves it drew.
 let software = false;
 
-// The drink move, or one of its drink's own moves (`drink.water`: the server picks a drink when the agent names none).
+// The drink move or the named drink's own move (`drink.water`). The scenario names water: without a beverage the World
+// picks one at random (body/life.rs random_variant), and the status line names it ("Portakallı gazoz içiyor").
 const drinking = (move: string | null | undefined): boolean => move === "drink" || !!move?.startsWith("drink.");
 
 async function openScreen(): Promise<Page> {
@@ -263,7 +264,7 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   const since = await lastSeq(page);
   const before = (await control.world(worldId)).needs[1];
   expect(before).toBeLessThan(100);
-  await control.turn({ answer: "Su içmeye gidiyorum.", tools: [{ name: "chat_history", input: { view: "conversations" } }, { name: "live", input: { activities: [{ type: "drink" }] } }] });
+  await control.turn({ answer: "Su içmeye gidiyorum.", tools: [{ name: "chat_history", input: { view: "conversations" } }, { name: "live", input: { activities: [{ type: "drink", beverage: "water" }] } }] });
   await send(page, "Biraz su iç");
   await answered(page, "Su içmeye gidiyorum.");
   const history = (await control.calls()).world_tools.filter((w) => w.tool === "chat_history").pop()!;
