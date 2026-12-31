@@ -24,8 +24,11 @@ async fn call(w: &crate::testkit::TestWorld, cookie: &str, method: reqwest::Meth
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_session_ends_on_logout_or_after_its_idle_time_and_the_map_is_pruned() {
+    // Idle time is aged into a session instead of slept through: a slow machine's own pauses between two calls never
+    // come near the idle limit, and the checks do not hang on how long a sleep really lasted.
+    const IDLE: Duration = Duration::from_secs(60);
     let w = start_with(Rules {
-        session_idle_ms: 400,
+        session_idle_ms: IDLE.as_millis() as u64,
         ..quick()
     })
     .await;
@@ -43,17 +46,17 @@ async fn a_session_ends_on_logout_or_after_its_idle_time_and_the_map_is_pruned()
     assert_eq!(status, 401, "the logged out session is gone");
     assert!(s.closes().await, "its screen is closed");
     let (idle, _) = w.signed_in(c, &key).await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    w.app.age_sessions(Some(&idle), IDLE);
     let (status, _, _) = call(&w, &idle, reqwest::Method::GET, "/api/settings", None).await;
     assert_eq!(status, 401, "an idle session expires");
     let (kept, _) = w.signed_in(c, &key).await;
     for _ in 0..4 {
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        w.app.age_sessions(Some(&kept), IDLE * 3 / 4);
         let (status, _, _) = call(&w, &kept, reqwest::Method::GET, "/api/settings", None).await;
         assert_eq!(status, 200, "use keeps a session alive");
     }
     let _left = w.signed_in(c, &key).await;
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    w.app.age_sessions(None, IDLE);
     assert!(w.app.session_count() >= 2);
     w.app.prune_sessions();
     assert_eq!(w.app.session_count(), 0, "expired sessions leave the map");

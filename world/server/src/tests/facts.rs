@@ -256,11 +256,22 @@ async fn one_builder_gives_every_thinking_kind_the_same_live_state_block_leftove
             .query_row("SELECT id FROM life_activities WHERE world_id = ?1 AND type = 'eat'", [sc.world], |r| r.get(0))
             .unwrap();
     crate::activity::add_leftover(&sc.w.app.db(), sc.world, meal, "closed").unwrap();
-    let chat = live_block(&sc, JobKind::Chat);
-    for fact in ["Bekleyen ev işleri: ", "Yarım kalan: ", "dama oyunu sürüyor", "Tokum."] {
-        assert!(chat.contains(fact), "{fact}:\n{chat}");
+    // The house goes on living while the blocks are built: a mop robot leaves its dock, the clock's minute turns. The
+    // blocks are compared only when the chat's block reads the same before and after them, so every kind is built from
+    // one moment of the house.
+    for _ in 0..50 {
+        let chat = live_block(&sc, JobKind::Chat);
+        for fact in ["Bekleyen ev işleri: ", "Yarım kalan: ", "dama oyunu sürüyor", "Tokum."] {
+            assert!(chat.contains(fact), "{fact}:\n{chat}");
+        }
+        let blocks: Vec<(JobKind, String)> = THINKING.into_iter().map(|kind| (kind, live_block(&sc, kind))).collect();
+        if live_block(&sc, JobKind::Chat) != chat {
+            continue;
+        }
+        for (kind, block) in blocks {
+            assert_eq!(block, chat, "{kind:?} sees the chat's live state");
+        }
+        return;
     }
-    for kind in THINKING {
-        assert_eq!(live_block(&sc, kind), chat, "{kind:?} sees the chat's live state");
-    }
+    panic!("the house never stood still for one round of blocks");
 }

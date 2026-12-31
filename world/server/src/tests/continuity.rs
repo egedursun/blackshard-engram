@@ -41,6 +41,7 @@ async fn open(rules: Rules, profile: Option<Value>) -> Scene {
     let mut s = w.screen(&cookie).await;
     answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    super::body::no_job_running(&w, world, &mut s).await;
     Scene { w, fake, c, world, cookie, s }
 }
 

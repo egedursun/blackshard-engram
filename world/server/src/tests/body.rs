@@ -25,14 +25,43 @@ pub fn paced(pace: u64) -> Rules {
 }
 
 pub async fn scene(rules: Rules) -> Scene {
+    scene_with(rules, Value::Null).await
+}
+
+/// A scene whose world opens with these settings (`PATCH /api/settings`) already in place, so nothing the settings
+/// turn off (a pastime, a forced need) can begin while the scene is set up.
+pub async fn scene_with(rules: Rules, settings: Value) -> Scene {
     let w = start_with(rules).await;
     let (fake, c) = w.profile("ev").await;
     let key = fake.key("k1", Some("p1"));
     let (cookie, world) = w.signed_in(c, &key).await;
+    if !settings.is_null() {
+        let answer = w
+            .http
+            .patch(w.url("/api/settings"))
+            .header("cookie", format!("{}={cookie}", crate::rules::COOKIE))
+            .json(&settings)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(answer.status(), 200, "{settings}");
+    }
     let mut s = w.screen(&cookie).await;
     answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    no_job_running(&w, world, &mut s).await;
     Scene { w, fake, c, world, cookie, s }
+}
+
+/// Waits until no job runs in the world, then reads the screen up to now. The greeting's job ends through its own
+/// hook after its answer is shown: a job a test starts while it still runs would find the body taken. Reading up to a
+/// fresh snapshot leaves what the greeting sent meanwhile in `seen`, so it is never taken for what a test triggers.
+pub async fn no_job_running(w: &TestWorld, world: i64, s: &mut Screen) {
+    eventually("the greeting's job has ended", || {
+        store::running_jobs(&w.app.db(), world).is_ok_and(|running| running.is_empty())
+    })
+    .await;
+    s.caught_up().await;
 }
 
 pub fn owner() -> Value {
@@ -996,19 +1025,23 @@ async fn a_missing_job_end_closes_when_blackshard_goes_silent_and_frees_the_body
     sc.fake.job_start(&job).await.unwrap();
     timed(&sc.fake, &job, "s1", "SearchIndexTool", json!({})).await;
     assert!(sc.w.app.owners(sc.world, "orb_cabinet").iter().any(|o| o.as_deref() == Some(AGENT)));
+    let id = store::job_by_blackshard(&sc.w.app.db(), sc.c, job["id"].as_str().unwrap()).unwrap().unwrap().id;
     sc.fake.silence_models(true);
-    eventually("the job is closed", || {
-        sc.w.jobs(sc.world)
-            .iter()
-            .any(|j| j.blackshard_job_id.as_deref() == job["id"].as_str() && j.status == "error")
+    // The orphan is logged once its close has run to the end: the row is closed first and the body freed after it.
+    eventually("the orphan is logged", || {
+        sc.w.logs
+            .all()
+            .lines()
+            .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+            .any(|v| v["event"] == "job_orphaned" && v["job"] == id.as_str())
     })
     .await;
+    assert!(sc.w.jobs(sc.world).iter().any(|j| j.id == id && j.status == "error"));
     assert!(sc.w.app.owners(sc.world, "orb_cabinet").iter().all(Option::is_none));
     assert_eq!(
         sc.w.activity(sc.world).into_iter().find(|a| a.call_id.as_deref() == Some("s1")).unwrap().status,
         "cancelled"
     );
-    eventually("the orphan is logged", || sc.w.logs.all().contains("job_orphaned")).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1035,10 +1068,8 @@ async fn the_sweep_frees_copies_owned_by_no_living_job_and_unsticks_the_queue() 
     let robot = store::job_by_blackshard(&sc.w.app.db(), sc.c, bot["id"].as_str().unwrap()).unwrap().unwrap();
     store::close_job_if_running(&sc.w.app.db(), &robot.id, "error").unwrap();
     assert_eq!(sc.w.app.body_sweep(), 1);
-    assert_eq!(
-        tokio::time::timeout(Duration::from_secs(2), waiting).await.unwrap().unwrap(),
-        json!({ "decision": "run" })
-    );
+    // WAIT only guards against a hang: the freed copy's answer travels back through the fake BlackShard.
+    assert_eq!(tokio::time::timeout(WAIT, waiting).await.unwrap().unwrap(), json!({ "decision": "run" }));
     assert!(sc.w.logs.all().contains("body_sweep"));
     assert_eq!(sc.w.app.body_sweep(), 0, "nothing is left to sweep");
 }
@@ -1334,19 +1365,26 @@ async fn a_job_that_ends_while_the_agent_talks_lets_the_talk_finish_its_first_tu
     lag(&sc.w.app, 300);
     sc.s.until_seen(before, "the talk and its end", |seen| {
         seen.iter()
-            .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "talk")
+            .position(|v| v["event"]["type"] == "animation_start" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "talk")
+            .is_some_and(|k| {
+                seen[k..]
+                    .iter()
+                    .any(|v| v["event"]["type"] == "animation_stop" && v["event"]["actor"] == AGENT && v["event"]["animation"] == "talk")
+            })
     })
     .await;
     let agent: Vec<&Value> = sc.s.seen[before..]
         .iter()
         .filter(|v| v["event"]["actor"] == AGENT && (v["event"]["type"] == "animation_start" || v["event"]["type"] == "animation_stop"))
         .collect();
-    let talk = agent
+    let started = agent
         .iter()
-        .find(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "talk")
+        .position(|v| v["event"]["type"] == "animation_start" && v["event"]["animation"] == "talk")
         .expect("the agent talks");
+    let talk = agent[started];
     let turn_end = talk["event"]["start"].as_i64().unwrap() + talk["event"]["first_cycle_ms"].as_i64().unwrap();
-    let stop = agent
+    // The stop of this talk, after its start: the greeting's own talk may still end once this test has begun.
+    let stop = agent[started..]
         .iter()
         .find(|v| v["event"]["type"] == "animation_stop" && v["event"]["animation"] == "talk")
         .expect("the talk ends");

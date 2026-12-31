@@ -1223,9 +1223,12 @@ async fn chores_handed_over_the_mcp_tool_alone_walk_the_engram_to_the_robot_stat
         ..paced(10)
     })
     .await;
-    let from = sc.s.seen.len();
     let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
+    // At this pace the idle engram strolls every few hundred milliseconds: a stroll it began before the job took the
+    // body is read here, so the walk looked for is the one the hand-off makes.
+    sc.s.caught_up().await;
+    let from = sc.s.mark();
     let seven = ["trash", "dishes", "wipe_table", "dust", "mop", "sweep", "laundry"];
     let first = json!({ "activities": seven.map(|c| json!({ "type": c, "robot": true })) });
     let second = json!({ "activities": [{ "type": "make_bed", "robot": true }] });

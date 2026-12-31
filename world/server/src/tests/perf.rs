@@ -136,8 +136,19 @@ async fn measure(w: &TestWorld, path: &str, run: impl std::future::Future<Output
     }
     taken();
     run.await;
+    // What the path spawns counts too: a job's end leaves the turn's memory check to a task of its own, which may run
+    // before or after the answer. The window closes once the connection has been quiet for a step, so that work is
+    // always in it and the count never depends on which came first.
+    let mut statements = taken();
+    for _ in 0..QUERY_QUIET_TRIES {
+        tokio::time::sleep(std::time::Duration::from_millis(QUERY_QUIET_STEP_MS)).await;
+        let late = taken();
+        if late.is_empty() {
+            break;
+        }
+        statements.extend(late);
+    }
     w.app.db().trace(None);
-    let statements = taken();
     let cost = cost_of(&w.app.db(), &statements);
     (budget, cost)
 }
@@ -217,4 +228,49 @@ async fn hot_paths_stay_within_their_query_budget_with_a_long_history() {
         }
     }
     assert!(over.is_empty(), "over budget:\n{}", over.join("\n"));
+}
+
+static KEY_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn key_read(sql: &str) {
+    if sql.contains("FROM world_keys") {
+        KEY_READS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The body asks whether the world is held on every step of every moving actor, so how often it asks depends on how
+/// its tasks wake. The answer's database part is read once per change of the world's rows or keys: the statements a
+/// path costs never depend on wake timing, and a change is still seen at the very next check.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hold_check_reads_the_database_once_per_change_not_once_per_wake() {
+    let sc = super::body::scene(quick()).await;
+    let (app, world) = (std::sync::Arc::clone(&sc.w.app), sc.world);
+    app.stop_background();
+    eventually("the background loops stop", || app.loops_running() == 0).await;
+    let reads = || KEY_READS.load(std::sync::atomic::Ordering::SeqCst);
+    app.db().trace(Some(key_read));
+    assert!(app.holding(world), "a visible screen holds the open world");
+    let warm = reads();
+    assert!(warm <= 1, "the first check reads the keys at most once: {warm}");
+    for _ in 0..200 {
+        assert!(app.holding(world));
+    }
+    assert_eq!(reads(), warm, "two hundred more checks read nothing");
+    app.db().execute("UPDATE world_keys SET invalid_at = 1 WHERE world_id = ?1", [world]).unwrap();
+    assert!(!app.holding(world), "a key made invalid ends the hold at the next check");
+    assert!(!app.is_open(world));
+    for _ in 0..200 {
+        assert!(!app.holding(world));
+    }
+    app.db()
+        .execute("UPDATE world_keys SET invalid_at = NULL WHERE world_id = ?1", [world])
+        .unwrap();
+    assert!(app.holding(world), "and the key made valid again brings it back");
+    app.db().trace(None);
+    let after = reads();
+    assert!(
+        after - warm <= 3,
+        "one read after each change, whatever the number of checks: {} reads for 401 checks",
+        after - warm
+    );
 }

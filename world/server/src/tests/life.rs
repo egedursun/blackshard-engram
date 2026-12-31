@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::answered;
-use super::body::{owner, scene, Scene};
+use super::body::{owner, scene, scene_with, Scene};
 use crate::activity::{self, LifeRow};
 use crate::db::now_ms;
 use crate::protocol::{JobKind, LifeStatus};
@@ -346,7 +346,9 @@ async fn acceptance_10_go_to_sleep_answers_at_once_and_sleep_starts_when_the_job
     let live = sc.fake.world_results().into_iter().find(|r| r.0 == "live").unwrap();
     assert_eq!(live.2["activities"][0]["starts_after_this_job"], true);
     assert_eq!(live.2["activities"][0]["started"], false);
-    let walking = sc.s.until("the sleep starts", state("sleep", "walking")).await;
+    // The job's end starts the sleep, and the answer's last event may be sent after that: the walk is looked for
+    // from the message on, and its order against the answer's text is checked just below.
+    let walking = sc.s.until_from(before, "the sleep starts", state("sleep", "walking")).await;
     let seen = &sc.s.seen[before..];
     let text_at = seen.iter().position(|v| v["event"]["type"] == "chat_delta").unwrap();
     let sleep_at = seen.iter().position(state("sleep", "walking")).unwrap();
@@ -379,13 +381,16 @@ async fn sleep_asked_in_a_job_never_holds_that_jobs_later_tools() {
 #[tokio::test(flavor = "multi_thread")]
 async fn acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_break_it_and_the_agent_drinks_on_waking() {
     let pace = 1;
-    let mut sc = scene(lively(pace, 10)).await;
-    patch(&sc, json!({ "leisure": false })).await;
+    // At this pace a full thirst runs dry in 3.6 s, so nothing is forced until the sleep runs: a slow start would
+    // otherwise force a drink (or the sleep) before the sleep that is asked for.
+    let mut sc = scene_with(lively(pace, 10), json!({ "leisure": false, "forced_below": 0 })).await;
     let job = Fake::job("trigger", owner());
     sc.fake.job_start(&job).await.unwrap();
+    // Thirst falls from 15 below ten in three minutes of the world's time (180 ms here): it is set low once the sleep
+    // runs, so a slow walk to the bed never lets it fall first and force a drink before the sleep.
     for (need, v) in [
         ("sleep", 0.0),
-        ("thirst", 15.0),
+        ("thirst", 100.0),
         ("hunger", 100.0),
         ("toilet", 100.0),
         ("hygiene", 100.0),
@@ -398,6 +403,8 @@ async fn acceptance_11_thirst_falling_below_ten_in_an_hour_of_sleep_does_not_bre
     sc.fake.job_end(&job, "done", "").await.unwrap();
     let running = sc.s.until("the sleep", state("sleep", "running")).await;
     let started = running["event"]["started_at"].as_i64().unwrap();
+    patch(&sc, json!({ "forced_below": crate::rules::RULES.forced_below })).await;
+    sc.w.app.set_need(sc.world, "thirst", 15.0);
     eventually("thirst falls below ten", || values(&sc)[1] < 10.0).await;
     let sleeping = life_rows(&sc).into_iter().rfind(|r| r.0 == "sleep").unwrap();
     assert_eq!(sleeping.1, "running", "thirst falls below ten while the agent still sleeps");
@@ -555,7 +562,7 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
         .await;
     let refused = crate::text::say(crate::text::Code::GaleriNoDrawings, crate::text::Lang::Tr);
     assert!(failed && answer.as_str() == Some(refused.as_str()), "no drawing hangs: {answer}");
-    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), crate::db::now_ms()));
+    super::hang_drawing(&sc).await;
     for (name, _) in crate::life::LEISURE {
         if crate::rules::FACIAL_HAIR_KINDS.contains(&name) {
             let (failed, answer) = sc
@@ -1815,10 +1822,12 @@ async fn asked_in_a_chat_the_pastimes_that_take_a_choice_start_with_that_choice(
             tools: vec![life("live", json!({ "activities": [activity] }))],
             ..Turn::default()
         });
+        // The pastime may start before the answer's last event is sent, so it is looked for from the message on.
+        let from = sc.s.mark();
         answered(&mut sc.s, text).await;
         let live = sc.fake.world_results().into_iter().rfind(|r| r.0 == "live").unwrap();
         assert!(live.2["activities"][0]["affects"] == "none", "{text}: {}", live.2);
-        sc.s.until(kind, state(kind, "running")).await;
+        sc.s.until_from(from, kind, state(kind, "running")).await;
         let db = sc.w.app.db();
         let (source, chosen): (String, Option<String>) = db
             .query_row(

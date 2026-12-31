@@ -1184,8 +1184,10 @@ impl Stage {
         let work = self.chore_work(act.kind.name).filter(|_| status == LifeStatus::Cut);
         let result = ended_at.map(|_| {
             let mut r = serde_json::json!({ "status": status.as_str(), "affects": life::affects(act.kind.name) });
+            // The whole number of what the screen was told (`act_view` sends it to one decimal): rounding the raw gain
+            // instead logs 72 where the screen showed 72.5.
             if let Some(g) = gained {
-                r["gained"] = serde_json::json!(g.round() as i64);
+                r["gained"] = serde_json::json!(round1(g).round() as i64);
             }
             if let Some(w) = &work {
                 r["work"] = serde_json::json!(w);

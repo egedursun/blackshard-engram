@@ -526,6 +526,9 @@ pub fn decline_activity(conn: &Connection, job_id: &str, call_id: &str) -> Sql<b
     Ok(changed == 1)
 }
 
+/// Cancels the ended job's tool calls still open. Only calls: a life activity the job asked for (its row has no
+/// call id) goes on after the job and is ended by the life, so a meal already on its way or running is never logged
+/// as cancelled while the engram eats.
 pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<Vec<String>> {
     let open = format!(
         "job_id = ?1 AND status = 'running' AND NOT {} AND call_id IS NOT NULL",
@@ -537,10 +540,7 @@ pub fn cancel_open_activity(conn: &Connection, job_id: &str) -> Sql<Vec<String>>
         rows.collect::<Sql<_>>()?
     };
     conn.execute(
-        &format!(
-            "UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE job_id = ?1 AND status = 'running' AND NOT {}",
-            crate::activity::ROBOT_CHORE
-        ),
+        &format!("UPDATE activity_log SET status = 'cancelled', ended_at = ?2 WHERE {open}"),
         params![job_id, now_ms()],
     )?;
     Ok(calls)

@@ -417,9 +417,19 @@ async fn the_profile_is_read_with_the_key_that_last_worked_and_a_newer_key_that_
     let (fake, c) = w.profile("ev").await;
     let old = fake.key("k1", Some("p1"));
     let fresh = fake.key("k2", Some("p2"));
+    // Each sign-in reads the profile in the background: the next one signs in once the last read worked, so the fresh
+    // key is the one that last worked, whichever read a slow machine would finish first.
+    // `leads(a, b)`: the server tries key `a` before key `b` (listed second, so a tie never counts).
+    let leads = |a: &str, b: &str| {
+        let mut keys = [(crate::vault::digest(b), false), (crate::vault::digest(a), true)];
+        w.app.profiles.order(c, &mut keys);
+        keys[0].1
+    };
     w.signed_in(c, &old).await;
+    eventually("the first sign-in reads the profile", || leads(&old, "a key never used")).await;
     w.signed_in(c, &fresh).await;
-    eventually("both sign-ins read the profile", || fake.profile_reads() >= 2).await;
+    eventually("the fresh key last read the profile", || leads(&fresh, &old)).await;
+    assert!(fake.profile_reads() >= 2, "both sign-ins read the profile");
     fake.expire("k2");
     fake.set_profile(json!({ "name": "Deniz Yıldız", "birthDate": "1990-04-02", "gender": "female", "language": "tr" }));
     let missed = || w.logs.all().matches("\"profile_missed\"").count();

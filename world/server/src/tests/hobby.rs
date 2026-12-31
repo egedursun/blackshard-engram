@@ -152,6 +152,7 @@ async fn the_works_on_the_displays_survive_a_restart_with_the_oldest_replaced_an
     let mut s = w.screen(&cookie).await;
     answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    super::body::no_job_running(&w, world, &mut s).await;
     quiet(&w, &cookie).await;
     let mut sc = Scene { w, fake, c, world, cookie, s };
     for k in 0..9 {
