@@ -287,7 +287,8 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   const logged = await control.sql<{ kind: string; status: string }>(`SELECT kind, status FROM activity_log WHERE world_id = ${worldId} AND name = 'drink'`);
   expect(logged).toEqual([{ kind: "life", status: "done" }]);
   await page.locator('[data-action="activity"]').click();
-  await expect(page.locator("[data-activity] [data-record]").filter({ hasText: /drink|Su/ }).first()).toBeVisible();
+  // The record names where it happened ("Mutfakta su içti", the place register).
+  await expect(page.locator("[data-activity] [data-record]").filter({ hasText: /su içti/i }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-activity]")).toHaveCount(0);
   marks.lifeEnd = Date.now();
