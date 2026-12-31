@@ -1026,6 +1026,18 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
             Some(at) => format!("{}{}", &l[..at], l[at..].split_once(')').map_or("", |(_, rest)| rest)),
             None => l.to_string(),
         })
+        // Copies of one item nearby are counted ("bank ×2", here.rs `Many`): which items are near depends on where the
+        // walk has got to when the note is built, so the count is taken out like the others.
+        .map(|l| {
+            let mut kept = String::new();
+            let mut rest = l.as_str();
+            while let Some(at) = rest.find('×') {
+                kept.push_str(&rest[..at]);
+                rest = rest[at + '×'.len_utf8()..].trim_start_matches(|c: char| c.is_ascii_digit());
+            }
+            kept.push_str(rest);
+            kept
+        })
         .collect::<Vec<_>>()
         .join("\n");
     assert!(
@@ -1034,7 +1046,7 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time, the start time of the running activity, the robot, mop robot and drone counts and the station's gauge readings the note carries no number: {note}"
+        "apart from today's date and time, the start time of the running activity, the robot, mop robot and drone counts, the count of an item's copies nearby and the station's gauge readings the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");
