@@ -32112,7 +32112,7 @@
   "live/boundary.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 601–640: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 601–640: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 152,
+   "count": 154,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (forearm.L, forearm.R, hand.L, hand.R, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },

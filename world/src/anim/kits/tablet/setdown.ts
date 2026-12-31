@@ -208,7 +208,7 @@ function lerp3(a: Vec3, b: Vec3, k: number): Vec3 {
 
 /// How far the set-down leans the upper body forward (rad, spine and chest): at most `seated` on a chair or a bench,
 /// at most `low` kneeling, crouching, sitting on the ground or standing; never a deep fold.
-export const LEAN = { seated: 0.35, low: 0.6, step: 0.05, spine: 0.6, chest: 0.4, head: -0.35, margin: 0.01, chair: 0.3 };
+export const LEAN = { seated: 0.35, low: 0.6, step: 0.05, spine: 0.6, chest: 0.4, head: -0.35, margin: 0.01, chair: 0.3, tall: 0.7 };
 
 function leaned(body: Frame["body"], a: number): Frame["body"] {
   const joints = { ...body.joints };
@@ -260,8 +260,12 @@ function setSpot(base: Frame, h: ReturnType<typeof inHands>[number], y: number):
   if (hit) return hit;
   const kind = h.held.kind;
   const scale = h.held.scale ?? 1;
-  const pose = poseOf(base);
   const sk = fk(base.body);
+  // Standing only when the hips stand tall over the feet: a reclined reader on a lounger reads as upright to poseOf,
+  // and kneeling it down would fold its legs; it sets its book down as a seated body does.
+  const own = poseOf(base);
+  const footY = Math.min(jointPoint(sk, "foot.L").y, jointPoint(sk, "foot.R").y);
+  const pose: Pose = own === "standing" && jointPoint(sk, "hips").y - footY < LEAN.tall ? "sitting" : own;
   const s = h.side === "L" ? 1 : -1;
   const was = base.hands[h.side];
   const grip: Vec3 = was?.w ? was.p : [h.at[0], h.at[1] - y, h.at[2]];
