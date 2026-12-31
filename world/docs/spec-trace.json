@@ -14620,7 +14620,7 @@
    "text": "Search memory, look at a person, search again walks about 4 s at length / speed, 5.0 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:2263",
+     "at": "server/src/body.rs:2272",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14638,7 +14638,7 @@
    "text": "Open a received document, read it, search memory, write on the board walks about 37 s at length / speed, 38.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:2263",
+     "at": "server/src/body.rs:2272",
      "has": "pub fn walk_ms"
     }
    ],
@@ -14656,7 +14656,7 @@
    "text": "Going between memory and the web, then writing walks about 25 s at length / speed in the original plan; the 2.84 m corridors of the 2026-12-27 plan add about 0.3 m to each of its four crossings between the library, command room and workshop, so it is checked at 26 s, 27.5 s with the acceleration ramps.",
    "impl": [
     {
-     "at": "server/src/body.rs:2263",
+     "at": "server/src/body.rs:2272",
      "has": "pub fn walk_ms"
     }
    ],
@@ -16425,7 +16425,7 @@
      "has": "pub fn body_visibility"
     },
     {
-     "at": "server/src/body.rs:2263",
+     "at": "server/src/body.rs:2272",
      "has": "pub fn walk_ms"
     },
     {

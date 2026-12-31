@@ -2226,7 +2226,16 @@ impl App {
                 let now = now_ms();
                 let keep = now - st.rules.settle_keep_ms;
                 st.settles.retain(|_, at| *at >= keep);
-                let dead = st.orphans(&living);
+                // The living jobs were read before the stage was taken: an actor whose job started since (a new job
+                // taking the body) is not an orphan, so each one found is checked again here.
+                let dead: Vec<(String, Option<String>)> = st
+                    .orphans(&living)
+                    .into_iter()
+                    .filter(|(_, job)| {
+                        !job.as_deref()
+                            .is_some_and(|j| crate::store::job(&self.db(), j).ok().flatten().is_some_and(|row| row.status == "running"))
+                    })
+                    .collect();
                 for (aid, job) in &dead {
                     let job = job.clone().unwrap_or_default();
                     st.drop_job(aid, &job, Reply::Deny(Code::JobGone), None, now, out);
