@@ -793,21 +793,27 @@ impl App {
         }
         self.life_ensure(world);
         let now = self.chores_now();
-        let (states, resumes) = {
+        let read = || {
             let db = self.db();
             match (crate::chores::load(&db, world), crate::chores::resumes(&db, world)) {
-                (Ok(states), Ok(resumes)) => (states, resumes),
-                _ => return,
+                (Ok(states), Ok(resumes)) => Some((states, resumes)),
+                _ => None,
             }
         };
-        let due = crate::chores::due(&states, now);
-        let takeovers = crate::chores::takeovers(&states, now);
-        if resumes.is_empty() && takeovers.is_empty() {
+        let Some((states, resumes)) = read() else { return };
+        if resumes.is_empty() && crate::chores::takeovers(&states, now).is_empty() {
             return;
         }
         let hold = self.holding(world);
         let (cleared, resumed, taken) = self.with_stage(world, |st, out| {
             use crate::body::chores::OnItsOwn;
+            // The chores are read again under the stage: a robot that finished one since the read above cleared it in
+            // the same lock, and the stale read would send a second robot to a chore already done.
+            let Some((states, resumes)) = read() else {
+                return (Vec::new(), Vec::new(), Vec::new());
+            };
+            let due = crate::chores::due(&states, now);
+            let takeovers = crate::chores::takeovers(&states, now);
             let at = now_ms();
             let (mut cleared, mut resumed, mut taken) = (Vec::new(), Vec::new(), Vec::new());
             for r in &resumes {

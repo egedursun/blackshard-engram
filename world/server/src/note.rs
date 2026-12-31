@@ -111,13 +111,21 @@ impl App {
             return String::new();
         }
         let mut found = Vec::new();
-        for part in parts.iter().copied() {
+        let began = Instant::now();
+        for (n, part) in parts.iter().copied().enumerate() {
             let (app, row) = (Arc::clone(self), job.clone());
             let mut running = tokio::task::spawn_blocking(move || part(&app, &row).filter(|t| !t.text.trim().is_empty()));
             let done = tokio::time::timeout_at(deadline, &mut running).await;
             if done.is_err() || Instant::now() >= deadline {
                 running.abort();
-                self.note("note_cut", &[("job", Field::Id(&job.id))]);
+                self.note(
+                    "note_cut",
+                    &[
+                        ("job", Field::Id(&job.id)),
+                        ("part", Field::Num(n as i64)),
+                        ("ms", Field::Num(began.elapsed().as_millis() as i64)),
+                    ],
+                );
                 break;
             }
             match done {

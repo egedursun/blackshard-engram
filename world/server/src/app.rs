@@ -761,6 +761,17 @@ impl App {
         lock(&self.sessions).len()
     }
 
+    /// Moves the last use of a session (every session, with `None`) `by` into the past, as idle time a test does not
+    /// have to sleep through.
+    #[cfg(test)]
+    pub fn age_sessions(&self, token: Option<&str>, by: Duration) {
+        for (t, at) in lock(&self.seen).iter_mut() {
+            if token.is_none_or(|token| token == t) {
+                *at = at.checked_sub(by).expect("the clock reaches back that far");
+            }
+        }
+    }
+
     pub fn end_session(&self, token: &str) -> Option<i64> {
         lock(&self.seen).remove(token);
         let session = lock(&self.sessions).remove(token)?;

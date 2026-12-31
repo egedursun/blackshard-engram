@@ -1049,16 +1049,22 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
     // One of the engram's drawings hangs in the gallery, so looking at it can be asked for (galeri.rs).
-    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), now_ms()));
+    super::hang_drawing(&sc).await;
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
-    let far = PASTIMES
-        .iter()
-        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
-        .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
-        .filter(|(_, d)| d.is_finite())
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .unwrap()
-        .0;
+    // Routing to every pastime's copies takes a while: the screen is read meanwhile, so the world stays open.
+    let far =
+        sc.s.reading_while(tokio::task::spawn_blocking(move || {
+            PASTIMES
+                .iter()
+                .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
+                .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
+                .filter(|(_, d)| d.is_finite())
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap()
+                .0
+        }))
+        .await
+        .unwrap();
     sc.w.app.set_need(sc.world, "hunger", 30.0);
     sc.fake
         .add_made("songs", super::karaoke::song("3a1b2c3d4e5f60718293a4b5c6d7e8f9", "Uzak", "own", Some(true)));
