@@ -27,11 +27,15 @@ export function useSkirtSeat(c: SkirtSeat): void {
 }
 
 // Lays the chest's accessories in clear layers over the clothes (anim/kits/chest-layers.ts, loaded with the moves).
+// A look dressed before it loads is noted, so the looks are drawn again once it does.
 let layers: ((t: Tailor) => void) | null = null;
+let early = false;
 
-export function useChestLayers(c: (t: Tailor) => void): void {
+export function useChestLayers(c: ((t: Tailor) => void) | null): void {
   layers = c;
 }
+
+export const dressedEarly = (): boolean => early;
 
 export type Tailor = {
   joints: Record<string, THREE.Group>;
@@ -1487,7 +1491,8 @@ export function clothe(t: Tailor): void {
   if (D.bottom) wearBottom(t, D.bottom);
   for (const x of D.extras) if (x.piece === "tie") tie(t, x);
   wearExtras(t, D);
-  layers?.(t);
+  if (layers) layers(t);
+  else early = true;
   shoes(t, D.shoes, O ? O.bottom : D.bottom ? BOTTOMS[D.bottom.piece] : undefined);
   if (D.socks) socks(t, D.socks);
 }

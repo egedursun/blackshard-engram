@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { CHEST_LAYERS, LAYER, spanOf } from "../src/anim/kits/chest-layers";
+import { CHEST_LAYERS, LAYER, layChest, layChestNow, spanOf } from "../src/anim/kits/chest-layers";
+import { useChestLayers } from "../src/character/clothes";
 import { BODIES, BUILDS, SERVED, lookFor, outfitOf, type BodyType } from "../src/character/outfit";
-import { buildRig } from "../src/character/rig";
+import { buildRig, skins, type Rig } from "../src/character/rig";
+import { character } from "../src/settings/character";
 import type { Look, Worn } from "../src/protocol";
 import wardrobe from "../src/protocol/wardrobe.json";
 import { clashes, facesOf } from "./coplanar";
@@ -79,6 +81,48 @@ describe("z-fighting on the worn torso", () => {
     for (let i = 1; i < order.length; i++) expect(order[i] - order[i - 1], `layer ${i}`).toBeGreaterThanOrEqual(LAYER.sep - 1e-6);
     const closed = fronts({ top: null, outer: worn("jacket", "blue"), extras: [worn("scarf", "brown")] });
     expect(closed.most("body.scarf") - closed.most("body.chest.panel")).toBeCloseTo(LAYER.sep, 6);
+  });
+
+  it("draws a look dressed before the layering loaded again once it loads, exactly as one dressed after it", () => {
+    const look = lookFor("male", outfitOf({ ...SERVED.male, top: worn("shirt", "green"), outer: worn("jacket", "blue"), extras: [worn("scarf", "brown"), worn("necklace", "brown"), worn("backpack", "navy"), worn("tie", "red")] }, "male"));
+    const depths = (r: Rig) =>
+      ["chest", "spine"].flatMap((j) =>
+        r.joints[j as "chest"].children
+          .filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh)
+          .map((m) => `${j} ${m.name} ${spanOf(m).min.toArray().concat(spanOf(m).max.toArray()).map((v) => v.toFixed(5)).join(",")}`)
+          .sort(),
+      );
+    const skin = (r: Rig) => {
+      const out: number[] = [];
+      r.root.traverse((o) => {
+        if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push(...((o as THREE.SkinnedMesh).geometry.attributes.position.array as Float32Array));
+      });
+      return out;
+    };
+    const after = depths(buildRig(look));
+    skins.clear();
+    const afterSkin = skin(buildRig(look, { merged: true }));
+    skins.clear();
+    useChestLayers(null);
+    let redrawn: Rig | null = null;
+    let remerged: Rig | null = null;
+    const stop = character.subscribe(() => {
+      redrawn = buildRig(look);
+      remerged = buildRig(look, { merged: true });
+    });
+    try {
+      const early = buildRig(look);
+      const earlySkin = skin(buildRig(look, { merged: true }));
+      expect(depths(early)).not.toEqual(after);
+      expect(earlySkin).not.toEqual(afterSkin);
+      layChestNow();
+      expect(redrawn).not.toBeNull();
+      expect(depths(redrawn!)).toEqual(after);
+      expect(skin(remerged!)).toEqual(afterSkin);
+    } finally {
+      stop();
+      useChestLayers(layChest);
+    }
   });
 
   for (const body of BODIES)

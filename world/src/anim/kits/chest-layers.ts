@@ -1,13 +1,15 @@
 import * as THREE from "three";
-import { face, meshes, one, put, useChestLayers, type Tailor } from "../../character/clothes";
-import { JOINTS, softBox } from "../../character/rig";
+import { dressedEarly, face, meshes, one, put, useChestLayers, type Tailor } from "../../character/clothes";
+import { JOINTS, skins, softBox } from "../../character/rig";
 import { CUT } from "../../character/wear-rules";
 import { geoBox, setGeometry } from "../../scene/geometry";
+import { character } from "../../settings/character";
 
 // The chest's accessories in clear layers over the clothes. They are built against the body's chest (clothes.ts and
 // accessories.ts); once everything is on, this lays each of them against what is really worn under it, so no face of
 // theirs lies on one plane with a face of the clothes or of another accessory, the cause of their flicker. It loads
-// with the moves (anim/kits/index.ts), like the seated skirt (skirt-seat.ts); a dressed look is only built once they are in.
+// with the moves (anim/kits/index.ts), like the seated skirt (skirt-seat.ts); a look dressed before then is drawn again
+// once it loads (layChestNow).
 //
 // sep: the least step between a layer's front face and the next one laid on it, well over the depth the camera can
 // tell apart; edge: how far a laid piece's side or end keeps off a side or end of what it overlaps; thin: how deep a
@@ -290,4 +292,15 @@ export function layChest(t: Tailor): void {
   backpack(t, front, C.z - C.d / 2);
 }
 
-useChestLayers(layChest);
+/// Turns the layering on. A look dressed before it loaded (the engram's own, served before the moves arrived) was
+/// built without it, and the merged bodies keep that build in their skin cache, so the cache is dropped and every look
+/// is drawn again, the way a newly served look is.
+export function layChestNow(): void {
+  const late = dressedEarly();
+  useChestLayers(layChest);
+  if (!late) return;
+  skins.clear();
+  character.redraw();
+}
+
+layChestNow();

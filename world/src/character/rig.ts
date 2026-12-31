@@ -445,7 +445,7 @@ function hairMesh(key: string, slabs: HairSlab[], mat: THREE.Material, name: str
 
 export const RIG_BOUNDS = { y: 0.9, r: 1.4 };
 
-const skins = new Map<string, THREE.BufferGeometry>();
+export const skins = new Map<string, THREE.BufferGeometry>();
 
 function skinKey(look: Look): string {
   return JSON.stringify([look.body, look.outfit, look.build ?? "medium"]);
