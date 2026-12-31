@@ -621,11 +621,44 @@ function skirt(t: Tailor, c: Cloth, T: Box, th: THREE.Object3D, hips: Box, joine
     const d = at(legs[n].thigh, S[0], 0, -1, 0).sub(at(legs[n].thigh, S[1])).setX(0);
     out[n] = Math.max(-Math.PI / 2, Math.atan2(-d.z, -d.y));
   };
+  // The lap tiers in the drape's own frame (centre, half sizes), and the lower legs' boxes in their joints: sitting
+  // with the shins crossed in front (on a picnic blanket), the tiers ride up over the shins and feet instead of
+  // lying flat through them, as little as clears them (K.ride: the most they rise, the step they rise in, the gap
+  // they keep).
+  const tiers = Array.from({ length: upper }, (_, i) => {
+    const w = Math.min(hips.w, 2 * (half + widen(tier * (i + 1))));
+    const td = T.d - K.recess;
+    return { c: [0, -tier * i - tier / 2, front - td / 2], h: [w / 2, (tier + 0.01) / 2 + K.ride.gap, td / 2 + K.ride.gap] };
+  });
+  const lows = legs.flatMap((l) => [meshes(l.shin, "body.knee")[0], meshes(l.shin, "body.shin")[0], meshes(l.foot, "body.shoe")[0]]).filter((m): m is THREE.Mesh => !!m).map((m) => ({ j: m.parent!, b: boxOf(m) }));
+  const lowPts = lows.map(() => Array.from({ length: 8 }, () => new THREE.Vector3()));
+  const lowAt = (tilt: number) => {
+    for (let k = 0; k < lows.length; k++) {
+      const { j, b } = lows[k];
+      for (let i = 0; i < 8; i++) {
+        const p = lowPts[k][i].set(b.x + (i & 4 ? b.w : -b.w) / 2, b.y + (i & 2 ? b.h : -b.h) / 2, b.z + (i & 1 ? b.d : -b.d) / 2);
+        inHips(hipsJ, j, p).sub(drape.position).applyAxisAngle(AXIS_X, -tilt);
+      }
+    }
+  };
+  const blocked = (tilt: number) => {
+    lowAt(tilt);
+    for (const pts of lowPts) for (const tb of tiers) if (boxesMeet(tb.c, tb.h, pts)) return true;
+    return false;
+  };
   const base = drape.updateMatrixWorld.bind(drape);
   drape.updateMatrixWorld = (force?: boolean) => {
     pitch(0);
     pitch(1);
-    drape.rotation.x = Math.min(out[0], out[1]);
+    let tilt = Math.min(out[0], out[1]);
+    if (blocked(tilt)) {
+      const from = tilt;
+      for (let up = K.ride.step; up <= K.ride.most + 1e-9; up += K.ride.step) {
+        tilt = from - up;
+        if (!blocked(tilt)) break;
+      }
+    }
+    drape.rotation.x = tilt;
     base(force);
   };
   const room = (n: number) => {
@@ -1165,6 +1198,38 @@ function inHips(top: THREE.Object3D, j: THREE.Object3D, out: THREE.Vector3): THR
 }
 
 const GAP = new Float64Array(1);
+
+const SAT_AXES = Array.from({ length: 15 }, () => new THREE.Vector3());
+const SAT_E = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+// Whether an axis-aligned box (centre c, half sizes h) and a box given by its 8 corners (corner i at bits x=4, y=2,
+// z=1) overlap: the separating axis test over both boxes' axes and their crossings.
+function boxesMeet(c: number[], h: number[], pts: THREE.Vector3[]): boolean {
+  SAT_E[0].subVectors(pts[4], pts[0]).normalize();
+  SAT_E[1].subVectors(pts[2], pts[0]).normalize();
+  SAT_E[2].subVectors(pts[1], pts[0]).normalize();
+  let n = 0;
+  SAT_AXES[n++].set(1, 0, 0);
+  SAT_AXES[n++].set(0, 1, 0);
+  SAT_AXES[n++].set(0, 0, 1);
+  for (const e of SAT_E) SAT_AXES[n++].copy(e);
+  for (let a = 0; a < 3; a++) for (const e of SAT_E) SAT_AXES[n++].copy(a === 0 ? AXIS_X : a === 1 ? GA.set(0, 1, 0) : GB.set(0, 0, 1)).cross(e);
+  for (let k = 0; k < n; k++) {
+    const ax = SAT_AXES[k];
+    if (ax.lengthSq() < 1e-10) continue;
+    const r = h[0] * Math.abs(ax.x) + h[1] * Math.abs(ax.y) + h[2] * Math.abs(ax.z);
+    const m = c[0] * ax.x + c[1] * ax.y + c[2] * ax.z;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const p of pts) {
+      const v = p.dot(ax);
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    if (hi < m - r || lo > m + r) return false;
+  }
+  return true;
+}
 
 function gapTo(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): void {
   GA.subVectors(b, a);
