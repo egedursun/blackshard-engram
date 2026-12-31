@@ -120,7 +120,8 @@ export const LIE = {
   // the head block's centre, `back` behind its back face.
   hands: { side: 0.03, up: -0.04, back: 0.03 },
   elbow: [1, -0.17, -0.3] as Vec3,
-  // Long hair lain on is pressed flat under the head and shoulders: its fold pushed this far toward the body.
+  // Long hair lain on is pressed flat under the head and shoulders: its fold pushed this far toward the body. A backpack
+  // lain on is pressed flat against the back too (chest-layers.ts PACK).
   hair: 0.1,
   knee: { z: 0.42, x: 0.13 },
 };
@@ -157,7 +158,7 @@ export function lyingOn(x: number, y: number, heading: number, ground: number, t
   nudge(p, "head", 0.12 + LIE.head, (side * LIE.turn) / 2);
   nudge(p, "spine", LIE.spine);
   nudge(p, "chest", LIE.chest);
-  p.drape = { "hair:long:press": LIE.hair };
+  p.drape = { "hair:long:press": LIE.hair, "pack:press": 1 };
   const breath = Math.sin((t / 4.6) * Math.PI * 2);
   nudge(p, "chest", -0.02 * breath);
   const f = frame(x, y, heading, p);
