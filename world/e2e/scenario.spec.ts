@@ -245,10 +245,12 @@ test("the agent's answer shows BlackShard's tool trace with each tool's outcome,
   await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "declined");
   await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
   await expect(trace).not.toContainText("SearchIndexTool");
+  // The sent file is BlackShard's file card (40dff1c43): its download button saves the attachment's own address.
   const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");
-  await expect(sent.locator("a[download]")).toHaveAttribute("href", /^\/api\/attachments\/\d+$/);
-  const href = await sent.locator("a[download]").getAttribute("href");
-  const file = await page.request.get(`${world.world}${href}`);
+  const [download] = await Promise.all([page.waitForEvent("download"), sent.getByRole("button", { name: /not\.txt/ }).click()]);
+  expect(new URL(download.url()).pathname).toMatch(/^\/api\/attachments\/\d+$/);
+  expect(download.suggestedFilename()).toBe("not.txt");
+  const file = await page.request.get(download.url());
   expect(file.ok()).toBe(true);
   expect(await file.text()).toBe("istasyon notu");
 });
