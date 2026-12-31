@@ -129,13 +129,22 @@ export const SIT = {
   roll: 0.025,
 };
 
+// A body whose thighs are deeper than the medium body's (a large build's: they deepen at the back) sits a looser
+// cross, as heavier people sit cross-legged. Per metre of that extra depth (fit.ts thighDeep): the seat `seat`
+// higher on the deeper backs of the thighs, the feet `ahead` further forward and `wide` further across under the
+// other leg, and the knees' aim `knee` lower, so they open out to the sides rather than up. Each foot then still
+// rests under the other leg's shin, as on the medium body, rather than pressing up into the deeper thigh above it,
+// and the deeper backs of the thighs, which face each other near the hips in a tight high-kneed cross, turn down
+// onto the blanket instead of into each other. The medium body and the slimmer builds sit SIT's own cross.
+export const LOOSE = { seat: 1, ahead: 3, wide: 0.25, knee: -7 };
+
 // The root height that puts the body on the blanket's top whatever floor the place reports.
 function onBlanket(x: number, y: number): number {
   return GROUND.top - floorAt(x, y);
 }
 
-// Seated cross-legged on the blanket at (x, y) facing `heading`, hands on the knees.
-export function groundSit(seat: Point, heading: number, t: number, lean = 0): Frame {
+// Seated cross-legged on the blanket at (x, y) facing `heading`, hands on the knees; `deep` loosens the cross (LOOSE).
+export function groundSit(seat: Point, heading: number, t: number, lean = 0, deep = 0): Frame {
   const { x, y } = seat;
   const p = seatBody(0, SIT.back);
   const breath = Math.sin((t / 4.2) * Math.PI * 2);
@@ -143,30 +152,36 @@ export function groundSit(seat: Point, heading: number, t: number, lean = 0): Fr
   nudge(p, "spine", 0.06 + lean);
   nudge(p, "head", 0.05);
   const f = frame(x, y, heading, p);
-  f.rootY = onBlanket(x, y);
-  f.feet = crossed(0);
+  f.rootY = onBlanket(x, y) + LOOSE.seat * deep;
+  f.feet = crossed(0, deep, true);
   const H = SIT.hands;
   f.hands.L = { p: body(f, [H.side, f.rootY + H.up, H.ahead]), w: 1, elbow: [0.5, -0.2, -1], wrist: [0.5, 0, -0.3] };
   f.hands.R = { p: body(f, [-H.side, f.rootY + H.up, H.ahead]), w: 1, elbow: [-0.5, -0.2, -1], wrist: [0.5, 0, 0.3] };
   return f;
 }
 
-// The crossed feet, `shift` metres back from their seated place (body-local).
-function crossed(shift: number): Frame["feet"] {
+// The crossed feet, `shift` metres back from their seated place (body-local), loosened by `deep` (LOOSE); `seated`
+// keeps them on the blanket under the raised seat.
+function crossed(shift: number, deep: number, seated: boolean): Frame["feet"] {
   const F = SIT.feet;
+  const L = LOOSE;
+  const y = ANKLE - (seated ? L.seat * deep : 0);
+  const z = L.ahead * deep - shift;
+  const knee = (k: Vec3): Vec3 => [k[0], k[1] + L.knee * deep, k[2]];
   return {
-    L: { p: [F.L[0], ANKLE, F.L[1] - shift], knee: SIT.knee.L },
-    R: { p: [F.R[0], ANKLE, F.R[1] - shift], knee: SIT.knee.R },
+    L: { p: [F.L[0] - L.wide * deep, y, F.L[1] + z], knee: knee(SIT.knee.L) },
+    R: { p: [F.R[0] + L.wide * deep, y, F.R[1] + z], knee: knee(SIT.knee.R) },
   };
 }
 
-// Standing over the crossed feet, ready to lower: the root `ahead` of the seat, the feet where they end up.
-export function crossStand(x: number, y: number, heading: number, t: number): Frame {
+// Standing over the crossed feet, ready to lower: the root `ahead` of the seat, the feet where they end up (`deep`
+// loosens the cross, LOOSE).
+export function crossStand(x: number, y: number, heading: number, t: number, deep = 0): Frame {
   const fx = Math.sin(heading);
   const fz = Math.cos(heading);
   const f = standing(x + fx * SIT.ahead, y + fz * SIT.ahead, heading, t);
   f.rootY = onBlanket(x + fx * SIT.ahead, y + fz * SIT.ahead);
-  f.feet = crossed(SIT.ahead);
+  f.feet = crossed(SIT.ahead, deep, false);
   for (const side of ["L", "R"] as const) {
     const ft = f.feet[side]!;
     // Knees forward and up while lowering, so they open outward over the feet rather than drop.
@@ -178,9 +193,9 @@ export function crossStand(x: number, y: number, heading: number, t: number): Fr
 // From standing (feet apart) to standing over crossed feet to sitting, q 0..1; the reverse plays it backwards.
 export const SITTING = { cross: 0.3 };
 
-export function sitOnGround(stand: Frame, x: number, y: number, heading: number, q: number, t: number, lean = 0): Frame {
+export function sitOnGround(stand: Frame, x: number, y: number, heading: number, q: number, t: number, lean = 0, deep = 0): Frame {
   const S = SITTING;
-  const over = crossStand(x, y, heading, t);
+  const over = crossStand(x, y, heading, t, deep);
   if (q < S.cross) {
     const k = sm(q, 0, S.cross);
     const f = blend(stand, over, k);
@@ -192,7 +207,7 @@ export function sitOnGround(stand: Frame, x: number, y: number, heading: number,
     return f;
   }
   const k = sm(q, S.cross, 1);
-  const sit = groundSit({ x, y }, heading, t, lean);
+  const sit = groundSit({ x, y }, heading, t, lean, deep);
   const f = blend(over, sit, k);
   // A little forward over the feet while lowering, to balance; the feet roll onto their outer edges as the knees
   // open, which lifts the crossed shins clear of the blanket.

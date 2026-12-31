@@ -188,6 +188,13 @@ const OLD = new Set(["upperArm", "bulk", "elbow", "forearm", "cuff", "hand", "th
 
 const fits = new Map<string, Fit | null>();
 
+// How much deeper a body's thighs are than its medium body's, metres, never below zero: a large build's thighs deepen
+// at the back (BUILD_AHEAD), which is what a pose made on the medium body has to make room for where a thigh's back
+// meets a foot, a shin, the other thigh or the ground.
+export function thighDeep(body: BodyType = "male", build: Build = "medium"): number {
+  return Math.max(0, proportionsFor(body, build).thigh.d - proportionsFor(body, "medium").thigh.d);
+}
+
 export function fitFor(body: BodyType, build: Build = "medium"): Fit | null {
   const key = `${body}:${build}`;
   if (fits.has(key)) return fits.get(key)!;
