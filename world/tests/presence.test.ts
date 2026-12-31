@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ACTIVITIES, ITEMS, TOOLS } from "../src/names";
-import { ACTIVITY_PHRASES, phraseOf, robotsLine, TOOL_GROUPS, toolGroup } from "../src/presence/phrases";
+import { ACTIVITY_PHRASES, phraseOf, robotsLine, tabletLine, TOOL_GROUPS, toolGroup } from "../src/presence/phrases";
 import { EMPTY, reduce } from "../src/presence/store";
 import { parseView } from "../src/view";
 import type { ServerEnvelope } from "../src/protocol";
@@ -25,6 +25,9 @@ describe("the status card speaks in plain words", () => {
     expect(phraseOf("eat.ramen", "en")).toBe("Eating ramen");
     expect(phraseOf("eat.english_breakfast", "tr")).toBe("İngiliz kahvaltısı yiyor");
     expect(phraseOf("eat.hamburger", "en")).toBe("Eating a hamburger");
+    // The tablet's own moves are not kinds in the server's table; they speak as the tablet's status line does.
+    expect(phraseOf("tablet", "en")).toBe(tabletLine(null, false, false, "en"));
+    expect(phraseOf("tablet_seat.park_bench_1", "tr")).toBe(tabletLine(null, true, false, "tr"));
     expect(robotsLine(3, "tr")).toBe("3 robot çalışıyor");
     expect(robotsLine(1, "en")).toBe("1 robot at work");
   });

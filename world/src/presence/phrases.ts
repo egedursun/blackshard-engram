@@ -384,6 +384,8 @@ export function phraseOf(animation: string | null, lang: Lang): string | null {
   const group = toolGroup(animation);
   if (group) return TOOL_GROUPS[group][lang];
   if (TOOLS[base] || ACTIVITIES[base]) return STATES.working[lang];
+  // The tablet's own moves (not kinds in the server's table) speak as the tablet's status line does.
+  if (animation === "tablet" || animation.startsWith("tablet_seat.")) return tabletLine(null, animation !== "tablet", false, lang);
   return null;
 }
 
