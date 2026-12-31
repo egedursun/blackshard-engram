@@ -27,7 +27,7 @@ export const ARCHERY_MOVE = {
   lift: 1.2,
   put: 2.0,
   stance: { spread: 0.19, back: 0.02, yaw: 0.12 },
-  look: 0.95,
+  look: 1,
   quiverLift: 0.36,
   around: 0.34,
   stow: 0.26,

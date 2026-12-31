@@ -330,6 +330,17 @@ export const ACTIVITIES: Record<string, Name> = {
   ...variantNames("kamp_drink", { tr: "Soğutucudan", en: "From the cooler" }, COLD),
 };
 
+// The tablet outside the house (TABLET.md) is a move, not a kind in the server's table, so it is named apart from
+// ACTIVITIES: `tablet`, its tools held over what the body does, and `tablet_seat.<seat>` (anim/ekb.ts TABLET_SEATS),
+// a board game on it at a station seat, named by its seat.
+const TABLET_NAME: Name = { tr: "Tablette çalışma", en: "Working on the tablet" };
+
+function tabletName(id: string): Name | null {
+  if (id === "tablet") return TABLET_NAME;
+  const seat = id.startsWith("tablet_seat.") ? PLACED[id.slice("tablet_seat.".length)] : undefined;
+  return seat ? { tr: `Tablette oyun · ${seat.tr}`, en: `Game on the tablet · ${seat.en}` } : null;
+}
+
 export const TOOLS: Record<string, Name> = {
   ListIndexTool: { tr: "Dizinleri listeleme", en: "List indexes" },
   IndexMappingTool: { tr: "Dizin yapısı", en: "Index mapping" },
@@ -462,7 +473,7 @@ export function toolName(id: string): Name | null {
 
 export function activityName(id: string, variant?: string | null): Name | null {
   if (variant && ACTIVITIES[`${id}.${variant}`]) return ACTIVITIES[`${id}.${variant}`];
-  return ACTIVITIES[id] ?? null;
+  return ACTIVITIES[id] ?? tabletName(id);
 }
 
 export function itemName(kind: string | null | undefined): Name | null {

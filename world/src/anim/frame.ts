@@ -17,7 +17,9 @@ export const ARC_AHEAD = 0.66;
 
 // `arm`: how far the reach turns the wrist and the forearm's twist in from the pose's own (solve, armFrom); `w` when
 // unset. A blend between a frame with a reach and one without sets it, so they hand over as smoothly as the palm does.
-export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean; arm?: number };
+// `keyed`: the move keys this hand's wrist and twist as a fast motion of their own (a hand shaken dry, a flick), so the
+// play's steadying box (play.ts STEADY) draws them as keyed instead of averaging the shake away.
+export type Hand = { p: Vec3; w: number; elbow?: Vec3; twist?: number; wrist?: Vec3; blended?: boolean; arm?: number; keyed?: boolean };
 export type Foot = { p: Vec3; knee?: Vec3; yaw?: number; toe?: number; slide?: boolean };
 
 export type HeldKind = string;

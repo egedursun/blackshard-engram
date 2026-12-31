@@ -127,9 +127,19 @@ impl Stage {
         let act = self.life.running.as_ref();
         let act_item = act.and_then(|a| a.copy).map(|i| i.id.as_str());
         let playing = agent.playing.as_ref();
+        // On the tablet (outside the house): the body plays the tablet over what it holds, or a game at a station seat,
+        // so the facts say so, at the place it sits, lies or stands, with the game while its board is up.
+        let tablet = playing.filter(|p| p.id == super::tablet::TABLET || p.id.starts_with(&format!("{}.", super::tablet::SEAT_MOVE)));
         let (doing, item) = if let Some(to) = walking(agent, now) {
             let goal = act.filter(|a| matches!(a.phase, Phase::Walking { .. })).and(act_item);
             (Doing::Walking { to: Some(to) }, goal)
+        } else if let Some(p) = tablet {
+            let game = self.life.board.as_ref().and_then(|b| crate::minigames::GameKind::parse(&b.game));
+            let on_game = self.tablet_of(&super::tablet::Owner::Game) || p.id.starts_with(super::tablet::SEAT_MOVE);
+            (Doing::Tablet(game.filter(|_| on_game)), p.item)
+        } else if playing.is_none() && self.tablet.due.as_ref().is_some_and(|d| now < d.at) {
+            // Putting the tablet away (and picking up what was set down) before the held activity goes on.
+            (Doing::Tablet(None), act_item)
         } else if let Some((a, k)) = act.zip(self.dance_stop(now)) {
             let start = match a.phase {
                 Phase::Running { start, .. } => start,
@@ -309,6 +319,24 @@ mod tests {
         );
         assert!(lines.tr.iter().any(|l| l == "Odadaki robotlar: “Raporları derle”: yürüyor."), "{:?}", lines.tr);
         assert_eq!(st.seen(20_000).robots[1].doing, RobotDoing::Standing);
+    }
+
+    #[test]
+    fn on_the_tablet_outside_the_facts_say_the_game_or_the_tablet_at_the_place_it_is_held() {
+        let mut seen = seen_in(&std::collections::HashMap::new(), 1, 1_000);
+        seen.at = point(house().item("park_bench_1").unwrap().stand);
+        seen.item = Some("park_bench_1");
+        let look = crate::wardrobe::legacy(crate::protocol::Physique::Female);
+        let when = crate::calendar::calendar_at(1_000, None);
+        seen.doing = Doing::Tablet(Some(crate::minigames::GameKind::Chess));
+        let lines = crate::here::lines(&seen, &look, &when, &RULES);
+        assert_eq!(lines.tr[0], "Şu an tabletimde satranç oynuyorum.");
+        assert_eq!(lines.en[0], "Right now I am playing chess on my tablet.");
+        assert!(lines.en[1].contains("Next to me: park bench."), "{:?}", lines.en);
+        seen.doing = Doing::Tablet(None);
+        let lines = crate::here::lines(&seen, &look, &when, &RULES);
+        assert_eq!(lines.tr[0], "Şu an tabletimi kullanıyorum.");
+        assert_eq!(lines.en[0], "Right now I am using my tablet.");
     }
 
     #[test]

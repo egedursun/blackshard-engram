@@ -86,7 +86,7 @@ function shaking(g: ReturnType<typeof pullGeo>, t: number, k: number): Frame {
   for (const side of ["L", "R"] as const) {
     const sx = side === "L" ? -1 : 1;
     const w = near(f, sx * (0.3 + 0.03 * shake), 0.12, 0.92 + 0.04 * shake);
-    reachTo(f, side, w, 1, { elbow: [-sx, -1, -0.3], wrist: [0.6 * shake, 0, 0] });
+    reachTo(f, side, w, 1, { elbow: [-sx, -1, -0.3], wrist: [0.6 * shake, 0, 0], keyed: true });
   }
   return f;
 }

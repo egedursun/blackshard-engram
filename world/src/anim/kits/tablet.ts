@@ -3,7 +3,7 @@
 // the `tablet_seat.*` moves sit the engram at a station seat to play a board game on it.
 import { blend, toRoot, toWorld, type Frame } from "../frame";
 import { IN_PLACE } from "../ekb";
-import { playAt } from "../play";
+import { EXIT_BLEND, playAt } from "../play";
 import { smooth } from "../sequence";
 import { standing } from "./kit";
 import { deskFrame } from "./seat";
@@ -81,10 +81,10 @@ function local(phase: Phase, t: number, info: Info, m: { enter: number; loop: nu
   return phase === "loop" ? m.enter + info.cycle * m.loop + t : phase === "exit" ? m.enter + info.cycle * m.loop + (info.stopped?.t ?? 0) + t : t;
 }
 
-function withScreen(ctx: Ctx, base: Frame, k: number, t: number): Frame {
+function withScreen(ctx: Ctx, base: Frame, k: number, t: number, held = false): Frame {
   const board = !!ctx.board?.view;
   const screen = screenAt(ctx.tablet, board, t - (ctx.tablet?.since ?? 0));
-  const f = holdTablet(base, { k, t, screen: screen.state, typing: ctx.tablet?.tool === TYPING });
+  const f = holdTablet(base, { k, t, screen: screen.state, typing: ctx.tablet?.tool === TYPING, held });
   if (screen.kind === "game") f.held.push(...boardOnScreen(base, ctx.board, Math.min(1, k * 2)));
   return f;
 }
@@ -103,10 +103,18 @@ function tabletFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const at = local(phase, t, info, { enter: pre + E, loop: TABLET_TIMES.loop });
   const now = (ctx.started ?? 0) + at;
   const under = underAt(ctx, phase, t, at);
-  return k > 0 ? withScreen(ctx, under, k, now) : under;
+  return k > 0 ? withScreen(ctx, under, k, now, true) : under;
 }
 
 const varied = new Map<string, MoveDef>();
+
+// The exit's blend from the stop frame is over within the put-away: the tablet's exit starts on the hold the loop
+// stopped on, so the blend has nothing to hide, and a hand the put-away hands back to the paused play (set down,
+// swimming) is never blended from the hold after it let go of the tablet (the blend took that hand from its rest
+// point at the default elbow, and the arm turned 40° in a frame).
+function exitBlendOf(exit: number): number {
+  return Math.min(EXIT_BLEND, (0.9 * TABLET_TIMES.exit) / exit);
+}
 
 export const TABLET: MoveDef = {
   id: TABLET_MOVE,
@@ -124,7 +132,7 @@ export const TABLET: MoveDef = {
     let m = varied.get(key);
     if (!m) {
       const pre = key === "set_down" ? SET_DOWN.span : key.startsWith("swim:") ? Number(key.slice(5)) / 1000 + SWIM_OUT.climb : 0;
-      m = { ...TABLET, enter: TABLET_TIMES.enter + pre, exit: TABLET_TIMES.exit + pre };
+      m = { ...TABLET, enter: TABLET_TIMES.enter + pre, exit: TABLET_TIMES.exit + pre, exitBlend: exitBlendOf(TABLET_TIMES.exit + pre) };
       varied.set(key, m);
     }
     return m;

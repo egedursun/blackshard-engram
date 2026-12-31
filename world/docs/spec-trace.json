@@ -7127,7 +7127,7 @@
    "text": "On a cut the loop ends at once and a sped-up exit plays in at most 1 s.",
    "impl": [
     {
-     "at": "src/anim/play.ts:20",
+     "at": "src/anim/play.ts:21",
      "has": "export function cutSeconds"
     },
     {
@@ -18291,7 +18291,7 @@
      "has": "let exit"
     },
     {
-     "at": "src/anim/play.ts:6",
+     "at": "src/anim/play.ts:7",
      "has": "export const CUT_MAX"
     }
    ],

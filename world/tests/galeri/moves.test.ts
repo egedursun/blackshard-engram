@@ -8,6 +8,7 @@ import { angleGap } from "../../src/items/place";
 import { station } from "../../src/station/layout";
 import { WALK_SPEED } from "../../src/layout";
 import { runFor } from "../anim/harness";
+import { STEADY } from "../../src/anim/play";
 import { useStation } from "../station-setup";
 
 useStation();
@@ -46,6 +47,14 @@ describe("the gallery's moves keep clear of every wall and piece", () => {
   }
 });
 
+// How far `p` is from the segment from `a` to `b`.
+function offLine(p: number[], a: number[], b: number[]): number {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const len = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2;
+  const k = Math.min(1, Math.max(0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / len));
+  return Math.hypot(p[0] - a[0] - k * ab[0], p[1] - a[1] - k * ab[1], p[2] - a[2] - k * ab[2]);
+}
+
 describe("looking at a work", () => {
   const view = GALERI_MOVES.filter((m) => m.id === "galeri_view_artwork" || m.id === "galeri_view_own_drawing");
   for (const m of view)
@@ -56,6 +65,9 @@ describe("looking at a work", () => {
         const near = readingSpot(s);
         const label = labelOf(s);
         const work = workCentre(s);
+        // The gaze moves from the work to its label and back on the play's steadying box (play.ts STEADY): between
+        // the two it is on the straight line from one to the other, and never for longer than the box.
+        let gliding = 0;
         for (let f = 0; f <= Math.round(m.loop * FPS); f++) {
           const t = f / FPS;
           const a = run.actor.at(m.enter + t);
@@ -64,7 +76,9 @@ describe("looking at a work", () => {
           expect(look, `${s.id} at ${t.toFixed(2)} looks somewhere`).toBeTruthy();
           const atWork = Math.hypot(look![0] - work[0], look![2] - work[2]) < 1e-6 && Math.abs(look![1] - work[1]) < 1e-6;
           const atLabel = Math.hypot(look![0] - label[0], look![2] - label[2]) < 1e-6 && Math.abs(look![1] - label[1]) < 1e-6;
-          expect(atWork || atLabel, `${s.id} at ${t.toFixed(2)}: looks at the work or its label`).toBe(true);
+          gliding = atWork || atLabel ? 0 : gliding + 1 / FPS;
+          expect(atWork || atLabel || offLine(look!, work, label) < 1e-6, `${s.id} at ${t.toFixed(2)}: looks at the work or its label, or between them`).toBe(true);
+          expect(gliding, `${s.id} at ${t.toFixed(2)}: the gaze settles on the work or its label`).toBeLessThanOrEqual(STEADY.step * (STEADY.steps + 1) + 1e-9);
           if (t >= VIEW.look[0] && t < VIEW.in[0]) expect(angleGap(a.heading, wall), `${s.id} at ${t.toFixed(2)}: faces the work`).toBeLessThan(0.05);
           if (t >= VIEW.read[0] && t < VIEW.read[1]) {
             expect(Math.hypot(a.x - near.x, a.y - near.y), `${s.id}: stands at the label`).toBeLessThan(1e-3);

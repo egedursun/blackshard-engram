@@ -254,7 +254,7 @@ function waterLoop(s: Spot, t: number): Frame {
     f.hands.R = { p: waterHand(s, reach, t), w: reach, elbow: [-0.7, -1, -0.1], wrist: [-0.25, 0, 0.1], twist: 0.2 };
   } else if (shake > 0) {
     const p = local(f, 0.18, 1.18 + 0.025 * flick, 0.3);
-    f.hands.R = { p, w: shake, elbow: [-0.7, -1, -0.2], wrist: [0.3 * flick, 0, 0.7 * flick], twist: 0.4 };
+    f.hands.R = { p, w: shake, elbow: [-0.7, -1, -0.2], wrist: [0.3 * flick, 0, 0.7 * flick], twist: 0.4, keyed: true };
   }
   f.look = { p: reach > 0.2 ? waterHand(s, 1, t) : shake > 0 ? local(f, 0.18, 1.2, 0.35) : s.model(0, W.y + 0.2, W.face), w: 0.7 };
   return f;

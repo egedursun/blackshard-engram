@@ -17,7 +17,7 @@ import { GLOW, TABLET_SIZE, facing } from "../../src/fx/props/tablet";
 import { buildProp } from "../../src/fx/props";
 import { move } from "../../src/anim/moves";
 import { HOLD } from "../../src/anim/kits/tablet/hold";
-import { dropOf, inHands } from "../../src/anim/kits/tablet/setdown";
+import { inHands, setDownSurface } from "../../src/anim/kits/tablet/setdown";
 import { SET_DOWN } from "../../src/anim/kits/tablet/setdown";
 import { SWIM_OUT, swimHold } from "../../src/anim/kits/tablet/swim";
 import { TABLET_TIMES } from "../../src/anim/kits/tablet";
@@ -164,7 +164,7 @@ describe("the tablet held over every pose outside", () => {
             o.applyMatrix4(heldMatrix(down, now));
             o.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(o);
-            const surface = dropOf(before.frame, kind, h.side, h.held.scale ?? 1).surface;
+            const surface = setDownSurface(before.frame, h);
             if (Math.abs(box.min.y - surface) > 0.004) problems.push(`${kind}: rests ${((box.min.y - surface) * 1000).toFixed(1)} mm off its surface`);
           }
           const after = p.actor.at(p.back + 0.3);

@@ -74,12 +74,12 @@ describe("the sandcastle the station draws", () => {
     }
     PLAJ_STATES.delete(ITEM);
     const now = plajNow();
-    setPlajCastle({ item: ITEM, built_at: now - 1000, until: now + 7_200_000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 }, 0);
+    setPlajCastle({ item: ITEM, built_at: now - 1000, until: now + 7_200_000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 });
     plaj.moving!(() => true);
     plaj.update!(200, 1 / 30, []);
     expect(castle.visible, "after the build: standing").toBe(true);
     expect(castle.count).toBeGreaterThanOrEqual(last);
     expect(heights(castle).top).toBeGreaterThan(0.08);
-    setPlajCastle(null, 0);
+    setPlajCastle(null);
   });
 });

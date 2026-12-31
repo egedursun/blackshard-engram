@@ -108,13 +108,13 @@ describe("the sandcastle after its build", () => {
   it("stands from the server's castle, and once its time is up goes only when its place is out of view", () => {
     const stock = buildPlajStock(venue);
     const now = plajNow();
-    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 1000, until: now + 60_000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 }, 0);
+    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 1000, until: now + 60_000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 });
     stock.moving(() => true);
     stock.update(0, 1 / 30, []);
     const full = count(stock);
     expect(full).toBeGreaterThan(PIECES.length);
     // Its time up, it still stands while its place is seen.
-    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 8_000_000, until: now - 1000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 }, 0);
+    setPlajCastle({ item: "plaj_sandcastle_1", built_at: now - 8_000_000, until: now - 1000, ran_ms: 120_000, loop_ms: CASTLE.loop * 8 * 1000 });
     stock.moving(() => true);
     stock.update(1, 1 / 30, []);
     expect(count(stock)).toBe(full);
@@ -125,14 +125,14 @@ describe("the sandcastle after its build", () => {
     stock.moving(() => true);
     stock.update(3, 1 / 30, []);
     expect(count(stock)).toBe(0);
-    setPlajCastle(null, 0);
+    setPlajCastle(null);
   });
 });
 
 describe("the stock layer's cost", () => {
   it("draws its idle stock in one mesh: every copy and every stone at rest merged together", () => {
     const stock = buildPlajStock(venue);
-    setPlajCastle(null, 0);
+    setPlajCastle(null);
     stock.moving(() => true);
     stock.update(0, 1 / 30, []);
     stock.group.updateMatrixWorld(true);

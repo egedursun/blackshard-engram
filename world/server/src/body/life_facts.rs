@@ -176,6 +176,35 @@ fn agree(st: &Stage, now: i64, at: &str) {
                 plays.map_or("", |p| p.id.as_str())
             );
         }
+        Doing::Tablet(game) => {
+            match body.playing.as_ref() {
+                Some(p) => {
+                    let tablet = p.id == crate::body::tablet::TABLET || stem(&p.id) == crate::body::tablet::SEAT_MOVE;
+                    assert!(tablet, "{at} at {now}: the facts say the tablet, the body plays {}", p.id);
+                    assert_eq!(
+                        seen.item, p.item,
+                        "{at} at {now}: the facts put the tablet at {:?}, the body is at {:?}",
+                        seen.item, p.item
+                    );
+                }
+                // The tablet going away before the held activity goes on.
+                None => assert!(
+                    st.tablet.due.as_ref().is_some_and(|d| now < d.at) && game.is_none(),
+                    "{at} at {now}: the facts say the tablet, the body plays nothing"
+                ),
+            }
+            assert!(!walks, "{at} at {now}: the facts say the tablet, the body is walking");
+            if let Some(g) = game {
+                let named = crate::text::minigames::game_words(g.words());
+                for (line, name) in [(&lines.tr[0], named.0), (&lines.en[0], named.1)] {
+                    assert!(
+                        line.contains(name),
+                        "{at} at {now}: the game on the tablet is {}, the facts say “{line}”",
+                        g.as_str()
+                    );
+                }
+            }
+        }
         Doing::Sitting | Doing::Using | Doing::Cryo => {}
     }
     if let Some(p) = plays {
@@ -265,8 +294,50 @@ fn for_every_activity_the_here_facts_follow_the_body_while_it_walks_works_and_is
     }
 }
 
+/// Outside the house a board game is played on the tablet (TABLET.md "Oyunlar"): a short pastime finishes first, one the
+/// engram rests in with free hands is held right there, and any other waits behind the game with the time it had left.
+/// The pastime never plays on beside the game, the facts follow the body throughout, and a long one goes on afterwards.
+fn tablet_game(st: &mut Stage, from: i64, pastime: &str, staged: &str, short: bool, at: &str) {
+    let game = crate::body::tablet::Owner::Game;
+    let on = |st: &Stage| st.tablet_of(&game) || running(st).is_some_and(|a| a.kind.name == staged);
+    let mut t = from;
+    while !on(st) && t < from + 120_000 {
+        t += STEP;
+        st.life_tick(&tick(t), &mut Out::default());
+        st.board_sync(Some(board(game_of(staged))), true, t, Some("j1"), true, &mut Out::default());
+        agree(st, t, at);
+    }
+    assert!(on(st), "{at}: the game never came up, on the tablet or at a seat");
+    assert!(
+        !st.life.running.as_ref().is_some_and(|a| a.kind.name == pastime && a.held.is_none()),
+        "{at}: {pastime} plays on beside the game"
+    );
+    t = run(st, t, t + 2_000, &format!("{at}, playing"));
+    st.board_sync(None, false, t, Some("j1"), true, &mut Out::default());
+    agree(st, t, &format!("{at}, game over"));
+    assert!(!st.tablet_of(&game), "{at}: the tablet stayed out after the game");
+    assert!(
+        !running(st).is_some_and(|a| a.kind.name == staged),
+        "{at}: the game stayed staged after it ended"
+    );
+    // The body's own loop (body.rs `advance`) puts the held activity back once the tablet is away; this harness ticks
+    // only the life, so it runs that step too, as the body would.
+    let end = t + 4_000;
+    while t < end {
+        t += STEP;
+        st.tablet_due(t, &mut Out::default());
+        st.life_tick(&tick(t), &mut Out::default());
+        agree(st, t, &format!("{at}, after the game"));
+    }
+    if !short {
+        let back = st.life.running.as_ref().is_some_and(|a| a.kind.name == pastime) || st.life.queue.iter().any(|a| a.kind.name == pastime);
+        assert!(back, "{at}: {pastime} did not go on after the game");
+    }
+    let _ = t;
+}
+
 #[test]
-fn a_staged_game_cuts_every_pastime_and_the_facts_follow_the_body_to_the_table_and_back() {
+fn a_staged_game_cuts_every_pastime_indoors_holds_it_for_the_tablet_outside_and_the_facts_follow_the_body() {
     for (n, (pastime, _)) in life::LEISURE.iter().enumerate() {
         let staged = life::STAGED[n % life::STAGED.len()].0;
         let at = format!("{staged} over {pastime}");
@@ -278,9 +349,15 @@ fn a_staged_game_cuts_every_pastime_and_the_facts_follow_the_body_to_the_table_a
         assert!(ask(&mut st, pastime, None, 1_000), "{at}: the pastime does not start");
         let mut t = until(&mut st, 1_000, 120_000, &at, |st| running(st).is_some());
         assert!(running(&st).is_some_and(|a| a.kind.name == *pastime), "{at}: the pastime never ran");
+        let outside = crate::body::tablet::outside(st.actors[AGENT].position(t)) && crate::body::tablet::board_on_tablet(staged);
+        let short = running(&st).is_some_and(|a| a.kind.short);
         let mut out = Out::default();
         st.board_sync(Some(board(game_of(staged))), true, t, Some("j1"), true, &mut out);
         agree(&st, t, &format!("{at}, staged"));
+        if outside {
+            tablet_game(&mut st, t, pastime, staged, short, &at);
+            continue;
+        }
         assert!(
             !st.life.running.as_ref().is_some_and(|a| a.kind.name == *pastime),
             "{at}: game staging left {pastime} running instead of cutting it"
