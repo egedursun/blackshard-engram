@@ -26,7 +26,9 @@ export const CRYO = {
     ],
   },
   arms: 0.3,
-  cutArms: 0.55,
+  // A cut's arms come down from the stretch over this share of the one-second cut exit: the elbows swing from up
+  // to down on the way, and over 0.55 s the forearm passed 13 cm in a frame (the sweep's pop limit).
+  cutArms: 0.6,
   edge: 0.76,
   lane: 0.07,
   turn: -0.18,
