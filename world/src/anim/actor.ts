@@ -17,7 +17,7 @@ import { BOUNDARY } from "./boundary";
 import { roundCorners } from "./corners";
 import { CATCH_UP } from "../live/catchup";
 import type { Ctx, FxState, MoveDef, Origin, Phase, Seats, Spot } from "./kits/types";
-import { EXIT_BLEND, keepsHeld, playAt, playEnd, type Play } from "./play";
+import { EXIT_BLEND, keepsHeld, LAP_HALT, playAt, playEnd, type Play } from "./play";
 import { smooth } from "./sequence";
 import { beatsPut } from "./dress";
 import { carried, carryAt, GAIT_IK, phaseMap, trapezoid, trapezoidSpeed, type Carry, type Speed } from "./gait";
@@ -662,7 +662,7 @@ export class Actor {
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         // A play held under the tablet going on (resumed): from its own clock, where it was drawn still, no enter.
         const resumed = e.resumed !== undefined && e.resumed !== null && !same && !handoff && !seated;
-        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? e.resumed! + Math.max(0, t0 - e.start) : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? e.resumed! + Math.max(0, t0 - e.start) : 0, ramp: resumed && m.halts ? LAP_HALT : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
         // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
         // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on
@@ -783,7 +783,11 @@ export class Actor {
         return turnFeet(from, out, f, dt, seg.turn.lead);
       }
     }
-    if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport)) {
+    // The tablet over a lap that brakes to its stand (held further on than its start, kits/tablet.ts baseOf) starts on
+    // the lap's own moving frame, its clock running on into the brake, so it is not blended from the still frame of its
+    // start: that held the root and the swinging arms back.
+    const tab = seg.kind === "play" ? seg.play.ctx.tablet : null;
+    if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport) && !((tab?.held?.at ?? 0) > (tab?.start ?? 1e9))) {
       const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);
       const out = blend(from, f, b);
       if (seg.kind === "walk" || f.planted) {

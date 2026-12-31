@@ -62,7 +62,7 @@ What the body was doing is held, not cut:
 - A running activity is paused (`Act::held`): its clock stands still, and on resume its `Running` span moves on by the tablet's time.
 - A served order waits for its loop's seam, so the cup or the cutlery is down.
 - What the hands hold is set down beside the body and picked up again (`set_down`).
-- A lap halts (`standing`).
+- A lap brakes steadily to a stand and accelerates back (`standing`; `LAP_HALT` in `src/anim/play.ts`, the tablet's `halt` span on the server).
 - A bar exercise steps off its bar and gets back on with the time it had left.
 - A swim climbs out at the nearest edge, read from the swim move's `edges` table in `animations.json`.
 - A tent sleep is woken and counted as at home (`life_cut_kept`); the body stays in its bag and crawls out at the job's end.
