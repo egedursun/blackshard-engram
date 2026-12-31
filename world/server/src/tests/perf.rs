@@ -160,6 +160,10 @@ async fn hot_paths_stay_within_their_query_budget_with_a_long_history() {
     answered(&mut screen, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
     let conversation = seed(&w, world, c);
+    // Only a path's own statements count: the background loops (the games tick, liveness, the sweeps) share the
+    // connection and land in a window whenever the path runs slowly, so they stop before anything is measured.
+    w.app.stop_background();
+    eventually("the background loops stop", || w.app.loops_running() == 0).await;
     let get = |route: String| {
         let (http, url, cookie) = (w.http.clone(), w.url(&route), cookie.clone());
         async move {

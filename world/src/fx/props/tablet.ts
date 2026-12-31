@@ -341,6 +341,7 @@ function screens(): THREE.Group {
     for (let f = 0; f < count; f++) {
       const s = new THREE.Group();
       s.name = `state.${kind}.${f}`;
+      s.visible = o.children.length === 0;
       PAINT[kind](s, f);
       o.add(s);
     }

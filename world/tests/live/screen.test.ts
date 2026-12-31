@@ -139,6 +139,19 @@ describe("the live screen plays what the server sends", () => {
     expect(sceneOf(r.live, frames, after, {}, flight.start - 1).capsules).toEqual([{ color: "green", from: "robot:j1", to: FEED.agent }]);
   });
 
+  it("the agent's timeline lists a shrug that started and ended between two looks", () => {
+    const r = rig();
+    r.feed([snapshot([agentAt(hacker.stand)])], S0);
+    // Told as it happens, between two drawn frames (a shrug told only after it ended is a moment the screen never showed,
+    // and the catch-up rule does not replay it).
+    r.feed([{ ...(start("denied", null, S0 + 1000) as Extract<ServerEvent, { type: "animation_start" }>), first_cycle_ms: 300 }], S0 + 1000);
+    r.feed([stop("denied", S0 + 1300), start("talk", null, S0 + 1300)], S0 + 1300);
+    r.frame(S0 + 5000);
+    const actor = r.world.bodies.get(FEED.agent)!.actor;
+    const t = (ms: number) => r.live.time() - (S0 + 5000 - ms) / 1000;
+    expect(actor.playedBetween(t(S0 + 500), t(S0 + 5000)).map((p) => p.move)).toEqual(expect.arrayContaining(["denied", "talk"]));
+  });
+
   it("the status board lamps follow each dock's light from robot_state", () => {
     const r = rig();
     r.feed([snapshot([agentAt(hacker.stand)])], S0);

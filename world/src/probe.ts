@@ -14,6 +14,11 @@ export type WorldProbe = {
   frames: number;
   frameMs: number;
   drawCalls: number;
+  // The draw calls of the first frame drawn, before any layer loaded after the house arrives (ROOM_DRAWS).
+  firstDrawCalls?: number;
+  // The draw calls of the first frame drawn once every layer loaded after the house is in (main.ts `layers`): the steady
+  // scene (ROOM_DRAWS_STEADY).
+  steadyDrawCalls?: number;
   triangles: number;
   ghosts: string[];
   feed?: ServerEnvelope[];
@@ -22,6 +27,8 @@ export type WorldProbe = {
   lit?: string[];
   flights?: number;
   scene?: Scene;
+  bodies?: ReadonlyMap<string, { actor: { playedBetween(from: number, to: number): { move: string; t: number }[]; at(t: number): { x: number; y: number } } }>;
+  now?: () => number;
   fx?: Record<string, number>;
   face?: { angle: number; hidden: boolean; shown: boolean; at: number };
   sky?: { mix: Record<string, number>; daylight: number; dusk: number; turn: number; pools: number; glow: number };

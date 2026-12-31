@@ -31,6 +31,9 @@ function puffMesh(n: number, color: string, name: string, haze = 0): THREE.Insta
   mat.name = `spa.${name}`;
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n);
   mesh.name = `fx.${name}`;
+  // A haze (the steam room's steam, the sauna's löyly) is atmosphere: many faint puffs that build a soft cloud, not a
+  // readable overlay, so tests/overlay-contrast.test.ts holds it to the atmosphere floor rather than the overlays' 30%.
+  if (haze > 0) mesh.userData.atmosphere = true;
   mesh.frustumCulled = false;
   mesh.castShadow = false;
   mesh.receiveShadow = false;

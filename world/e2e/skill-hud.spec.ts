@@ -107,20 +107,22 @@ function overlap(a: Box, b: Box): boolean {
   return a.x + a.w - TOUCH > b.x && b.x + b.w - TOUCH > a.x && a.y + a.h - TOUCH > b.y && b.y + b.h - TOUCH > a.y;
 }
 
+// One test per game, pane width and language: each signs in once and checks both turns, so it stays well inside the
+// test timeout on a software GL (SwiftShader in CI), where one test for every game at once did not.
 for (const lang of ["tr", "en"] as const) {
   for (const width of WIDTHS) {
-    test(`every skill game's HUD at a ${width} px pane in ${lang}, on both turns, with a long engram name: nothing overlaps and nothing leaves the canvas`, async ({ browser }) => {
-      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: lang === "tr" ? "tr-TR" : "en-GB" });
-      await context.addInitScript((l) => {
-        localStorage.setItem("engram-world-lang", l);
-        localStorage.setItem("engram-world-coach-seen", "1");
-      }, lang);
-      const page = await context.newPage();
-      const live: { state: State } = { state: "owner" };
-      const clashes: string[] = [];
-      try {
-        await signIn(page, live, width);
-        for (const kind of KINDS) {
+    for (const kind of KINDS) {
+      test(`${kind}'s HUD at a ${width} px pane in ${lang}, on both turns, with a long engram name: nothing overlaps and nothing leaves the canvas`, async ({ browser }) => {
+        const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: lang === "tr" ? "tr-TR" : "en-GB" });
+        await context.addInitScript((l) => {
+          localStorage.setItem("engram-world-lang", l);
+          localStorage.setItem("engram-world-coach-seen", "1");
+        }, lang);
+        const page = await context.newPage();
+        const live: { state: State } = { state: "owner" };
+        const clashes: string[] = [];
+        try {
+          await signIn(page, live, width);
           for (const state of STATES) {
             live.state = state;
             await openGame(page, kind);
@@ -141,12 +143,12 @@ for (const lang of ["tr", "en"] as const) {
               await page.locator(`[data-skill="${kind}"] [data-hud]`).locator("..").screenshot({ path: join(dir, `${kind}-${width}-${lang}-${state}.png`) });
             }
           }
+          expect(clashes).toEqual([]);
+        } finally {
+          await page.unrouteAll({ behavior: "ignoreErrors" });
+          await context.close();
         }
-        expect(clashes).toEqual([]);
-      } finally {
-        await page.unrouteAll({ behavior: "ignoreErrors" });
-        await context.close();
-      }
-    });
+      });
+    }
   }
 }

@@ -56,12 +56,14 @@ export function PowerMeter({ kind, sweet, meter, live, onDown, label }: { kind: 
       onPointerDown={onDown}
       className={cn("group flex shrink-0 flex-col items-center gap-1 rounded-xl bg-black/60 px-1.5 pt-1.5 pb-1 ring-1 ring-white/10", live ? (onDown ? "pointer-events-auto cursor-ns-resize" : "") : "opacity-60")}
     >
-      <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true" className="block overflow-visible">
+      {/* Shorter in a narrow HUD (under 384 px), so the meter fits beside the hint card between the top and bottom rows;
+          the same scale, drawn into the CSS height. */}
+      <svg width={width} viewBox={`0 0 ${width} ${h}`} preserveAspectRatio="none" aria-hidden="true" className="block h-[112px] overflow-visible @sm:h-[150px]">
         <rect x="0" y="0" width={width} height={h} rx="3" className="fill-white/10" />
         <rect data-band x="0" y={h * (1 - sweet[1])} width={width} height={Math.max(2, h * (sweet[1] - sweet[0]))} rx="2" className="fill-success/40" />
         <rect ref={meter.fill} x="2" y={h} width={width - 4} height="0" rx="2" className="fill-white/90 transition-[fill] duration-100 group-data-[zone=high]:fill-warning group-data-[zone=sweet]:fill-success" />
         {[0.25, 0.5, 0.75].map((k) => (
-          <line key={k} x1="0" x2={width} y1={h * k} y2={h * k} className="stroke-black/40" strokeWidth="1" />
+          <line key={k} x1="0" x2={width} y1={h * k} y2={h * k} className="stroke-black/40" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       <span className="text-[10px] font-medium text-muted-foreground">{label ?? w.power[kind]}</span>
@@ -113,9 +115,10 @@ export function HintCard({ kind, onDone }: { kind: SkillKind; onDone: () => void
         <p className="text-xs font-semibold text-brand-lavender">{w.title}</p>
         <ol className="mt-1 space-y-1 @sm:mt-1.5 @sm:space-y-1.5">
           {rows.map((r) => (
-            <li key={r.title} data-hint-row className="flex items-center gap-2 text-xs text-foreground @sm:text-[13px]">
-              <IconTile icon={r.icon} tone={r.tone} className="size-6 shrink-0" />
-              <span className="min-w-0 flex-1 leading-snug">
+            <li key={r.title} data-hint-row className="flex items-center gap-2 text-[11px] text-foreground @sm:text-[13px]">
+              {/* The icon only decorates the row's title, so a narrow HUD leaves it out to give the words the width. */}
+              <IconTile icon={r.icon} tone={r.tone} className="hidden size-6 shrink-0 @sm:grid" />
+              <span className="min-w-0 flex-1 leading-tight @sm:leading-snug">
                 <span className="font-semibold">{r.title}</span> <span className="text-muted-foreground">{r.how}</span>
               </span>
               {r.keys.length > 0 && <Keys keys={r.keys} className="hidden shrink-0 @sm:inline-flex" />}
@@ -124,7 +127,7 @@ export function HintCard({ kind, onDone }: { kind: SkillKind; onDone: () => void
         </ol>
         <div className="mt-1.5 flex items-center justify-end gap-2 @sm:mt-2">
           <p className="hidden min-w-0 flex-1 text-[11px] text-muted-foreground @sm:block">{w.shift}</p>
-          <Button size="sm" className="pointer-events-auto h-7" onClick={onDone} data-action="hint-done">
+          <Button size="sm" className="pointer-events-auto h-6 @sm:h-7" onClick={onDone} data-action="hint-done">
             {w.gotIt}
           </Button>
         </div>

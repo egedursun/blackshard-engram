@@ -8,7 +8,9 @@ import { join } from "node:path";
 
 function serverList(name: string): string[] {
   const rust = (f: string) => readFileSync(join(__dirname, "../server/src", f), "utf8");
-  const consts = Object.fromEntries([...rust("rules.rs").matchAll(/pub const ([A-Z_]+): &str = "([^"]+)";/g)].map((m) => [m[1], m[2]]));
+  const consts = Object.fromEntries(
+    ["rules.rs", "rules/chores.rs"].flatMap((f) => [...rust(f).matchAll(/pub const ([A-Z_]+): &str = "([^"]+)";/g)].map((m) => [m[1], m[2]])),
+  );
   const body = new RegExp(`pub const ${name}: [^=]+= \\[([\\s\\S]*?)\\];`).exec(rust("activity.rs"))![1];
   return [...body.matchAll(/"([^"]+)"|\b([A-Z][A-Z_]+)\b/g)].map((m) => m[1] ?? consts[m[2]]);
 }

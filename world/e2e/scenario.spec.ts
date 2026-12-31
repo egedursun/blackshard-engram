@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { Gpu } from "../src/scene/prime";
 import { DETAIL_MIN } from "../src/ui/master-detail";
-import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, played, setHidden, stands, type Info, type Log } from "./world";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, placed, played, setHidden, shown, softwareGl, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -30,6 +30,14 @@ async function send(p: Page, text: string, now = false): Promise<void> {
   await p.locator(now ? '[data-action="send-now"]' : '[data-action="send"]').click();
 }
 
+// A message that reaches a hidden screen with no gesture on it: a real hidden or minimized window takes no pointer or
+// key events, and the screen rightly counts a pointer or key on it as the window coming to the front
+// (live/visibility.ts), so a clicked send would show the world again.
+async function sendUnseen(p: Page, text: string): Promise<void> {
+  await p.locator("[data-composer] textarea").fill(text);
+  await p.locator('[data-action="send"]').evaluate((b: HTMLButtonElement) => b.click());
+}
+
 async function answered(p: Page, text: string): Promise<void> {
   await expect(agentRows(p).filter({ hasText: text }).last()).toHaveAttribute("data-status", "done");
 }
@@ -49,9 +57,19 @@ async function chatJob(after: number): Promise<{ id: string; status: string; end
   return rows[0];
 }
 
+// A software rasterizer (SwiftShader, World CI's GL) draws about a frame a second, too few to show a short move such as
+// a shrug; there the 3D checks read the moves the screen placed on the actor's timeline (`placed`), and on hardware GL
+// the moves it drew.
+let software = false;
+
+// The drink move or the named drink's own move (`drink.water`). The scenario names water: without a beverage the World
+// picks one at random (body/life.rs random_variant), and the status line names it ("Portakallı gazoz içiyor").
+const drinking = (move: string | null | undefined): boolean => move === "drink" || !!move?.startsWith("drink.");
+
 async function openScreen(): Promise<Page> {
   const p = await context.newPage();
   await p.goto(`${world.world}/?probe=1&quality=low`);
+  software = await softwareGl(p);
   recorder.start(p);
   return p;
 }
@@ -183,7 +201,8 @@ test("a chat with two tools on different items: one approved after arrival, one 
   const job = await chatJob(marks.chat);
   expect(job.status).toBe("done");
   const rows = await control.sql<{ name: string; status: string; item: string | null }>(`SELECT name, status, item FROM activity_log WHERE job_id = '${job.id}' ORDER BY id`);
-  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:denied", "reach_out:denied"]);
+  // The person's deny leaves a "declined" row, a World rule's deny a "denied" one (activity.rs STATUSES).
+  expect(rows.map((r) => `${r.name}:${r.status}`)).toEqual(["SearchIndexTool:done", "web_search:declined", "reach_out:denied"]);
   expect(rows[0].item).toMatch(/^orb_cabinet/);
   expect(rows[1].item).toMatch(/^hacker_station/);
   const decisions = (await control.calls()).calls.filter((c) => c.tool === "hook_tool_start" && c.payload.job.id && c.payload.tool);
@@ -206,9 +225,8 @@ test("the agent turns to the camera and talks while the answer is written, even 
   expect(of(all, "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "talk")).toBe(true);
 });
 
-test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", () => {
-  const samples = recorder.between(marks.chat, marks.chatEnd);
-  const seen = samples.flatMap((s) => played(s, "agent"));
+test("the 3D agent walks to the orb cabinet copy, then to the hacker station, playing the tool animations", async () => {
+  const seen = software ? await placed(page, "agent", marks.chat, marks.chatEnd) : recorder.between(marks.chat, marks.chatEnd).flatMap((s) => played(s, "agent"));
   const at = (kind: string) => seen.findIndex((a) => near(a, stands(kind), 0.3));
   expect(at("orb_cabinet")).toBeGreaterThanOrEqual(0);
   expect(at("hacker_station")).toBeGreaterThan(at("orb_cabinet"));
@@ -216,15 +234,22 @@ test("the 3D agent walks to the orb cabinet copy, then to the hacker station, pl
   expect(anims).toContain("walk");
   expect(anims).toContain("SearchIndexTool");
   expect(anims).toContain("approval");
-  expect(anims).toContain("denied");
+  if (software) {
+    // The shrug lasts a fraction of a second. A software GL's main thread can take it in only after it has ended, and
+    // the catch-up rule (#601) never places a move that began and ended unseen; there the check is that it was told.
+    const told = of((await feed(page)).filter((e) => e.seq > marks.chatSeq && e.seq <= marks.chatLast), "animation_start").filter((a) => a.event.actor === "agent");
+    expect(anims.includes("denied") || told.some((a) => a.event.animation === "denied")).toBe(true);
+  } else {
+    expect(anims).toContain("denied");
+  }
   expect(anims).toContain("talk");
 });
 
 test("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
   const orb = copies("orb_cabinet");
-  expect(samples.some((s) => orb.some((id) => s.scene?.items[id]?.lit && s.scene.items[id].lock))).toBe(true);
-  expect(samples.some((s) => copies("hacker_station").some((id) => s.scene?.items[id]?.lock))).toBe(true);
+  expect(samples.some((s) => orb.some((id) => shown(s, id).some((x) => x.lit && x.lock)))).toBe(true);
+  expect(samples.some((s) => copies("hacker_station").some((id) => shown(s, id).some((x) => x.lock)))).toBe(true);
   const last = samples[samples.length - 1].scene!;
   expect(orb.every((id) => !last.items[id]?.lock)).toBe(true);
 });
@@ -233,14 +258,18 @@ test("the agent's answer shows BlackShard's tool trace with each tool's outcome,
   const answer = agentRows(page).filter({ hasText: "Hafızada buldum" }).last();
   const trace = answer.locator("[data-tool-trace]");
   await expect(trace).toContainText("3 adım");
+  // BlackShard's trace (55c2a1632) opens from its header; the person's deny is "declined", World's rule "denied".
+  await trace.locator("button[aria-expanded]").first().click();
   await expect(trace.locator('[data-tool="SearchIndexTool"]')).toHaveAttribute("data-tool-status", "done");
-  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "denied");
+  await expect(trace.locator('[data-tool="web_search"]')).toHaveAttribute("data-tool-status", "declined");
   await expect(trace.locator('[data-tool="reach_out"]')).toHaveAttribute("data-tool-status", "denied");
   await expect(trace).not.toContainText("SearchIndexTool");
+  // The sent file is BlackShard's file card (40dff1c43): its download button saves the attachment's own address.
   const sent = page.locator('li[data-role="person"]').filter({ hasText: "Hafızada Deniz'i ara" }).locator("[data-sent]");
-  await expect(sent.locator("a[download]")).toHaveAttribute("href", /^\/api\/attachments\/\d+$/);
-  const href = await sent.locator("a[download]").getAttribute("href");
-  const file = await page.request.get(`${world.world}${href}`);
+  const [download] = await Promise.all([page.waitForEvent("download"), sent.getByRole("button", { name: /not\.txt/ }).click()]);
+  expect(new URL(download.url()).pathname).toMatch(/^\/api\/attachments\/\d+$/);
+  expect(download.suggestedFilename()).toBe("not.txt");
+  const file = await page.request.get(download.url());
   expect(file.ok()).toBe(true);
   expect(await file.text()).toBe("istasyon notu");
 });
@@ -250,7 +279,7 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   const since = await lastSeq(page);
   const before = (await control.world(worldId)).needs[1];
   expect(before).toBeLessThan(100);
-  await control.turn({ answer: "Su içmeye gidiyorum.", tools: [{ name: "chat_history", input: { view: "conversations" } }, { name: "live", input: { activities: [{ type: "drink" }] } }] });
+  await control.turn({ answer: "Su içmeye gidiyorum.", tools: [{ name: "chat_history", input: { view: "conversations" } }, { name: "live", input: { activities: [{ type: "drink", beverage: "water" }] } }] });
   await send(page, "Biraz su iç");
   await answered(page, "Su içmeye gidiyorum.");
   const history = (await control.calls()).world_tools.filter((w) => w.tool === "chat_history").pop()!;
@@ -268,12 +297,13 @@ test("a life activity through live: the agent drinks and thirst fills", async ()
   await expect.poll(async () => (await drinkStates()).pop()).toBe("done");
   expect(await drinkStates()).toContain("running");
   const all = await feed(page);
-  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "drink" && a.event.item?.startsWith("synthesizer_food"))).toBe(true);
+  expect(of(all, "animation_start", since).some((a) => a.event.actor === "agent" && drinking(a.event.animation) && a.event.item?.startsWith("synthesizer_food"))).toBe(true);
   expect(of(all, "needs", since).length).toBeGreaterThan(0);
   const logged = await control.sql<{ kind: string; status: string }>(`SELECT kind, status FROM activity_log WHERE world_id = ${worldId} AND name = 'drink'`);
   expect(logged).toEqual([{ kind: "life", status: "done" }]);
   await page.locator('[data-action="activity"]').click();
-  await expect(page.locator("[data-activity] [data-record]").filter({ hasText: /drink|Su/ }).first()).toBeVisible();
+  // The record names where it happened ("Mutfakta su içti", the place register).
+  await expect(page.locator("[data-activity] [data-record]").filter({ hasText: /su içti/i }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-activity]")).toHaveCount(0);
   marks.lifeEnd = Date.now();
@@ -319,9 +349,9 @@ test("the server setup API refuses a browser that has no admin token", async () 
   expect([401, 403]).toContain(setup.status());
 });
 
-test("the 3D agent walks to the food synthesizer and plays the drink loop", () => {
-  const samples = recorder.between(marks.life, marks.lifeEnd);
-  expect(samples.some((s) => near(s.scene?.actors.agent, stands("synthesizer_food"), 0.3) && s.scene!.actors.agent.animation === "drink")).toBe(true);
+test("the 3D agent walks to the food synthesizer and plays the drink loop", async () => {
+  const seen = software ? await placed(page, "agent", marks.life, marks.lifeEnd) : recorder.between(marks.life, marks.lifeEnd).flatMap((s) => (s.scene?.actors.agent ? [s.scene.actors.agent] : []));
+  expect(seen.some((a) => near(a, stands("synthesizer_food"), 0.3) && drinking(a.animation))).toBe(true);
 });
 
 test("a robot started with agent_run leaves its dock, works, returns and reports back", async () => {
@@ -367,7 +397,7 @@ test("a robot started with agent_run leaves its dock, works, returns and reports
   marks.dock = Number(dock.replace(/\D/g, "")) || 0;
 });
 
-test("the 3D robot leaves its dock through the wide door and returns to the same dock, capsules fly", () => {
+test("the 3D robot leaves its dock through the wide door and returns to the same dock, capsules fly", async () => {
   const samples = recorder.between(marks.robot, marks.robotEnd);
   const robots = new Set(samples.flatMap((s) => Object.keys(s.scene?.actors ?? {}).filter((a) => a !== "agent")));
   expect(robots.size).toBe(1);
@@ -375,9 +405,17 @@ test("the 3D robot leaves its dock through the wide door and returns to the same
   const docked = samples.filter((s) => Object.values(s.scene?.docks ?? {}).some((d) => d.robots.includes(robot)));
   expect(docked.length).toBeGreaterThan(0);
   expect(samples.some((s) => s.scene?.docks && Object.values(s.scene.docks).some((d) => d.light === "on_duty"))).toBe(true);
-  expect(samples.some((s) => s.scene?.capsules.some((c) => c.color === "green" && c.from === robot && c.to === "agent"))).toBe(true);
-  const last = samples[samples.length - 1].scene!;
-  expect(Object.values(last.docks).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
+  const report = (c: { color: string; from: string; to: string }) => c.color === "green" && c.from === robot && c.to === "agent";
+  if (software) {
+    // A software GL can take the report's short capsule flight in only after it has landed, between two frames; there
+    // the check is that the screen was told it.
+    expect(samples.some((s) => s.scene?.capsules.some(report)) || of(await feed(page), "capsule").some((c) => report(c.event))).toBe(true);
+  } else {
+    expect(samples.some((s) => s.scene?.capsules.some(report))).toBe(true);
+  }
+  // The robot ends docked: the window stays open until the scene has drawn it there (a slow GL draws the dock after the
+  // job's end is told).
+  await expect.poll(() => Object.values(recorder.between(marks.robot).at(-1)?.scene?.docks ?? {}).some((d) => d.robots.includes(robot) && d.light === "docked")).toBe(true);
 });
 
 test("watching tv through live: the agent takes the remote, the screen plays the chosen channel and links no new shader program", async () => {
@@ -465,8 +503,9 @@ test("a hidden screen holds no tool: the agent is placed at the items and an app
     tools: names.map((name) => ({ name, input: {} })),
     approvals: [{ tool: names.length - 1, state: "allowed", gate: "hidden-approval" }],
   });
-  await send(page, "Arka planda çalış");
+  await sendUnseen(page, "Arka planda çalış");
   await expect.poll(async () => page.evaluate(() => ((window as unknown as { __notes: { body: string }[] }).__notes ?? []).map((n) => n.body).join("|"))).toContain("Ses dinleme");
+  expect((await control.world(worldId)).visible, "the world stays hidden while the job runs").toBe(0);
   await control.release("hidden-approval");
   await answered(page, "Hepsini gizlice yaptım.");
   const job = await chatJob(marks.hidden);
@@ -501,10 +540,12 @@ test("BlackShard going silent closes the world on the open screen and the agent 
   marks.dropEnd = Date.now();
 });
 
-test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
+test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", async () => {
   const samples = recorder.between(marks.drop, marks.dropEnd);
   expect(samples.some((s) => s.scene?.closed === true && played(s, "agent").some((a) => near(a, stands("cryo_pod"), 0.6) && a.animation === "cryo_in"))).toBe(true);
-  expect(samples[samples.length - 1].scene?.closed).toBe(false);
+  // The world opens again once BlackShard is back: read once the scene has drawn it open (a slow GL draws it after the
+  // reopening is told), as #311 proposed.
+  await expect.poll(() => recorder.between(marks.drop).at(-1)?.scene?.closed).toBe(false);
 });
 
 test("closing every screen closes the world into cryo with needs frozen, and reopening wakes it", async () => {
@@ -530,21 +571,24 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   await expect(page.locator("form[data-login]")).toHaveCount(0);
   await expect.poll(async () => of(await feed(page), "snapshot").length).toBeGreaterThan(0);
   await expect.poll(async () => (await control.world(worldId)).open).toBe(true);
+  // The needs are read as the server wakes the world (from #308): they run again from then, and a slow screen can take
+  // a while to show cryo_out, so read later they would have moved on.
+  const reopened = await control.world(worldId);
+  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   const all = await feed(page);
   const snap = of(all, "snapshot")[0].event;
   const agent = snap.actors.find((a) => a.actor === "agent")!;
   expect(near(agent.at, stands("cryo_pod"), 0.6)).toBe(true);
   await expect.poll(async () => of(await feed(page), "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
-  const reopened = await control.world(worldId);
-  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   await expect(page.locator('li[data-role="agent"]').first()).toBeVisible();
   marks.reopenEnd = Date.now();
 });
 
-test("the reopened 3D world starts with the agent stepping out of the cryo pod", () => {
+test("the reopened 3D world starts with the agent stepping out of the cryo pod", async () => {
   const samples = recorder.between(marks.reopen);
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
-  expect(samples.some((s) => played(s, "agent").some((a) => a.animation === "cryo_out"))).toBe(true);
+  const moves = software ? await placed(page, "agent", marks.reopen) : samples.flatMap((s) => played(s, "agent"));
+  expect(moves.some((a) => a.animation === "cryo_out")).toBe(true);
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });

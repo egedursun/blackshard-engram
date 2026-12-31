@@ -1,4 +1,4 @@
-import { EK_B, EXTRA_IDS } from "./ekb";
+import { animations } from "./animations";
 import type { Group, Kit, MoveDef } from "./kits/types";
 
 export type Handoff = { from: string; at: number };
@@ -18,7 +18,9 @@ type Slot = { table: MoveTable | null; loading: Promise<MoveTable> | null; waiti
 const holder = globalThis as { __engramMoves?: Slot };
 const slot: Slot = (holder.__engramMoves ??= { table: null, loading: null, waiting: [] });
 
-const groups = new Map<string, Group>([...EK_B, ...EXTRA_IDS].map((l) => [l.id, l.group]));
+// Each move's group while the kits still load, from the timing table (assets/animations.json): it is written from the
+// move definitions themselves, so it names every move the kits will (the stations' and venues' too), with its group.
+const groups = new Map<string, Group>(animations.map((a) => [a.id, a.group]));
 
 export function useMoves(table: MoveTable): void {
   slot.table = table;

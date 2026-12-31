@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 // The one way a drawn mesh's geometry is replaced after it is built. three.js culls every visible mesh by its bounds
 // each frame (Frustum.intersectsObject), so a mesh left with no geometry, or with bounds that cannot be computed, stops
-// the whole frame: #632 left the beach's stock mesh with a null geometry (mergeGeometries returned null) and the scene
+// the whole frame: PR 632 left the beach's stock mesh with a null geometry (mergeGeometries returned null) and the scene
 // never drew again. tests/render-bounds.test.ts walks the built scene through three.js's culling and checks that every
 // geometry assignment in src goes through here.
 

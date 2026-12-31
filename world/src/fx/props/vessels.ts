@@ -147,6 +147,13 @@ export function clearLid(color: string): THREE.Material {
   return mat(color, { rough: 0.15, opacity: CLEAR_LID.opacity, side: THREE.DoubleSide });
 }
 
+// The clear pane the house already draws (the washbasin's glass mirror, items/private/bath.ts), as clear as a clear
+// lid: a clear vessel resting in a piece drawn with the house's batches (the camp cooler's ready-made cup) is made of
+// it, so the station adds no draw call for it (tests/station.test.ts).
+export function housePane(): THREE.Material {
+  return mat(TONES.bath.mirrorGlass, { rough: 0.1, opacity: CLEAR_LID.opacity, side: THREE.DoubleSide });
+}
+
 export function lidOrder(mesh: THREE.Mesh): THREE.Mesh {
   mesh.renderOrder = CLEAR_LID.order;
   return mesh;

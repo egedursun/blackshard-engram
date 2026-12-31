@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { G, M, block, group, mat, put } from "../kit";
 import { baseCabinet } from "../salon";
 import type { Size } from "../spec";
+import { PANTRY_TONES as PT } from "../../scene/theme-venues";
 import { COUNTER, MUTFAK_TONES as T, STOVE, TOP } from "./dims";
 
 export const P = {
@@ -67,7 +68,7 @@ export function counterModel(s: Size): THREE.Group {
   const oil = group(g, [K.x + 0.36, TOP + 0.006, K.z], 0, "studio_counter.oil");
   block(oil, 0.06, 0.2, 0.06, P.oil(), [0, 0, 0], { name: "studio_counter.oil.bottle", r: 0.015 });
   block(oil, 0.024, 0.05, 0.024, M.dark(), [0, 0.2, 0], { name: "studio_counter.oil.cap", r: 0.006 });
-  block(g, s.w - 0.1, 0.012, 0.01, M.glow("#ffd9a0", 0.7), [0, TOP - 0.06, s.d / 2 + 0.004], { name: "glow.studio_counter", sharp: true });
+  block(g, s.w - 0.1, 0.012, 0.01, M.glow(PT.counterGlow, 0.7), [0, TOP - 0.06, s.d / 2 + 0.004], { name: "glow.studio_counter", sharp: true });
   return g;
 }
 

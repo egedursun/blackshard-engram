@@ -8,7 +8,7 @@ import { HELD_NO_SHADOW } from "../fx/held";
 import { buildLive, emptyFx } from "../fx/live";
 import { PROP_BUILDS, buildProp } from "../fx/props";
 
-export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, calm: 10, calmGap: 20, first: 1, most: 256 };
+export const PRIME = { samples: [0.25, 0.75], budget: 6, frame: 50, long: 3, calm: 10, calmGap: 20, steady: 1.5, patience: 8_000, steps: 30, most: 256, window: 31 };
 
 export type Gpu = { primed: boolean; programs: number; cold: number };
 
@@ -108,7 +108,7 @@ export async function litCopies(moves: readonly MoveDef[], add: (o: THREE.Object
   }
 }
 
-type Drawer = Pick<THREE.WebGLRenderer, "render" | "compileAsync" | "getViewport" | "setViewport" | "getScissor" | "setScissor" | "getScissorTest" | "setScissorTest">;
+export type Drawer = Pick<THREE.WebGLRenderer, "render" | "compileAsync" | "getViewport" | "setViewport" | "getScissor" | "setScissor" | "getScissorTest" | "setScissorTest">;
 
 export function shapeOf(o: THREE.Object3D): string {
   const mesh = o as THREE.Mesh;
@@ -197,90 +197,6 @@ export function only<T>(scene: THREE.Object3D, part: readonly THREE.Object3D[], 
     for (const [o, v] of kept) o.visible = v;
     for (const [o, c] of culled) o.frustumCulled = c;
     for (const m of mats) m.visible = false;
-  }
-}
-
-type Chunk = { part: THREE.Object3D[]; done: boolean };
-
-export class Primer {
-  private queue: THREE.Object3D[] = [];
-  private compiling: Chunk | null = null;
-  private last: number | null = null;
-  private calm = 0;
-  private started = false;
-  size: number = PRIME.first;
-  loaded = false;
-
-  constructor(
-    private readonly renderer: Drawer,
-    private readonly scene: THREE.Scene,
-    private readonly camera: THREE.Camera,
-    private readonly now: () => number = () => performance.now(),
-  ) {}
-
-  private lights: THREE.Object3D[] = [];
-
-  load(targets: readonly THREE.Object3D[]): void {
-    this.queue = [...targets];
-    this.lights = lightsOf(this.scene);
-    this.loaded = true;
-  }
-
-  get finished(): boolean {
-    return this.loaded && this.queue.length === 0 && this.compiling === null;
-  }
-
-  step(): void {
-    if (!this.loaded) return;
-    const began = this.now();
-    const gap = this.last === null ? 0 : began - this.last;
-    if (!this.started) {
-      this.calm = this.last !== null && gap <= PRIME.calmGap ? this.calm + 1 : 0;
-      this.last = began;
-      if (this.calm < PRIME.calm) return;
-      this.started = true;
-    }
-    if (gap > PRIME.frame) this.size = Math.max(1, Math.floor(this.size / 2));
-    const ready = this.compiling?.done ? this.compiling : null;
-    if (ready) {
-      this.draw(ready.part);
-      this.compiling = null;
-    }
-    if (!this.compiling && this.queue.length) this.compiling = this.compile(this.queue.splice(0, this.size));
-    this.last = began;
-    const spent = this.now() - began;
-    if (gap <= PRIME.frame) this.size = Math.max(1, Math.min(PRIME.most, this.size * 2, Math.floor((this.size * PRIME.budget) / Math.max(spent, 0.25))));
-  }
-
-  private compile(part: THREE.Object3D[]): Chunk {
-    const c: Chunk = { part, done: false };
-    const finish = () => {
-      c.done = true;
-    };
-    const batch = new THREE.Object3D();
-    batch.children = part;
-    this.renderer.compileAsync(batch, this.camera, this.scene).then(finish, finish);
-    return c;
-  }
-
-  private draw(part: readonly THREE.Object3D[]): void {
-    const r = this.renderer;
-    const view = r.getViewport(new THREE.Vector4());
-    const scissor = r.getScissor(new THREE.Vector4());
-    const cut = r.getScissorTest();
-    r.setViewport(0, 0, 1, 1);
-    r.setScissor(0, 0, 1, 1);
-    r.setScissorTest(true);
-    const auto = this.scene.matrixWorldAutoUpdate;
-    this.scene.matrixWorldAutoUpdate = false;
-    try {
-      only(this.scene, part, () => r.render(this.scene, this.camera), this.lights);
-    } finally {
-      this.scene.matrixWorldAutoUpdate = auto;
-      r.setViewport(view);
-      r.setScissor(scissor);
-      r.setScissorTest(cut);
-    }
   }
 }
 
