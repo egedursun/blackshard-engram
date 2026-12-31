@@ -68,8 +68,10 @@ export const TENT = {
   pillowNeck: 0.42,
   pillowHead: 0.14,
   pillowTilt: 0.12,
-  // How far toward the head of the hips the body's place is while it lies (m).
+  // How far toward the head of the hips the body's place is while it lies (m), and how far in from the bag's middle
+  // toward the ridge it lies, the head (a hat's brim, an afro) clear of the sloping fly over the bag's outer side.
   lyingRoot: 0.3,
+  inward: 0.06,
   // How far over the body the bag's top rises (the body's top plus this), and how it slopes to its rest beside it.
   bagClear: 0.02,
   bagEase: 0.8,
@@ -246,7 +248,7 @@ export function longSit(g: Geo, t: number, knees: number, at: { x: number; y: nu
 }
 
 // Lying on the back in the bag, the head on the pillow at the back of the tent, the hands on the chest.
-export function asleep(g: Geo, t: number, x = g.bagX): Frame {
+export function asleep(g: Geo, t: number, x = g.bagX + T.inward): Frame {
   // Lying, the body's place (its root) is the middle of the torso, not the hips, the body itself where it was.
   const p = g.at(x, T.hipsZ - T.lyingRoot);
   const f = lying(p.x, p.y, g.outward, g.surface, t);
@@ -366,7 +368,7 @@ function lyingDown(g: Geo, k: number, t: number): Frame {
 
 // Lying, over onto the bag: low now, clear of the roof; the eyes close as it settles.
 function shuffling(g: Geo, k: number, t: number): Frame {
-  const f = asleep(g, t, T.sitX + (g.bagX - T.sitX) * smooth(clamp01(k)));
+  const f = asleep(g, t, T.sitX + (g.bagX + T.inward - T.sitX) * smooth(clamp01(k)));
   f.lids = smooth(clamp01((k - 0.5) / 0.5));
   return f;
 }

@@ -10,7 +10,9 @@ export const DUST = {
   levels: [1.22, 1.6, 0.84],
   backs: [0.36, 0.3, 0.5],
   center: -0.22,
-  offset: -0.08,
+  // The body's place along the shelf from the wiped middle: in enough from the shelf's side that a hat's brim, the
+  // head bowed in toward the shelf, stays clear of the side panel's front edge.
+  offset: -0.07,
   span: 2.6,
   move: 1.2,
   wipe: 0.15,
