@@ -30,6 +30,14 @@ async function send(p: Page, text: string, now = false): Promise<void> {
   await p.locator(now ? '[data-action="send-now"]' : '[data-action="send"]').click();
 }
 
+// A message that reaches a hidden screen with no gesture on it: a real hidden or minimized window takes no pointer or
+// key events, and the screen rightly counts a pointer or key on it as the window coming to the front
+// (live/visibility.ts), so a clicked send would show the world again.
+async function sendUnseen(p: Page, text: string): Promise<void> {
+  await p.locator("[data-composer] textarea").fill(text);
+  await p.locator('[data-action="send"]').evaluate((b: HTMLButtonElement) => b.click());
+}
+
 async function answered(p: Page, text: string): Promise<void> {
   await expect(agentRows(p).filter({ hasText: text }).last()).toHaveAttribute("data-status", "done");
 }
@@ -495,8 +503,9 @@ test("a hidden screen holds no tool: the agent is placed at the items and an app
     tools: names.map((name) => ({ name, input: {} })),
     approvals: [{ tool: names.length - 1, state: "allowed", gate: "hidden-approval" }],
   });
-  await send(page, "Arka planda çalış");
+  await sendUnseen(page, "Arka planda çalış");
   await expect.poll(async () => page.evaluate(() => ((window as unknown as { __notes: { body: string }[] }).__notes ?? []).map((n) => n.body).join("|"))).toContain("Ses dinleme");
+  expect((await control.world(worldId)).visible, "the world stays hidden while the job runs").toBe(0);
   await control.release("hidden-approval");
   await answered(page, "Hepsini gizlice yaptım.");
   const job = await chatJob(marks.hidden);
@@ -531,10 +540,12 @@ test("BlackShard going silent closes the world on the open screen and the agent 
   marks.dropEnd = Date.now();
 });
 
-test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", () => {
+test("the 3D scene shows the closed world and the agent in the cryo pod while BlackShard is away", async () => {
   const samples = recorder.between(marks.drop, marks.dropEnd);
   expect(samples.some((s) => s.scene?.closed === true && played(s, "agent").some((a) => near(a, stands("cryo_pod"), 0.6) && a.animation === "cryo_in"))).toBe(true);
-  expect(samples[samples.length - 1].scene?.closed).toBe(false);
+  // The world opens again once BlackShard is back: read once the scene has drawn it open (a slow GL draws it after the
+  // reopening is told), as #311 proposed.
+  await expect.poll(() => recorder.between(marks.drop).at(-1)?.scene?.closed).toBe(false);
 });
 
 test("closing every screen closes the world into cryo with needs frozen, and reopening wakes it", async () => {
@@ -560,13 +571,15 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   await expect(page.locator("form[data-login]")).toHaveCount(0);
   await expect.poll(async () => of(await feed(page), "snapshot").length).toBeGreaterThan(0);
   await expect.poll(async () => (await control.world(worldId)).open).toBe(true);
+  // The needs are read as the server wakes the world (from #308): they run again from then, and a slow screen can take
+  // a while to show cryo_out, so read later they would have moved on.
+  const reopened = await control.world(worldId);
+  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   const all = await feed(page);
   const snap = of(all, "snapshot")[0].event;
   const agent = snap.actors.find((a) => a.actor === "agent")!;
   expect(near(agent.at, stands("cryo_pod"), 0.6)).toBe(true);
   await expect.poll(async () => of(await feed(page), "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out")).toBe(true);
-  const reopened = await control.world(worldId);
-  reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   await expect(page.locator('li[data-role="agent"]').first()).toBeVisible();
   marks.reopenEnd = Date.now();
 });
