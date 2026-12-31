@@ -62,9 +62,9 @@ function fit(raw: Record<string, unknown>): ReturnType<SkirtSeat["fit"]> {
     return { c: [b.x, b.y, b.z], h: [b.w / 2, b.h / 2 + C.gap, b.d / 2 + C.gap] };
   });
   const scaled = tiers.map(() => ({ c: [0, 0, 0], h: [0, 0, 0] }));
+  // Every piece of them: a long sock's band splits the shin in two (clothes.ts socks).
   const lows = s.legs
-    .flatMap((l) => [meshes(l.shin, "body.knee")[0], meshes(l.shin, "body.shin")[0], meshes(l.foot, "body.shoe")[0]])
-    .filter((m): m is THREE.Mesh => !!m)
+    .flatMap((l) => [...meshes(l.shin, "body.knee"), ...meshes(l.shin, "body.shin"), ...meshes(l.foot, "body.shoe")])
     .map((m) => ({ j: m.parent!, b: boxOf(m) }));
   const pts = lows.map(() => Array.from({ length: 8 }, () => new THREE.Vector3()));
   const blocked = (tilt: number, len = 1) => {
