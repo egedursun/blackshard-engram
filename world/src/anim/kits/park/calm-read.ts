@@ -1,6 +1,7 @@
 import type { Vec3 } from "../../../character/pose";
 import { forwardOf } from "../../../layout";
 import { blend, dirToWorld, type Frame } from "../../frame";
+import { thighDeep } from "../../fit";
 import { smooth } from "../../sequence";
 import { nudge } from "../../stance";
 import { add3, body, bump, clamp01, held, lerp3, sitPhase } from "../kit";
@@ -213,7 +214,7 @@ const LAWN_READ = { walk: 0.22, sit: 0.68 };
 
 function grassRead(ctx: Ctx, s: Spot, t: number): Frame {
   const r = lawnRoot(s);
-  const f = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat);
+  const f = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat, thighDeep(ctx.body, ctx.build));
   const c = grassCentre(ctx, f);
   return reading(ctx, f, c, t);
 }
@@ -229,7 +230,7 @@ function grassSettle(ctx: Ctx, s: Spot, q: number, t: number): Frame {
   const stand = upAt(s.stand, s.look, t);
   const at = onFloor(upAt(r, r.heading, t), GROUND.lawn);
   if (q < W) return carryBook(ctx, blend(stand, at, smooth(q / W)));
-  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat);
+  const sit = grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lieFit(ctx.body, ctx.build).seat, thighDeep(ctx.body, ctx.build));
   if (q < LAWN_READ.sit) return carryBook(ctx, groundDown(at, sit, (q - W) / (LAWN_READ.sit - W)));
   if (q >= 0.999) return grassRead(ctx, s, 0);
   return toReading(ctx, sit, grassCentre(ctx, sit), (q - LAWN_READ.sit) / (1 - LAWN_READ.sit));

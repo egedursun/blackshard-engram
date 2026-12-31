@@ -4,6 +4,7 @@ import { EAR } from "../../../character/rig";
 import { PROPORTIONS } from "../../../character/outfit";
 import { CUT as WEAR } from "../../../character/wear-rules";
 import type { Frame, Held } from "../../frame";
+import { thighDeep } from "../../fit";
 import { headWorld } from "../../face";
 import { fk, jointPoint } from "../../ik";
 import { smooth } from "../../sequence";
@@ -167,9 +168,9 @@ function benchFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 // ---- on the grass ------------------------------------------------------------------------------------------------
 
 // Sitting up on the grass, knees up, the hands on the knees: the lawn's way down stopped at sitting.
-function grassUp(s: Spot, t: number, lift = 0): Frame {
+function grassUp(s: Spot, t: number, lift = 0, deep = 0): Frame {
   const r = lawnRoot(s);
-  return grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift);
+  return grassSit(r.x, r.y, r.heading, GROUND.lawn, t, lift, deep);
 }
 
 const LAWN_SIT = 3.6;
@@ -178,8 +179,9 @@ function lawnFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
   const s = spotOf(ctx);
   const M = MUSIC_MOVE;
   const seat = lieFit(ctx.body, ctx.build).seat;
-  const sat = (lt: number) => grassUp(s, lt, seat);
-  const down = (k: number, lt: number) => lawnDown(s, k * LAWN_REST.in.sit, lt, sat, LAWN_REST.in.sit, true, seat);
+  const deep = thighDeep(ctx.body, ctx.build);
+  const sat = (lt: number) => grassUp(s, lt, seat, deep);
+  const down = (k: number, lt: number) => lawnDown(s, k * LAWN_REST.in.sit, lt, sat, LAWN_REST.in.sit, true, seat, deep);
   if (phase === "loop") return listen(sat(t), t);
   const enter = LAWN_SIT + M.phones;
   if (phase === "enter") {

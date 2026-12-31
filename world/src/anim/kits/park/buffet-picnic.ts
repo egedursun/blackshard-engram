@@ -11,6 +11,7 @@ import { bodyRot } from "../../face";
 import { floorAt, nearestOf } from "../../spots";
 import { add3, body, clamp01, easedWalk, lerp3, pathOf, standing } from "../kit";
 import { pivot, sm } from "../salon/common";
+import { thighDeep } from "../../fit";
 import type { Ctx, Info, MoveDef, Phase } from "../types";
 import { PICNIC, PICNIC_STEPS, KIOSK, legsOf, paceOf, picnicMove, timesOf, type BuffetOrder } from "./buffet-plan";
 import { CARRY, CUT_BLEND, angleGap, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
@@ -47,6 +48,8 @@ type Geo = {
   open: Point;
   fold: { south: Point; west: Point; near: Point; bundle: Point };
   seat: Point;
+  // How much looser the sitter's cross is for its body and build (thighDeep, buffet-ground LOOSE).
+  deep: number;
   seatStand: Point;
   basket: Vec3;
   basketOn: Vec3;
@@ -59,13 +62,15 @@ const geos = new Map<string, Geo>();
 
 function geoOf(ctx: Ctx): Geo {
   const s = tripOf(ctx).place;
-  const hit = geos.get(s.id);
+  const key = `${s.id}|${ctx.body ?? "male"}|${ctx.build ?? "medium"}`;
+  const hit = geos.get(key);
   if (hit) return hit;
   const p = placeOf(s);
   const A = PICNIC_AT;
   const pt = (v: [number, number]) => p.pt(v[0], v[1]);
   const seat = pt(A.sit);
-  const upright = eatSeat({ p, seat } as Geo, 0);
+  const deep = thighDeep(ctx.body, ctx.build);
+  const upright = eatSeat({ p, seat, deep }, 0);
   const g: Geo = {
     p,
     stand: s.stand,
@@ -74,6 +79,7 @@ function geoOf(ctx: Ctx): Geo {
     open: pt(A.open),
     fold: { south: pt(A.fold.south), west: pt(A.fold.west), near: pt(A.fold.near), bundle: pt(A.fold.bundle) },
     seat,
+    deep,
     seatStand: p.pt(A.sit[0], A.sit[1] + SIT.ahead),
     basket: p.at(A.basket[0], GROUND.lawn + FLUSH, A.basket[1]),
     basketOn: p.at(A.basketOn[0], GROUND.top + FLUSH, A.basketOn[1]),
@@ -82,7 +88,7 @@ function geoOf(ctx: Ctx): Geo {
     plate: drawn(upright, LAP.plate),
     chest: drawn(upright, LAP.chest),
   };
-  geos.set(s.id, g);
+  geos.set(key, g);
   return g;
 }
 
@@ -388,7 +394,7 @@ function placeStages(m: Meal, ctx: Ctx, pause: number): Named[] {
   const packed = (st: BasketState) => [...inside(m, g, g.basket), ...basketHeld(g.basket, g.yaw, st)];
   const onGrass = () => packed(OPEN);
   const onBlanket = (st: BasketState = OPEN) => scene(g, g.basketOn, st, SPREAD(g), inside(m, g, g.basketOn));
-  const seated = (t: number) => groundSit(g.seat, south, t, SIT.lean);
+  const seated = (t: number) => groundSit(g.seat, south, t, SIT.lean, g.deep);
   const open = (k: number) => FOLD_COUNT - k;
   const unfold = (name: string, k: number): Named => ({
     name,
@@ -530,7 +536,7 @@ function placeStages(m: Meal, ctx: Ctx, pause: number): Named[] {
           f.held = rel(onBlanket(), f.heading);
           return f;
         }
-        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, u / E.sit, u, SIT.lean * sm(u, E.sit * 0.6, E.sit));
+        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, u / E.sit, u, SIT.lean * sm(u, E.sit * 0.6, E.sit), g.deep);
         f.held = rel(onBlanket(), f.heading);
         return f;
       },
@@ -642,7 +648,7 @@ function shiftFrame(m: Meal, g: Geo, D: number, u: number, on: boolean): Frame {
 // the left hand takes its left edge. For food eaten by hand the plate comes with the food on it.
 function dishFrame(m: Meal, g: Geo, D: number, u: number, out: boolean): Frame {
   const south = g.p.south;
-  const f = groundSit(g.seat, south, u, SIT.lean);
+  const f = groundSit(g.seat, south, u, SIT.lean, g.deep);
   const v = out ? u : D - u;
   const q = lin(v, D * 0.2, D * 0.7);
   const fromP = dishIn(g.basketOn, g.yaw);
@@ -666,7 +672,7 @@ function dishFrame(m: Meal, g: Geo, D: number, u: number, out: boolean): Frame {
 // the plate down at the left knee and the food up into the hands, or back.
 function toolsFrame(m: Meal, g: Geo, D: number, u: number, out: boolean): Frame {
   const south = g.p.south;
-  const f = groundSit(g.seat, south, u, SIT.lean);
+  const f = groundSit(g.seat, south, u, SIT.lean, g.deep);
   const v = out ? u : D - u;
   const lap = { p: dishGrip(m, { heading: south }, g.plate), w: 1, elbow: [0.9, -1, -0.1] as Vec3, wrist: [0.4, 0, -0.5] as Vec3 };
   const basket = scene(g, g.basketOn, { ...OPEN, lid: LID_OPEN }, SPREAD(g));
@@ -713,8 +719,8 @@ function armR(f: Frame, k: number): void {
 const ARM_MID: Vec3 = [-1, -0.5, -0.5];
 
 // Eating sitting up on the blanket: the back as near upright as at the dining table (the posture the house eats in).
-function eatSeat(g: Pick<Geo, "p" | "seat">, t: number): Frame {
-  return groundSit(g.seat, g.p.south, t, UPRIGHT);
+function eatSeat(g: Pick<Geo, "p" | "seat" | "deep">, t: number): Frame {
+  return groundSit(g.seat, g.p.south, t, UPRIGHT, g.deep);
 }
 
 // The forward lean while eating, over groundSit's own: the trunk within the dining table's seated eating posture.
@@ -753,7 +759,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
         const k = sm(u, 0, X.down * 0.75);
         const t = stopAt > BITE_MID ? stopAt + (L - stopAt) * k : stopAt * (1 - k);
         const e = eatUpright(m, eatSeat(g, u), t, g.plate, g.chest);
-        const f = blend(e, groundSit(g.seat, south, u, SIT.lean), sm(u, X.down * 0.5, X.down));
+        const f = blend(e, groundSit(g.seat, south, u, SIT.lean, g.deep), sm(u, X.down * 0.5, X.down));
         f.hands = e.hands;
         f.held = [...e.held, ...rel(scene(g, g.basketOn, lidOpen, SPREAD(g), toolsLeft(m, g)), f.heading)];
         return f;
@@ -765,7 +771,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
       name: "close",
       dur: X.close,
       frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
+        const f = groundSit(g.seat, south, u, SIT.lean, g.deep);
         // The hand meets the lid as it is tipped back past upright and lays it shut.
         const lid = LID_OPEN * (1 - sm(u, X.close * 0.2, X.close * 0.85));
         reachR(f, lidEdge(g.basketOn, g.yaw, Math.min(lid, LID_HOLD)), sm(lid, LID_OPEN, LID_HOLD * 0.8) * (1 - sm(u, X.close * 0.85, X.close)));
@@ -777,7 +783,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
       name: "pause",
       dur: pause,
       frame: (u) => {
-        const f = groundSit(g.seat, south, u, SIT.lean);
+        const f = groundSit(g.seat, south, u, SIT.lean, g.deep);
         lookRound(f, u, quiet(u, pause));
         f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, OPEN)), f.heading);
         return f;
@@ -787,7 +793,7 @@ function packStages(m: Meal, ctx: Ctx, pause: number, info: Info): Named[] {
       name: "rise",
       dur: X.rise,
       frame: (u) => {
-        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, SIT.lean);
+        const f = sitOnGround(ground(g, at(g.seatStand, south, u), true), g.seat.x, g.seat.y, south, 1 - u / X.rise, u, SIT.lean, g.deep);
         f.held = rel(scene(g, null, null, SPREAD(g), packedAt(g.basketOn, OPEN)), f.heading);
         return f;
       },
