@@ -1472,8 +1472,11 @@ async fn a_game_started_while_the_engram_meditates_gets_it_up_and_to_the_pool_ta
         }
         post(&sc, "/api/game/move", json!({ "aim": { "x": 0.3, "y": 0.1, "power": 0.4 } })).await;
     }
+    // From before the game started: the engram's turn is asked at once, so its first shot can be decided while it is
+    // still walking, and then the very event that seats it at the table carries that shot (played after it sits down);
+    // read from after that event, the shot was never found (2 of 6 runs).
     let shot =
-        sc.s.until("the engram's own shot reaches the house", |v| {
+        sc.s.until_from(from, "the engram's own shot reaches the house", |v| {
             v["event"]["type"] == "animation_start"
                 && v["event"]["animation"] == crate::life::POOL_GAME
                 && v["event"]["board"]["skill"]["pool"]["shot"]["engram"] == true
