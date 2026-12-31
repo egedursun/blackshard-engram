@@ -150,7 +150,7 @@ function samplesOf(): Map<string, Channels> {
 
 // The play's own clock and move (a timing variant of a move is its own definition) and its context.
 function playKey(play: Play): string {
-  return `${idOf(play.move)}|${play.start}|${play.offset ?? 0}|${play.ramp ?? 0}|${play.skip ? 1 : 0}|${ctxKey(play.ctx)}`;
+  return `${idOf(play.move)}|${play.start}|${play.offset ?? 0}|${play.skip ? 1 : 0}|${ctxKey(play.ctx)}`;
 }
 
 function exitChannels(play: Play, info: { cycle: number; cut: boolean; from: Frame; stopped: Stopped }, u: number, n: number): Channels {
@@ -282,18 +282,13 @@ function aimsOf(box: { c: Channels; w: number }[], side: "L" | "R"): { wrist: Ve
 
 const ELBOW: Record<"L" | "R", [number, number, number]> = { L: [ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK], R: [-ELBOW_OUT, -ELBOW_DOWN, -ELBOW_BACK] };
 
-// A play that ramps up (a lap going on from a stand): its clock accelerates steadily from rest over `ramp` seconds,
-// then runs on half that behind.
-function ramped(play: Play, rel: number): number {
-  const T = play.ramp ?? 0;
-  const r = Math.max(0, rel);
-  if (T <= 0) return r;
-  return r < T ? (r * r) / (2 * T) : r - T / 2;
-}
-
 function running(play: Play, rel: number): PlayFrame {
   const m = play.move;
-  const t = ramped(play, rel) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
+  // A play that ramps up (a lap going on from a stand): its clock accelerates steadily from rest over `ramp` seconds,
+  // then runs on half that behind (with no ramp, `r < 0` never holds and the clock is `r`). Its move and offset key it in the steady cache: only a resumed play of a move with a halt table ramps.
+  const T = play.ramp ?? 0;
+  const r = Math.max(0, rel);
+  const t = (r < T ? (r * r) / (2 * T) : r - T / 2) + (play.skip ? m.enter : 0) + (play.offset ?? 0);
   const lit = smooth(t / LIT_RAMP);
   const frame = steady(play, t, raw(play, t));
   if (t < m.enter) return { frame: faced(m, frame, smooth(t / m.enter)), phase: "enter", t, cycle: 0, k: m.enter > 0 ? t / m.enter : 1, cut: false, lit, stopped: null, after: 0 };

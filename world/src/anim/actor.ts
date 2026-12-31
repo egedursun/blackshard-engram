@@ -153,12 +153,6 @@ export function samePosture(a: MoveDef, b: MoveDef, ctx: Ctx): boolean {
 
 export const SETTLE = { seconds: 0.5, glide: 0.8, lift: 0.05, reach: 0.12, first: [0, 0.55] as [number, number], second: [0.45, 1] as [number, number] };
 
-// Whether a play is the tablet over a lap held further on than its start, braking to it (kits/tablet.ts baseOf).
-function brakes(play: Play): boolean {
-  const tab = play.ctx.tablet;
-  return !!tab?.standing && !!tab.held && tab.start !== undefined && tab.held.at > tab.start;
-}
-
 function settle(from: Frame, out: Frame, target: Frame, dt: number): Frame {
   if (!from.planted || target.planted || dt >= SETTLE.seconds || from.opacity < 1) return out;
   const q = dt / SETTLE.seconds;
@@ -668,7 +662,7 @@ export class Actor {
         const fresh = segs.length === 1 && segs[0].seg.kind === "idle" && segs[0].seg.t0 === -Infinity;
         // A play held under the tablet going on (resumed): from its own clock, where it was drawn still, no enter.
         const resumed = e.resumed !== undefined && e.resumed !== null && !same && !handoff && !seated;
-        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? e.resumed! + Math.max(0, t0 - e.start) : 0, ramp: resumed && m.halts ? LAP_HALT : undefined, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
+        let play: Play = { move: m, ctx, start: t0, stop: null, cut: false, skip: same, offset: handoff ? hand.at : seated ? m.seated! : resumed ? e.resumed! + Math.max(0, t0 - e.start) : 0, ramp: resumed && m.halts ? LAP_HALT : 0, seats: e.seats ?? null, tv: e.tv ?? null, board: e.board ?? null };
         // The segment boundary rule: a play starts where the rendered root is. When its first frame stands
         // elsewhere (the body was never walked there, or an exit left it off the stand), the screen walks a short
         // gap at the walk's own pace, or fades across a long one as teleport mode does, and starts the play on
@@ -789,9 +783,11 @@ export class Actor {
         return turnFeet(from, out, f, dt, seg.turn.lead);
       }
     }
-    // The tablet over a lap that brakes to its stand starts on the lap's own moving frame (its clock runs on into the
-    // brake), so it is not blended from the still frame of its start: that held the root and the swinging arms back.
-    if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport) && !(seg.kind === "play" && brakes(seg.play))) {
+    // The tablet over a lap that brakes to its stand (held further on than its start, kits/tablet.ts baseOf) starts on
+    // the lap's own moving frame, its clock running on into the brake, so it is not blended from the still frame of its
+    // start: that held the root and the swinging arms back.
+    const tab = seg.kind === "play" ? seg.play.ctx.tablet : null;
+    if (from && t - seg.t0 < SEGMENT_BLEND && !(seg.kind === "walk" && seg.teleport) && !((tab?.held?.at ?? 0) > (tab?.start ?? 1e9))) {
       const b = from.opacity < 1 ? 1 : smooth((t - seg.t0) / SEGMENT_BLEND);
       const out = blend(from, f, b);
       if (seg.kind === "walk" || f.planted) {
