@@ -75,8 +75,10 @@ export function WindGauge({ wind, w, lang, gauge, speedText }: { wind: WindView;
   const len = arrowLength(wind.speed);
   return (
     <div data-wind className="pointer-events-none flex flex-col items-end gap-1" role="img" aria-label={calm ? w.calm : fillIn(w.windGauge, { speed: num(wind.speed, lang), dir: towardWord(w, wind.from) })}>
-      <div className="flex items-center gap-2 bg-black/70 py-1.5 pr-2.5 pl-1.5 text-white ring-1 ring-white/15">
-        <svg data-wind-compass viewBox={`${-r - 4} ${-r - 4} ${2 * r + 8} ${2 * r + 8}`} className="size-12 shrink-0" aria-hidden="true">
+      {/* Below a 384 px HUD (a narrow pane) the gauge is one compact strip: a smaller compass, the label, speed and
+          bars on one line and the gusts under them, so the wind, the hint card and the power meter fit the canvas. */}
+      <div className="flex items-center gap-1.5 bg-black/70 py-1 pr-2 pl-1 text-white ring-1 ring-white/15 @sm:gap-2 @sm:py-1.5 @sm:pr-2.5 @sm:pl-1.5">
+        <svg data-wind-compass viewBox={`${-r - 4} ${-r - 4} ${2 * r + 8} ${2 * r + 8}`} className="size-8 shrink-0 @sm:size-12" aria-hidden="true">
           <circle r={r} fill="black" fillOpacity="0.35" stroke="white" strokeOpacity="0.35" strokeWidth="1.5" />
           {[0, 90, 180, 270].map((a) => (
             <rect key={a} x={-0.9} y={-r} width={1.8} height={4} fill="white" fillOpacity="0.5" transform={`rotate(${a})`} />
@@ -100,13 +102,14 @@ export function WindGauge({ wind, w, lang, gauge, speedText }: { wind: WindView;
           )}
         </svg>
         <div className="flex flex-col items-start leading-none">
+          <div className="flex items-end gap-1.5 @sm:flex-col @sm:items-start @sm:gap-0">
           <span className="text-[10px] font-medium tracking-wide text-white/65 uppercase">{w.wind}</span>
           <b
             ref={(el) => {
               gauge.refs.speed.current = el;
               speedText(el);
             }}
-            className="mt-1 text-[15px] font-bold tabular-nums"
+            className="text-[13px] font-bold tabular-nums @sm:mt-1 @sm:text-[15px]"
           >
             {calm ? w.calm : `${num(wind.speed, lang)} m/s`}
           </b>
@@ -115,14 +118,15 @@ export function WindGauge({ wind, w, lang, gauge, speedText }: { wind: WindView;
               gauge.refs.bars.current = el;
             }}
             data-wind-bars
-            className="mt-1 flex items-end gap-[2px]"
+            className="flex items-end gap-[2px] @sm:mt-1"
           >
             {Array.from({ length: H.bars }, (_, i) => (
               <span key={i} data-off={i >= strength(wind.speed) ? "" : undefined} className="w-[5px] bg-warning data-[off]:opacity-25" style={{ height: `${4 + i * 2}px` }} />
             ))}
           </span>
+          </div>
           {!calm && (
-            <span data-wind-gusts className="mt-1 text-[9.5px] text-white/70 tabular-nums">
+            <span data-wind-gusts className="mt-0.5 text-[9.5px] text-white/70 tabular-nums @sm:mt-1">
               {fillIn(w.gustRange, { lo: num(lo, lang), hi: num(hi, lang), deg: Math.round(wind.wobble) })}
             </span>
           )}

@@ -73,7 +73,7 @@ export const STARTUP_JS_MAX = 2.767 * 1024 * 1024;
 
 export const STARTUP_ROOTS = [/[\\/]src[\\/]main\.ts$/, /[\\/]src[\\/]panel[\\/]index\.tsx$/];
 
-export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|park|park-calm|plaj|plaj-buffet|kamp|kamp-fire|kamp-meals|vessels|tablet)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]scene[\\/]neglect\.ts$/, /[\\/]src[\\/]scene[\\/]primer\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]scene[\\/]theme-venues\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]live[\\/]hitch\.ts$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
+export const LAZY = [/[\\/]src[\\/]anim[\\/]kits[\\/](?!kit\.ts$|types\.ts$)/, /[\\/]src[\\/]music[\\/]/, /[\\/]src[\\/]fx[\\/]props[\\/](meals|beverages|snacks|bar|books|bowling|chores|chores[\\/]\w+|cinema|command|corridor|darts-pool|gamepad|library|meeting|music|private|review|robots|tennis|workshop|hobby|hobby[\\/]\w+|archery|greenhouse|makine|karaoke|cooking|spa|park|park-calm|plaj|plaj-buffet|kamp|kamp-fire|kamp-meals|vessels|tablet)\.ts$/, /[\\/]src[\\/]ui[\\/]chat[\\/]markdown-blocks\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]trace[\\/]/, /[\\/]src[\\/]ui[\\/]chat[\\/]viewer\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]collective[\\/](?!ticks\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/]engram[\\/](?!ids\.ts$|frame-tools\.ts$)/, /[\\/]src[\\/]ui[\\/]chat[\\/](recording-player|peak-wave)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]artifacts[\\/](artifact-viewer|artifact-body|office-views|selection-ask|artifact-library|made-view|artifact-panel)\.tsx$/, /[\\/]src[\\/]ui[\\/]chat[\\/]blackshard[\\/](office|archive)\.ts$/, /node_modules[\\/]react-markdown[\\/]/, /[\\/]src[\\/]sfx[\\/]/, /[\\/]src[\\/]scene[\\/]greenhouse\.ts$/, /[\\/]src[\\/]scene[\\/]mirror\.ts$/, /[\\/]src[\\/]scene[\\/]views\.ts$/, /[\\/]src[\\/]scene[\\/]neglect\.ts$/, /[\\/]src[\\/]scene[\\/]primer\.ts$/, /[\\/]src[\\/]items[\\/]cinema[\\/]/, /[\\/]src[\\/]cinema[\\/]/, /[\\/]src[\\/]items[\\/]bowling[\\/]/, /[\\/]src[\\/]items[\\/]music(-room)?\.ts$/, /[\\/]src[\\/]items[\\/]hobby[\\/]/, /[\\/]src[\\/]hobby[\\/]/, /[\\/]src[\\/]scene[\\/]theme-hobby\.ts$/, /[\\/]src[\\/]scene[\\/]theme-venues\.ts$/, /[\\/]src[\\/]items[\\/]archery[\\/]/, /[\\/]src[\\/]items[\\/]greenhouse\.ts$/, /[\\/]src[\\/]items[\\/]makine[\\/]/, /[\\/]src[\\/]items[\\/]dans[\\/]/, /[\\/]src[\\/]items[\\/]karaoke[\\/]/, /[\\/]src[\\/]items[\\/]mutfak[\\/]/, /[\\/]src[\\/]cooking[\\/]/, /[\\/]src[\\/]items[\\/]spa[\\/]/, /[\\/]src[\\/]items[\\/]mops[\\/]/, /[\\/]src[\\/]items[\\/]drones[\\/]/, /[\\/]src[\\/]karaoke[\\/]lyrics\.ts$/, /[\\/]src[\\/]dance[\\/]/, /[\\/]src[\\/]garden[\\/]/, /[\\/]src[\\/]station[\\/](?!registry\.ts$)/, /[\\/]layout[\\/]istasyon\.json$/, /[\\/]src[\\/]live[\\/]hitch\.ts$/, /[\\/]src[\\/]live[\\/]scene\.ts$/, /[\\/]src[\\/]scene[\\/]face\.ts$/, /[\\/]src[\\/]panel[\\/]games[\\/]aim[\\/](routine|rules|sway|props[\\/]sizes)\.ts$/];
 
 export type BuiltChunk = { type: "chunk"; fileName: string; code: string; imports: string[]; isEntry: boolean; moduleIds: string[] };
 
@@ -222,6 +222,33 @@ export const ROOM_DRAWS: Record<string, number> = {
   okculuk: 112,
 };
 
+// The same rooms once every layer loaded after the house is in (main.ts `layers`): the steady scene the screen draws for
+// as long as it stays open. Measured on 31 Dec 2026 (SwiftShader, quality low), after the item glow levels were merged
+// into one lit class per finish; a late layer that adds draws to a room fails here, as a startup addition fails
+// ROOM_DRAWS.
+export const ROOM_DRAWS_STEADY: Record<string, number> = {
+  house: 958,
+  salon: 149, // 148 with the television off; it draws one more while it plays
+  yatak: 233,
+  banyo: 234,
+  spor: 157,
+  kutuphane: 133,
+  komuta: 189,
+  atolye: 363,
+  robot: 183,
+  inceleme: 299,
+  gorusme: 134,
+  lab: 158,
+  bar: 157,
+  muzik: 205,
+  teras: 102,
+  oyun: 218,
+  sinema: 139,
+  hobi: 171,
+  bowling: 99,
+  okculuk: 131,
+};
+
 export const MUSIC_ROUTE = "/music/";
 
 export const MUSIC_DIR = fileURLToPath(new URL("./assets/music/", import.meta.url));
@@ -345,7 +372,7 @@ export default defineConfig({
             { name: "aim", test: LAZY[LAZY.length - 1], priority: 14, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "dishes", test: LAZY[2], priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
             { name: "rooms", test: /[\\/]src[\\/](karaoke[\\/]lyrics\.ts$|items[\\/]hobby[\\/]|hobby[\\/]|scene[\\/]theme-hobby\.ts$|items[\\/]greenhouse\.ts$|garden[\\/])/, priority: 12, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
-            { name: "scene", test: /[\\/]src[\\/](?!scene[\\/]([\w-]+-canvas|greenhouse|theme-hobby|theme-venues|mirror|views|neglect|primer)\.ts$|items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|mutfak[\\/]|drones[\\/]|mops[\\/]|music(-room)?\.ts$|hobby[\\/]))(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
+            { name: "scene", test: /[\\/]src[\\/](?!scene[\\/]([\w-]+-canvas|greenhouse|theme-hobby|theme-venues|mirror|views|neglect|primer|face)\.ts$|live[\\/]scene\.ts$|items[\\/](cinema[\\/]|bowling[\\/]|archery[\\/]|makine[\\/]|dans[\\/]|karaoke[\\/]|spa[\\/]|mutfak[\\/]|drones[\\/]|mops[\\/]|music(-room)?\.ts$|hobby[\\/]))(anim|items|scene|character|fx|live|life|house|layout|nav|names|world|view|probe|boot|hud|presence|settings)[\\/.]/, priority: 10, maxSize: CHUNK_MAX },
             { name: "words", test: /[\\/]src[\\/](panel[\\/](strings|field-words)|ui[\\/]chat[\\/]tool-words)\.ts$/, priority: 5, maxSize: CHUNK_MAX, includeDependenciesRecursively: false },
           ],
         },

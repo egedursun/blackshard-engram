@@ -14,6 +14,11 @@ export type WorldProbe = {
   frames: number;
   frameMs: number;
   drawCalls: number;
+  // The draw calls of the first frame drawn, before any layer loaded after the house arrives (ROOM_DRAWS).
+  firstDrawCalls?: number;
+  // The draw calls of the first frame drawn once every layer loaded after the house is in (main.ts `layers`): the steady
+  // scene (ROOM_DRAWS_STEADY).
+  steadyDrawCalls?: number;
   triangles: number;
   ghosts: string[];
   feed?: ServerEnvelope[];

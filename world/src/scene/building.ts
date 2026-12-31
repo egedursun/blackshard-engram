@@ -5,7 +5,7 @@ import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
 import type { Seen } from "./motion";
 import { buildSpace, type Opening, type Space } from "./space";
-import { materialClass } from "./instancer";
+import { keepClass, materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
 import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, WINDOW_GLOW, type FloorPattern, type Quality } from "./theme";
@@ -387,6 +387,8 @@ export type Building = {
   moving(seen: Seen): boolean;
   lamps: { x: number; z: number }[];
   fill: THREE.Material;
+  // Resolves once the parts built after the house is on screen (the greenhouse shell) are in the group.
+  ready: Promise<void>;
 };
 
 export function roomLines(): { room: string; box: Box }[] {
@@ -652,13 +654,15 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   solid.box(trimMat, [hull[0] + 0.5, hull[3] - 0.002, hull[2] - 0.5, hull[3] + 0.006], -0.13, -0.115);
   solid.box(trimMat, [hull[2] - 0.002, hull[1] + 0.5, hull[2] + 0.006, hull[3] - 0.5], -0.13, -0.115);
 
-  for (const b of minusBoxes(bounds, sunk)) {
-    const gap = new THREE.Mesh(new THREE.PlaneGeometry(b[2] - b[0], b[3] - b[1]), gapMat);
-    gap.rotation.x = -Math.PI / 2;
-    gap.position.set((b[0] + b[2]) / 2, -0.003, (b[1] + b[3]) / 2);
-    gap.receiveShadow = true;
-    group.add(gap);
-  }
+  // The gap under the floor tiles, around the sunken floors, is one mesh: one plane per piece cost a draw call each in
+  // every room that sees them (three in the living room, over its ROOM_DRAWS budget).
+  const gap = new THREE.Mesh(
+    mergeSafe(minusBoxes(bounds, sunk).map((b) => new THREE.PlaneGeometry(b[2] - b[0], b[3] - b[1]).rotateX(-Math.PI / 2).translate((b[0] + b[2]) / 2, -0.003, (b[1] + b[3]) / 2))),
+    gapMat,
+  );
+  gap.name = "floor.gap";
+  gap.receiveShadow = true;
+  group.add(gap);
 
   const tiles: { x0: number; y0: number; x1: number; y1: number; color: string }[] = [];
   for (const r of floorRects()) for (const t of floorTiles(r)) tiles.push(t);
@@ -723,7 +727,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     for (const [a, b] of roofBeams(shell)) tops.add(shellFrame, beam(a, b, TERRACE.rib * 2), 0, 0, 0);
   }
   const greenhouse = house.rooms[GREENHOUSE_ROOM];
-  if (greenhouse) void import("./greenhouse").then((m) => group.add(m.greenhouseShell(greenhouse)));
+  const ready = greenhouse ? import("./greenhouse").then((m) => void group.add(m.greenhouseShell(greenhouse))) : Promise.resolve();
   const fullBoxes = pieces.filter((q) => q.height === "full" && !q.glass).map((q) => q.box);
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
@@ -1031,7 +1035,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     space,
     exterior,
     lamps,
-    fill: materialClass(sideWallMat) ?? sideWallMat,
+    fill: keepClass(materialClass(sideWallMat) ?? sideWallMat),
+    ready,
     update(time, dt, actors) {
       ticked = time !== clock;
       clock = time;

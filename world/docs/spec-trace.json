@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:922",
+     "at": "src/main.ts:932",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:922",
+     "at": "src/main.ts:932",
      "has": "if (live && world) {"
     },
     {
@@ -1849,7 +1849,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:922",
+     "at": "src/main.ts:932",
      "has": "if (live && world) {"
     }
    ],
@@ -2891,7 +2891,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:1056",
+     "at": "src/main.ts:1065",
      "has": "const state"
     },
     {
@@ -2899,7 +2899,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:922",
+     "at": "src/main.ts:932",
      "has": "if (live && world) {"
     }
    ],
@@ -3848,7 +3848,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:926",
+     "at": "src/main.ts:936",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -4421,7 +4421,7 @@
      "has": "pub fn rebase"
     },
     {
-     "at": "server/src/activity.rs:543",
+     "at": "server/src/activity.rs:545",
      "has": "pub fn save_needs"
     }
    ],
@@ -5159,7 +5159,7 @@
      "has": "fn row"
     },
     {
-     "at": "server/src/activity.rs:120",
+     "at": "server/src/activity.rs:122",
      "has": "pub fn save_life"
     }
    ],
@@ -5627,7 +5627,7 @@
      "has": "pub fn cut_gain"
     },
     {
-     "at": "server/src/activity.rs:405",
+     "at": "server/src/activity.rs:407",
      "has": "fn recovered_gain"
     }
    ],
@@ -5681,7 +5681,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:238",
+     "at": "server/src/activity.rs:240",
      "has": "pub fn add_leftover"
     },
     {
@@ -5726,7 +5726,7 @@
      "has": "fn leftover"
     },
     {
-     "at": "server/src/activity.rs:518",
+     "at": "server/src/activity.rs:520",
      "has": "if !o.forced && !o.engine && !met {"
     }
    ],
@@ -5784,7 +5784,7 @@
    "text": "Every pastime is written to the activity record.",
    "impl": [
     {
-     "at": "server/src/activity.rs:120",
+     "at": "server/src/activity.rs:122",
      "has": "pub fn save_life"
     }
    ],
@@ -7226,7 +7226,7 @@
    "text": "A held object (plate, glass, book, cup) is attached to the character.",
    "impl": [
     {
-     "at": "src/fx/held.ts:143",
+     "at": "src/fx/held.ts:144",
      "has": "export function heldLayer"
     },
     {
@@ -7247,7 +7247,7 @@
    "text": "If the move is cut the held object fades away.",
    "impl": [
     {
-     "at": "src/fx/held.ts:194",
+     "at": "src/fx/held.ts:195",
      "has": "fade(o, opacity);"
     }
    ],
@@ -7848,7 +7848,7 @@
    "text": "At startup the closing rule is applied to the last written state.",
    "impl": [
     {
-     "at": "server/src/activity.rs:431",
+     "at": "server/src/activity.rs:433",
      "has": "pub fn recover"
     },
     {
@@ -8231,7 +8231,7 @@
      "has": "pub fn activity_delete"
     },
     {
-     "at": "server/src/activity.rs:908",
+     "at": "server/src/activity.rs:910",
      "has": "pub fn delete_all"
     }
    ],
@@ -10147,11 +10147,11 @@
    "text": "Lists take offset (default 0) and limit (default 20, max 100) and return total and next_offset.",
    "impl": [
     {
-     "at": "server/src/activity.rs:605",
+     "at": "server/src/activity.rs:607",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:845",
+     "at": "server/src/activity.rs:847",
      "has": "pub fn page"
     },
     {
@@ -10482,7 +10482,7 @@
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:890",
+     "at": "server/src/activity.rs:892",
      "has": "pub fn record"
     }
    ],
@@ -10499,11 +10499,11 @@
    "text": "query searches words in name, input and result.",
    "impl": [
     {
-     "at": "server/src/activity.rs:48",
+     "at": "server/src/activity.rs:50",
      "has": "pub fn index"
     },
     {
-     "at": "server/src/activity.rs:595",
+     "at": "server/src/activity.rs:597",
      "has": "pub fn match_expr"
     }
    ],
@@ -10521,11 +10521,11 @@
    "text": "from/to filter on start time.",
    "impl": [
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     },
     {
-     "at": "server/src/activity.rs:816",
+     "at": "server/src/activity.rs:818",
      "has": "add(\"a.started_at <= ?\","
     }
    ],
@@ -10543,11 +10543,11 @@
    "text": "kind filter: tool, life, leisure.",
    "impl": [
     {
-     "at": "server/src/activity.rs:11",
+     "at": "server/src/activity.rs:12",
      "has": "pub const KINDS"
     },
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     }
    ],
@@ -10564,7 +10564,7 @@
    "text": "names and items filter by tool/activity names and layout item ids.",
    "impl": [
     {
-     "at": "server/src/activity.rs:821",
+     "at": "server/src/activity.rs:823",
      "has": "for (column, list) in [(\"a.name\","
     }
    ],
@@ -10581,11 +10581,11 @@
    "text": "actor filter: agent or robot.",
    "impl": [
     {
-     "at": "server/src/activity.rs:12",
+     "at": "server/src/activity.rs:13",
      "has": "pub const ACTORS"
     },
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     }
    ],
@@ -10602,11 +10602,11 @@
    "text": "source filter with the seven sources.",
    "impl": [
     {
-     "at": "server/src/activity.rs:13",
+     "at": "server/src/activity.rs:14",
      "has": "pub const SOURCES"
     },
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     }
    ],
@@ -10623,11 +10623,11 @@
    "text": "status filter with the six statuses.",
    "impl": [
     {
-     "at": "server/src/activity.rs:26",
+     "at": "server/src/activity.rs:28",
      "has": "pub const STATUSES"
     },
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     }
    ],
@@ -10644,7 +10644,7 @@
    "text": "forced filter true/false.",
    "impl": [
     {
-     "at": "server/src/activity.rs:809",
+     "at": "server/src/activity.rs:811",
      "has": "let Some"
     }
    ],
@@ -10661,15 +10661,15 @@
    "text": "sort: newest default, oldest, longest, shortest; relevance with a query.",
    "impl": [
     {
-     "at": "server/src/activity.rs:605",
+     "at": "server/src/activity.rs:607",
      "has": "pub fn filter_of"
     },
     {
-     "at": "server/src/activity.rs:866",
+     "at": "server/src/activity.rs:868",
      "has": "let order"
     },
     {
-     "at": "server/src/activity.rs:615",
+     "at": "server/src/activity.rs:617",
      "has": "None if query.is_some() =>"
     }
    ],
@@ -10687,11 +10687,11 @@
    "text": "Without kind and source engine pastimes are hidden and counted in hidden_idle.",
    "impl": [
     {
-     "at": "server/src/activity.rs:799",
+     "at": "server/src/activity.rs:801",
      "has": "pub const IDLE_ROW"
     },
     {
-     "at": "server/src/activity.rs:852",
+     "at": "server/src/activity.rs:854",
      "has": "let hides"
     }
    ],
@@ -10709,7 +10709,7 @@
    "text": "kind: leisure or source: self brings engine pastimes back.",
    "impl": [
     {
-     "at": "server/src/activity.rs:852",
+     "at": "server/src/activity.rs:854",
      "has": "let hides"
     }
    ],
@@ -10726,7 +10726,7 @@
    "text": "Forced activities always show.",
    "impl": [
     {
-     "at": "server/src/activity.rs:799",
+     "at": "server/src/activity.rs:801",
      "has": "pub const IDLE_ROW"
     }
    ],
@@ -10743,7 +10743,7 @@
    "text": "Lists return the first 300 chars of input and result; the whole comes by id.",
    "impl": [
     {
-     "at": "server/src/activity.rs:650",
+     "at": "server/src/activity.rs:652",
      "has": "fn cut_text"
     },
     {
@@ -13222,7 +13222,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:1089",
+     "at": "src/main.ts:1098",
      "has": "if (controls.follow) {"
     },
     {
@@ -13230,7 +13230,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:966",
+     "at": "src/main.ts:975",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13300,7 +13300,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:667",
+     "at": "src/main.ts:671",
      "has": "const houseView"
     }
    ],
@@ -13442,7 +13442,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:315",
+     "at": "vite.config.ts:342",
      "has": "plugins:"
     },
     {
@@ -13534,7 +13534,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:315",
+     "at": "vite.config.ts:342",
      "has": "plugins:"
     },
     {
@@ -13558,7 +13558,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:1132",
+     "at": "src/main.ts:1141",
      "has": "const hook"
     }
    ],
@@ -13574,7 +13574,7 @@
    "text": "Copies of the same item are drawn from one geometry (instancing).",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:284",
+     "at": "src/scene/instancer.ts:319",
      "has": "export function buildBatches"
     }
    ],
@@ -13592,7 +13592,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:126",
+     "at": "src/main.ts:124",
      "has": "const media"
     },
     {
@@ -13608,7 +13608,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:615",
+     "at": "src/main.ts:619",
      "has": "const motion"
     }
    ],
@@ -14365,11 +14365,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1035",
+     "at": "src/scene/building.ts:1040",
      "has": "update("
     },
     {
-     "at": "src/main.ts:948",
+     "at": "src/main.ts:958",
      "has": "building.update("
     }
    ],
@@ -14478,7 +14478,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1035",
+     "at": "src/scene/building.ts:1040",
      "has": "update("
     }
    ],
@@ -14551,7 +14551,7 @@
    "text": "Boards and screens facing away from the camera are drawn see-through so their content shows from behind.",
    "impl": [
     {
-     "at": "src/scene/instancer.ts:284",
+     "at": "src/scene/instancer.ts:319",
      "has": "export function buildBatches"
     }
    ],
@@ -14568,7 +14568,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:875",
+     "at": "src/main.ts:879",
      "has": "const live"
     },
     {
@@ -14576,7 +14576,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:958",
+     "at": "src/main.ts:967",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -14870,14 +14870,14 @@
    "text": "Space is seen through the windows. The day/night part is superseded by MEVSIM.md (25 Dec 2026): the light follows the server calendar.",
    "impl": [
     {
-     "at": "src/scene/space.ts:113",
+     "at": "src/scene/space.ts:119",
      "has": "export function skyAngle"
     }
    ],
    "rust": [],
    "vitest": [
     "tests/space.test.ts::has one window opening per window on the full-height top and left walls, none behind the dance studio's mirror wall",
-    "tests/space.test.ts::shows the planet only through windows that face it, across neighbouring panes"
+    "tests/space.test.ts::shows the planet only through the window that faces it, framed whole across its width in the command room's"
    ],
    "status": "OK"
   },
@@ -17136,7 +17136,7 @@
    "text": "After 24 h of engine idling, the default activity call still shows tools and need activities with the right hidden count.",
    "impl": [
     {
-     "at": "server/src/activity.rs:853",
+     "at": "server/src/activity.rs:855",
      "has": "let hidden_idle"
     }
    ],
@@ -17531,7 +17531,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:966",
+     "at": "src/main.ts:975",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17922,7 +17922,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:922",
+     "at": "src/main.ts:932",
      "has": "if (live && world) {"
     }
    ],
@@ -18363,7 +18363,7 @@
    "text": "Engine pastimes are hidden from the default activity list.",
    "impl": [
     {
-     "at": "server/src/activity.rs:853",
+     "at": "server/src/activity.rs:855",
      "has": "let hidden_idle"
     }
    ],
@@ -24661,7 +24661,7 @@
    "text": "The kind shows in the activity log and its filters.",
    "impl": [
     {
-     "at": "server/src/activity.rs:16",
+     "at": "server/src/activity.rs:17",
      "has": "\"engram_reply\","
     }
    ],

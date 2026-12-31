@@ -4,13 +4,14 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use crate::db::{now_ms, pack, unpack};
 use crate::life::parse_iso;
 use crate::protocol::{ActivityPage, ActivityQuery, ActivityRecord, LifeStatus, StepSummary};
+use crate::rules::chores::AUTO_SOURCE;
 use crate::rules::{Rules, PANEL_SOURCE, PERSON, SELF_SOURCE};
 use crate::store::Sql;
 use crate::text::Code;
 
 pub const KINDS: [&str; 4] = ["tool", "life", "leisure", "chore"];
 pub const ACTORS: [&str; 3] = ["agent", "robot", PERSON];
-pub const SOURCES: [&str; 11] = [
+pub const SOURCES: [&str; 12] = [
     "chat",
     "robot_report",
     "engram_reply",
@@ -21,6 +22,7 @@ pub const SOURCES: [&str; 11] = [
     "game",
     "helper",
     SELF_SOURCE,
+    AUTO_SOURCE,
     PANEL_SOURCE,
 ];
 pub const STATUSES: [&str; 7] = ["running", "done", "cut", "error", "denied", "declined", "cancelled"];
@@ -924,7 +926,7 @@ mod tests {
             .into_iter()
             .filter(|k| *k != JobKind::Summary)
             .map(JobKind::as_str)
-            .chain([SELF_SOURCE, PANEL_SOURCE])
+            .chain([SELF_SOURCE, AUTO_SOURCE, PANEL_SOURCE])
             .collect();
         let mut listed = SOURCES.to_vec();
         let mut wanted = written.clone();
@@ -932,7 +934,7 @@ mod tests {
         wanted.sort_unstable();
         assert_eq!(
             listed, wanted,
-            "a row's source is its job's kind, self or the panel; summaries run without tools and write none"
+            "a row's source is its job's kind, self, a robot's own chore take-over or the panel; summaries run without tools and write none"
         );
     }
 
