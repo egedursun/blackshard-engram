@@ -405,7 +405,7 @@ export function buildBatches(pieces: Piece[]): Batches {
   const crownColor = (owner: string, role: Role, out: THREE.Color): THREE.Color | null => {
     const list = (seasonalOf.get(owner) ?? []).filter((s) => s.role === role);
     if (!list.length) return null;
-    out.setRGB(0, 0, 0);
+    out.set(NEUTRAL.black);
     const c = new THREE.Color();
     for (const s of list) {
       batches[s.batch].mesh.getColorAt(s.instance, c);

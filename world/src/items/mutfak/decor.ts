@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BEVEL, G, M, block, group, mat, put } from "../kit";
 import type { Size } from "../spec";
+import { PANTRY_TONES as PT } from "../../scene/theme-venues";
 import { MUTFAK_TONES as T } from "./dims";
 import { CRATE_FLOOR, P, produceCrate, tableTopPlate } from "./models";
 import { produceBed, type ProduceKind } from "./produce";
@@ -21,7 +22,7 @@ export function crates(s: Size): THREE.Group {
 
 export function flourBins(s: Size): THREE.Group {
   const g = new THREE.Group();
-  const tones = [T.flour, "#e9d8b0", "#d8c49a"];
+  const tones = [T.flour, ...PT.flourBins];
   for (let k = 0; k < 3; k++) {
     const x = -s.w / 2 + (k + 0.5) * (s.w / 3);
     block(g, s.w / 3 - 0.03, 0.42, s.d - 0.04, P.plate(), [x, 0, 0], { name: "kiler.bin", r: 0.02 });
@@ -36,14 +37,14 @@ export function breadBin(s: Size): THREE.Group {
   block(g, s.w, 0.5, s.d, P.cabinet(), [0, 0, 0], { name: "kiler.bread.stand" });
   block(g, s.w - 0.04, 0.02, s.d - 0.04, P.butcher(), [0, 0.5, 0], { name: "kiler.bread.top" });
   block(g, s.w * 0.7, 0.18, s.d * 0.7, P.bread(), [0, 0.52, 0], { name: "kiler.bread.box", r: 0.04 });
-  for (const [k, dx] of [-0.12, 0.1].entries()) block(g, 0.18, 0.08, 0.1, mat(k ? "#b9772f" : "#d39a4c", { rough: 0.8 }), [dx, 0.7, 0.02], { name: "kiler.bread.loaf", r: 0.03 });
+  for (const [k, dx] of [-0.12, 0.1].entries()) block(g, 0.18, 0.08, 0.1, mat(k ? PT.loafDark : PT.loaf, { rough: 0.8 }), [dx, 0.7, 0.02], { name: "kiler.bread.loaf", r: 0.03 });
   return g;
 }
 
 export function jarRack(s: Size): THREE.Group {
   const g = new THREE.Group();
   const back = -s.d / 2;
-  const fills = ["#c2563a", "#e9c46a", "#7a4b2a", "#8fb36a", "#d9a05b"];
+  const fills = PT.jarFills;
   for (const [r, y] of [1.0, 1.35, 1.7].entries()) {
     block(g, s.w, 0.02, 0.14, P.shelf(), [0, y, back + 0.07], { name: "kiler.jar.shelf" });
     for (let k = 0; k < 5; k++) {
@@ -111,14 +112,14 @@ export function herbTower(s: Size): THREE.Group {
     block(g, s.w - 0.02, 0.025, s.d - 0.06, P.shelf(), [0, y, 0], { name: "mutfak.herbs.shelf" });
     for (let k = 0; k < 3; k++) herbPot(g, [-s.w / 2 + 0.12 + k * ((s.w - 0.24) / 2), y + 0.025, 0], r + k, "mutfak.herbs");
   });
-  block(g, s.w - 0.08, 0.01, 0.02, M.glow("#c8ffd0", 0.8), [0, 1.78, 0], { name: "glow.mutfak.herbs", sharp: true });
+  block(g, s.w - 0.08, 0.01, 0.02, M.glow(PT.herbGlow, 0.8), [0, 1.78, 0], { name: "glow.mutfak.herbs", sharp: true });
   return g;
 }
 
 export function spiceCart(s: Size): THREE.Group {
   const g = new THREE.Group();
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.025, 0.85, 0.025, P.cart(), [sx * (s.w / 2 - 0.03), 0.05, sz * (s.d / 2 - 0.03)], { name: "mutfak.cart.post", sharp: true });
-  const fills = ["#c2563a", "#e9c46a", "#7a4b2a", "#8fb36a", "#d9a05b", "#a33b2a"];
+  const fills = PT.spiceFills;
   [0.2, 0.5, 0.82].forEach((y, r) => {
     block(g, s.w, 0.02, s.d, P.cart(), [0, y, 0], { name: "mutfak.cart.tier" });
     for (let k = 0; k < 6; k++) {
@@ -185,7 +186,7 @@ export function serviceCart(s: Size): THREE.Group {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(g, 0.025, 0.82, 0.025, P.steel(), [sx * (s.w / 2 - 0.02), 0.05, sz * (s.d / 2 - 0.02)], { name: "mutfak.service.post" });
   for (const y of [0.25, 0.82]) block(g, s.w, 0.02, s.d, P.butcher(), [0, y, 0], { name: "mutfak.service.tier" });
   for (let k = 0; k < 4; k++) tableTopPlate(g, [-s.w / 2 + 0.16 + k * 0.004, 0.27 + k * 0.016, 0]);
-  block(g, 0.16, 0.08, 0.1, mat("#e9e4d8", { rough: 0.4 }), [0.12, 0.84, -0.05], { name: "mutfak.service.bowl", r: 0.03 });
+  block(g, 0.16, 0.08, 0.1, mat(PT.serviceBowl, { rough: 0.4 }), [0.12, 0.84, -0.05], { name: "mutfak.service.bowl", r: 0.03 });
   block(g, 0.12, 0.03, 0.2, M.dark(), [-0.15, 0.84, 0.05], { name: "mutfak.service.napkins", r: 0.006 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, G.facet(0.03, 0.03, 0.02, 8), M.dark(), [sx * (s.w / 2 - 0.02), 0.03, sz * (s.d / 2 - 0.02)], { rot: [0, 0, Math.PI / 2], name: "mutfak.service.wheel" });
   return g;

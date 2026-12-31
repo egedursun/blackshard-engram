@@ -16,7 +16,7 @@ export class FrameLoop {
   private direct = false;
   private nexted = false;
   // Every frame runs through here: a frame that throws is reported and the loop asks for the next one anyway, so one
-  // bad object can never stop the scene for good (#632: a mesh left without geometry stopped every frame after it).
+  // bad object can never stop the scene for good (PR 632: a mesh left without geometry stopped every frame after it).
   private readonly frame: () => void;
 
   constructor(

@@ -1,7 +1,7 @@
 import type { Actor, ActorFrame } from "../anim/actor";
 import { FEED } from "../anim/feed";
 import { CAPSULE } from "../fx/capsule";
-import type { LiveState } from "./state";
+import type { ItemTrail, LiveState } from "./state";
 
 export type SceneActor = { x: number; y: number; animation: string | null; item: string | null };
 
@@ -12,7 +12,10 @@ export type Scene = {
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
   passed: Record<string, PassedActor[]>;
+  passedItems: Record<string, PassedItem[]>;
 };
+
+export type PassedItem = { lit: boolean; lock: boolean };
 
 export type PassedActor = { x: number; y: number; animation: string | null };
 
@@ -31,8 +34,32 @@ export function passedBetween(actors: Iterable<[string, Actor]>, from: number, t
       const f = actor.at(t);
       seen.push({ x: f.x, y: f.y, animation: animationOf(f) });
     }
+    const looked = new Set(seen.map((p) => p.animation));
+    for (const played of actor.playedBetween(start, to)) {
+      if (looked.has(played.move)) continue;
+      looked.add(played.move);
+      const f = actor.at(played.t);
+      seen.push({ x: f.x, y: f.y, animation: played.move });
+    }
     if (seen.length) out[name] = seen;
   }
+  return out;
+}
+
+export function itemsBetween(actors: Iterable<[string, Actor]>, from: number, to: number, trail: readonly ItemTrail[] = []): Record<string, PassedItem[]> {
+  const out: Record<string, PassedItem[]> = {};
+  const add = (id: string, lit: boolean, lock: boolean) => {
+    if (!lit && !lock) return;
+    const list = (out[id] ??= []);
+    if (!list.some((x) => x.lit === lit && x.lock === lock)) list.push({ lit, lock });
+  };
+  for (const [name, actor] of actors) {
+    if (name.startsWith(FEED.residentPrefix)) continue;
+    const start = Math.max(from, to - PASSED_SPAN);
+    const step = Math.max(PASSED_STEP, (to - start) / PASSED_STEPS);
+    for (let t = start + step; t < to; t += step) for (const fx of actor.at(t).items) add(fx.id, fx.lit > 0.5, fx.lock > 0.5);
+  }
+  for (const c of trail) add(c.id, c.lit, c.lock);
   return out;
 }
 
@@ -42,7 +69,7 @@ export function animationOf(f: ActorFrame): string | null {
   return f.move;
 }
 
-export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, PassedActor[]> = {}, since = t): Scene {
+export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: number, passed: Record<string, PassedActor[]> = {}, since = t, passedItems: Record<string, PassedItem[]> = {}): Scene {
   const actors: Scene["actors"] = {};
   for (const [name, f] of frames) {
     if (name.startsWith(FEED.residentPrefix)) continue;
@@ -64,5 +91,5 @@ export function sceneOf(live: LiveState, frames: Map<string, ActorFrame>, t: num
     docks[id] = { robots: home && !home.startsWith(FEED.residentPrefix) && !d.robots.includes(home) ? [...d.robots, home] : [...d.robots], light: d.light };
   }
   const capsules = live.feed.flights.filter((f) => t >= f.start && Math.min(since, t) <= f.start + f.duration + CAPSULE.open).map((f) => ({ color: f.color, from: f.from, to: f.to }));
-  return { actors, items, docks, capsules, closed: live.world?.open === false, passed };
+  return { actors, items, docks, capsules, closed: live.world?.open === false, passed, passedItems };
 }

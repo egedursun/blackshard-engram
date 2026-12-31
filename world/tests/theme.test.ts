@@ -7,11 +7,12 @@ import { ROBOT_PALETTE } from "../src/character/robot";
 import { house } from "../src/house";
 import { C } from "../src/items/kit";
 import { COLORS, NO_CONTACT, ROOM_TINTS, RUGS, WALKABLE, contactBoxes, roomLines } from "../src/scene/building";
+import { PANTRY_TONES, PRODUCE_TONES, SPA_TONES, STUDIO_TONES } from "../src/scene/theme-venues";
 import { ACCENT, FLOORS, ITEM, LIGHTS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, RUG_TONES, STRUCTURE, TONES, contrast, luminance, qualityFrom } from "../src/scene/theme";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const THEME = join("src", "scene", "theme.ts");
-const THEME_PARTS = new Set([THEME, join("src", "scene", "theme-hobby.ts")]);
+const THEME_PARTS = new Set([THEME, join("src", "scene", "theme-hobby.ts"), join("src", "scene", "theme-venues.ts")]);
 const SKY = new Set([join("src", "scene", "space.ts"), join("src", "scene", "exterior.ts")]);
 const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|0x[0-9a-fA-F]{6}\b/;
 const NUMERIC_COLOR = /\.(setRGB|setHex|setHSL)\(\s*[\d.]|new THREE\.Color\(\s*[\d.]/;
@@ -73,6 +74,9 @@ describe("theme module", () => {
     const all = [...hexes(ACCENT), ...hexes(STRUCTURE), ...hexes(FLOORS), ...hexes(ROOM_ACCENT), ...hexes(RUG_TONES), ...hexes(LIGHTS), ...hexes(ITEM), ...hexes(TONES)];
     expect(all.length).toBeGreaterThan(200);
     for (const h of all) expect(h).toMatch(/^#[0-9a-f]{6}$/);
+    const venues = [...hexes(PRODUCE_TONES), ...hexes(STUDIO_TONES), ...hexes(PANTRY_TONES), ...hexes(SPA_TONES)];
+    expect(venues.length).toBeGreaterThan(100);
+    for (const h of venues) expect(h).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it("every room and the corridor has a floor and an accent", () => {

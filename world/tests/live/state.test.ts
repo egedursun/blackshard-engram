@@ -143,6 +143,24 @@ describe("the server stream drives the world", () => {
     expect(r.world.lives.has(orb.id)).toBe(true);
   });
 
+  it("item states that came and went within one batch all reach the probe's trail, which drains on read and stays bounded", () => {
+    const r = rig();
+    const orb = spot("orb_cabinet_1");
+    r.feed([snapshot([agent({ at: orb.stand })])], S0);
+    r.live.takeTrail();
+    const state = (lit: boolean, lock: boolean): ServerEvent => ({ type: "item_state", kind: "orb_cabinet", copies: [{ item_id: orb.id, owner: FEED.agent, lit, lock, active: true }], queue: [] });
+    r.feed([state(true, true), state(true, false), state(false, false)], S0 + 100);
+    expect(r.live.cues().items.has(orb.id)).toBe(false);
+    expect(r.live.takeTrail()).toEqual([
+      { id: orb.id, lit: true, lock: true },
+      { id: orb.id, lit: true, lock: false },
+      { id: orb.id, lit: false, lock: false },
+    ]);
+    expect(r.live.takeTrail()).toEqual([]);
+    r.feed(Array.from({ length: LIVE.trail + 10 }, (_, i) => state(i % 2 === 0, false)), S0 + 200);
+    expect(r.live.takeTrail()).toHaveLength(LIVE.trail);
+  });
+
   it("a clock ten minutes ahead still shows the agent where the server has it", () => {
     const plain = rig();
     const skewed = rig(SKEW);

@@ -171,7 +171,7 @@ export const FLOORS: Record<string, string> = {
   makine: "#a9b1ba",
   dans: "#d8b88f",
   karaoke: "#b9aac6",
-  mutfak: "#c9c3b6",
+  mutfak: "#c3bdaf",
   avlu: "#c2b8a6",
   ayrilmis: "#bdb6a8",
   koridor: "#a9b0bc",
@@ -223,7 +223,7 @@ export const RUG_TONES = {
   turf: { color: "#7a9a6a", inner: "#7a9a6a" },
   karaoke: { color: "#a27fba", inner: "#b897cc" },
   lobby: { color: "#c0907f", inner: "#d1a596" },
-  kitchen: { color: "#7d8f6a", inner: "#93a57f" },
+  kitchen: { color: "#81946e", inner: "#97a983" },
 };
 
 export const LIGHTS = {

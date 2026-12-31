@@ -132,8 +132,14 @@ export type Scene = {
   capsules: { color: "blue" | "green"; from: string; to: string }[];
   closed: boolean;
   passed?: Record<string, SceneActor[]>;
+  passedItems?: Record<string, { lit: boolean; lock: boolean }[]>;
 };
 export type Sample = { at: number; scene: Scene | null };
+
+export function shown(s: Sample, item: string): { lit: boolean; lock: boolean }[] {
+  const drawn = s.scene?.items[item];
+  return [...(s.scene?.passedItems?.[item] ?? []), ...(drawn ? [drawn] : [])];
+}
 
 export function played(s: Sample, actor: string): SceneActor[] {
   const drawn = s.scene?.actors[actor];
@@ -219,5 +225,16 @@ export async function clipped(page: Page, selector: string): Promise<string[]> {
       if ((clips || text) && el.scrollWidth > el.clientWidth + 1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")} ${el.clientWidth}px < ${el.scrollWidth}px: ${(el.textContent ?? "").trim().slice(0, 40)}`);
     }
     return out;
+  });
+}
+
+// Whether the browser draws with a software rasterizer (SwiftShader, World CI's GL; llvmpipe). Frame time measured there
+// is the rasterizer's, not World's.
+export async function softwareGl(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    return /swiftshader|llvmpipe|software/i.test(name);
   });
 }

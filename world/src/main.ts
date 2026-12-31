@@ -80,7 +80,8 @@ import { SPECK, cullSpecks, speckled, specksDue, unitsToPx } from "./scene/speck
 import { FrameStats, heapMb, panelsOpen, postFrames, reportFrames } from "./scene/frame-stats";
 import { RenderGuard, postRenderError } from "./scene/render-guard";
 import { loadMoves, whenMoves } from "./anim/moves";
-import { Primer, StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import { StillGroup, assemble, drawnSoon, gpuWatch, heldProp, litCopies, propKinds, sliced } from "./scene/prime";
+import type { Primer } from "./scene/primer";
 
 import { probeOf, probing, type WorldProbe } from "./probe";
 import { floorAt, spot } from "./anim/spots";
@@ -292,7 +293,7 @@ character.subscribe(() => {
 
 const world = opts.demo || live ? buildWorld(items, { reducedMotion: opts.reducedMotion }) : null;
 if (world) stage.scene.add(world.group);
-type Warm = { primer: Primer; finish: () => void };
+type Warm = { primer: Primer | null; finish: () => void };
 let warm: Warm | null = null;
 let warmed = false;
 let primed = false;
@@ -304,7 +305,8 @@ function warmUp(robots: () => void): Warm {
   under.position.y = WARM.under;
   under.visible = false;
   stage.scene.add(under);
-  const primer = new Primer(stage.renderer, stage.scene, stage.camera);
+  // The stepper loads after the first frame (scene/primer.ts); it is ready long before the warm-up set is.
+  const made = import("./scene/primer").then(({ Primer }) => new Primer(stage.renderer, stage.scene, stage.camera));
   const pause = sliced(() => new Promise<void>((r) => setTimeout(r, 0)));
   const title = () => {
     const t = titleLayer();
@@ -325,19 +327,22 @@ function warmUp(robots: () => void): Warm {
     .catch(() => {})
     .then(() => stationDone)
     .then(() => drawnSoon(stage.scene, pause))
-    .then((targets) => {
+    .then((targets) => made.then((primer) => ({ primer, targets })))
+    .then(({ primer, targets }) => {
+      warming.primer = primer;
       under.settle();
       primer.load(targets);
       launch.mark("prime");
       loop.wake();
     });
-  return {
-    primer,
+  const warming: Warm = {
+    primer: null,
     finish: () => {
       stage.scene.remove(under);
       robots();
     },
   };
+  return warming;
 }
 const board = live ? boardLayer() : null;
 if (board) stage.scene.add(board.group);
@@ -986,7 +991,7 @@ function render(): void {
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(outdoor ? [outdoor] : []), ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(outdoor ? [outdoor] : []), ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer?.loaded ?? false) || lit || daylight.busy || fading;
     seenGhosts = ghostKey;
     const fresh = views?.due(stage.camera) ?? false;
     if (!moved && !fresh && loop.idling) {
@@ -999,7 +1004,7 @@ function render(): void {
       loop.next(false);
       return;
     }
-    warm?.primer.step();
+    warm?.primer?.step();
     const pxPerUnit = unitsToPx(stage.camera, canvas.width);
     if (specksDue(specks, pxPerUnit)) cullSpecks(stage.scene, specks, pxPerUnit, SPECK.cssPx * stage.renderer.getPixelRatio());
     mirrorStep();
@@ -1009,7 +1014,7 @@ function render(): void {
       warmed = true;
       warm = warmUp(world.warm(spot("robot_station_1").stand));
     }
-    if (warm?.primer.finished) {
+    if (warm?.primer?.finished) {
       warm.finish();
       warm = null;
       primed = true;
@@ -1152,10 +1157,13 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
     const kit = probeKit;
     if (kit) {
       const now = live.time();
-      const passed = probedAt === null ? {} : kit.passedBetween([...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]), probedAt, now);
+      const bodies = [...world.bodies].map(([name, b]) => [name, b.actor] as [string, typeof b.actor]);
+      const passed = probedAt === null ? {} : kit.passedBetween(bodies, probedAt, now);
       const since = probedAt ?? now;
       probedAt = now;
-      hook.scene = kit.sceneOf(live, cast, now, passed, since);
+      // The item states shown since the last probe: sampled on the actors between the two frames, and every item_state told.
+      const between = kit.itemsBetween(bodies, since, now, live.takeTrail());
+      hook.scene = kit.sceneOf(live, cast, now, passed, since, between);
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;
       if (rig && "joints" in rig && rig.joints.head) {

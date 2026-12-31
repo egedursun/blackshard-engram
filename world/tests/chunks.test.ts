@@ -72,6 +72,7 @@ describe("the screen's code is split so no chunk is too big", () => {
   it("loads the baked fit curves with the moves, outside the startup JavaScript", () => {
     expect(LAZY.some((r) => r.test("/w/src/anim/kits/fit-bake.json"))).toBe(true);
     expect(LAZY.some((r) => r.test("/w/src/scene/theme-hobby.ts"))).toBe(true);
+    expect(LAZY.some((r) => r.test("/w/src/scene/theme-venues.ts"))).toBe(true);
     expect(readFileSync(join(ROOT, "src/anim/bake.ts"), "utf8")).not.toMatch(/fit-bake\.json/);
     expect(readFileSync(join(ROOT, "src/anim/kits/index.ts"), "utf8")).toMatch(/useBake\(fitBake as Table\);/);
   });

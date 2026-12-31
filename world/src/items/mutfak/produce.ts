@@ -1,35 +1,10 @@
 import * as THREE from "three";
 import { G, block, group, mat, put } from "../kit";
+import { PRODUCE_TONES as TONE } from "../../scene/theme-venues";
 
 export type ProduceKind = "tomato" | "carrot" | "potato" | "onion" | "eggplant" | "apple" | "orange" | "lemon" | "pepper" | "cabbage" | "broccoli" | "cucumber" | "garlic" | "mushroom" | "grapes" | "zucchini";
 
 export const PRODUCE_KINDS: ProduceKind[] = ["tomato", "carrot", "potato", "onion", "eggplant", "apple", "orange", "lemon", "pepper", "cabbage", "broccoli", "cucumber", "garlic", "mushroom", "grapes", "zucchini"];
-
-const TONE: Record<string, string> = {
-  tomato: "#d8432f",
-  carrot: "#ee8a2c",
-  potato: "#c9a46a",
-  onion: "#b9603e",
-  eggplant: "#4a2a5c",
-  apple: "#c7343a",
-  appleAlt: "#8fbf3f",
-  orange: "#f39a26",
-  lemon: "#f2d443",
-  pepper: "#3f9d44",
-  pepperAlt: "#e2c33a",
-  cabbage: "#9fcf6a",
-  cabbageDeep: "#6fa64a",
-  broccoli: "#3f7d38",
-  broccoliStem: "#8fbf62",
-  cucumber: "#3e7c3a",
-  garlic: "#efe8da",
-  mushroom: "#e8dcc7",
-  mushroomCap: "#a77a54",
-  grapes: "#6b3a7a",
-  zucchini: "#4f8a3a",
-  leaf: "#3f7a33",
-  stem: "#6b5433",
-};
 
 const skin = (key: string, rough = 0.45) => mat(TONE[key], { rough });
 

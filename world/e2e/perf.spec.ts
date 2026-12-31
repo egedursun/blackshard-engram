@@ -1,13 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { ROOM_DRAWS, ROOM_DRAWS_STEADY } from "../vite.config";
-import { NOTIFY_SHIM, info, type Info } from "./world";
+import { NOTIFY_SHIM, info, softwareGl, type Info } from "./world";
 
 let world: Info;
 
 const WATCH = { frames: 4, seconds: 1, timeout: 180_000 };
-// One room's page load, first frame and late layers on the software renderer, with room to spare on a busy machine.
-const ROOM_MS = 60_000;
 
 test.beforeAll(() => {
   world = info();
@@ -17,29 +15,28 @@ const roomUrl = (room: string, extra = "") => `${world.world}/?view=${room === "
 
 // Each phase is read from the probe, never from whatever frame happens to be the latest: the first frame drawn (before
 // any layer loaded after the house arrives) and the first frame drawn once every one of those layers is in.
-async function measure(page: Page, budgets: Record<string, number>, read: "firstDrawCalls" | "steadyDrawCalls"): Promise<void> {
-  const over: string[] = [];
-  const seen: Record<string, number> = {};
-  for (const [room, budget] of Object.entries(budgets)) {
-    await page.goto(roomUrl(room));
-    await expect.poll(() => page.evaluate((k) => window.__world?.[k] ?? -1, read), { timeout: WATCH.timeout }).toBeGreaterThan(0);
-    const draws = await page.evaluate((k) => window.__world![k]!, read);
-    seen[room] = draws;
-    if (draws > budget) over.push(`${room}: ${draws} draw calls, budget ${budget}`);
-  }
-  expect(over, JSON.stringify(seen)).toEqual([]);
+async function drawsAt(page: Page, room: string, read: "firstDrawCalls" | "steadyDrawCalls"): Promise<number> {
+  await page.goto(roomUrl(room));
+  await expect.poll(() => page.evaluate((k) => window.__world?.[k] ?? -1, read), { timeout: WATCH.timeout }).toBeGreaterThan(0);
+  return page.evaluate((k) => window.__world![k]!, read);
 }
 
-test("every room draws within its draw-call budget on its first frame", async ({ page }) => {
-  test.setTimeout(Object.keys(ROOM_DRAWS).length * ROOM_MS);
-  await measure(page, ROOM_DRAWS, "firstDrawCalls");
+test("has a steady draw-call budget for every room with a first-frame budget", () => {
+  expect(Object.keys(ROOM_DRAWS_STEADY).sort()).toEqual(Object.keys(ROOM_DRAWS).sort());
 });
 
-test("every room draws within its steady draw-call budget once every late layer is in", async ({ page }) => {
-  test.setTimeout(Object.keys(ROOM_DRAWS_STEADY).length * ROOM_MS);
-  expect(Object.keys(ROOM_DRAWS_STEADY).sort()).toEqual(Object.keys(ROOM_DRAWS).sort());
-  await measure(page, ROOM_DRAWS_STEADY, "steadyDrawCalls");
-});
+// One test per room and phase, so each load fits the test timeout on a software GL (SwiftShader in CI) as the room
+// list grows.
+for (const [room, budget] of Object.entries(ROOM_DRAWS)) {
+  test(`the ${room} view draws within its draw-call budget on its first frame`, async ({ page }) => {
+    const draws = await drawsAt(page, room, "firstDrawCalls");
+    expect(draws, `${room}: ${draws} draw calls, budget ${budget}`).toBeLessThanOrEqual(budget);
+  });
+  test(`the ${room} view draws within its steady draw-call budget once every late layer is in`, async ({ page }) => {
+    const draws = await drawsAt(page, room, "steadyDrawCalls");
+    expect(draws, `${room}: ${draws} draw calls, steady budget ${ROOM_DRAWS_STEADY[room]}`).toBeLessThanOrEqual(ROOM_DRAWS_STEADY[room]);
+  });
+}
 
 test("the television screen costs nothing while it is off and holds still when the camera is far", async ({ page }) => {
   const probe = () => page.evaluate(() => window.__world?.tv ?? null);
@@ -100,6 +97,10 @@ test("the whole-station view keeps drawing while it pans, with no frame gap of a
   const context = await browser.newContext();
   await context.addInitScript(NOTIFY_SHIM);
   const page = await context.newPage();
+  // A frame-time gate on a software rasterizer measures the rasterizer: on SwiftShader every wheel step of this pan waited
+  // about 10 s for a full-quality frame of the whole station, so the pan alone outlasts the test. It runs on hardware GL.
+  const software = await softwareGl(page);
+  test.skip(software, "frame time on a software rasterizer (SwiftShader) measures the rasterizer, not World; this gate needs hardware GL");
   await page.goto(`${world.world}/?probe=1`);
   await expect(page.locator("form[data-login]")).toBeVisible({ timeout: 180_000 });
   await page.locator("#login-key").fill(world.key);
@@ -128,6 +129,7 @@ test("the whole-station view keeps drawing while it pans, with no frame gap of a
   for (let i = 0; i < 160; i++) await page.mouse.move(400 + Math.sin(i / 10) * 220, 450 + Math.cos(i / 14) * 120);
   await page.mouse.up();
   const r = await page.evaluate(() => ({ frames: window.__world?.frames ?? 0, worst: (window as unknown as { __gap: { worst: number } }).__gap.worst }));
+  test.info().annotations.push({ type: "worst frame gap", description: `${Math.round(r.worst)} ms over ${r.frames - from} frames` });
   expect(r.frames - from).toBeGreaterThan(30);
   expect(r.worst).toBeLessThan(1000);
   await context.close();
