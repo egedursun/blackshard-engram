@@ -9,6 +9,7 @@ const actor = (moves: [number, number, string][]) =>
       const hit = moves.find(([from, to]) => t >= from && t < to);
       return { x: t, y: 0, phase: hit ? "working" : "idle", move: hit ? hit[2] : null };
     },
+    playedBetween: (from: number, to: number) => moves.filter(([a, b]) => b > from && a < to).map(([a, b, move]) => ({ move, t: (Math.max(a, from) + Math.min(b, to)) / 2 })),
   }) as unknown as Actor;
 
 describe("the probe names the moves played between two drawn frames", () => {
@@ -31,7 +32,7 @@ describe("the probe names the moves played between two drawn frames", () => {
 
   it("a slow frame costs at most a fixed number of looks per actor", () => {
     let looks = 0;
-    const agent = { at: () => (looks++, { phase: "idle", move: null }) } as unknown as Actor;
+    const agent = { at: () => (looks++, { phase: "idle", move: null }), playedBetween: () => [] } as unknown as Actor;
     passedBetween([["agent", agent]], 0, 5);
     expect(looks).toBeLessThanOrEqual(PASSED_STEPS);
   });
@@ -39,5 +40,16 @@ describe("the probe names the moves played between two drawn frames", () => {
   it("a long pause looks back at most its span", () => {
     const agent = actor([[1, 2, "drink"]]);
     expect(passedBetween([["agent", agent]], 0, PASSED_SPAN + 5).agent.every((p) => p.x > 5)).toBe(true);
+  });
+
+  it("a move shorter than one look step is still reported, where the actor was during it", () => {
+    const agent = actor([
+      [2.1, 2.35, "denied"],
+      [2.35, 4, "talk"],
+    ]);
+    const seen = passedBetween([["agent", agent]], 0, 5).agent;
+    const shrug = seen.find((p) => p.animation === "denied");
+    expect(shrug?.x).toBeCloseTo(2.225, 3);
+    expect(seen.some((p) => p.animation === "talk")).toBe(true);
   });
 });
