@@ -916,6 +916,39 @@ pub(crate) mod integration {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_sync_page_read_before_a_local_step_never_puts_the_offer_back() {
+        // The background sync can read the server's page before this computer accepts, declines or withdraws and store
+        // it after the step: that page still says open, at the version the step changed. Seen on Windows CI as an
+        // accepted offer read back as open (`every_collective_route_answers_only_for_the_keys_own_chat`).
+        let w = world("offers-stale-page").await;
+        let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
+        let seed = |n: usize, owner: &str, caller: &str, keeper: &Arc<crate::user_data::UserData>| {
+            let offer = wire(&hex(n), &hex(n + 1), owner, caller, OfferState::Open, 2 * C, 5_000 + n as i64);
+            w.server.offers.lock().unwrap().push(offer.clone());
+            let conn = keeper.conn().unwrap();
+            offers::upsert(&conn, &offer).unwrap();
+            offers::keep_spec(&conn, &hex(n), "İş", None, Some(&session)).unwrap();
+            offer
+        };
+        let to_accept = seed(140, &w.owner.id, &w.caller_id, &w.caller);
+        let to_decline = seed(142, &w.owner.id, &w.caller_id, &w.caller);
+        let to_withdraw = seed(144, &w.owner.id, &w.caller_id, &w.owner.data);
+        let kept = offers::accept(w.app.handle(), &w.owner.state, &w.caller, Accepting { id: &to_accept.id, by: SentBy::Human, chain: None }).await.unwrap();
+        assert_eq!(kept.state, OfferState::Accepted);
+        offers::decline(w.app.handle(), &w.owner.state, &w.caller, &to_decline.id, SentBy::Human).await.unwrap();
+        offers::withdraw(w.app.handle(), &w.owner.state, &w.owner.data, &to_withdraw.id).await.unwrap();
+        for (stale, keeper, after) in [
+            (&to_accept, &w.caller, OfferState::Accepted),
+            (&to_decline, &w.caller, OfferState::Declined),
+            (&to_withdraw, &w.owner.data, OfferState::Withdrawn),
+        ] {
+            let conn = keeper.conn().unwrap();
+            assert_eq!(offers::upsert(&conn, stale).unwrap(), None, "the page read before the step is older than the mirror");
+            assert_eq!(offers::get(&conn, &stale.id).unwrap().unwrap().state, after, "{} stays {after:?}", stale.id);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_fast_local_clock_never_freezes_the_mirror() {
         let w = world("offers-clock").await;
         let session = crate::chat::store::create_session(&w.caller.conn().unwrap(), "Ajan", 1).unwrap().id;
