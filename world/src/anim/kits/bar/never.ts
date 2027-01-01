@@ -17,8 +17,8 @@ import { cutSeconds } from "../../play";
 import { clamp01, lookTo, reachTo, seg, smooth, stand, step } from "../private/util";
 
 // Never have I ever at the bar counter (the server's never_game, minigames/never.rs): the engram sits on its stool on
-// the guests' side with its empty shot glass on its coaster and the bottle beside it; the owner, who has no body in the
-// World, has a row of full shots on the counter in front of the next stool. Each shot the engram answers it has drunk
+// the guests' side with its empty shot glass and the bottle beside it on the counter; the owner, who has no body in the
+// World, has a row of full shots on the counter past the next stool, clear of the coasters. Each shot the engram answers it has drunk
 // is poured from the bottle, lifted, knocked back and set down empty; each one the owner answers they have drunk
 // empties on the counter and is turned upside down, in order, left to right. When the shots come is the server's
 // (BoardView.never: the times of each side's shots), so the move plays them where they fall on its clock.
@@ -43,12 +43,16 @@ export const NEVER = {
   // The owner's shot: the drink goes from the glass, then the glass is lifted a little, turned over and set down.
   flip: [0, 0.6, 1.35],
   flipLift: 0.05,
-  // The owner's row: six glasses a row, up to three rows, centred on the next stool, behind its coaster.
+  // The owner's row: six glasses a row, up to three rows.
   row: 6,
   rows: 3,
   gap: 0.072,
-  stool: 0.7,
-  rowZ: [-0.095, -0.025, 0.045],
+  // Centred on the clear span of the counter between the owner's coaster and the next one (a stool and a half from the
+  // engram's, the coasters are a stool apart): the first row on the coasters' line at the guests' edge, the others
+  // behind it, every glass well clear of the coasters and of the bartender's things further in
+  // (tests/anim/never-bar.test.ts).
+  stool: 1.05,
+  rowZ: [-0.19, -0.12, -0.05],
   bottle: { dx: 0.13, dz: 0.02 },
   // The bottle is held by its neck, as a shot is poured.
   neck: 0.22,

@@ -1,4 +1,10 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { Actor } from "../../src/anim/actor";
+import { buildProp } from "../../src/fx/props";
+import { heldMatrix } from "../../src/fx/held";
+import { buildLive } from "../../src/fx/live";
+import { BAR } from "../../src/items/bar";
 import { move } from "../../src/anim/kits";
 import { NEVER, NEVER_MOVE, drinking, neverHits, ownerGlass, shotsOf } from "../../src/anim/kits/bar/never";
 import type { Staged } from "../../src/anim/kits/types";
@@ -64,5 +70,44 @@ describe("Never have I ever at the bar counter", () => {
     const sounds = hitsFor(spot("bar_counter_1"), NEVER_MOVE, 0, { board, started: 0 }).map((h) => h.sounds[0]);
     expect(sounds).toEqual([GAME_SOUNDS.never.pour.sounds[0], "glass-set", "glass-set", "sip", "glass-set"]);
     expect(["pour-glass", "glass-set", "sip"].every((id) => sounds.includes(id))).toBe(true);
+  });
+
+  it("sets the owner's glasses, the engram's glass and the bottle clear of every prop on the counter by at least 4 cm, for 1 to 18 shots, standing and turning over", () => {
+    const s = spot("bar_counter_1");
+    const live = buildLive(s.place);
+    live.root.updateMatrixWorld(true);
+    const top = BAR.counterH;
+    // What stands on the counter top: the coasters, the trays and mats, the bartender's things, the napkins.
+    const props: { name: string; box: THREE.Box3 }[] = [];
+    live.root.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      const box = new THREE.Box3().setFromObject(o);
+      if (box.min.y > top - 0.01 && box.min.y < top + 0.02 && box.max.y > top + 0.002) props.push({ name: o.name, box });
+    });
+    expect(props.filter((p) => p.name === "bar.coaster")).toHaveLength(BAR.dress.coasters.length);
+    const m = move(NEVER_MOVE);
+    const problems = new Set<string>();
+    const gap = 0.04;
+    for (let n = 1; n <= 18; n++) {
+      const owner = Array.from({ length: n }, (_, i) => 3000 + i * 1500);
+      const a = new Actor({ start: m.startAt!(s) });
+      a.push({ type: "animation_start", start: 0, animation: m.id, item: s.id, board: { ...staged([], owner), at: null } });
+      // Every glass standing (after the last shot) and the last one at the top of its turn.
+      for (const t of [3 + (n - 1) * 1.5 + NEVER.flip[1] + (NEVER.flip[2] - NEVER.flip[1]) / 2, 3 + n * 1.5 + NEVER.flip[2]]) {
+        const f = a.at(t);
+        for (const h of f.frame.held.filter((x) => x.opacity > 0.05 && !x.kind.startsWith("bev.stream."))) {
+          const o = buildProp(h.kind);
+          o.matrixAutoUpdate = false;
+          o.matrix.copy(heldMatrix(f, h));
+          o.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(o);
+          for (const p of props) {
+            const apart = Math.max(p.box.min.x - b.max.x, b.min.x - p.box.max.x, p.box.min.z - b.max.z, b.min.z - p.box.max.z);
+            if (apart < gap) problems.add(`${n} shots: ${h.kind} at ${b.getCenter(new THREE.Vector3()).toArray().map((v) => v.toFixed(3))} within ${gap} m of ${p.name}`);
+          }
+        }
+      }
+    }
+    expect([...problems]).toEqual([]);
   });
 });
