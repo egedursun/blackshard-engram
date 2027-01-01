@@ -1315,6 +1315,8 @@ impl App {
         if asked.iter().any(|r| r.kind.name == crate::rules::games::GO) {
             self.life_go_level_refresh(world);
         }
+        // A wake turn takes the body here, with its first `live` call (App::claim_body).
+        let job = self.claim_body(&job).map_err(|_| Code::Storage)?;
         let hold = self.holding(world);
         let (holder, _) = self.holder_of(world);
         let embodied = job.embodied == Body::Agent;

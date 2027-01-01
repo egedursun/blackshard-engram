@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TERRACE_PROPS, TERRACE_TONES } from "../fx/props/terrace";
+import { TERRACE_PROPS, TERRACE_TONES, cezveBody, coffeeCupBody } from "../fx/props/terrace";
 import { C, FLUSH, G, M, blooms, block, foliage, mat, planterPot, put, tree, type V3 } from "./kit";
 import type { ModelSpec, Size } from "./spec";
 
@@ -27,7 +27,7 @@ export const TERRACE_ITEMS = {
     glass: [0.01, 0.02] as [number, number],
   },
   samovar: { x: 0.11, z: 0.03, body: 0.125, base: 0.045, lift: 0.13, height: 0.34, tap: { y: 0.17, out: 0.06 }, pot: { r: 0.07, h: 0.1 }, tray: { x: -0.21, z: 0.05, r: 0.15 }, mine: [-0.12, 0.22] as [number, number], under: [0.11, 0.205] as [number, number] },
-  stove: { tray: { x: 0.1, z: -0.02, w: 0.46, d: 0.36, rim: 0.05, sand: 0.03 }, rest: [0.0, 0.08] as [number, number], heat: [0.14, -0.02] as [number, number], sink: 0.012, cup: [-0.2, 0.17] as [number, number], tin: [-0.26, -0.12] as [number, number] },
+  stove: { tray: { x: 0.1, z: -0.02, w: 0.46, d: 0.36, rim: 0.05, sand: 0.042 }, rest: [0.0, 0.08] as [number, number], heat: [0.14, -0.02] as [number, number], sink: 0.012, bury: 0.014, cup: [-0.2, 0.17] as [number, number], tin: [-0.26, -0.12] as [number, number] },
   ice: { h: 0.88, hood: 0.16, tubs: [[-0.15, 0.04], [0.0, 0.04], [0.15, 0.04]] as [number, number][], tub: 0.06, cones: [-0.15, 0.22] as [number, number], scoop: [0.19, 0.2] as [number, number], lid: 0.26, lidZ: 0.02, slide: 0.06 },
   rail: { h: 1.0, post: 0.025, bay: 0.92, light: 2.36, sag: 0.22, bulbs: 9, bulb: 0.019, wire: 0.006 },
   bench: { seat: 0.44, back: 0.86, d: 0.6 },
@@ -191,21 +191,23 @@ function sandStove(s: Size): THREE.Group {
   for (const sx of [-1, 1]) block(g, 0.014, tr.rim, tr.d - 0.028, copper, [tr.x + sx * (tr.w / 2 - 0.007), top, tr.z], { name: "sand_stove.tray" });
   block(g, tr.w - 0.028, tr.sand - 0.012, tr.d - 0.028, mat(TONE.sandDeep, { rough: 0.98 }), [tr.x, top + 0.012, tr.z], { sharp: true, name: "sand_stove.sand" });
   block(g, tr.w + 0.02, 0.01, 0.008, M.glow(TONE.heat, GLOW), [tr.x, top - 0.012, tr.z + tr.d / 2 + 0.006], { sharp: true, name: "glow.sand_stove" });
-  const cz = TERRACE_PROPS.cezve;
+  // The cezve sits upright in the sand, pushed a little way in (the brew pushes it deeper: anim/kits/terrace/coffee.ts),
+  // the library's open copper pot with its long handle rising clear of the sand (fx/props/terrace.ts cezveBody).
   const cezve = new THREE.Group();
   cezve.name = "sand_stove.cezve";
   cezve.position.set(Q.rest[0], top + tr.sand - Q.sink, Q.rest[1]);
   g.add(cezve);
-  put(cezve, G.lathe("terrace.cezve.set", [[0, 0], [cz.r, 0], [cz.r, cz.h * 0.15], [cz.top - 0.004, cz.h * 0.72], [cz.top + 0.004, cz.h]], 20), copper, [0, 0, 0], { name: "sand_stove.pot" });
-  block(cezve, 0.012, 0.006, cz.handle, brassDeep(), [0, cz.h * 0.78, cz.r + cz.handle / 2], { rot: [-0.25, 0, 0], name: "sand_stove.handle" });
-  const cup = TERRACE_PROPS.cup;
+  cezveBody(cezve, "sand_stove.pot", "sand_stove.handle", brassDeep());
   const set = new THREE.Group();
   set.name = "sand_stove.mine";
   set.position.set(Q.cup[0], top, Q.cup[1]);
   g.add(set);
   put(set, G.cyl(0.052, 0.032, 0.01, 22), mat(T.porcelain, { rough: 0.3 }), [0, 0.005, 0], { name: "sand_stove.saucer" });
-  put(set, G.cyl(cup.r, cup.foot, cup.h, 20), mat(T.porcelain, { rough: 0.3 }), [0, 0.01 + cup.h / 2, 0], { name: "sand_stove.cup" });
-  put(set, G.torus(cup.r - 0.001, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, 0.01 + cup.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0], name: "sand_stove.cupband" });
+  // The cup waiting on its saucer is the same open cup the engram drinks from, so the coffee poured into it shows.
+  const cup = new THREE.Group();
+  cup.position.y = 0.01;
+  set.add(cup);
+  coffeeCupBody(cup, "sand_stove.cup", "sand_stove.cupband");
   block(g, 0.08, 0.1, 0.08, mat(T.copperDeep, { rough: 0.35, metal: 0.65 }), [Q.tin[0], top, Q.tin[1]], { r: 0.02, name: "sand_stove.tin" });
   return g;
 }

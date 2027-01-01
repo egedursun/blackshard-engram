@@ -102,6 +102,13 @@ pub fn agent_in_place(tool: &str) -> bool {
     tool.starts_with(AGENT_TOOL_PREFIX) && tool != crate::robots::AGENT_RUN
 }
 
+/// Whether a tool call needs the agent's body: a room's item, a walk to it, an animation in place. The phone's tools
+/// (staying silent, reaching out, asking) and what only continues do not, so a wake turn that only uses them never
+/// takes the body (App::claim_body).
+pub fn needs_body(name: &str, rule: &Rule) -> bool {
+    matches!(rule, Rule::Item { .. } | Rule::Codex { .. } | Rule::InPlace { .. }) && !PHONE_TOOLS.contains(&name)
+}
+
 pub fn phone_of(tool: &str) -> Option<&'static str> {
     WORLD_PHONE.iter().find(|(t, _)| *t == tool).map(|(_, anim)| *anim)
 }
@@ -278,6 +285,23 @@ mod tests {
             every_tool().iter().collect::<std::collections::HashSet<_>>().len(),
             "every tool is mapped once"
         );
+    }
+
+    #[test]
+    fn only_room_tools_walks_and_in_place_animations_need_the_body_never_the_phone() {
+        let none = HashMap::new();
+        for name in PHONE_TOOLS {
+            assert!(!needs_body(name, &map(name, &json!({}), JobKind::BlackshardWake, &none).rule), "{name}");
+        }
+        for name in ["web_search", "engram_search", "agent_message", "codex_exec", "some__external"] {
+            assert!(needs_body(name, &map(name, &json!({}), JobKind::Wake, &none).rule), "{name}");
+        }
+        assert!(!needs_body("result_page", &map("result_page", &json!({}), JobKind::Wake, &none).rule));
+        assert!(
+            !needs_body("live", &map("live", &json!({}), JobKind::Wake, &none).rule),
+            "live claims the body itself"
+        );
+        assert!(!needs_body("web_search", &Rule::Deny(Code::DenyReachOut)));
     }
 
     #[test]

@@ -614,6 +614,92 @@ async fn acceptance_26_make_a_coffee_and_every_other_pastime_affects_nothing_and
     }
 }
 
+/// World's own wake turn, started through the hook as `run_wake` starts it: its job id and its wire job.
+async fn own_wake(sc: &Scene) -> (String, Value) {
+    let world_job = uuid::Uuid::new_v4().to_string();
+    let pending = crate::app::Pending {
+        world_id: sc.world,
+        key_row: 1,
+        connection_id: sc.c,
+        kind: JobKind::Wake,
+        conversation_id: None,
+        fresh_conversation: false,
+        matched: false,
+    };
+    sc.w.app.add_pending(&world_job, pending);
+    crate::store::insert_job(
+        &sc.w.app.db(),
+        &crate::store::NewJob {
+            id: &world_job,
+            world_id: sc.world,
+            connection_id: sc.c,
+            blackshard_job_id: None,
+            kind: JobKind::Wake,
+            parent_job: None,
+            run_id: None,
+            helper_index: None,
+            title: None,
+            conversation_id: None,
+        },
+    )
+    .unwrap();
+    let mut wake = Fake::job("api", owner());
+    wake["metadata"] = json!({ "world_job": world_job, "world_kind": "wake" });
+    sc.fake.job_start(&wake).await.unwrap();
+    (world_job, wake)
+}
+
+fn wake_body(sc: &Scene, id: &str) -> crate::protocol::Body {
+    sc.w.jobs(sc.world).into_iter().find(|j| j.id == id).unwrap().embodied
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wake_that_stays_silent_leaves_the_engine_pastime_going_to_its_own_end() {
+    let mut sc = scene(lively(30, 10)).await;
+    patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
+    let running =
+        sc.s.until("an engine pastime at home", |v| {
+            v["event"]["type"] == "activity_state"
+                && v["event"]["engine"] == true
+                && v["event"]["status"] == "running"
+                && !outside_item(&v["event"]["item"])
+                && v["event"]["ends_at"].as_i64().is_some_and(|end| end > now_ms() + 2_000)
+        })
+        .await;
+    let name = running["event"]["activity"].as_str().unwrap().to_string();
+    let id = running["event"]["activity_id"].clone();
+    let (world_job, wake) = own_wake(&sc).await;
+    assert_eq!(
+        wake_body(&sc, &world_job),
+        crate::protocol::Body::None,
+        "the wake does not take the body up front"
+    );
+    assert_eq!(
+        sc.w.app.wake_blocker(sc.world, now_ms()),
+        Some("embodied"),
+        "a wake without the body still holds the next wake back"
+    );
+    assert!(sc.w.logs.all().contains("\"body\":\"none\""), "the wake's job is logged without the body");
+    // The agent answers nothing and calls nothing that needs the body: it stays silent, on its phone.
+    assert_eq!(
+        sc.fake.tool_start(&wake, "s1", "stay_silent", json!({})).await.unwrap(),
+        json!({ "decision": "run" })
+    );
+    assert_eq!(wake_body(&sc, &world_job), crate::protocol::Body::None, "staying silent needs no body");
+    sc.fake.tool_end(&wake, "s1", "stay_silent", "done", "").await.unwrap();
+    sc.fake.job_end(&wake, "done", "").await.unwrap();
+    let silent_at = now_ms();
+    let end =
+        sc.s.until("the pastime's own end", |v| {
+            v["event"]["type"] == "activity_state" && v["event"]["activity_id"] == id && (v["event"]["status"] == "cut" || v["event"]["status"] == "done")
+        })
+        .await;
+    assert_eq!(end["event"]["status"], "done", "a silent wake never cuts {name}");
+    assert!(end["event"]["at"].as_i64().unwrap() >= silent_at, "{name} went on past the silent wake");
+    assert_eq!(wake_body(&sc, &world_job), crate::protocol::Body::None, "the silent wake never held the body");
+    assert!(leftovers(&sc).is_empty(), "nothing is left unfinished");
+}
+
 /// Whether an activity's item stands outside the house (past the airlock's outer door), where tools go on the tablet.
 fn outside_item(item: &Value) -> bool {
     let stand = item.as_str().and_then(|id| crate::layout::house().item(id)).map(|i| i.stand);
@@ -621,7 +707,7 @@ fn outside_item(item: &Value) -> bool {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wake_and_leaves_nothing_unfinished() {
+async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wakes_first_body_tool_and_leaves_nothing_unfinished() {
     let mut sc = scene(lively(150, 10)).await;
     patch(&sc, json!({ "leisure": true, "leisure_gap_min": 1, "leisure_gap_max": 1, "forced_below": 0 })).await;
     // At home a message cuts an engine pastime at once; outside the house it goes on and the tools go on the tablet
@@ -680,39 +766,10 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
     let second = next["event"]["activity"].as_str().unwrap().to_string();
     let second_ends = next["event"]["ends_at"].as_i64().unwrap();
     assert!(sc.w.app.life_wake_allowed(sc.world));
-    let world_job = uuid::Uuid::new_v4().to_string();
-    let pending = crate::app::Pending {
-        world_id: sc.world,
-        key_row: 1,
-        connection_id: sc.c,
-        kind: JobKind::Wake,
-        conversation_id: None,
-        fresh_conversation: false,
-        matched: false,
-    };
-    sc.w.app.add_pending(&world_job, pending);
-    crate::store::insert_job(
-        &sc.w.app.db(),
-        &crate::store::NewJob {
-            id: &world_job,
-            world_id: sc.world,
-            connection_id: sc.c,
-            blackshard_job_id: None,
-            kind: JobKind::Wake,
-            parent_job: None,
-            run_id: None,
-            helper_index: None,
-            title: None,
-            conversation_id: None,
-        },
-    )
-    .unwrap();
-    let mut wake = Fake::job("api", owner());
-    wake["metadata"] = json!({ "world_job": world_job, "world_kind": "wake" });
-    let woke = now_ms();
-    sc.fake.job_start(&wake).await.unwrap();
+    let (world_job, wake) = own_wake(&sc).await;
+    assert_eq!(wake_body(&sc, &world_job), crate::protocol::Body::None, "a wake starts without the body");
     // Outside the house a job never cuts the activity: its tools go on the tablet, so the engine's outing goes on to its
-    // own end (TABLET.md). At home the wake cuts it at once.
+    // own end (TABLET.md). At home the wake cuts it at once with its first tool that needs the body.
     if outside_item(&next["event"]["item"]) {
         let end =
             sc.s.until("the outing ends on its own", |v| {
@@ -723,13 +780,21 @@ async fn acceptance_27_an_engine_pastime_is_cut_at_once_by_a_message_and_by_a_wa
             .await;
         assert_eq!(end["event"]["status"], "done", "a job outside does not cut the engine's outing");
     } else {
-        let cut =
-            sc.s.until("the wake cuts it", |v| {
+        let woke = now_ms();
+        let (ran, cut) = tokio::join!(
+            sc.fake.tool_start(&wake, "w1", "web_search", json!({})),
+            sc.s.until("the wake's tool cuts it", |v| {
                 v["event"]["type"] == "activity_state" && v["event"]["activity"] == second.as_str() && v["event"]["status"] == "cut"
             })
-            .await;
+        );
+        assert_eq!(ran.unwrap(), json!({ "decision": "run" }));
         let cut_at = cut["event"]["at"].as_i64().unwrap();
-        assert!(cut_at >= woke && cut_at < second_ends, "the wake cuts the pastime before it would end");
+        assert!(
+            cut_at >= woke && cut_at < second_ends,
+            "the wake's first body tool cuts the pastime before it would end"
+        );
+        assert_eq!(wake_body(&sc, &world_job), crate::protocol::Body::Agent, "the wake took the body with its tool");
+        sc.fake.tool_end(&wake, "w1", "web_search", "done", "").await.unwrap();
     }
     assert!(leftovers(&sc).is_empty(), "engine pastimes are never left unfinished");
     let rows = sc.w.activity(sc.world);

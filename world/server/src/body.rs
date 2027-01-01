@@ -2051,23 +2051,22 @@ impl App {
         if !self.has_stage(world) || !self.is_open(world) {
             return;
         }
+        // A wake turn that never took the body (App::claim_body) reaches out with a body nobody holds.
+        let bodiless = crate::store::job(&self.db(), job)
+            .ok()
+            .flatten()
+            .is_some_and(|j| crate::mapping::defers_body(j.kind) && j.embodied != crate::protocol::Body::Agent);
         self.with_stage(world, |st, out| {
             let now = now_ms();
-            let own = st
-                .actors
-                .get(AGENT)
-                .is_some_and(|a| a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job)));
+            let owns = |a: &Actor| a.job.as_deref() == Some(job) || (a.job.is_none() && (bodiless || a.last_job.as_deref() == Some(job)));
+            let own = st.actors.get(AGENT).is_some_and(owns);
             if own && st.on_tablet(now) {
                 st.tablet_step(job, &format!("{anim}-{}", st.seq), anim);
                 out.kicks.push(AGENT.to_string());
                 return;
             }
             let living = st.life_living();
-            let free = !living
-                && st.actors.get(AGENT).is_some_and(|a| {
-                    let own = a.job.as_deref() == Some(job) || (a.job.is_none() && a.last_job.as_deref() == Some(job));
-                    own && a.steps.is_empty() && !a.busy(now)
-                });
+            let free = !living && st.actors.get(AGENT).is_some_and(|a| owns(a) && a.steps.is_empty() && !a.busy(now));
             if free {
                 st.play(AGENT, anim, None, None, now, out);
                 out.kicks.push(AGENT.to_string());

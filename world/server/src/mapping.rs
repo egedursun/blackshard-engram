@@ -127,6 +127,12 @@ pub fn body_of(kind: JobKind, show_app_chats: bool) -> Body {
     }
 }
 
+/// A wake turn (World's own or BlackShard's) takes the agent's body only when it first calls something that needs it
+/// (`App::claim_body`): it starts with no body, so the pastime going on is not cut for a turn that stays silent.
+pub fn defers_body(kind: JobKind) -> bool {
+    matches!(kind, JobKind::Wake | JobKind::BlackshardWake)
+}
+
 pub fn priority(rules: &Rules, kind: JobKind) -> u8 {
     match kind {
         JobKind::Chat => rules.priority_chat,
@@ -315,6 +321,23 @@ mod tests {
         assert_eq!(JobKind::world_kind("robot_report"), Some(JobKind::RobotReport));
         assert_eq!(JobKind::world_kind("trigger"), None);
         assert_eq!(JobKind::world_kind("helper"), None);
+    }
+
+    #[test]
+    fn only_a_wake_turn_waits_to_take_the_body_until_it_calls_something_that_needs_it() {
+        assert!(defers_body(JobKind::Wake) && defers_body(JobKind::BlackshardWake));
+        for kind in [
+            JobKind::Chat,
+            JobKind::RobotReport,
+            JobKind::Trigger,
+            JobKind::EngramReply,
+            JobKind::AppChat,
+            JobKind::Helper,
+            JobKind::Summary,
+            JobKind::Game,
+        ] {
+            assert!(!defers_body(kind), "{kind:?} takes its body up front");
+        }
     }
 
     #[test]
