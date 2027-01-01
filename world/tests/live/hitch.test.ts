@@ -63,6 +63,21 @@ describe("the screen's hitch detector", () => {
     expect(kinds((t) => ({ x: ramp(t), y: 0 }), 3)).toEqual([]);
   });
 
+  it("names the same bone for a pop on every system when two bones pop alike", () => {
+    // Both forearms popping by the same bend is one value twice; which bone is named came down to the last bit of the
+    // maths (World CI's x86 runner named forearm.R where arm64 named forearm.L, and the hitch ratchet saw a new group).
+    const both = (t: number, r: number) => {
+      const f = standing(20, 10, 0, 0);
+      const bend = t < 1 ? 0 : 0.8;
+      f.body.joints["forearm.L"] = [f.body.joints["forearm.L"][0] - bend, 0, 0];
+      f.body.joints["forearm.R"] = [f.body.joints["forearm.R"][0] - bend * r, 0, 0];
+      const s = solve(f, null);
+      return { x: 20, y: 10, heading: 0, rootY: s.rootY, skeleton: s.skeleton, planted: true };
+    };
+    for (const r of [1, 1 + 1e-11, 1 - 1e-11]) expect(kinds((t) => both(t, r), 2), `right ${r}`).toEqual(["pop forearm.L"]);
+    expect(kinds((t) => both(t, 1.5), 2), "a clearly bigger pop is named").toEqual(["pop forearm.R"]);
+  });
+
   it("flags a pose that pops in one frame and a planted sole that slides, and not a bone that moves smoothly", () => {
     expect(kinds((t) => posed(20, 10, 0, 0, t < 1 ? 0 : 0.8), 2)).toEqual(["pop forearm.R"]);
     expect(kinds((t) => posed(20, 10, 0, 0, Math.min(0.8, Math.max(0, t - 1) * 0.8)), 3)).toEqual([]);
