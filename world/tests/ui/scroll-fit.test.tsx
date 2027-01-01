@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,7 @@ import { attachControls, type Controls } from "../../src/scene/camera";
 import { ROOM_MARGIN, fadeOf, roomBelow } from "../../src/ui/scroll-fit";
 import { seriousViolations } from "./axe";
 import { rig, snapshot } from "./rig";
+import { EXEMPT, posixRelative, underSrc } from "../posix-path";
 
 // jsdom has no layout, so the test gives every ScrollFit list a place on screen and a content height: its top edge sits
 // at TOP, each row is ROW pixels tall, and what it shows is its content cut at the max-height it set for itself.
@@ -267,9 +268,9 @@ describe("ScrollFit rules", () => {
       expect(text, f).not.toMatch(/<div [^>]*className="[^"]*\bmax-h-\[(?:420px|min\(260px,30vh\))\][^"]*overflow-(?:y-)?auto/);
     }
     const hand = files(SRC)
-      .filter((f) => !relative(SRC, f).startsWith(join("ui", "chat")))
+      .filter((f) => !posixRelative(SRC, f).startsWith(underSrc(EXEMPT.chat)))
       .filter((f) => /className="[^"]*\babsolute top-full\b[^"]*"/.test(readFileSync(f, "utf8")))
-      .map((f) => relative(SRC, f))
+      .map((f) => posixRelative(SRC, f))
       .filter((f) => !readFileSync(join(SRC, f), "utf8").includes("<ScrollFit"));
     expect(hand).toEqual([]);
   });

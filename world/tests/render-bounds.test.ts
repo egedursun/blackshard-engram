@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { loadLateItems, pieces, placements } from "../src/items/catalog";
@@ -9,6 +9,7 @@ import { mergeSafe, setGeometry } from "../src/scene/geometry";
 import { RenderGuard, quarantine } from "../src/scene/render-guard";
 import { loadStation } from "../src/station";
 import { station } from "../src/station/layout";
+import { EXEMPT, posixRelative } from "./posix-path";
 
 // three.js culls every visible mesh by its bounds before it draws (Frustum.intersectsObject). One mesh with no geometry,
 // or bounds that cannot be computed, throws there and stops the frame loop for good: #632 left the beach's stock mesh
@@ -100,8 +101,8 @@ describe("every drawn mesh survives three.js's own culling", () => {
     };
     walk(root);
     const raw = files
-      .filter((f) => !f.endsWith(join("scene", "geometry.ts")))
-      .flatMap((f) => readFileSync(f, "utf8").split("\n").map((l, i) => [`${relative(root, f)}:${i + 1}`, l] as const))
+      .filter((f) => posixRelative(join(root, ".."), f) !== EXEMPT.geometry)
+      .flatMap((f) => readFileSync(f, "utf8").split("\n").map((l, i) => [`${posixRelative(root, f)}:${i + 1}`, l] as const))
       .filter(([, l]) => /\.geometry\s*=[^=]/.test(l) && !/^\s*\/\//.test(l))
       .map(([at]) => at);
     expect(raw).toEqual([]);

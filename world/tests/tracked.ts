@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { join } from "node:path";
+import { posixRelative, toPosix } from "./posix-path";
 
 export const GENERATED = new Set([
   "node_modules",
@@ -20,6 +21,7 @@ function listed(root: string, dir: string): string[] | null {
   if (git.status !== 0 || git.error) return null;
   return git.stdout
     .split("\0")
+    .map(toPosix)
     .filter((p) => p.length > 0 && existsSync(join(root, p)))
     .sort();
 }
@@ -31,7 +33,7 @@ function walked(root: string, dir: string): string[] {
       if (GENERATED.has(name)) continue;
       const p = join(d, name);
       if (statSync(p).isDirectory()) walk(p);
-      else out.push(relative(root, p).split(sep).join("/"));
+      else out.push(posixRelative(root, p));
     }
   };
   walk(join(root, dir));

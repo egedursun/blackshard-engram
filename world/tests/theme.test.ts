@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { PALETTE } from "../src/character/rig";
@@ -9,11 +9,11 @@ import { C } from "../src/items/kit";
 import { COLORS, NO_CONTACT, ROOM_TINTS, RUGS, WALKABLE, contactBoxes, roomLines } from "../src/scene/building";
 import { PANTRY_TONES, PRODUCE_TONES, SPA_TONES, STUDIO_TONES } from "../src/scene/theme-venues";
 import { ACCENT, FLOORS, ITEM, LIGHTS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, RUG_TONES, STRUCTURE, TONES, contrast, luminance, qualityFrom } from "../src/scene/theme";
+import { EXEMPT, posixRelative } from "./posix-path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const THEME = join("src", "scene", "theme.ts");
-const THEME_PARTS = new Set([THEME, join("src", "scene", "theme-hobby.ts"), join("src", "scene", "theme-venues.ts")]);
-const SKY = new Set([join("src", "scene", "space.ts"), join("src", "scene", "exterior.ts")]);
+const THEME_PARTS = new Set<string>(EXEMPT.themeParts);
+const SKY = new Set<string>(EXEMPT.sky);
 const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|0x[0-9a-fA-F]{6}\b/;
 const NUMERIC_COLOR = /\.(setRGB|setHex|setHSL)\(\s*[\d.]|new THREE\.Color\(\s*[\d.]/;
 
@@ -28,15 +28,15 @@ function sources(dir: string): string[] {
 }
 
 const themed = [...sources(join(root, "src", "scene")), ...sources(join(root, "src", "items"))]
-  .map((f) => relative(root, f))
+  .map((f) => posixRelative(root, f))
   .filter((f) => !THEME_PARTS.has(f) && !SKY.has(f));
 
 const hexes = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(hexes) : v && typeof v === "object" ? Object.values(v).flatMap(hexes) : []);
 
 describe("theme module", () => {
   it("scans the scene and item sources", () => {
-    expect(themed).toContain(join("src", "scene", "building.ts"));
-    expect(themed).toContain(join("src", "items", "kit.ts"));
+    expect(themed).toContain("src/scene/building.ts");
+    expect(themed).toContain("src/items/kit.ts");
     expect(themed.length).toBeGreaterThan(20);
   });
 
@@ -55,7 +55,7 @@ describe("theme module", () => {
     const lights: { file: string; call: string; color: string }[] = [];
     for (const f of themed)
       for (const m of readFileSync(join(root, f), "utf8").matchAll(/new THREE\.(\w*Light)\(([^)]*)\)/g)) lights.push({ file: f, call: `${m[1]}(${m[2]})`, color: m[2].split(",")[0].trim() });
-    const stage = lights.filter((l) => l.file === join("src", "scene", "stage.ts"));
+    const stage = lights.filter((l) => l.file === EXEMPT.stage);
     expect(stage.map((l) => l.call.split("(")[0]).sort()).toEqual(["DirectionalLight", "DirectionalLight", "DirectionalLight", "HemisphereLight"]);
     for (const l of stage) expect(l.call).toMatch(/^\w+Light\(LIGHTS\.\w+, LIGHTS\.\w+(, LIGHTS\.\w+)?\)$/);
     for (const l of lights) expect(l.color, l.call).toMatch(/^[A-Za-z_][\w.]*$/);

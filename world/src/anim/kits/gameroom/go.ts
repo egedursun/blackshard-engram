@@ -9,6 +9,7 @@ import { ARM_LOWER, ARM_UPPER, fk, palmPoint } from "../../ik";
 import { bellyOf, type BodyType, type Build } from "../../../character/outfit";
 import { smooth } from "../../sequence";
 import { hunch } from "../../stance";
+import { ISO } from "../../../scene/camera";
 import { body, bump, lerp3, spotOf } from "../kit";
 import { spot } from "../../spots";
 import { CHESS, beckon, reachMove, seatOfSide, seatedAt, type Side } from "../corridor/chess";
@@ -33,7 +34,11 @@ const GO = {
   // time), as the hand carries the stone out from the bowl, and goes over `home`, once the stone is let go: leant over
   // from the start, the shoulder came down over the bowl and the arm could not fold under it; leaving later, the
   // forearm came down on the bowl on its way home.
-  over: { lean: 1.6, slide: 0.14, belly: 20, slack: 0.05, steps: 12, at: 0.7, carry: [0.25, 0.65] as [number, number], home: [0.7, 0.9] as [number, number] },
+  // Leant over the far rows the head went down and round after the stone, its face turned from the live camera for
+  // most of a second (tests/anim/faces.test.ts). While it leans the head still looks toward the stone, aimed `lift`
+  // metres from it toward the camera (scene/camera.ts ISO), held at least `hold` firmly, both in full from `full` of
+  // the lean on.
+  over: { lean: 1.6, slide: 0.14, belly: 20, slack: 0.05, steps: 12, at: 0.7, carry: [0.25, 0.65] as [number, number], home: [0.7, 0.9] as [number, number], lift: 0.5, hold: 0.8, full: 0.2 },
 };
 
 // The chess reach's own hold at full reach (corridor/chess.ts reachMove: bump(k, 0, 1, 0.55)).
@@ -82,7 +87,10 @@ function shortOf(f: Frame, p: Vec3): number {
 function leanOver(f: Frame, a: number, o: Over): Frame {
   const body = hunch(f.body, o.lean * a);
   body.hips = [body.hips[0], body.hips[1], body.hips[2] + o.slide * a];
-  return { ...f, body };
+  const q = Math.min(1, a / GO.over.full);
+  const d = GO.over.lift * q;
+  const look = f.look ? { p: [f.look.p[0] + ISO.x * d, f.look.p[1] + ISO.y * d, f.look.p[2] + ISO.z * d] as Vec3, w: Math.max(f.look.w, GO.over.hold * q) } : f.look;
+  return { ...f, body, look };
 }
 
 // How far over the board (0..1 of GO.over) the seated body `f` has to lean for its right hand to reach `p`: none

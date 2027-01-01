@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { STRINGS } from "../../src/panel/strings";
 import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
 import { inWorld, WORLD_ONLY } from "../collective-terms";
+import { EXEMPT, posixRelative } from "../posix-path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -18,8 +19,8 @@ function files(dir: string): string[] {
 
 describe("World speaks of its agent, not of BlackShard's digital twin", () => {
   it("never says digital twin or digital clone in the screen's strings, in either language", () => {
-    const found = [...files(join(root, "src")), join(root, "index.html")].filter((f) => f !== join(root, "src", "ui", "chat", "collective", "words.ts")).flatMap((f) =>
-      (readFileSync(f, "utf8").match(/dijital ikiz\w*|(?<![\p{L}])ikiz\w*|digital (twin|clone)s?|\b(the|your) clone\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
+    const found = [...files(join(root, "src")), join(root, "index.html")].filter((f) => posixRelative(root, f) !== EXEMPT.collectiveWords).flatMap((f) =>
+      (readFileSync(f, "utf8").match(/dijital ikiz\w*|(?<![\p{L}])ikiz\w*|digital (twin|clone)s?|\b(the|your) clone\b/giu) ?? []).map((m) => `${posixRelative(root, f)}: ${m}`),
     );
     expect(found).toEqual([]);
   });
@@ -38,7 +39,7 @@ function worldOnly(lang: "tr" | "en"): (text: string) => boolean {
 describe("World calls its character the engram everywhere", () => {
   it("never says ajan, the agent or your agent in World's own strings, in either language", () => {
     const found = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")].flatMap((f) =>
-      (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`),
+      (readFileSync(f, "utf8").match(/(?<![\p{L}])ajan\p{L}*|\b(the|your) agent('s)?\b|\bagent's note\b/giu) ?? []).map((m) => `${posixRelative(root, f)}: ${m}`),
     );
     expect(found).toEqual([]);
   });
@@ -47,7 +48,7 @@ describe("World calls its character the engram everywhere", () => {
     const literal = /"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
     const sources = [...files(join(root, "src")), join(root, "index.html"), join(root, "desktop", "src", "words.rs")];
     const found = sources.flatMap((f) =>
-      [...readFileSync(f, "utf8").matchAll(literal)].map((m) => m[1] ?? m[2]).filter((text) => inWorld(text, "en") !== text).map((text) => `${relative(root, f)}: ${text}`),
+      [...readFileSync(f, "utf8").matchAll(literal)].map((m) => m[1] ?? m[2]).filter((text) => inWorld(text, "en") !== text).map((text) => `${posixRelative(root, f)}: ${text}`),
     );
     expect(found).toEqual([]);
     expect(inWorld("The caller's agent accepted", "en")).toBe("The caller's engram accepted");
@@ -58,7 +59,7 @@ describe("World calls its character the engram everywhere", () => {
 
 describe("World uses BlackShard's words for the same things", () => {
   it("says Etkinlik as BlackShard does, never Aktivite, anywhere in the screen's strings", () => {
-    const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) => (readFileSync(f, "utf8").match(/aktivite\p{L}*/giu) ?? []).map((m) => `${relative(root, f)}: ${m}`));
+    const found = [...files(join(root, "src")), join(root, "index.html")].flatMap((f) => (readFileSync(f, "utf8").match(/aktivite\p{L}*/giu) ?? []).map((m) => `${posixRelative(root, f)}: ${m}`));
     expect(found).toEqual([]);
   });
 

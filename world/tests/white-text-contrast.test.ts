@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { posixRelative } from "./posix-path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...p: string[]) => readFileSync(join(root, ...p), "utf8");
@@ -121,7 +122,7 @@ describe("white text on colour", () => {
         [...readFileSync(f, "utf8").matchAll(/"[^"]*"/g)]
           .map((m) => m[0])
           .filter((s) => /(^|[\s"])text-white(?=[\s"])/.test(s) && raw.test(s))
-          .map((s) => `${relative(root, f)}: ${s.slice(0, 80)}`),
+          .map((s) => `${posixRelative(root, f)}: ${s.slice(0, 80)}`),
       );
     expect(offenders).toEqual([]);
   });
