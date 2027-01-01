@@ -74,7 +74,10 @@ fn the_window_hears_of_every_output_device_change_and_the_listener_goes_away_on_
     assert!(devices::device_script(Output { devices: 1, default: 2 }, Reason::Wake).contains("reason: 'wake'"));
     let now = devices::current();
     let watched = devices::Devices::watch(|_| {});
-    if cfg!(target_os = "macos") {
+    // Compiled per system: only the macOS `Devices` holds CoreAudio listeners and removes them when dropped; elsewhere
+    // it is an empty stand-in, which `watch` never returns.
+    #[cfg(target_os = "macos")]
+    {
         let mut watched = watched.expect("CoreAudio takes the listener");
         assert!(now.devices >= 1);
         assert_eq!(watched.device(), now.default);
@@ -84,9 +87,9 @@ fn the_window_hears_of_every_output_device_change_and_the_listener_goes_away_on_
         assert_eq!(watched.follow(), now.default);
         assert_eq!(watched.watching(), count);
         drop(watched);
-    } else {
-        assert!(watched.is_none());
     }
+    #[cfg(not(target_os = "macos"))]
+    assert!(watched.is_none());
     let app = mock_builder().build(mock_context(noop_assets())).unwrap();
     let handle = app.handle().clone();
     assert!(!shell::tell_device(&handle, now, Reason::Device));
