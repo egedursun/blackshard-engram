@@ -15,7 +15,7 @@ import { thighDeep } from "../../fit";
 import type { Ctx, Info, MoveDef, Phase } from "../types";
 import { PICNIC, PICNIC_STEPS, KIOSK, legsOf, paceOf, picnicMove, timesOf, type BuffetOrder } from "./buffet-plan";
 import { CARRY, CUT_BLEND, angleGap, blendInto, carriedOf, carrying, from, homeStages, walkOutFrame, type PlaceCut, outStages, playStages, tripOf, wayEndHeading, wayFrame, wayStartHeading, type Stage } from "./buffet-trip";
-import { GROUND, PICNIC_AT, SIT, groundSit, kneelAt, onSpread, placeOf, sitOnGround, type Place } from "./buffet-ground";
+import { GROUND, PICNIC_AT, SIT, groundSit, kneelAt, onSpread, placeOf, seatRise, sitOnGround, type Place } from "./buffet-ground";
 import { BUNDLE_AT, FOLD_COUNT, PANEL_LIFT, bundleCells, bundleOnGround, edgeSpan, flatCells, foldHeld, freeEdge, panelHeld } from "./buffet-fold";
 import { baseFromHandle, basketHeld, buckleOf, bundleHeld, bundleOn, dishIn, handleOf, lidEdge, rel, type BasketState } from "./buffet-kiosk";
 import { LID_OPEN, mealHeld, toolsInBasket } from "./buffet-robot";
@@ -85,22 +85,23 @@ function geoOf(ctx: Ctx): Geo {
     basketOn: p.at(A.basketOn[0], GROUND.top + FLUSH, A.basketOn[1]),
     // The basket's front (and the lid's opening edge) toward the sitter, its hinge on the far side.
     yaw: p.east,
-    plate: drawn(upright, LAP.plate),
-    chest: drawn(upright, LAP.chest),
+    plate: drawn(upright, LAP.plate, deep),
+    chest: drawn(upright, LAP.chest, deep),
   };
   geos.set(key, g);
   return g;
 }
 
 // Where the meal is held while eating, body-local over the seat: the dish or plate on the lap (in the left hand),
-// food eaten by hand held at the chest (in the right). Heights over the seat's root.
+// food eaten by hand held at the chest (in the right). Heights over the seat (the root on the blanket, raised by the
+// seat a deeper-thighed body sits on, seatRise).
 export const LAP = {
   plate: [0.05, 0.27, 0.27] as Vec3,
   chest: [-0.06, 0.47, 0.25] as Vec3,
 };
 
-function drawn(f: Frame, v: Vec3): Vec3 {
-  return body(f, [v[0], (f.rootY ?? 0) + v[1], v[2]]);
+function drawn(f: Frame, v: Vec3, deep: number): Vec3 {
+  return body(f, [v[0], (f.rootY ?? 0) + seatRise(deep) + v[1], v[2]]);
 }
 
 const OPEN: BasketState = { lid: 0, bundle: false, buckled: 0 };

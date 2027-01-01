@@ -145,7 +145,9 @@ type Serving = {
   work: Work;
   // `level`: how full a drink is (the level the sips left, at the exit).
   laid: (f: Frame, s: Spot, q: number, level?: number) => Held[];
-  left: (s: Spot, level?: number) => Held[];
+  // `exact`: the order at exactly `level`, a drink between two of its level steps drawn as the one linked pair the sips
+  // show (levelProps), not snapped to the nearer step.
+  left: (s: Spot, level?: number, exact?: boolean) => Held[];
   // How full the order is when the guest is stopped (a drink: the level its sips left).
   levelAt?: (info: Info) => number;
   settle?: (f: Frame, s: Spot, from: Frame | null, k: number, span: number) => void;
@@ -188,7 +190,9 @@ function guestFrame(o: Serving) {
     const level = o.levelAt?.(info) ?? 1;
     const from = info.cut ? (info.from?.held ?? []) : o.laid(f, s, 1, level);
     const show = shownAt(T, stopped, k);
-    const kept = o.left(s, level).map((h) => ({ ...h, opacity: h.opacity * show }));
+    // A cut keeps the drink at the level it was stopped at while it fades: stopped in the middle of a sip's level
+    // cross-fade, the nearer step brightened over the other as the cut faded both (the cut-sweep's held rule).
+    const kept = o.left(s, level, info.cut).map((h) => ({ ...h, opacity: h.opacity * show }));
     const keys = new Set(kept.map((h) => h.kind));
     f.held = [...kept, ...from.filter((h) => !keys.has(h.kind)).map((h) => ({ ...h, opacity: h.opacity * fade })).filter((h) => h.opacity > 0.001)];
     o.settle?.(f, s, info.from, k, span);
@@ -217,6 +221,12 @@ function mealOrder(m: Meal, reach: number): Serving {
 export function standingVessel(b: Poured, base: Vec3, heading: number, level = 1): Held {
   const at = offsetBy(base, vesselOrigin(b.vessel), heading);
   return { kind: fillKind(b.id, level), hand: null, opacity: 1, at, rot: [0, 0, 0] };
+}
+
+// The vessel standing at exactly `level`: between two of its level steps, the linked pair a sip draws (levelProps).
+function standingLevels(b: Poured, base: Vec3, heading: number, level: number): Held[] {
+  const one = standingVessel(b, base, heading);
+  return levelProps(level, FILL_STEPS, (l) => fillKind(b.id, l)).map((x) => ({ ...one, kind: x.kind, opacity: x.opacity, ...(x.blend ? { blend: x.blend } : {}) }));
 }
 
 // The guest's drink through a loop: down by a sip as the vessel comes away from the lips (the end of SIP_K.lips to
@@ -270,7 +280,7 @@ function drinkOrder(b: Poured, reach: number): Serving {
     times: timesOf({ kind: "drink", drink: b }, reach),
     work: (f, t, plan, cycle) => work(f, t, plan, cycle),
     laid: (_f, s, _q, level = 1) => [standingVessel(b, cupBase(s), guestHeading(s), level)],
-    left: (s, level = 1) => [standingVessel(b, cupBase(s), guestHeading(s), level)],
+    left: (s, level = 1, exact = false) => (exact ? standingLevels(b, cupBase(s), guestHeading(s), level) : [standingVessel(b, cupBase(s), guestHeading(s), level)]),
     levelAt: guestStopLevel,
     lifted: (s, from) => {
       const cup = from?.held.find((h) => isVessel(b, h.kind) && h.at);

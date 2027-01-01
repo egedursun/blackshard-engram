@@ -17494,7 +17494,7 @@
    "text": "The cryo capsule animation (in and out) follows Ek B.",
    "impl": [
     {
-     "at": "src/anim/kits/private/cryo.ts:231",
+     "at": "src/anim/kits/private/cryo.ts:233",
      "has": "if (st.move === \"cryo_in\") {"
     },
     {
@@ -20440,11 +20440,11 @@
      "has": "\"id\": \"cryo_in\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:353",
+     "at": "src/anim/kits/private/cryo.ts:355",
      "has": "{ id: \"cryo_in\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:228",
+     "at": "src/anim/kits/private/cryo.ts:230",
      "has": "export function cryoState"
     }
    ],
@@ -20476,11 +20476,11 @@
      "has": "\"id\": \"cryo_out\""
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:354",
+     "at": "src/anim/kits/private/cryo.ts:356",
      "has": "{ id: \"cryo_out\", group: \"activity\","
     },
     {
-     "at": "src/anim/kits/private/cryo.ts:228",
+     "at": "src/anim/kits/private/cryo.ts:230",
      "has": "export function cryoState"
     }
    ],
@@ -21100,7 +21100,7 @@
      "has": "\"id\": \"image_search\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:167",
+     "at": "src/anim/kits/review/board.ts:169",
      "has": "const image_search"
     }
    ],
@@ -21132,7 +21132,7 @@
      "has": "\"id\": \"image_list\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:170",
+     "at": "src/anim/kits/review/board.ts:172",
      "has": "const image_list"
     }
    ],
@@ -21165,7 +21165,7 @@
      "has": "\"id\": \"image_view\""
     },
     {
-     "at": "src/anim/kits/review/board.ts:171",
+     "at": "src/anim/kits/review/board.ts:173",
      "has": "const image_view"
     }
    ],

@@ -19,7 +19,9 @@ export const BOARD_MOVES = {
   viewTwist: -0.45,
   search: { loop: 3.7, lift: 1.75 },
   list: { loop: 3.7, scatter: { x: 0.07, y: 0.05, rot: 0.32 }, sweepY: 1.5, sweepZ: 0.1, from: -0.15, to: 0.15 },
-  viewMove: { loop: 2.5, hold: { side: -0.1, up: 1.47, ahead: 0.3 }, tilt: -0.35 },
+  // The card is read 32 cm in front of the face: tilted back to the board on its way back, its edge passes the head
+  // 1.4 cm clear (at 30 cm it grazed a still-turned head).
+  viewMove: { loop: 2.5, hold: { side: -0.1, up: 1.47, ahead: 0.32 }, tilt: -0.35 },
   cards: [
     [-0.72, 1.55, 1],
     [-0.42, 1.58, 1],
