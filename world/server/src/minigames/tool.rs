@@ -291,12 +291,11 @@ impl App {
         if let Some(text) = self.game_facts(world, false) {
             return Some(text);
         }
+        // The engram's own move ended the game: the answer is the finished game's facts (that it is over, the last
+        // move, the final board or score, who won and how), so it reacts in this same turn and gets no end turn.
         let g = store::latest(&self.db(), world).ok().flatten()?;
         let (person, _) = self.game_named(&g);
-        Some(facts::over_line(
-            &g,
-            g.outcome.as_ref().and_then(|o| o.winner),
-            &Named { person: &person, lang },
-        ))
+        let score = self.game_score(world, g.kind);
+        Some(facts::turn_text(&g, &score, &Named { person: &person, lang }))
     }
 }
