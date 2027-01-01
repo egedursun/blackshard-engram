@@ -552,10 +552,16 @@ async fn loading_a_worlds_life_seeds_its_garden_and_chores_in_one_commit() {
         db.execute("DELETE FROM plants WHERE world_id = ?1", [world]).unwrap();
         db.execute("DELETE FROM chores WHERE world_id = ?1", [world]).unwrap();
     }
+    // The hook sits on the app's one connection, so it also sees other threads committing in this window (the
+    // sign-in's profile refresh saved the profile here on a 2-CPU runner); only the commits life_ensure makes, on
+    // this thread, are its own.
     let commits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counted = Arc::clone(&commits);
+    let here = std::thread::current().id();
     w.app.db().commit_hook(Some(move || {
-        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if std::thread::current().id() == here {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
         false
     }));
     w.app.life_ensure(world);
