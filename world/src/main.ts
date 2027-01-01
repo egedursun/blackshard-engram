@@ -1163,7 +1163,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
       probedAt = now;
       // The item states shown since the last probe: sampled on the actors between the two frames, and every item_state told.
       const between = kit.itemsBetween(bodies, since, now, live.takeTrail());
-      hook.scene = kit.sceneOf(live, cast, now, passed, since, between);
+      hook.scene = kit.sceneOf(live, cast, now, passed, since, between, hook);
       kit.exposeTimeline(hook, world.bodies, () => live.time());
       hook.fx = fxShown(world.lives.values());
       const rig = world.bodies.get(FEED.agent)?.rig;

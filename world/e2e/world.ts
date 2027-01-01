@@ -29,6 +29,7 @@ export type WorldNow = {
   agent: Point | null;
   needs: number[];
   needs_open: boolean;
+  outside: boolean;
   owners: Record<string, (string | null)[]>;
 };
 
@@ -72,6 +73,12 @@ export class Control {
 
   sql<T = Record<string, unknown>>(query: string): Promise<T[]> {
     return this.call("GET", `/sql?q=${encodeURIComponent(query)}`);
+  }
+
+  // Keeps the world's engram at home (no outing starts) for the steps that need a house item: outside, every station
+  // tool is used on the tablet where the engram stands (server bin/e2e.rs /indoors).
+  indoors(id: number, on = true): Promise<unknown> {
+    return this.call("POST", `/indoors/${id}`, { on });
   }
 
   world(id: number): Promise<WorldNow> {
@@ -162,6 +169,20 @@ export async function placed(page: Page, actor: string, from: number, to = Date.
       });
     },
     [actor, from, to] as const,
+  );
+}
+
+// Every state an item copy showed between two wall-clock times (ms), in any probed frame, drawn or passed between
+// frames (probe-kit noteItems): what a software GL showed even when the check read the page only every few frames.
+export async function itemsShown(page: Page, item: string, from: number, to = Date.now()): Promise<{ lit: boolean; lock: boolean }[]> {
+  return page.evaluate(
+    ([id, a, b]) => {
+      const w = window.__world;
+      if (!w?.itemTrail || !w.now) return [];
+      const shift = w.now() - Date.now() / 1000;
+      return w.itemTrail.filter((x) => x.id === id && x.t >= a / 1000 + shift && x.t <= b / 1000 + shift).map((x) => ({ lit: x.lit, lock: x.lock }));
+    },
+    [item, from, to] as const,
   );
 }
 
