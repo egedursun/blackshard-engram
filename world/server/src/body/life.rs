@@ -2725,6 +2725,10 @@ impl Stage {
     }
 
     fn start_idle(&mut self, now: i64, hold: bool, out: &mut Out) {
+        #[cfg(any(test, feature = "e2e"))]
+        if self.indoors {
+            self.life.recent.outing = None;
+        }
         let rules = self.rules;
         let hour = self.hour_at(now);
         let mut avoid = self.life.recent.clone();
@@ -2736,6 +2740,15 @@ impl Stage {
         for slot in self.unhung() {
             avoid.spots.push_back(slot.id.clone());
             recent.spots.push_back(slot.id.clone());
+        }
+        #[cfg(any(test, feature = "e2e"))]
+        if self.indoors {
+            for (_, item) in life::LEISURE.iter() {
+                for copy in life::copies(item).into_iter().filter(|c| crate::here::outside(point(c.stand))) {
+                    avoid.spots.push_back(copy.id.clone());
+                    recent.spots.push_back(copy.id.clone());
+                }
+            }
         }
         let here = self.actors.get(AGENT).map(|a| a.position(now));
         let long_ok = self.life.long_at.is_none_or(|at| now - at >= rules.leisure_long_gap_ms);

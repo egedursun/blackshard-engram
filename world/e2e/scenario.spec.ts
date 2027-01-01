@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 import type { Gpu } from "../src/scene/prime";
 import { DETAIL_MIN } from "../src/ui/master-detail";
-import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, lastSeq, near, of, placed, played, setHidden, shown, softwareGl, stands, type Info, type Log } from "./world";
+import { Control, NOTIFY_SHIM, Recorder, clipped, copies, feed, info, itemsShown, lastSeq, near, of, placed, played, setHidden, shown, softwareGl, stands, type Info, type Log } from "./world";
 
 
 test.describe.configure({ mode: "serial" });
@@ -99,6 +99,8 @@ test("logs in with a BlackShard key and opens the world", async () => {
   expect(snapshot.world.open).toBe(true);
   expect(snapshot.connection.hooks).toBe("linked");
   worldId = snapshot.world.world_id;
+  // From the start, so its life never takes it out before the home-item steps (atHome).
+  await control.indoors(worldId);
   const now = await control.world(worldId);
   expect(now.open).toBe(true);
   expect(now.screens).toBe(1);
@@ -108,29 +110,38 @@ test("logs in with a BlackShard key and opens the world", async () => {
 });
 
 test("the screen links and draws every shader program while it loads, before anything plays", async () => {
-  await expect.poll(async () => (await gpuOf(page))?.primed ?? false, { timeout: 180_000 }).toBe(true);
+  await expect.poll(async () => (await gpuOf(page))?.primed ?? false, { timeout: software ? 360_000 : 180_000 }).toBe(true);
   loaded = await gpuOf(page);
   expect(loaded!.programs).toBeGreaterThan(0);
   expect(loaded!.cold).toBe(0);
 });
 
+// The home-item steps (the obsidian table, the orb cabinet and the hacker station) need the engram in the house:
+// outside, every station tool is used on the tablet where it stands. Its life may have taken it out by then, so it is
+// kept at home from here (an outing under way ends at its next pick, which walks it home).
+async function atHome(): Promise<void> {
+  await control.indoors(worldId);
+  await expect.poll(async () => (await control.world(worldId)).outside, { timeout: 300_000 }).toBe(false);
+}
+
 test("the obsidian table raises the room silhouettes in the live view, even for a room the server reports empty", async () => {
+  await atHome();
   const since = await lastSeq(page);
   await control.turn({ answer: "Oda hazır.", tools: [{ name: "engram_room_open", input: { query: "oda" }, result: "{}" }], holds: [{ tool: 0, gate: "room-open" }] });
   await send(page, "Bir oda aç");
   await expect.poll(async () => of(await feed(page), "animation_start", since).some((a) => a.event.actor === "agent" && a.event.animation === "engram_room_open" && a.event.item?.startsWith("obsidian_table")), { timeout: 90_000 }).toBe(true);
   await expect.poll(() => page.evaluate(() => window.__world?.actors?.agent?.phase === "loop" && window.__world?.actors?.agent?.move === "engram_room_open"), { timeout: 90_000 }).toBe(true);
-  let most = 0;
-  for (let i = 0; i < 30; i++) {
-    most = Math.max(most, await page.evaluate(() => window.__world?.fx?.["fx.figure"] ?? 0));
-    await page.waitForTimeout(100);
-  }
-  expect(most, "visible room silhouettes on the table").toBeGreaterThanOrEqual(3);
+  // The silhouettes are counted on a drawn frame, and a software GL draws one every few seconds (none fell in the
+  // three seconds this watched on a 4-CPU Linux container), so there it watches longer for the same count.
+  await expect
+    .poll(() => page.evaluate(() => window.__world?.fx?.["fx.figure"] ?? 0), { message: "visible room silhouettes on the table", intervals: [100], timeout: software ? 90_000 : 3_000 })
+    .toBeGreaterThanOrEqual(3);
   await control.release("room-open");
   await answered(page, "Oda hazır.");
 });
 
 test("a chat with two tools on different items: one approved after arrival, one denied, plus a world-denied write", async () => {
+  await atHome();
   marks.chat = Date.now();
   const since = await lastSeq(page);
   await control.turn({
@@ -233,23 +244,30 @@ test("the 3D agent walks to the orb cabinet copy, then to the hacker station, pl
   const anims = seen.map((a) => a.animation);
   expect(anims).toContain("walk");
   expect(anims).toContain("SearchIndexTool");
-  expect(anims).toContain("approval");
   if (software) {
-    // The shrug lasts a fraction of a second. A software GL's main thread can take it in only after it has ended, and
-    // the catch-up rule (#601) never places a move that began and ended unseen; there the check is that it was told.
+    // The shrug lasts a fraction of a second, and the approval wait is short when the answer comes at once. A software
+    // GL's main thread can take a move in only after it has ended (seen with the approval wait on a loaded 4-CPU Linux
+    // container), and the catch-up rule (#601) never places a move that began and ended unseen; there the check is that
+    // it was told.
     const told = of((await feed(page)).filter((e) => e.seq > marks.chatSeq && e.seq <= marks.chatLast), "animation_start").filter((a) => a.event.actor === "agent");
-    expect(anims.includes("denied") || told.some((a) => a.event.animation === "denied")).toBe(true);
+    for (const move of ["approval", "denied"]) expect(anims.includes(move) || told.some((a) => a.event.animation === move), move).toBe(true);
   } else {
+    expect(anims).toContain("approval");
     expect(anims).toContain("denied");
   }
   expect(anims).toContain("talk");
 });
 
-test("the 3D item copies light up, show the lock while approval waits, and go dark after", () => {
+test("the 3D item copies light up, show the lock while approval waits, and go dark after", async () => {
   const samples = recorder.between(marks.chat, marks.chatEnd);
   const orb = copies("orb_cabinet");
-  expect(samples.some((s) => orb.some((id) => shown(s, id).some((x) => x.lit && x.lock)))).toBe(true);
-  expect(samples.some((s) => copies("hacker_station").some((id) => shown(s, id).some((x) => x.lock)))).toBe(true);
+  // A software GL draws a frame every few seconds and the check reads the page less often still, so a frame that showed
+  // a lock could be replaced before it was read (seen on CI); there the states every frame showed are read instead.
+  const states = async (id: string) => (software ? await itemsShown(page, id, marks.chat, marks.chatEnd) : samples.flatMap((s) => shown(s, id)));
+  const lit = await Promise.all(orb.map(states));
+  const station = await Promise.all(copies("hacker_station").map(states));
+  expect(lit.some((list) => list.some((x) => x.lit && x.lock))).toBe(true);
+  expect(station.some((list) => list.some((x) => x.lock))).toBe(true);
   const last = samples[samples.length - 1].scene!;
   expect(orb.every((id) => !last.items[id]?.lock)).toBe(true);
 });
@@ -566,14 +584,23 @@ test("closing every screen closes the world into cryo with needs frozen, and reo
   expect(stored).toHaveLength(7);
 
   marks.reopen = Date.now();
+  // The needs run again from the moment the world wakes, and a screen on a software GL can take minutes to show its
+  // composer, so they are read as the world opens: polled from before the screen loads (a CI runner read them a
+  // minute after the wake, 0.23 on).
+  const woke = (async () => {
+    for (const end = Date.now() + 240_000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
+      const now = await control.world(worldId);
+      if (now.open) return now;
+    }
+    throw new Error("the world did not open again within four minutes");
+  })();
+  woke.catch(() => {});
   page = await openScreen();
   await expect(page.locator("[data-composer] textarea")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator("form[data-login]")).toHaveCount(0);
   await expect.poll(async () => of(await feed(page), "snapshot").length).toBeGreaterThan(0);
   await expect.poll(async () => (await control.world(worldId)).open).toBe(true);
-  // The needs are read as the server wakes the world (from #308): they run again from then, and a slow screen can take
-  // a while to show cryo_out, so read later they would have moved on.
-  const reopened = await control.world(worldId);
+  const reopened = await woke;
   reopened.needs.forEach((v, i) => expect(Math.abs(v - closed.needs[i])).toBeLessThan(0.2));
   const all = await feed(page);
   const snap = of(all, "snapshot")[0].event;
@@ -589,6 +616,13 @@ test("the reopened 3D world starts with the agent stepping out of the cryo pod",
   const first = samples.find((s) => s.scene?.actors.agent);
   expect(near(first?.scene?.actors.agent, stands("cryo_pod"), 0.6)).toBe(true);
   const moves = software ? await placed(page, "agent", marks.reopen) : samples.flatMap((s) => played(s, "agent"));
-  expect(moves.some((a) => a.animation === "cryo_out")).toBe(true);
+  if (software) {
+    // A software GL can take minutes to load the screen, and the step out of the pod can end before it does; the
+    // catch-up rule (#601) never places a move that began and ended unseen, so there the check is that it was told.
+    const told = of(await feed(page), "animation_start").some((a) => a.event.actor === "agent" && a.event.animation === "cryo_out");
+    expect(moves.some((a) => a.animation === "cryo_out") || told).toBe(true);
+  } else {
+    expect(moves.some((a) => a.animation === "cryo_out")).toBe(true);
+  }
   expect(samples.every((s) => s.scene?.closed === false)).toBe(true);
 });

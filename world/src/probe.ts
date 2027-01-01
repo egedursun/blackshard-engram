@@ -29,6 +29,8 @@ export type WorldProbe = {
   scene?: Scene;
   bodies?: ReadonlyMap<string, { actor: { playedBetween(from: number, to: number): { move: string; t: number }[]; at(t: number): { x: number; y: number } } }>;
   now?: () => number;
+  // Every item state each probed frame showed, drawn or passed between frames, with its screen time (probe-kit noteItems).
+  itemTrail?: { t: number; id: string; lit: boolean; lock: boolean }[];
   fx?: Record<string, number>;
   face?: { angle: number; hidden: boolean; shown: boolean; at: number };
   sky?: { mix: Record<string, number>; daylight: number; dusk: number; turn: number; pools: number; glow: number };

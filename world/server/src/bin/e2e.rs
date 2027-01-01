@@ -339,11 +339,24 @@ async fn world(State(c): State<Control>, UrlPath(id): UrlPath<i64>) -> Response 
         "screens": screens,
         "visible": visible,
         "agent": c.app.actor_position(id, "agent"),
+        "outside": c.app.actor_position(id, "agent").is_some_and(engram_world_server::here::outside),
         "needs": needs,
         "needs_open": needs_open,
         "owners": owners,
     }))
     .into_response()
+}
+
+// Keeps a world's engram at home for the scenario's home-item steps (the obsidian table, the orb cabinet, the hacker
+// station): outside, every station tool is used on the tablet where the engram stands, so a step that wants the
+// house's item cannot have it out. No outing starts while it is on; one under way ends at the next pick.
+async fn indoors(State(c): State<Control>, UrlPath(id): UrlPath<i64>, Json(spec): Json<Value>) -> Response {
+    let on = spec["on"].as_bool().unwrap_or(true);
+    if c.app.keep_indoors(id, on) {
+        Json(json!({ "indoors": on })).into_response()
+    } else {
+        (StatusCode::NOT_FOUND, Json(json!({ "error": "no such world on stage" }))).into_response()
+    }
 }
 
 async fn calls(State(c): State<Control>) -> Response {
@@ -694,6 +707,7 @@ async fn main() {
         .route("/release/{name}", post(release))
         .route("/sql", get(sql))
         .route("/world/{id}", get(world))
+        .route("/indoors/{id}", post(indoors))
         .route("/calls", get(calls))
         .route("/logs", get(logs))
         .route("/silence", post(silence))
