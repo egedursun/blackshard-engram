@@ -10,6 +10,7 @@ mod controls;
 mod diagnostics;
 mod engram;
 mod facts;
+mod game_end;
 mod gates_chat;
 mod gates_life;
 mod go;

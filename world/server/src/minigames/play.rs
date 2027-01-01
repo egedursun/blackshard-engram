@@ -105,7 +105,10 @@ impl App {
         drop(held);
         if ended {
             self.game_over(&game);
-            if actor != Some(Player::Engram) && !game.kind.skill() {
+            // Any end the engram did not make itself (the owner's winning move, throw, shot or frame, the owner's
+            // resignation, a draw or a Go count the owner accepted) gives the engram one turn to react to the result, at
+            // every game. Its own final move already carries the result in that move's answer (tool.rs), so it gets none.
+            if actor != Some(Player::Engram) {
                 lock(&self.games.ending).insert(world, game.id);
             }
         }
@@ -679,6 +682,9 @@ impl App {
 
     fn game_spawn(self: &Arc<Self>, world: i64) {
         if !self.is_open(world) {
+            // A closed world takes no turns. An end turn is dropped rather than kept for later: the result stays untold,
+            // so the engram hears it in its next turn once the world is open again (`game_note`), not as a stale comment.
+            lock(&self.games.ending).remove(&world);
             return;
         }
         {
