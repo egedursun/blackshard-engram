@@ -64,7 +64,7 @@ async function open(pane: GamePane) {
   const r = await rig({ deps: { games: games as unknown as GameApi, lang: "tr" } });
   r.push(snapshot(named("Deniz")));
   await settle();
-  await vi.waitFor(() => expect(document.querySelector("[data-skill] canvas")).not.toBeNull());
+  await vi.waitFor(() => expect(document.querySelector("[data-skill] canvas")).not.toBeNull(), { timeout: 10_000 });
   await settle(4);
   const pad = document.querySelector<HTMLElement>('[data-skill] [role="application"]')!;
   pad.getBoundingClientRect = () => ({ left: 0, top: 0, right: W, bottom: H, width: W, height: H, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;

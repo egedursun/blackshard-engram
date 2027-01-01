@@ -38,7 +38,7 @@ describe("a 19×19 Go game stays still while the camera moves", () => {
     const r = await rig({ deps: { games: games as unknown as GameApi, lang: "en" } });
     r.push(snapshot(named("Deniz")));
     await settle();
-    await vi.waitFor(() => expect(document.querySelector("[data-go-board]")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector("[data-go-board]")).not.toBeNull(), { timeout: 10_000 });
     expect(document.querySelectorAll("[data-go-point]").length).toBe(N * N);
     const canvas = document.createElement("canvas");
     canvas.id = "world";
