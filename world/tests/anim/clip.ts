@@ -37,6 +37,7 @@ import {
   type Solid,
 } from "./harness";
 import { pending } from "./pending";
+import { inSlice, sliceName, type Slice } from "./slice";
 import type { DressView } from "../../src/protocol/DressView";
 
 export const CLIP = {
@@ -492,12 +493,14 @@ export function freePlaces(body: BodyType): { name: string; places: Places }[] {
 export function clipSuite(
   group: string,
   variantsOf: (body: BodyType) => Variant[],
+  slice?: Slice,
 ): void {
-  const moves = KITS.flatMap((k) => k.moves).filter(
-    (m) => m.group !== "robot" && (!pick || pick.has(m.id)),
+  const moves = inSlice(
+    KITS.flatMap((k) => k.moves).filter((m) => m.group !== "robot" && (!pick || pick.has(m.id))),
+    slice,
   );
-  describe(`${group}: no new piece passes through the body or the room in any loop`, () => {
-    for (const name of ["walk", "idle"])
+  describe(`${group}: no new piece passes through the body or the room in any loop${sliceName(slice)}`, () => {
+    for (const name of !slice || slice.index === 1 ? ["walk", "idle"] : [])
       it(`${name} keeps every ${group} piece clear on all six bodies`, () => {
         const out: string[] = [];
         for (const body of BODIES)

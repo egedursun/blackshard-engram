@@ -3,7 +3,7 @@
 //! Every life kind and every variant of it (enumerated from `life::kinds()` and `life::variants()`, never from a
 //! hand list) is run through the real `Stage` in chained, cut, stopped and closed-and-reopened sequences. The
 //! agent's and every robot's motion events are recorded into `world/tests/live/fixtures/boundary/*.json`, which
-//! `world/tests/live/boundary.test.ts` replays through the screen's real `Feed` and `Actor` and checks for
+//! `world/tests/live/boundary-streams.ts` replays through the screen's real `Feed` and `Actor` and checks for
 //! root continuity and for the start pose of every segment. This test fails when the stored streams are stale:
 //! regenerate them with `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in `world/server`.
 //!

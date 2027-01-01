@@ -21,13 +21,18 @@ permissions:
   contents: read
 
 jobs:
+  # The unit tests are about 30 hours of single-worker test files (measured on a loaded machine), so they run in 16
+  # shards per OS (vitest's --shard splits by file). No file runs much longer than ten minutes: the long animation and
+  # clip sweeps are split into slice files (world/tests/anim/slice.ts), so every shard finishes well inside an hour on
+  # a 4-core runner. Typecheck and build run once per OS, in shard 1.
   world:
-    name: World (${{ matrix.os }})
+    name: World (${{ matrix.os }}, shard ${{ matrix.shard }}/16)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     defaults:
       run:
         working-directory: world
@@ -40,10 +45,12 @@ jobs:
           cache-dependency-path: world/package-lock.json
       - run: npm ci --no-audit --no-fund
       - name: Typecheck
+        if: matrix.shard == 1
         run: npx tsc -b
       - name: Unit tests
-        run: npx vitest run
+        run: npx vitest run --shard=${{ matrix.shard }}/16
       - name: Build
+        if: matrix.shard == 1
         run: npx vite build
 
   # The server's 1,332 tests took 46 min on 4 threads locally. Two simulations are most of it: one test simulates 16

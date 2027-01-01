@@ -15172,8 +15172,8 @@
    ],
    "vitest": [
     "tests/ui/settings-ux.test.tsx::bounds the walk speed by the server's rule, whose max the per-frame root limit allows",
-    "tests/anim/snaps.test.ts::shares its ramps, top speed and shortest walk with the server's rules",
-    "tests/anim/snaps.test.ts::peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed",
+    "tests/anim/snaps.ts::shares its ramps, top speed and shortest walk with the server's rules",
+    "tests/anim/snaps.ts::peaks at or under the speed setting on every walk of 0.05 to 12 m at every setting from min to max, and reaches it below the top speed",
     "tests/walk-sync.test.ts::a walk the server retimed mid-stride after the walk speed changed keeps out of every box and ends on time, also for a screen that joins after"
    ],
    "status": "OK",
@@ -18556,9 +18556,9 @@
     "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent",
     "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every general move but the walk",
     "tests/gates-screen.test.ts::keeps the robot body clear and continuous through every tool move",
-    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
-    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet",
-    "tests/anim/snaps.test.ts::${m.id} moves without snaps, prop pops or sliding feet"
+    "tests/anim/snaps.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
+    "tests/anim/snaps.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet",
+    "tests/anim/snaps.ts::${m.id} moves without snaps, prop pops or sliding feet"
    ],
    "status": "OK",
    "note": "Every general move, the walk included, plays on a robot exactly as on the agent and stays clear; the 60 fps snaps gate runs every general move and the walk scenarios (straight, corners, turning back, short steps, stops) on both rigs, and the robot dock, lift and feed sequences."
@@ -18631,8 +18631,8 @@
     "tests/walk-skate.test.ts::passes over a nearly straight stance leg instead of crouching",
     "tests/walk-skate.test.ts::takes steps more often when the walk is faster",
     "tests/walk-skate.test.ts::ends a walk on both feet side by side so the next pose does not slide them",
-    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
-    "tests/anim/snaps.test.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet"
+    "tests/anim/snaps.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} has no snaps or sliding feet",
+    "tests/anim/snaps.ts::${robot ? \"robot\" : \"agent\"} walk ${w.name} stops into a pose without snaps or sliding feet"
    ],
    "status": "OK",
    "note": "World-planted gait: steps follow the path and the speed profile; tests check no skate at start, stop, corners and turns, a straight stance leg and a higher step rate at a faster walk."
@@ -19070,7 +19070,7 @@
     "tests/anim/beats-general.test.ts::sit_brief.window_seat swivels the window seat out, sits from the pose point, rests a few seconds and stands back at the stand point",
     "tests/anim/beats-general.test.ts::the brief sits turn the chest and the face toward the camera while resting",
     "tests/anim/suite.ts::${m.id} stays clear, continuous, on target and facing right",
-    "tests/anim/snaps.test.ts::${m.id} moves without snaps, prop pops or sliding feet",
+    "tests/anim/snaps.ts::${m.id} moves without snaps, prop pops or sliding feet",
     "tests/anim/timings.test.ts::has an animation and a timing entry for every shipped Ek B line, and a timing entry for every tool",
     "tests/gates-screen.test.ts::plays every general move on a robot exactly as on the agent",
     "tests/live/idle-walks.test.ts::while the agent is walking its root keeps moving, slower than a walk only for turns under a second"
