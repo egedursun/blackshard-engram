@@ -80,7 +80,9 @@ describe("aiming the pool cue", () => {
     const r = await rig({ deps: { games: games as unknown as GameApi, lang: "en" } });
     r.push(snapshot(named("Deniz")));
     await settle();
-    await vi.waitFor(() => expect(document.querySelector('[data-skill="pool"]')).not.toBeNull());
+    // The pool pane loads lazily (panel/games/skill.tsx); vi.waitFor's default second was too short for the import on
+    // World CI's 4-core runner, so the load has ten seconds.
+    await vi.waitFor(() => expect(document.querySelector('[data-skill="pool"]')).not.toBeNull(), { timeout: 10_000 });
     await settle(4);
     const table = r.$('[aria-label^="Pool table"]')!;
     const camera = seen.camera as THREE.PerspectiveCamera;
