@@ -71,7 +71,13 @@ async function thread(autoSpeak: boolean) {
 }
 
 async function openPane(id: number) {
-  const open = document.querySelector(`li[data-id="${id}"] [data-reply-open]`) as HTMLElement;
+  // The reply's card renders after the message arrives and its parts load; the first test to show one waits for the
+  // first load (run alone, or first on a slow runner, it was not there yet after settle()).
+  const open = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>(`li[data-id="${id}"] [data-reply-open]`);
+    expect(found).toBeTruthy();
+    return found!;
+  }, { timeout: 10_000 });
   await act(async () => open.click());
   await settle();
   await waitFor(() => expect(document.querySelector('[role="dialog"] audio')).toBeTruthy());

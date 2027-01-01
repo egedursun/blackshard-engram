@@ -128,7 +128,15 @@ export function coffeeCupBody(o: THREE.Object3D, cup = "prop.vessel", band?: str
   const q = TERRACE_PROPS.cup;
   put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: cup });
   put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0], name: band });
-  put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
+  // The handle is blocky, as the house's style wants (tests/style.test.ts: no standing part ring): two short arms out
+  // of the wall, into an upright bar `out` from the cup's axis, `span` between the arms and `t` thick (the arms a
+  // little thinner, so no face of theirs lies on the bar's). Its half ring stood up on the sand stove's waiting cup.
+  const H = { y: q.h * 0.55, span: 0.024, t: 0.0056, out: q.r + 0.016 };
+  const porcelain = mat(T.porcelain, { rough: 0.3 });
+  const from = q.r - 0.003;
+  const to = H.out - H.t / 4;
+  for (const k of [-1, 1]) put(o, G.edged(to - from, H.t * 0.8, H.t * 0.8), porcelain, [(from + to) / 2, H.y + (k * H.span) / 2, 0]);
+  put(o, G.edged(H.t, H.span + H.t, H.t), porcelain, [H.out, H.y, 0]);
 }
 
 // The cup's inside radius at a height (its inner profile, foot to rim).
