@@ -45,7 +45,7 @@ export function officeChair(tone: string = C.cushion): THREE.Group {
   return g;
 }
 
-// A stool with a `top` metres square seat (the Go table's is deeper: items/go.ts GO_STOOL_TOP).
+// A stool with a `top` metres square seat (the Go table's is deeper: items/go.ts goExtras).
 export function stool(height = SEAT_HEIGHT, tone: string = C.cushion, top = 0.34): THREE.Group {
   const g = new THREE.Group();
   g.name = "chair.stool";

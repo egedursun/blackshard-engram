@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const made = vi.hoisted(() => [] as { cls: string; args: unknown[]; file: string }[]);
@@ -8,10 +8,12 @@ vi.mock("three", async (load) => {
   const T = (await load()) as Record<string, unknown>;
   const watched = ["SphereGeometry", "TorusGeometry", "TorusKnotGeometry", "CapsuleGeometry", "CylinderGeometry", "ConeGeometry", "CircleGeometry", "RingGeometry", "LatheGeometry", "TubeGeometry", "IcosahedronGeometry", "OctahedronGeometry", "DodecahedronGeometry", "TetrahedronGeometry", "PolyhedronGeometry", "ExtrudeGeometry", "ShapeGeometry"];
   const caller = (): string => {
+    // Stack lines on Windows carry backslashes; the mock factory is hoisted above the imports, so tests/posix-path.ts's
+    // toPosix is spelt out here.
     const lines = (new Error().stack ?? "").split("\n").slice(3);
     for (const l of lines) {
-      const m = /(\/[^\s():]+\/world\/(src\/[^\s():]+?\.tsx?))/.exec(l);
-      if (m && !m[2].endsWith("items/facet.ts")) return m[2];
+      const m = /(\/[^\s():]+\/world\/(src\/[^\s():]+?\.tsx?))/.exec(l.replace(/\\/g, "/"));
+      if (m && m[2] !== "src/items/facet.ts") return m[2];
     }
     return "?";
   };
@@ -31,6 +33,7 @@ vi.mock("three", async (load) => {
 import * as THREE from "three";
 import { FACET, FACET_HOME, POLY_CLASSES, RADIAL_ARGS, ROUND_ALLOW, ROUND_CLASSES } from "../src/items/blocky-rules";
 import { roofFaces, terraceRect } from "../src/scene/building";
+import { posixRelative } from "./posix-path";
 
 const ROOT = resolve(__dirname, "..");
 const TAU = Math.PI * 2;
@@ -154,7 +157,7 @@ describe("blocky brand language", () => {
     const curve = /\.(absarc|absellipse|ellipse|quadraticCurveTo|bezierCurveTo|splineThru)\(/;
     const bad: string[] = [];
     for (const file of sources(join(ROOT, "src"))) {
-      const rel = relative(ROOT, file);
+      const rel = posixRelative(ROOT, file);
       if (rel === FACET_HOME) continue;
       readFileSync(file, "utf8")
         .split("\n")

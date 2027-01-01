@@ -144,20 +144,18 @@ function buildGo(s: Size): THREE.Group {
   return g;
 }
 
-// The Go stools' top (metres square; the chess stool's is 0.34). Leant and slid forward over a 19x19 board's far rows
+// The Go stools' top is 0.43 m square (the chess stool's is 0.34). Leant and slid forward over a 19x19 board's far rows
 // (anim/kits/gameroom/go.ts GO.over), the seated pelvis comes 26 cm ahead of the stool's middle, past a 34 cm top's
 // front edge with nothing under it. The stool itself cannot come further in under the seat (the seated feet are at
 // its base's front edge), and a shorter slide leaves the far points out of the arm's reach. A deeper top does not
 // come into the shins as a cut game's body rises from a lean (44 cm did).
-export const GO_STOOL_TOP = 0.43;
-
 function goExtras(p: Placement): Extra[] {
   const h = p.item!;
   const [x, z] = toLocal(p, h.stand[0], h.stand[1]);
   return [
     [x, z],
     [-x, -z],
-  ].map(([lx, lz]) => seatExtra(p, "go.stool", lx + (lz > 0 ? ASIDE : -ASIDE), lz + (lz > 0 ? CHESS_STOOL_BACK : -CHESS_STOOL_BACK), lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep, GO_STOOL_TOP)));
+  ].map(([lx, lz]) => seatExtra(p, "go.stool", lx + (lz > 0 ? ASIDE : -ASIDE), lz + (lz > 0 ? CHESS_STOOL_BACK : -CHESS_STOOL_BACK), lz > 0 ? Math.PI : 0, () => stool(SEAT_HEIGHT, C.cushionDeep, 0.43)));
 }
 
 export const ITEMS: Record<string, ModelSpec> = {

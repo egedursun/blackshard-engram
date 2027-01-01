@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { afterEach, expect } from "vitest";
+import { posixRelative } from "../posix-path";
 
 // The hitch ratchet. The hitch detector (src/live/hitch.ts) gates every move, walk, stream and robot; the hitches the
 // shared fixes have not reached yet (a move's own choreography: a hand path keyed without ease, a cut exit squeezed
@@ -18,7 +19,7 @@ const WRITE = !!process.env.HITCH_KNOWN_WRITE;
 
 function where(): { file: string; test: string } {
   const s = expect.getState();
-  return { file: relative(join(__dirname, ".."), s.testPath ?? "").replace(/\\/g, "/"), test: s.currentTestName ?? "" };
+  return { file: posixRelative(join(__dirname, ".."), s.testPath ?? ""), test: s.currentTestName ?? "" };
 }
 
 const idOf = (file: string, test: string, group?: string) => (group === undefined ? `${file} › ${test}` : `${file} › ${test} › ${group}`);

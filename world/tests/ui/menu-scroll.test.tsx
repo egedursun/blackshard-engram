@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Star } from "lucide-react";
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { RowMenu } from "../../src/ui/row-menu";
 import { HeaderMenu } from "../../src/ui/header-button";
 import { LanguageSelect } from "../../src/ui/language-select";
 import { settle } from "./rig";
+import { EXEMPT, posixRelative, underSrc } from "../posix-path";
 
 const SRC = join(__dirname, "..", "..", "src");
 const SCROLL = ["max-h-[var(--radix-dropdown-menu-content-available-height)]", "overflow-y-auto", "scrollbar-thin"];
@@ -37,9 +38,9 @@ function expectScrolls(menu: HTMLElement) {
 describe("World menus cap their height and scroll", () => {
   it("every dropdown menu in World goes through the shared MenuContent", () => {
     const direct = files(SRC)
-      .filter((f) => !f.endsWith(join("ui", "menu-content.tsx")))
+      .filter((f) => posixRelative(SRC, f) !== underSrc(EXEMPT.menuContent))
       .filter((f) => /<(Menu|DropdownMenu|DropdownMenuPrimitive)\.(Sub)?Content\b/.test(readFileSync(f, "utf8")))
-      .map((f) => relative(SRC, f));
+      .map((f) => posixRelative(SRC, f));
     expect(direct).toEqual([]);
   });
 

@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contrast, luminance } from "../src/scene/theme";
+import { posixRelative } from "./posix-path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = readFileSync(join(root, "src", "ui", "theme.css"), "utf8");
@@ -119,7 +120,7 @@ describe("the primary brand gradient behind white text", () => {
         readFileSync(f, "utf8")
           .split("\n")
           .flatMap((line, i) => {
-            const where = `${relative(root, f)}:${i + 1}`;
+            const where = `${posixRelative(root, f)}:${i + 1}`;
             if (raw.test(line) && light.test(line)) return [`${where} light text on raw brand violet`];
             if (/(from|bg)-primary-from/.test(line) && /hover:brightness-1\d\d/.test(line)) return [`${where} brightens a brand surface on hover`];
             return [];

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { posixRelative } from "../posix-path";
 
 const SRC = join(__dirname, "..", "..", "src");
 const CLAMP = /(^|\s)([\w-]+:)*line-clamp-\d+(\s|$)/;
@@ -29,7 +30,7 @@ describe("line-clamped text", () => {
   });
 
   it("never sits on an element with vertical padding, where the next line would show inside the padding", () => {
-    const found = files(SRC).flatMap((f) => classLists(readFileSync(f, "utf8")).filter(fights).map((c) => `${relative(SRC, f)}: ${c}`));
+    const found = files(SRC).flatMap((f) => classLists(readFileSync(f, "utf8")).filter(fights).map((c) => `${posixRelative(SRC, f)}: ${c}`));
     expect(found).toEqual([]);
   });
 });

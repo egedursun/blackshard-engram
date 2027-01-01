@@ -3,7 +3,7 @@ import { mergeSafe } from "../../scene/geometry";
 import { C, G, mat, put } from "../../items/kit";
 import type { Vessel } from "../../items/beverages";
 import { TONES } from "../../scene/theme";
-import { bodyOn, type Profile, type VesselDims } from "./vessel-round";
+import type { Profile, VesselDims } from "./vessel-round";
 
 export { POTS, type Straw, type VesselDims } from "./vessel-round";
 
@@ -134,6 +134,12 @@ export function radiusAt0(d: VesselDims): number {
   return (d.rim + d.base) / 2;
 }
 
+
+// The vessel's foot and turned wall in `m`, the wall named `name`, its lathe shared under `key`.
+function bodyOn(o: THREE.Object3D, d: VesselDims, pts: Profile, m: THREE.Material, name: string, key: string): void {
+  put(o, G.cyl(d.base, d.base, d.foot, 20), m, [0, d.foot / 2, 0]);
+  put(o, G.lathe(`bev.vessel.${key}`, pts, 24), m, [0, 0, 0], { name });
+}
 
 // A round vessel's own body: its foot, its turned wall and its handle, in `m`, the wall named `name`.
 export function roundBody(o: THREE.Object3D, v: Vessel, m: THREE.Material, name: string): void {
