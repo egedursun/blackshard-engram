@@ -5,6 +5,7 @@ import { RECEIVED } from "../../src/audio/rules";
 import type { MessageView } from "../../src/protocol";
 import type { CollectiveState } from "../../src/ui/chat/collective/api";
 import { msg, rig, settle, snapshot } from "./rig";
+import { LAZY, present } from "./present";
 
 const PEER = "a".repeat(32);
 const CHAT = "chataudio01";
@@ -73,11 +74,7 @@ async function thread(autoSpeak: boolean) {
 async function openPane(id: number) {
   // The reply's card renders after the message arrives and its parts load; the first test to show one waits for the
   // first load (run alone, or first on a slow runner, it was not there yet after settle()).
-  const open = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>(`li[data-id="${id}"] [data-reply-open]`);
-    expect(found).toBeTruthy();
-    return found!;
-  }, { timeout: 10_000 });
+  const open = await waitFor(() => present(document.querySelector<HTMLElement>(`li[data-id="${id}"] [data-reply-open]`), "the reply's open button"), LAZY);
   await act(async () => open.click());
   await settle();
   await waitFor(() => expect(document.querySelector('[role="dialog"] audio')).toBeTruthy());

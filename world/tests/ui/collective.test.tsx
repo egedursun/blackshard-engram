@@ -9,6 +9,7 @@ import { CollectiveNote } from "../../src/ui/chat/collective/talk-parts";
 import { clockText } from "../../src/ui/chat/collective/shared";
 import { msg, rig, settle, snapshot } from "./rig";
 import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
+import { LAZY, present } from "./present";
 
 const BLACKSHARD = import.meta.glob<string>(["../../../src/components/chat/collective/transcript-dialog.tsx", "../../../src/pages/chat/talk/talk-parts.tsx", "../../../src/pages/chat/message-row.tsx", "../../../src/components/chat/collective/offers.tsx"], { query: "?raw", import: "default", eager: true });
 
@@ -88,11 +89,7 @@ export function reply(over: Partial<MessageView> = {}): MessageView {
 }
 
 function found(selector: string): Promise<HTMLElement> {
-  return waitFor(() => {
-    const el = document.querySelector(selector);
-    if (!el) throw new Error(`missing ${selector}`);
-    return el as HTMLElement;
-  });
+  return waitFor(() => present(document.querySelector<HTMLElement>(selector), selector), LAZY);
 }
 
 function shown(api: CollectiveApi, node: React.ReactNode, lang: "tr" | "en" = "tr") {
@@ -147,7 +144,7 @@ async function chat(api: CollectiveApi, messages: MessageView[], lang: "tr" | "e
 const row = (id: number) => document.querySelector(`li[data-id="${id}"]`) as HTMLElement;
 
 async function pane(id: number): Promise<HTMLElement> {
-  fireEvent.click(await waitFor(() => row(id).querySelector("[data-reply-open]") as HTMLElement));
+  fireEvent.click(await waitFor(() => present(row(id).querySelector<HTMLElement>("[data-reply-open]"), "the reply's open button"), LAZY));
   return found("[data-contact-dialog]");
 }
 
@@ -244,7 +241,7 @@ describe("A Collective engram's reply in the chat is a notice that opens its con
       const api = fakeApi(stateOf({ offers: [] }));
       const engram = reply({ text: RICH, collective: { ...reply().collective!, offer_id: null, files } });
       await chat(api, [msg({ message_id: 3, seq: 1, text: "Ayşe'ye sordum." }), engram], lang);
-      const notice = await waitFor(() => row(7).querySelector("[data-reply-notice]") as HTMLElement);
+      const notice = await waitFor(() => present(row(7).querySelector<HTMLElement>("[data-reply-notice]"), "the reply notice"), LAZY);
       expect(notice.textContent).toContain("Ayşe");
       expect(notice.textContent).toContain(COLLECTIVE_WORDS[lang].talk.replyNotice.replied);
       expect(within(notice).getByRole("button", { name: new RegExp(COLLECTIVE_WORDS[lang].talk.replyNotice.open) })).toBeTruthy();
@@ -500,8 +497,8 @@ describe("Every Collective kind World can receive has its own place, and only a 
       const result = JSON.stringify({ status: "sent", message_id: "t1", conversation: "conv-1", chat_id: CHAT });
       const typed = { ...kindMessage("typed", 9), text: TYPED[lang], created_at: Date.UTC(2026, 11, 26, 21, 40) };
       const view = shown(fakeApi(stateOf()), <ContactFrame input={input} result={result} running={false} failed={false} at={1} messages={[reply(), typed]} />, lang);
-      fireEvent.click(await waitFor(() => view.container.querySelector("[data-contact-frame] button") as HTMLElement));
-      const entry = await waitFor(() => document.querySelector('[data-contact-dialog] [data-entry="typed"]') as HTMLElement);
+      fireEvent.click(await waitFor(() => present(view.container.querySelector<HTMLElement>("[data-contact-frame] button"), "the contact frame's button"), LAZY));
+      const entry = await waitFor(() => present(document.querySelector<HTMLElement>('[data-contact-dialog] [data-entry="typed"]'), "the typed entry"), LAZY);
       expect(entry).not.toBeNull();
       expect(document.querySelectorAll('[data-contact-dialog] [data-entry="note"]').length).toBe(0);
       expect(entry.querySelector("p")!.textContent).toContain(COLLECTIVE_WORDS[lang].world.typed);
