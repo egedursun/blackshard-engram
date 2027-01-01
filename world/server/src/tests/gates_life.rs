@@ -1026,6 +1026,18 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
             Some(at) => format!("{}{}", &l[..at], l[at..].split_once(')').map_or("", |(_, rest)| rest)),
             None => l.to_string(),
         })
+        // Copies of one item nearby are counted ("bank ×2", here.rs `Many`): which items are near depends on where the
+        // walk has got to when the note is built, so the count is taken out like the others.
+        .map(|l| {
+            let mut kept = String::new();
+            let mut rest = l.as_str();
+            while let Some(at) = rest.find('×') {
+                kept.push_str(&rest[..at]);
+                rest = rest[at + '×'.len_utf8()..].trim_start_matches(|c: char| c.is_ascii_digit());
+            }
+            kept.push_str(rest);
+            kept
+        })
         .collect::<Vec<_>>()
         .join("\n");
     assert!(
@@ -1034,7 +1046,7 @@ async fn live_answers_at_once_with_started_queued_an_iso_end_and_seven_sentences
     );
     assert!(
         !told.chars().any(|c| c.is_ascii_digit()),
-        "apart from today's date and time, the start time of the running activity, the robot, mop robot and drone counts and the station's gauge readings the note carries no number: {note}"
+        "apart from today's date and time, the start time of the running activity, the robot, mop robot and drone counts, the count of an item's copies nearby and the station's gauge readings the note carries no number: {note}"
     );
     let (failed, page) = sc.fake.world_tool("activity", json!({ "names": ["shower"] }), &next).await;
     assert!(!failed, "{page}");
@@ -1049,16 +1061,22 @@ async fn a_walking_activity_is_cancelled_never_cut_and_a_cut_long_activity_keeps
     let mut sc = scene(lively(100, 1000)).await;
     quiet(&sc).await;
     // One of the engram's drawings hangs in the gallery, so looking at it can be asked for (galeri.rs).
-    sc.w.app.with_stage(sc.world, |st, _| st.set_hung(Some(vec!["d1".into()]), now_ms()));
+    super::hang_drawing(&sc).await;
     let here = sc.w.app.actor_position(sc.world, AGENT).unwrap();
-    let far = PASTIMES
-        .iter()
-        .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
-        .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
-        .filter(|(_, d)| d.is_finite())
-        .max_by(|a, b| a.1.total_cmp(&b.1))
-        .unwrap()
-        .0;
+    // Routing to every pastime's copies takes a while: the screen is read meanwhile, so the world stays open.
+    let far =
+        sc.s.reading_while(tokio::task::spawn_blocking(move || {
+            PASTIMES
+                .iter()
+                .filter(|(k, _, _)| !crate::rules::FACIAL_HAIR_KINDS.contains(k))
+                .map(|(k, i, _)| (*k, house().copies_of(i).map(|c| route_len(here, point(c.stand))).fold(f64::INFINITY, f64::min)))
+                .filter(|(_, d)| d.is_finite())
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap()
+                .0
+        }))
+        .await
+        .unwrap();
     sc.w.app.set_need(sc.world, "hunger", 30.0);
     sc.fake
         .add_made("songs", super::karaoke::song("3a1b2c3d4e5f60718293a4b5c6d7e8f9", "Uzak", "own", Some(true)));

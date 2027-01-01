@@ -353,6 +353,23 @@ impl Screen {
         self.cursor = self.seen.len();
     }
 
+    /// Keeps reading the screen while `work` runs, as a live screen does, and returns what `work` returns. A long
+    /// computation in a test never leaves the socket unread up to the server's idle limit (`screen_idle_ms`), past
+    /// which the server takes the screen for gone and closes the world.
+    pub async fn reading_while<T>(&mut self, work: impl std::future::Future<Output = T>) -> T {
+        tokio::pin!(work);
+        loop {
+            tokio::select! {
+                done = &mut work => return done,
+                read = tokio::time::timeout(SOON, self.ws.next()) => match read {
+                    Ok(Some(Ok(Message::Text(text)))) => self.seen.push(serde_json::from_str(text.as_str()).unwrap()),
+                    Ok(None) | Ok(Some(Err(_))) | Ok(Some(Ok(Message::Close(_)))) => return work.await,
+                    _ => {}
+                },
+            }
+        }
+    }
+
     pub async fn closes(&mut self) -> bool {
         loop {
             match tokio::time::timeout(WAIT, self.ws.next()).await {

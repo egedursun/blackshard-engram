@@ -1704,8 +1704,18 @@ impl App {
         self.body.guard().contains_key(&world)
     }
 
+    /// Whether a visible screen watches the open world, so the body plays in real time. It is the same as a visible
+    /// screen and `is_open`, which a visible screen leaves to a live link and a valid key. It is asked on every step
+    /// of every moving actor: the database part comes from `world_keyed`, which reads only after a change, so the
+    /// body's loop costs no statement per wake.
     pub fn holding(&self, world: i64) -> bool {
-        self.screens(world).1 > 0 && self.is_open(world)
+        if self.screens(world).1 == 0 {
+            return false;
+        }
+        let Some((connection_id, keyed)) = self.world_keyed(world) else {
+            return false;
+        };
+        keyed && self.link(connection_id).is_some_and(|l| l.alive)
     }
 
     async fn drive(self: Arc<Self>, world: i64, aid: String) {
@@ -2226,7 +2236,16 @@ impl App {
                 let now = now_ms();
                 let keep = now - st.rules.settle_keep_ms;
                 st.settles.retain(|_, at| *at >= keep);
-                let dead = st.orphans(&living);
+                // The living jobs were read before the stage was taken: an actor whose job started since (a new job
+                // taking the body) is not an orphan, so each one found is checked again here.
+                let dead: Vec<(String, Option<String>)> = st
+                    .orphans(&living)
+                    .into_iter()
+                    .filter(|(_, job)| {
+                        !job.as_deref()
+                            .is_some_and(|j| crate::store::job(&self.db(), j).ok().flatten().is_some_and(|row| row.status == "running"))
+                    })
+                    .collect();
                 for (aid, job) in &dead {
                     let job = job.clone().unwrap_or_default();
                     st.drop_job(aid, &job, Reply::Deny(Code::JobGone), None, now, out);

@@ -49,12 +49,21 @@ async fn done_at(sc: &mut Scene, job: &mut Value, kind: &str, place: &str) -> (S
     if let Some((least, _)) = life::minutes_range(kind, &RULES) {
         activity["minutes"] = json!(least);
     }
+    let from = sc.s.mark();
     let (failed, answer) = sc.fake.world_tool("live", json!({ "activities": [activity], "now": true }), job).await;
     assert!(!failed, "{kind} at {place}: {answer}");
     // Sleep waits for the job that asked for it to end (the house's rule): the job ends, and the next call comes
-    // from a new one.
+    // from a new one once the sleep runs. A new job that came sooner would take the body: before the walk it holds the
+    // sleep back, and on the way it calls the walk off (a walking activity is cancelled).
     if answer["activities"][0]["starts_after_this_job"] == json!(true) {
         sc.fake.job_end(job, "done", "ok").await.unwrap();
+        let id = answer["activities"][0]["id"].clone();
+        sc.s.until_from(from, &format!("{kind} at {place} to run"), |v| {
+            v["event"]["type"] == "activity_state"
+                && v["event"]["activity_id"] == id
+                && ["running", "done", "cut"].contains(&v["event"]["status"].as_str().unwrap_or(""))
+        })
+        .await;
         *job = Fake::job("trigger", owner());
         sc.fake.job_start(job).await.unwrap();
     }

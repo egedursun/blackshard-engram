@@ -603,6 +603,7 @@ async fn after_a_crash_with_no_shutdown_the_chores_come_back_cut_with_their_work
     let mut s = w.screen(&cookie).await;
     super::answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    super::body::no_job_running(&w, world, &mut s).await;
     let sc = Scene { w, fake, c, world, cookie, s };
     quiet(&sc).await;
     let meal = crate::chores::Event {
@@ -738,7 +739,14 @@ async fn a_chore_handed_twice_goes_to_one_robot_the_second_answer_says_one_is_on
 
 #[tokio::test(flavor = "multi_thread")]
 async fn with_every_robot_out_more_chores_are_refused_whole_and_no_row_is_written_for_them() {
-    let sc = scene(Rules { pace_permille: 50, ..lively() }).await;
+    // The robots walk and work at the house's own pace, so none is back in its bay before the last call, however slow
+    // the machine is between the calls.
+    let sc = scene(Rules {
+        pace_permille: 1000,
+        life_pace_permille: 1000,
+        ..lively()
+    })
+    .await;
     quiet(&sc).await;
     let job = Fake::job("chat", owner());
     sc.fake.job_start(&job).await.unwrap();
@@ -878,6 +886,7 @@ async fn after_a_crash_mid_meal_the_restart_ends_it_when_the_world_was_last_aliv
     let mut s = w.screen(&cookie).await;
     super::answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    super::body::no_job_running(&w, world, &mut s).await;
     let mut sc = Scene { w, fake, c, world, cookie, s };
     quiet(&sc).await;
     eating(&mut sc).await;
@@ -1043,6 +1052,7 @@ async fn a_robot_stopped_by_a_restart_goes_back_to_its_chore_for_the_same_job_an
     let mut s = w.screen(&cookie).await;
     super::answered(&mut s, "tanış").await;
     eventually("the person is learned", || w.world(world).unwrap().person_id.as_deref() == Some("p1")).await;
+    super::body::no_job_running(&w, world, &mut s).await;
     let sc = Scene { w, fake, c, world, cookie, s };
     quiet(&sc).await;
     let meal = crate::chores::Event {

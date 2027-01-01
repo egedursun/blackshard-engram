@@ -49,6 +49,25 @@ use serde_json::{json, Value};
 
 use crate::testkit::Screen;
 
+/// Hangs one of the engram's drawings, `d1`, in the gallery, as BlackShard's drawing list would (galeri.rs). The fake
+/// BlackShard lists it too, so a later read of the list (every two minutes, or one already on the way when the test
+/// starts) keeps it hung instead of emptying the wall. The stage is set once no read is on the way.
+pub async fn hang_drawing(sc: &body::Scene) {
+    sc.fake
+        .add_made("drawings", json!({ "id": "d1", "title": "Deniz", "prompt": "deniz", "ownerKey": "k1" }));
+    let (app, world) = (std::sync::Arc::clone(&sc.w.app), sc.world);
+    crate::testkit::eventually("no read of the drawings on the way", || {
+        app.with_stage(world, |st, _| {
+            let free = !st.life.hung.asking;
+            if free {
+                st.set_hung(Some(vec!["d1".into()]), crate::db::now_ms());
+            }
+            free
+        })
+    })
+    .await;
+}
+
 pub async fn answered(screen: &mut Screen, text: &str) -> Value {
     screen.say(json!({ "type": "send", "text": text })).await;
     let person = screen

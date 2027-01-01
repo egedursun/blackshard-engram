@@ -819,10 +819,12 @@ async fn without_hooks_a_tool_plays_no_animation_and_no_note_is_given() {
     let w = start_with(unhooked_rules()).await;
     let (fake, c, _) = w.unhooked("ev").await;
     let (cookie, world) = w.signed_in(c, &fake.key("k1", Some("p1"))).await;
-    let mut s = w.screen(&cookie).await;
-    s.until("snapshot", of_type("snapshot")).await;
+    // The engine's pastimes are off before the world opens: a pastime started in the moment before would walk the agent
+    // in the window this test watches.
     let (status, _) = patch(&w, &cookie, json!({ "leisure": false, "forced_below": 0 })).await;
     assert_eq!(status, 200);
+    let mut s = w.screen(&cookie).await;
+    s.until("snapshot", of_type("snapshot")).await;
     fake.turn(Turn {
         answer: "Buldum".into(),
         tools: vec![FakeTool {

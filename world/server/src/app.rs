@@ -203,9 +203,19 @@ struct Live {
 
 pub type SendSeen = (Instant, Option<(i64, i64)>);
 
+/// What `App::world_keyed` read for a world: the `facts_seq` it was read at, and the world's connection with whether a
+/// key of it is valid (`None` for a world that is gone).
+type Keyed = (u64, Option<(i64, bool)>);
+
 pub struct App {
     pub rules: Rules,
     db: Mutex<Connection>,
+    /// Bumped by the connection's update hook whenever a row of `worlds` or `world_keys` changes, so `keyed` knows
+    /// when what it read is old.
+    facts_seq: Arc<AtomicU64>,
+    /// Per world, what `holding` needs from the database (the world's connection and whether a key is valid), with
+    /// the `facts_seq` it was read at.
+    keyed: Mutex<HashMap<i64, Keyed>>,
     db_path: Option<std::path::PathBuf>,
     pub sealer: Sealer,
     pub http: reqwest::Client,
@@ -358,9 +368,18 @@ impl App {
         if !closed.is_empty() {
             log::write(log.as_ref(), "jobs_closed_at_start", &[("count", Field::Num(closed.len() as i64))]);
         }
+        let facts_seq = Arc::new(AtomicU64::new(0));
+        let bumped = Arc::clone(&facts_seq);
+        conn.update_hook(Some(move |_: rusqlite::hooks::Action, _: &str, table: &str, _: i64| {
+            if table == "worlds" || table == "world_keys" {
+                bumped.fetch_add(1, Ordering::SeqCst);
+            }
+        }));
         Ok(Arc::new(App {
             rules,
             db: Mutex::new(conn),
+            facts_seq,
+            keyed: Mutex::new(HashMap::new()),
             db_path,
             sealer,
             http: crate::blackshard::client(&rules),
@@ -761,6 +780,17 @@ impl App {
         lock(&self.sessions).len()
     }
 
+    /// Moves the last use of a session (every session, with `None`) `by` into the past, as idle time a test does not
+    /// have to sleep through.
+    #[cfg(test)]
+    pub fn age_sessions(&self, token: Option<&str>, by: Duration) {
+        for (t, at) in lock(&self.seen).iter_mut() {
+            if token.is_none_or(|token| token == t) {
+                *at = at.checked_sub(by).expect("the clock reaches back that far");
+            }
+        }
+    }
+
     pub fn end_session(&self, token: &str) -> Option<i64> {
         lock(&self.seen).remove(token);
         let session = lock(&self.sessions).remove(token)?;
@@ -918,6 +948,33 @@ impl App {
 
     pub fn is_open(&self, world_id: i64) -> bool {
         self.world_state(world_id).open
+    }
+
+    /// The world's connection and whether it has a valid key, read from the database only when a row of `worlds` or
+    /// `world_keys` changed since the last read (or the life tick asked for a fresh read). A failed read is not kept.
+    pub(crate) fn world_keyed(&self, world_id: i64) -> Option<(i64, bool)> {
+        let seq = self.facts_seq.load(Ordering::SeqCst);
+        if let Some((at, found)) = lock(&self.keyed).get(&world_id).copied() {
+            if at == seq {
+                return found;
+            }
+        }
+        let read = {
+            let db = self.db();
+            store::world(&db, world_id).and_then(|row| match row {
+                Some(row) => store::valid_keys(&db, world_id).map(|keys| Some((row.connection_id, keys > 0))),
+                None => Ok(None),
+            })
+        };
+        let found = read.ok()?;
+        lock(&self.keyed).insert(world_id, (seq, found));
+        found
+    }
+
+    /// Forgets what `world_keyed` read for the world, so its next call reads the database again (a change made by
+    /// another process fires no update hook here).
+    pub(crate) fn forget_keyed(&self, world_id: i64) {
+        lock(&self.keyed).remove(&world_id);
     }
 
     fn snapshot_parts(&self, world_id: i64) -> Parts {

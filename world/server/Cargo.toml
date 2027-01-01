@@ -39,7 +39,7 @@ tower-service = "0.3"
 keyring = "4"
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream"] }
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-streamable-http-server", "client", "transport-streamable-http-client-reqwest"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -56,6 +56,14 @@ rusqlite = { version = "0.32", features = ["bundled", "trace", "hooks"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 tokio-tungstenite = "0.29"
+
+# Tests run optimised. Unoptimised, every test process spent about 9 s of CPU on the house's lazily built plans (the
+# window points, the drones' grid and missions, the mops' rounds) before its first check, the boundary simulations
+# took 6 to 10 minutes each, and four such processes side by side on a 4-core runner starved the checks that bound a
+# second (a job's note) or a few. Measured on a 2-CPU Linux container: a one-request test 9.2 s -> 1.6 s, the hobby
+# test 28.4 s -> 7.9 s, a boundary part 549 s -> 28 s.
+[profile.test]
+opt-level = 1
 
 [profile.dev.package.tiktoken-rs]
 opt-level = 3
