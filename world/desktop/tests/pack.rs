@@ -215,6 +215,14 @@ async fn offline_it_says_so_once_in_the_log_and_waits_quietly() {
     assert_eq!(pack.fetch(&client().unwrap(), &base).await, Err(Miss::Offline));
     let log = Arc::new(Lines(Mutex::new(Vec::new())));
     let task = tokio::spawn(keep_fetching(Arc::clone(&pack), client().unwrap(), base, log.clone()));
+    // The line comes when the first try fails. A refused connection to a closed local port fails at once on macOS and
+    // Linux, but Windows retries it for about two seconds first (World CI's Windows job saw no line after 500 ms), so
+    // the line is waited for; then the task stays quiet.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while log.0.lock().unwrap().is_empty() {
+        assert!(std::time::Instant::now() < deadline, "no line within 30 s of going offline");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     task.abort();
     let lines = log.0.lock().unwrap().clone();
