@@ -36,7 +36,7 @@ describe("adding pieces to the batches", () => {
     expect(items.stats.geometries).toBe(fresh.stats.geometries);
     const drawn = (b: ReturnType<typeof buildBatches>) => (b.group.children as THREE.BatchedMesh[]).map((m) => `${m.name} ${m.instanceCount}`).sort();
     expect(drawn(items)).toEqual(drawn(fresh));
-  }, 120_000);
+  });
 
   it("keeps every added piece where it was placed", () => {
     const all = pieces(itemPlacements());

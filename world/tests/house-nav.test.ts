@@ -34,5 +34,5 @@ describe("whole-house navigation (spec 20 test 4, layout part)", () => {
       if (!findPath(g, hub, q)) unreachable.push(`${s.id}/${s.kind}`);
     }
     expect(unreachable).toEqual([]);
-  }, 120000);
+  });
 });

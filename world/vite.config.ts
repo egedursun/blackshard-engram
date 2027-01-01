@@ -380,7 +380,10 @@ export default defineConfig({
     },
   },
   test: {
-    testTimeout: 180000,
+    // A test's time limit is a hang guard. World CI's 4-core runners are several times slower than a developer's
+    // machine: single sweep and clip tests took 190 to 215 s there (film's accessories, the picnic snaps), so CI
+    // gives each test ten minutes.
+    testTimeout: process.env.CI ? 600_000 : 180_000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
       { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@tauri-apps\/.*$/, replacement: fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
