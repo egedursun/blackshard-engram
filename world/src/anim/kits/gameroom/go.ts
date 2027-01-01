@@ -4,8 +4,8 @@ import { extrasOf } from "../../../items/catalog";
 import { GO_TABLE, goGrid, goPoint, goStoneGeometry, goStoneRadius, goSurface } from "../../../items/go";
 import { FLUSH, M } from "../../../items/kit";
 import { forwardOf, type Point } from "../../../layout";
-import { restHands, toRoot, type Frame } from "../../frame";
-import { ARM_LOWER, ARM_UPPER, fk } from "../../ik";
+import { restHands, toRoot, type Frame, type Hand } from "../../frame";
+import { ARM_LOWER, ARM_UPPER, fk, palmPoint } from "../../ik";
 import { bellyOf, type BodyType, type Build } from "../../../character/outfit";
 import { smooth } from "../../sequence";
 import { hunch } from "../../stance";
@@ -188,15 +188,33 @@ function enterAt(sd: Side, u: number, t: number, s: Spot): Frame {
   return ponder(s, sd, u - P.sit, t);
 }
 
+// The right arm's own rest as a reach with no weight: its palm, and as its elbow aim the way the arm's own elbow
+// bends (not the default aim), so a let-go hand drops out onto the arm's own pose without turning it.
+function ownArm(f: Frame): Hand {
+  const sk = fk(f.body);
+  const sh = new THREE.Vector3().setFromMatrixPosition(sk["upperArm.R"]);
+  const el = new THREE.Vector3().setFromMatrixPosition(sk["forearm.R"]);
+  const palm = palmPoint(sk, "R");
+  const line = palm.clone().sub(sh);
+  const along = line.lengthSq() > 1e-9 ? el.clone().sub(sh).projectOnVector(line) : new THREE.Vector3();
+  const pole = el.clone().sub(sh).sub(along);
+  const rest = restHands(f).R;
+  if (pole.lengthSq() < 1e-8) return rest;
+  pole.normalize();
+  return { ...rest, elbow: [pole.x, pole.y, pole.z] };
+}
+
 // A stopped reach comes home: the hand goes from where it was stopped to where the exit's own frame keeps it (its
 // own hand, or the arm's rest) over the first half of `k`, held all the way, and only then takes that hand's weight.
 // Letting go on the way (its weight falling as it moved up to the chin) handed the arm from the reach to the body's
 // own arm while the hand was still out over the board, and the forearm popped where the exit's blend with the
-// stopped frame ended (the sweep's cut gate).
+// stopped frame ended (the sweep's cut gate). With no hand of the exit's own, it comes home to the arm's own rest and
+// lets go along the arm's own elbow: let go along the default elbow aim, the arm turned as the hand dropped out
+// (forearm pops in the boundary streams' cut Go games).
 function settle(f: Frame, from: Frame | null, k: number): Frame {
   const a = from?.hands.R;
   if (!a || a.w <= 0) return f;
-  const home = f.hands.R ?? restHands(f).R;
+  const home = f.hands.R ?? ownArm(f);
   const q = smooth(Math.min(1, Math.max(0, k * 2)));
   const e = smooth(Math.min(1, Math.max(0, (k - 0.5) * 2)));
   const ae = a.elbow ?? home.elbow ?? [-0.8, -1, -0.3];
