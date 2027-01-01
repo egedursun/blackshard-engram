@@ -585,7 +585,7 @@ export function GamePane() {
           )}
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[15px] font-semibold text-foreground">{title}</h2>
-            {game && showing && <p className="truncate text-xs text-muted-foreground">{live ? `${w.you} · ${name}` : w.finalPosition}</p>}
+            {game && showing && <p className="truncate text-xs text-muted-foreground">{live ? `${w.you} · ${name}` : game.never ? nw.seen : w.finalPosition}</p>}
           </div>
           {game && live && !ready && !game.outcome && (
             <>

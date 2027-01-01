@@ -120,7 +120,7 @@ describe("Never have I ever's pane", () => {
     expect(items).toHaveLength(3);
     expect(items[0].textContent).toContain("Never have I ever gone diving.");
     expect(items[2].querySelector('[data-answer="engram"]')!.getAttribute("data-did")).toBe("yes");
-    expect(items[2].querySelector('[data-answer="owner"]')!.textContent).toContain("you haven't");
+    expect(items[2].querySelector('[data-answer="owner"]')!.textContent).toContain("You·haven't");
     expect(r.$('[data-seat="owner"] [data-shots="owner"]')!.getAttribute("aria-label")).toBe("You: 2 shots");
     expect(r.$('[data-seat="engram"] [data-shots="engram"]')!.getAttribute("aria-label")).toBe("Deniz: 2 shots");
     expect(r.$('[data-seat="owner"] [data-shots="owner"]')!.querySelectorAll('[data-shot="over"]')).toHaveLength(2);
