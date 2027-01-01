@@ -9,6 +9,7 @@ import { shrink } from "../models";
 import { BODY_SHRINK, bodiesFor, feedNearby, itemsFor, type Solid } from "./harness";
 import { depth, freePlaces, loopPlaces, type Places } from "./clip";
 import { pending } from "./pending";
+import { inSlice, sliceName, type Slice } from "./slice";
 
 export const CLOSED = { top: 0.02, step: 0.01, lift: 0.005, hole: 0.0005, hem: 0.02 };
 
@@ -191,10 +192,13 @@ function check(body: BodyType, dressed: Dressed[], places: Places, where: string
   return out;
 }
 
-export function closedSuite(group: string, dressed: Dressed[]): void {
-  const moves = KITS.flatMap((k) => k.moves).filter((m) => m.group !== "robot" && (!pick || pick.has(m.id)));
-  describe(`${group}: the skirt stays one closed garment, front and back, in every loop`, () => {
-    for (const name of ["walk", "idle"])
+export function closedSuite(group: string, dressed: Dressed[], slice?: Slice): void {
+  const moves = inSlice(
+    KITS.flatMap((k) => k.moves).filter((m) => m.group !== "robot" && (!pick || pick.has(m.id))),
+    slice,
+  );
+  describe(`${group}: the skirt stays one closed garment, front and back, in every loop${sliceName(slice)}`, () => {
+    for (const name of !slice || slice.index === 1 ? ["walk", "idle"] : [])
       it(`${name} keeps every ${group} closed on all six bodies`, () => {
         const out: string[] = [];
         for (const body of BODIES) out.push(...check(body, dressed, freePlaces(body).find((f) => f.name === name)!.places, name));
