@@ -12,12 +12,20 @@ export const GATE = "engram-world-build-gate";
 
 const BLACKSHARD_SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
+// Whether a module is one of BlackShard's own (../src), whose packages resolve from World's node_modules. Vite names
+// modules with forward slashes on every system, and fileURLToPath gives backslashes on Windows, so both are compared
+// with forward slashes (on Windows the parity tests could not find react from ../src).
+export function onBlackshardSide(importer: string, src = BLACKSHARD_SRC): boolean {
+  const slash = (p: string) => p.replace(/\\/g, "/");
+  return slash(importer).startsWith(slash(src));
+}
+
 export function blackshardSide(): Plugin {
   return {
     name: "engram-world-blackshard-side",
     enforce: "pre",
     async resolveId(source, importer, options) {
-      if (!importer || !importer.startsWith(BLACKSHARD_SRC) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
+      if (!importer || !onBlackshardSide(importer) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
       return this.resolve(source, join(ROOT, "src", "main.ts"), { ...options, skipSelf: true });
     },
   };
