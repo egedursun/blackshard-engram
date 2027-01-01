@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -263,6 +263,10 @@ pub struct App {
     pub mirror: crate::mirror::Mirror,
     pub asking: crate::asking::Asking,
     pub games: crate::minigames::Games,
+    /// The wake turns running without the body yet (`mapping::defers_body`): a wake leaves the pastime going and
+    /// takes the body only when it calls something that needs it (`claim_body`), so a wake that stays silent cuts
+    /// nothing.
+    deferred: Mutex<HashSet<String>>,
 }
 
 pub struct Looping(Arc<std::sync::atomic::AtomicUsize>);
@@ -426,6 +430,7 @@ impl App {
             mirror: crate::mirror::Mirror::default(),
             asking: crate::asking::Asking::default(),
             games: crate::minigames::Games::default(),
+            deferred: Mutex::new(HashSet::new()),
         }))
     }
 
@@ -1544,20 +1549,53 @@ impl App {
                 Ok((Body::Robot, None))
             }
             Body::None => Ok((Body::None, None)),
-            Body::Agent => {
-                let holder = store::running_jobs(db, world_id)?
-                    .into_iter()
-                    .find(|j| j.embodied == Body::Agent && j.id != job_id);
-                if !crate::mapping::takes_body(&self.rules, holder.as_ref().map(|h| h.kind), job.kind) {
-                    return Ok((Body::None, None));
-                }
-                if let Some(holder) = &holder {
-                    store::set_embodied(db, &holder.id, Body::None)?;
-                }
-                store::set_embodied(db, job_id, Body::Agent)?;
-                Ok((Body::Agent, holder.map(|h| h.id)))
+            Body::Agent if crate::mapping::defers_body(job.kind) => {
+                lock(&self.deferred).insert(job_id.to_string());
+                Ok((Body::None, None))
             }
+            Body::Agent => self.take_body(db, world_id, &job),
         }
+    }
+
+    /// The agent's body for `job`, when nothing above it holds it: the holder it displaces, if any, loses it.
+    fn take_body(&self, db: &Connection, world_id: i64, job: &store::JobRow) -> rusqlite::Result<(Body, Option<String>)> {
+        let holder = store::running_jobs(db, world_id)?
+            .into_iter()
+            .find(|j| j.embodied == Body::Agent && j.id != job.id);
+        if !crate::mapping::takes_body(&self.rules, holder.as_ref().map(|h| h.kind), job.kind) {
+            return Ok((Body::None, None));
+        }
+        if let Some(holder) = &holder {
+            store::set_embodied(db, &holder.id, Body::None)?;
+        }
+        store::set_embodied(db, &job.id, Body::Agent)?;
+        Ok((Body::Agent, holder.map(|h| h.id)))
+    }
+
+    /// Whether `job` is a wake turn that has not taken the body yet.
+    pub fn unclaimed(&self, job: &str) -> bool {
+        lock(&self.deferred).contains(job)
+    }
+
+    /// A wake turn takes the body when it first calls something that needs it (a room tool, a walk, `live`): the
+    /// pastime it finds is cut then, as a chat cuts it at once. Any other job comes back as it is.
+    pub fn claim_body(self: &Arc<Self>, job: &store::JobRow) -> rusqlite::Result<store::JobRow> {
+        if !lock(&self.deferred).remove(&job.id) {
+            return Ok(job.clone());
+        }
+        let (body, displaced, row) = {
+            let db = self.db();
+            if job.status != "running" || self.chats.is_halted(&job.id) {
+                return Ok(job.clone());
+            }
+            let (body, displaced) = self.take_body(&db, job.world_id, job)?;
+            (body, displaced, store::job(&db, &job.id)?)
+        };
+        if body == Body::Agent {
+            self.body_took(job.world_id, &job.id, displaced.as_deref());
+        }
+        self.note("body_claimed", &[("job", Field::Id(&job.id)), ("body", Field::Word(body.as_str()))]);
+        Ok(row.unwrap_or_else(|| job.clone()))
     }
 
     pub fn finish_job(self: &Arc<Self>, world_id: i64, job_id: &str, status: &str, final_text: Option<&str>, only_running: bool) -> rusqlite::Result<bool> {
@@ -1569,6 +1607,7 @@ impl App {
                 store::end_job(&db, job_id, status, final_text)?
             };
             let cancelled = if closed { store::cancel_open_activity(&db, job_id)? } else { Vec::new() };
+            lock(&self.deferred).remove(job_id);
             (closed, self.pass_body(&db, world_id)?, cancelled)
         };
         for call in &cancelled {
@@ -1600,7 +1639,7 @@ impl App {
         }
         let waiting: Vec<(String, JobKind, i64)> = running
             .into_iter()
-            .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent && !self.chats.is_halted(&j.id))
+            .filter(|j| crate::mapping::body_of(j.kind, show) == Body::Agent && !self.chats.is_halted(&j.id) && !self.unclaimed(&j.id))
             .filter(|j| !store::WORLD_KINDS.contains(&j.kind) || self.pending(&j.id).is_some())
             .map(|j| (j.id, j.kind, j.started_at))
             .collect();
@@ -1612,6 +1651,18 @@ impl App {
     }
 
     pub fn prune_leaks(&self) {
+        let deferred: Vec<String> = lock(&self.deferred).iter().cloned().collect();
+        if !deferred.is_empty() {
+            let db = self.db();
+            let gone: Vec<String> = deferred
+                .into_iter()
+                .filter(|id| store::job(&db, id).ok().flatten().is_none_or(|j| j.status != "running"))
+                .collect();
+            let mut set = lock(&self.deferred);
+            for id in &gone {
+                set.remove(id);
+            }
+        }
         let sessions = self.prune_sessions();
         let halted = self.chats.prune_halted(Duration::from_millis(self.rules.halted_keep_ms));
         let paths = crate::messages::stale_uploads(&self.db(), now_ms() - self.rules.upload_keep_ms).unwrap_or_default();

@@ -210,7 +210,14 @@ fn own_wake(sc: &Scene, id: &str) -> (Body, Option<String>) {
             matched: true,
         },
     );
-    sc.w.app.embody(&db, sc.world, id).unwrap()
+    // A wake starts without the body and takes it with its first tool that needs it (App::claim_body).
+    assert_eq!(sc.w.app.embody(&db, sc.world, id).unwrap(), (Body::None, None), "a wake waits for a body tool");
+    assert!(sc.w.app.unclaimed(id));
+    let row = store::job(&db, id).unwrap().unwrap();
+    drop(db);
+    let claimed = sc.w.app.claim_body(&row).unwrap();
+    assert!(!sc.w.app.unclaimed(id));
+    (claimed.embodied, None)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -221,8 +228,7 @@ async fn the_worlds_own_wake_comes_last_a_trigger_takes_its_body_and_it_gets_the
         .iter()
         .all(|k| rank(*k) < rank(JobKind::Wake)));
     let sc = scene(paced(20)).await;
-    assert_eq!(own_wake(&sc, "wake-1"), (Body::Agent, None), "a wake takes a free body");
-    sc.w.app.body_took(sc.world, "wake-1", None);
+    assert_eq!(own_wake(&sc, "wake-1"), (Body::Agent, None), "a wake's body tool takes a free body");
     let trigger = Fake::job("trigger", owner());
     sc.fake.job_start(&trigger).await.unwrap();
     assert_eq!(
@@ -230,7 +236,11 @@ async fn the_worlds_own_wake_comes_last_a_trigger_takes_its_body_and_it_gets_the
         (Body::Agent, Body::None),
         "a trigger takes the body from a wake"
     );
-    assert_eq!(own_wake(&sc, "wake-2"), (Body::None, None), "a wake never takes the body from a trigger");
+    assert_eq!(
+        own_wake(&sc, "wake-2"),
+        (Body::None, None),
+        "a wake's body tool never takes the body from a trigger"
+    );
     sc.fake.job_end(&trigger, "done", "").await.unwrap();
     assert_eq!(
         (body_by_id(&sc, "wake-1"), body_by_id(&sc, "wake-2")),

@@ -174,7 +174,11 @@ impl App {
         let (recent, embodied) = {
             let db = self.db();
             let recent = recent_person(&db, world, now - self.rules.wake_recent_ms).unwrap_or(false);
-            let embodied = store::running_jobs(&db, world).unwrap_or_default().iter().any(|j| j.embodied == Body::Agent);
+            // A wake turn still without the body (App::claim_body) holds the next wake back as one holding it does.
+            let embodied = store::running_jobs(&db, world)
+                .unwrap_or_default()
+                .iter()
+                .any(|j| j.embodied == Body::Agent || self.unclaimed(&j.id));
             (recent, embodied)
         };
         if !recent {

@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
-import { TERRACE_PROPS, TERRACE_TONES, terraceLevel } from "../../../fx/props/terrace";
+import { TERRACE_PROPS, TERRACE_STEPS, TERRACE_TONES, coffeeCupInner, terraceLevel } from "../../../fx/props/terrace";
+import { CEZVE_LIP, cezveBrew, cezveHandleEnd } from "./cezve";
 import { G, mat } from "../../../items/kit";
 import { TERRACE_ITEMS } from "../../../items/terrace";
 import type { Frame } from "../../frame";
 import type { Aim, Grip, Hold } from "../../face";
 import { bow } from "../salon/common";
 import type { FxState, Kit, Live } from "../types";
-import { fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
+import { FADE, fadeHeld, lookTo, reachTo, seg, smooth, stand } from "../private/util";
 import { flowOf, heldSpout, pourStream } from "../../../fx/pour";
 import { holdAt, hump, liftFoot, mix3 } from "./common";
 import { DRINKING, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, drinkPhases, restPalms, vesselHold, type DrinkGeo, type DrinkSpec } from "./drink";
@@ -15,7 +16,6 @@ import { DRINKING, carrySaucer, carrying, drinkEnter, drinkExit, drinkFrame, dri
 const Q = TERRACE_ITEMS.stove;
 const top = TERRACE_ITEMS.counter;
 const cup = TERRACE_PROPS.cup;
-const cz = TERRACE_PROPS.cezve;
 
 export const COFFEE_T = {
   prepMarks: [0, 0.8, 1.6, 4.0, 4.6, 5.4, 6.6, 7.4, 8.3],
@@ -32,9 +32,10 @@ export const COFFEE_T = {
   inCup: 0.6,
   stream: "#3b2414",
   steady: { side: 0.075, up: 0.05 },
-  foam: [0.45, 0.92] as [number, number],
-  handle: [0, cz.h * 0.78 + 0.012, cz.r + cz.handle - 0.012] as Vec3,
-  lip: [0, cz.h, -(cz.top + 0.004)] as Vec3,
+  // The cezve's coffee (of its fill line) in the sand before it brews, rising to the line as it foams up.
+  foam: [0.45, 1] as [number, number],
+  handle: cezveHandleEnd() as Vec3,
+  lip: CEZVE_LIP as Vec3,
   grip: { tip: [0, cup.h, -cup.r], axis: [0, 1, 0], up: [0, 0, -1], grip: [0.022, 0.02, -0.01] } as Grip,
   near: { point: "mouth", axis: [0, 1, -0.15], up: [0, 0, -1], shift: [0, -0.04, 0.04] } as Aim,
   lips: { point: "mouth", axis: [0, 0.65, -0.75], up: [0, 0, -1] } as Aim,
@@ -59,11 +60,12 @@ export function cezveLocal(k: { slide: number; stir: number; sink: number }): Ve
   return [x + Math.cos(a) * r - r, top + Q.tray.sand - Q.sink - k.sink, z + Math.sin(a) * r];
 }
 
+// Slid over to the hottest sand, the cezve is pushed deeper in (items/terrace.ts stove.bury), upright, its handle clear.
 function inSand(st: { i: number; k: number }): { slide: number; stir: number; sink: number } {
   if (st.i === 0) return { slide: 0, stir: 0, sink: 0 };
-  if (st.i === 1) return { slide: smooth(st.k), stir: 0, sink: 0.012 * smooth(st.k) };
-  if (st.i === 2) return { slide: 1, stir: st.k, sink: 0.012 };
-  return { slide: 1, stir: 0, sink: 0.012 };
+  if (st.i === 1) return { slide: smooth(st.k), stir: 0, sink: Q.bury * smooth(st.k) };
+  if (st.i === 2) return { slide: 1, stir: st.k, sink: Q.bury };
+  return { slide: 1, stir: 0, sink: Q.bury };
 }
 
 function pourHold(target: Vec3 | null, origin: Vec3 | null, tilt: number, yaw: number): Hold {
@@ -86,7 +88,7 @@ function prep(g: DrinkGeo, t: number): Frame {
   const sand = inSand(q);
   const inPot = pourHold(null, at(g, ...cezveLocal(sand)), 0, yawSand);
   const restPot = pourHold(null, at(g, ...cezveLocal({ slide: 0, stir: 0, sink: 0 })), 0, yawSand);
-  const heatPot = pourHold(null, at(g, ...cezveLocal({ slide: 1, stir: 0, sink: 0.012 })), 0, yawSand);
+  const heatPot = pourHold(null, at(g, ...cezveLocal({ slide: 1, stir: 0, sink: Q.bury })), 0, yawSand);
   const raised = pourHold(null, [heatPot.at[0], heatPot.at[1] + C.lift, heatPot.at[2]], 0, yawSand);
   const cupTop = at(g, Q.cup[0], top + 0.01 + cup.h + C.pourUp, Q.cup[1]);
   const over = pourHold(cupTop, null, 0, yawPour);
@@ -166,32 +168,46 @@ export const COFFEE_SPEC: DrinkSpec = {
   prepFrame: prep,
 };
 
+// `foam` is the coffee in the cezve in the sand, of its fill line: ready (water and coffee in) when the stove waits,
+// rising to the line as it brews, what the pour leaves once it is back.
 export type CoffeeShown = { cezve: Vec3 | null; foam: number; cupFill: number; setDown: boolean };
 
 export function coffeeShown(st: FxState): CoffeeShown {
   const home = cezveLocal({ slide: 0, stir: 0, sink: 0 });
-  const idle: CoffeeShown = { cezve: home, foam: 0, cupFill: 0, setDown: true };
+  const idle: CoffeeShown = { cezve: home, foam: C.foam[0], cupFill: 0, setDown: true };
   if (st.move !== "turkish_coffee" || st.phase === "idle") return idle;
+  const left = 1 - CEZVE_POURED;
   const p = drinkPhases(COFFEE_SPEC, st.phase, st.t, st.cut);
   if (p.stage === "prep") {
     const q = seg(st.t, C.prepMarks);
     const foam = q.i < 2 ? C.foam[0] : q.i === 2 ? C.foam[0] + (C.foam[1] - C.foam[0]) * smooth(q.k) : C.foam[1];
-    const pot = q.i <= 2 ? cezveLocal(inSand(q)) : q.i === 6 && q.k >= 0.85 ? home : q.i === 7 ? home : null;
+    // Lifted out of the sand, the pot in the hand fades in over FADE.span (util.ts fadeHeld): the pot in the sand stays
+    // under it until it is whole, so the lift never shows a see-through pot.
+    const lifting = q.i === 3 && st.t - C.prepMarks[3] < FADE.span;
+    const pot = q.i <= 2 || lifting ? cezveLocal(inSand(q.i <= 2 ? q : { i: 3, k: 0 })) : q.i === 6 && q.k >= 0.85 ? home : q.i === 7 ? home : null;
     const cupFill = q.i < 5 ? 0 : q.i === 5 ? smooth((q.k - 0.2) / 0.6) : 1;
-    return { cezve: pot, foam: pot === home && q.i >= 6 ? C.foam[0] : foam, cupFill, setDown: !(q.i === 7 && q.k > 0) };
+    return { cezve: pot, foam: pot === home && q.i >= 6 ? left : foam, cupFill, setDown: !(q.i === 7 && q.k > 0) };
   }
-  if (p.stage === "put") return { ...idle, setDown: p.k >= 0.6 };
-  if (p.stage === "step") return idle;
-  return { ...idle, setDown: false };
+  const after = { ...idle, foam: left };
+  if (p.stage === "put") return { ...after, setDown: p.k >= 0.6 };
+  if (p.stage === "step") return after;
+  return { ...after, setDown: false };
 }
 
 function coffeeFx(live: Live) {
   const pot = live.part("sand_stove.cezve");
   const set = live.part("sand_stove.mine");
-  const foam = new THREE.Mesh(G.cyl(cz.top - 0.005, cz.top - 0.005, 0.004, 16), mat(TERRACE_TONES.foam, { rough: 0.6 }));
-  foam.name = "fx.cezve.foam";
-  pot?.add(foam);
-  const fill = new THREE.Mesh(G.cyl(cup.r - 0.004, cup.r - 0.004, 0.003, 18), mat(TERRACE_TONES.foam, { rough: 0.6 }));
+  // The coffee in the cezve at each of its steps (fx/props/terrace.ts cezveBrew), the one at the shown level drawn.
+  const brews = Array.from({ length: TERRACE_STEPS }, (_, i) => {
+    const o = new THREE.Group();
+    o.name = "fx.cezve.brew";
+    cezveBrew(o, (i + 1) / TERRACE_STEPS, "fx.cezve.brew");
+    o.visible = false;
+    pot?.add(o);
+    return o;
+  });
+  // The coffee rising in the waiting cup as it is poured: a foam disc inside the cup's wall at its height.
+  const fill = new THREE.Mesh(G.cyl(1, 1, 0.003, 18), mat(TERRACE_TONES.foam, { rough: 0.6 }));
   fill.name = "fx.cup.fill";
   fill.position.y = 0.01 + cup.h - 0.006;
   set?.add(fill);
@@ -204,10 +220,14 @@ function coffeeFx(live: Live) {
       pot.visible = !!v.cezve;
       if (v.cezve) pot.position.set(v.cezve[0], v.cezve[1], v.cezve[2]);
     }
-    foam.position.y = cz.h * v.foam;
+    const step = Math.round(v.foam * TERRACE_STEPS);
+    brews.forEach((b, i) => (b.visible = i + 1 === step));
     if (set) set.visible = v.setDown;
     fill.visible = v.cupFill > 0.05;
-    fill.position.y = 0.01 + cup.h * (0.35 + 0.53 * v.cupFill);
+    const y = cup.h * (0.35 + 0.53 * v.cupFill);
+    const r = coffeeCupInner(y) - 0.0015;
+    fill.position.y = 0.01 + y;
+    fill.scale.set(r, 1, r);
   };
 }
 

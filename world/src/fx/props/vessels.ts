@@ -3,6 +3,9 @@ import { mergeSafe } from "../../scene/geometry";
 import { C, G, mat, put } from "../../items/kit";
 import type { Vessel } from "../../items/beverages";
 import { TONES } from "../../scene/theme";
+import { bodyOn, type Profile, type VesselDims } from "./vessel-round";
+
+export { POTS, type Straw, type VesselDims } from "./vessel-round";
 
 // The one library of open vessels (lazy, with the house's drinks: vite.config.ts LAZY): every cup, mug, glass, enamel cup, cezve, jug and pot a drink is poured into,
 // brewed in or drunk from, in the house and in every venue, is built here, parameterised by its size, its material
@@ -12,7 +15,9 @@ import { TONES } from "../../scene/theme";
 // Two families:
 // - round: the house's turned vessels (a cup, a mug, a teacup, a tumbler, a highball, a latte glass...), a lathe
 //   profile from the base to the rim, a foot, a handle when it has one (fx/props/beverages.ts dresses them with the
-//   drink, its ice, its foam and its garnish);
+//   drink, its ice, its foam and its garnish), and the turned pots a drink is brewed in (POTS: the terrace's cezve);
+//   their shapes (profile, radius, floor, surface, fill, body) are in fx/props/vessel-round.ts, which loads with the
+//   house for the terrace's sand stove;
 // - square: the square-cut vessels of the venues (the camp's enamel cup, cezve and jug, the park's flask cup, the
 //   café's shelf cups and glasses, the beach buffet's glasses, bowls and scoop cup): a floor and four walls, and when
 //   it has one a rim band of four bars round the mouth, its hole the size of the inside, so the band never closes
@@ -21,23 +26,6 @@ import { TONES } from "../../scene/theme";
 const T = TONES.drinks;
 
 // ---- round -------------------------------------------------------------------------------------------------------
-
-export type Straw = { r: number; len: number; x: number; tone: number };
-
-export type VesselDims = {
-  rim: number;
-  base: number;
-  h: number;
-  foot: number;
-  floor?: number;
-  grip: number;
-  fill: number;
-  glass: boolean;
-  tone: string;
-  handle?: number;
-  straw?: Straw;
-  waist?: [number, number][];
-};
 
 export const VESSEL: Record<Vessel, VesselDims> = {
   tumbler: { rim: 0.036, base: 0.032, h: 0.1, foot: 0.008, grip: 0.045, fill: 0.78, glass: true, tone: C.glass },
@@ -85,8 +73,7 @@ export function profileOf(v: Vessel): [number, number][] {
   return [[d.base, 0], [d.rim, d.h]];
 }
 
-export function radiusAt(v: Vessel, y: number): number {
-  const pts = profileOf(v);
+export function radiusOn(pts: Profile, y: number): number {
   for (let i = 1; i < pts.length; i++) {
     const [r0, y0] = pts[i - 1];
     const [r1, y1] = pts[i];
@@ -95,15 +82,23 @@ export function radiusAt(v: Vessel, y: number): number {
   return pts[pts.length - 1][0];
 }
 
-export function floorOf(v: Vessel): number {
-  return Math.max(VESSEL[v].floor ?? VESSEL[v].foot, profileOf(v)[0][1]);
+// A round vessel's floor, a drink's surface at a level and the drink's lathe, from its dimensions and its profile (a
+// drinks vessel's or a pot's: fx/props/vessel-round.ts POTS).
+export function floorOn(d: VesselDims, pts: Profile): number {
+  return Math.max(d.floor ?? d.foot, pts[0][1]);
 }
 
-export function fillShape(v: Vessel, level: number): [number, number][] {
-  const floor = floorOf(v);
-  const top = surfaceY(v, level);
-  const inner = (y: number) => Math.max(0.004, radiusAt(v, y) - 0.003);
-  const out: [number, number][] = [[0, floor]];
+export function surfaceOn(d: VesselDims, pts: Profile, level: number): number {
+  const floor = floorOn(d, pts);
+  return floor + (d.h - floor) * level;
+}
+
+// A drink `level` (0..1 of the vessel's height over its floor) deep: its lathe profile, a little inside the wall.
+export function fillOn(d: VesselDims, pts: Profile, level: number): Profile {
+  const floor = floorOn(d, pts);
+  const top = surfaceOn(d, pts, level);
+  const inner = (y: number) => Math.max(0.004, radiusOn(pts, y) - 0.003);
+  const out: Profile = [[0, floor]];
   const steps = 6;
   for (let i = 0; i <= steps; i++) {
     const y = floor + ((top - floor) * i) / steps;
@@ -113,10 +108,20 @@ export function fillShape(v: Vessel, level: number): [number, number][] {
   return out;
 }
 
+export function radiusAt(v: Vessel, y: number): number {
+  return radiusOn(profileOf(v), y);
+}
+
+export function floorOf(v: Vessel): number {
+  return floorOn(VESSEL[v], profileOf(v));
+}
+
+export function fillShape(v: Vessel, level: number): [number, number][] {
+  return fillOn(VESSEL[v], profileOf(v), level);
+}
+
 export function surfaceY(v: Vessel, level: number): number {
-  const d = VESSEL[v];
-  const floor = floorOf(v);
-  return floor + (d.h - floor) * level;
+  return surfaceOn(VESSEL[v], profileOf(v), level);
 }
 
 export function handle(o: THREE.Group, d: VesselDims, m: THREE.Material): void {
@@ -133,8 +138,7 @@ export function radiusAt0(d: VesselDims): number {
 // A round vessel's own body: its foot, its turned wall and its handle, in `m`, the wall named `name`.
 export function roundBody(o: THREE.Object3D, v: Vessel, m: THREE.Material, name: string): void {
   const d = VESSEL[v];
-  put(o, G.cyl(d.base, d.base, d.foot, 20), m, [0, d.foot / 2, 0]);
-  put(o, G.lathe(`bev.vessel.${v}`, profileOf(v), 24), m, [0, 0, 0], { name });
+  bodyOn(o, d, profileOf(v), m, name, v);
   handle(o as THREE.Group, d, m);
 }
 

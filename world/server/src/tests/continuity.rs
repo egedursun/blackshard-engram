@@ -882,13 +882,18 @@ async fn a_blackshard_wake_takes_the_body_like_a_world_wake_and_two_wakes_never_
     let held = job_of(&theirs);
     assert_eq!(
         (held.kind, held.embodied),
-        (crate::protocol::JobKind::BlackshardWake, crate::protocol::Body::Agent),
-        "BlackShard's wake gets the body a World wake gets"
+        (crate::protocol::JobKind::BlackshardWake, crate::protocol::Body::None),
+        "BlackShard's wake starts without the body, as a World wake does"
     );
     assert_eq!(
         sc.w.app.wake_blocker(sc.world, now_ms()),
         Some("embodied"),
-        "World's own wake waits while BlackShard's wake holds the body"
+        "World's own wake waits while BlackShard's wake runs"
+    );
+    assert_eq!(
+        sc.w.app.claim_body(&held).unwrap().embodied,
+        crate::protocol::Body::Agent,
+        "BlackShard's wake takes the body with its first body tool"
     );
     sc.fake.job_end(&theirs, "done", "").await.unwrap();
     let started = Arc::new(Notify::new());
@@ -902,16 +907,20 @@ async fn a_blackshard_wake_takes_the_body_like_a_world_wake_and_two_wakes_never_
     let (app, world) = (sc.w.app.clone(), sc.world);
     let ours = tokio::spawn(async move { app.run_wake(world).await });
     started.notified().await;
-    eventually("World's wake holds the body", || {
+    let own = || {
         sc.w.jobs(sc.world)
-            .iter()
-            .any(|j| j.kind == crate::protocol::JobKind::Wake && j.status == "running" && j.embodied == crate::protocol::Body::Agent)
+            .into_iter()
+            .find(|j| j.kind == crate::protocol::JobKind::Wake && j.status == "running")
+    };
+    eventually("World's wake runs without the body", || {
+        own().is_some_and(|j| j.embodied == crate::protocol::Body::None)
     })
     .await;
+    assert_eq!(sc.w.app.claim_body(&own().unwrap()).unwrap().embodied, crate::protocol::Body::Agent);
     let second = Fake::job("wake", owner());
     sc.fake.job_start(&second).await.unwrap();
     assert_eq!(
-        job_of(&second).embodied,
+        sc.w.app.claim_body(&job_of(&second)).unwrap().embodied,
         crate::protocol::Body::None,
         "a second wake at the same time does not take the body from the first"
     );

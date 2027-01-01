@@ -321,7 +321,9 @@ export const MOVE_CUES: Record<string, Cue[]> = {
   cigarette: [once("lighter", "enter", 5.4, 0.34)],
   cigar: [once("cushion-sit", "enter", 3, 0.34), once("lighter", "enter", 9.6, 0.34)],
   tea: [bed("kettle-loop", 0.22, ["enter", "loop"], 1.4), once("pour-cup", "enter", 2.6, 0.36), every("spoon-stir", [9, 14], 0.28, 2), sips, once("glass-set", "exit", 4.6, 0.32)],
-  turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 9.6, 0.34), sips, once("cup-set", "exit", 5.2, 0.32)],
+  // The sand stove's Turkish coffee (anim/kits/terrace/coffee.ts): the simmer while it brews in the sand, the pour as
+  // the cezve tips over the cup (COFFEE_T.prepMarks[5]), a sip each loop, the cup onto its saucer on the counter.
+  turkish_coffee: [bed("simmer-loop", 0.26, ["enter"], 1.2), once("pour-cup", "enter", 4.6, 0.34), sips, once("cup-set", "exit", 5.9, 0.32)],
   ice_cream: [once("fridge-open", "enter", 1.4, 0.3), once("scoop", "enter", 3, 0.36), once("fridge-close", "enter", 5.4, 0.3), every("chew-soft", [7, 12], 0.22, 2.5)],
   video_game: [every("handheld-press", [1.2, 2.6], 0.2, 0.8)],
   film: CINEMA_WATCH,

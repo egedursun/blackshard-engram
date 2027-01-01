@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { C, G, M, mat, put } from "../../items/kit";
 import { TONES } from "../../scene/theme";
 import type { PropBuild } from "./core";
+import { POTS, bodyOn } from "./vessel-round";
 
 export const TERRACE_TONES = TONES.terrace;
 
@@ -15,7 +16,6 @@ export const TERRACE_PROPS = {
   teaGlass: { h: 0.1, rim: 0.026, waist: 0.0185, foot: 0.022, tea: 0.075, palm: 0.034 },
   saucer: { r: 0.058, h: 0.012 },
   cup: { h: 0.052, r: 0.029, foot: 0.02, palm: 0.04 },
-  cezve: { r: 0.034, top: 0.03, h: 0.07, handle: 0.17 },
   cone: { h: 0.11, r: 0.026, scoop: 0.028, palm: 0.035 },
   scoop: { len: 0.17, bowl: 0.022 },
   demlik: { r: 0.07, h: 0.1, handle: 0.06 },
@@ -123,30 +123,46 @@ function teaGlass(name: string, fill: number, brew = fill < 1): () => THREE.Grou
 
 // The Turkish coffee cup with its coffee `level` (0..1) deep under the foam: the foam lowers inside the cup's wall as
 // it is sipped.
+// The cup's open porcelain body (its wall turned inside and out, the floor inside it), its cobalt band and its handle.
+export function coffeeCupBody(o: THREE.Object3D, cup = "prop.vessel", band?: string): void {
+  const q = TERRACE_PROPS.cup;
+  put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: cup });
+  put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0], name: band });
+  put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
+}
+
+// The cup's inside radius at a height (its inner profile, foot to rim).
+export function coffeeCupInner(y: number): number {
+  const q = TERRACE_PROPS.cup;
+  return y < q.h * 0.55 ? q.foot + 0.002 + ((q.r - 0.005 - q.foot - 0.002) * (y - 0.008)) / (q.h * 0.55 - 0.008) : q.r - 0.005 + (0.002 * (y - q.h * 0.55)) / (q.h * 0.45);
+}
+
 function coffeeCup(name: string, level: number): THREE.Group {
   const o = g(name);
   const q = TERRACE_PROPS.cup;
-  put(o, G.lathe("terrace.cup", [[0, 0], [q.foot, 0], [q.foot + 0.004, 0.006], [q.r - 0.002, q.h * 0.55], [q.r, q.h], [q.r - 0.003, q.h], [q.r - 0.005, q.h * 0.55], [q.foot + 0.002, 0.008], [0, 0.008]], 20), mat(T.porcelain, { rough: 0.3 }), [0, 0, 0], { name: "prop.vessel" });
-  put(o, G.torus(q.r - 0.002, 0.0016, 20), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.72, 0], { rot: [Math.PI / 2, 0, 0] });
-  put(o, G.torus(0.012, 0.0028, 12, Math.PI), mat(T.porcelain, { rough: 0.3 }), [q.r + 0.004, q.h * 0.55, 0], { rot: [0, 0, -Math.PI / 2] });
+  coffeeCupBody(o);
   const y = 0.0095 + (q.h - 0.006 - 0.0095) * level;
-  // The cup's inside radius at a height (its inner profile, foot to rim).
-  const inner = y < q.h * 0.55 ? q.foot + 0.002 + ((q.r - 0.005 - q.foot - 0.002) * (y - 0.008)) / (q.h * 0.55 - 0.008) : q.r - 0.005 + (0.002 * (y - q.h * 0.55)) / (q.h * 0.45);
+  const inner = coffeeCupInner(y);
   put(o, G.cyl(inner - 0.0015, inner - 0.0015, 0.003, 18), mat(T.foam, { rough: 0.6 }), [0, y, 0], { name: "prop.fill" });
   return o;
 }
 
-// The terrace cezve with its coffee `level` (0..1) of the way up to its foam line: the foam lowers as it pours.
-function cezvePot(name: string, level: number): THREE.Group {
-  const o = g(name);
-  const q = TERRACE_PROPS.cezve;
-  put(o, G.lathe("terrace.cezve", [[0, 0], [q.r, 0], [q.r, q.h * 0.15], [q.top - 0.004, q.h * 0.72], [q.top + 0.004, q.h]], 20), mat(T.copper, { rough: 0.35, metal: 0.6, side: THREE.DoubleSide }), [0, 0, 0]);
-  const y = 0.004 + (q.h * 0.8 - 0.004) * level;
-  // The pot's inside radius at a height (its profile: straight at the bottom, narrowing to the neck, flaring out).
-  const r = y <= q.h * 0.15 ? q.r : y <= q.h * 0.72 ? q.r + ((q.top - 0.004 - q.r) * (y - q.h * 0.15)) / (q.h * 0.57) : q.top - 0.004 + (0.008 * (y - q.h * 0.72)) / (q.h * 0.28);
-  put(o, G.cyl(r - 0.0025, r - 0.0025, 0.003, 16), mat(T.foam, { rough: 0.6 }), [0, y, 0], { name: "prop.fill" });
-  put(o, G.box(0.012, 0.006, q.handle), mat(T.brassDeep, { rough: 0.4, metal: 0.6 }), [0, q.h * 0.78, q.r + q.handle / 2], { rot: [-0.25, 0, 0] });
-  return o;
+// The terrace cezve is the vessel library's turned pot (fx/props/vessel-round.ts POTS.cezve). Its long handle: a flat brass bar out of the pot's +z side from just under its neck, rising away from
+// it (`rise` radians) so it clears the sand the pot is pushed into; `root` is where it leaves the wall, `len` its length.
+export const CEZVE = {
+  // 1 mm inside the wall, whose radius there is 0.029 (tests/anim/cezve.test.ts).
+  root: [0, 0.052, 0.028] as [number, number, number],
+  len: 0.16,
+  rise: 0.3,
+};
+
+// The copper pot and its handle into `o`, open at the mouth and drawn on both faces so its inside shows: the pot named
+// `pot`, the handle `handle`.
+export function cezveBody(o: THREE.Object3D, pot: string, handle: string, brass: THREE.Material): void {
+  const copper = mat(T.copper, { rough: 0.35, metal: 0.6, side: THREE.DoubleSide });
+  bodyOn(o, POTS.cezve, POTS.cezve.waist, copper, pot, "cezve");
+  const mid = CEZVE.len / 2;
+  put(o, G.box(0.012, 0.006, CEZVE.len), brass, [0, CEZVE.root[1] + Math.sin(CEZVE.rise) * mid, CEZVE.root[2] + Math.cos(CEZVE.rise) * mid], { rot: [-CEZVE.rise, 0, 0], name: handle });
 }
 
 // The whisky in its tumbler, `level` (0..1) of its pour deep.
@@ -198,7 +214,6 @@ export const PROPS: Record<string, PropBuild> = {
       [terraceLevel("tea_glass", l), teaGlass(terraceLevel("tea_glass", l), l, false)],
       [terraceLevel("coffee_cup", l), () => coffeeCup(terraceLevel("coffee_cup", l), l)],
       [terraceLevel("whisky_glass", l), () => whiskyGlass(terraceLevel("whisky_glass", l), l)],
-      [terraceLevel("cezve", l), () => cezvePot(terraceLevel("cezve", l), l)],
     ];
   }).flat()),
   ...Object.fromEntries(Array.from({ length: Math.round(TEA_BREW * TERRACE_STEPS) + 1 }, (_, n) => [`tea_glass.b${n}`, teaGlass(`tea_glass.b${n}`, n / TERRACE_STEPS, true)])),
@@ -219,7 +234,6 @@ export const PROPS: Record<string, PropBuild> = {
     put(o, G.torus(q.r * 0.8, 0.0015, 22), mat(T.cobalt, { rough: 0.4 }), [0, q.h * 0.85, 0], { rot: [Math.PI / 2, 0, 0] });
     return o;
   },
-  cezve: () => cezvePot("cezve", 1),
   whisky_glass: () => whiskyGlass("whisky_glass", 1),
   demlik: () => {
     const o = g("demlik");

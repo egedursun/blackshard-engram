@@ -483,6 +483,12 @@ impl App {
         let call_id = part.call_id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let artifacts = self.body_artifacts(job.world_id);
         let mapped = tools::map(&part.name, &part.input, job.kind, &artifacts);
+        // A wake turn takes the body with its first tool that uses it (a room's item, a walk, an animation in place).
+        let job = if tools::needs_body(&part.name, &mapped.rule) {
+            self.claim_body(&job)?
+        } else {
+            job
+        };
         let actor = if job.kind == JobKind::Helper { "robot" } else { AGENT };
         // Outside the house the engram's station tools are used on its tablet: the record names the tablet.
         let tablet = job.embodied == Body::Agent && mapped.item().is_some() && self.is_open(job.world_id) && self.tablet_here(job.world_id);

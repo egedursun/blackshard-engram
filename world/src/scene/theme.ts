@@ -1389,7 +1389,7 @@ export const TONES = {
     brew: "#5a1f0c",
     whisky: "#b9875a",
     coffee: "#3b2416",
-    foam: "#a7774f",
+    foam: "#c9a27a",
     copper: "#b8683a",
     copperDeep: "#8a4a26",
     porcelain: "#fbf8f2",
