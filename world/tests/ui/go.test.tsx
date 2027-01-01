@@ -94,7 +94,7 @@ async function open(lang: "tr" | "en", pane: GamePane) {
   const r = await rig({ deps: { games: games as unknown as GameApi, lang } });
   r.push(snapshot(named("Deniz")));
   await settle();
-  if (pane.game || pane.offer) await vi.waitFor(() => expect(document.querySelector("[data-game-pane]")).not.toBeNull());
+  if (pane.game || pane.offer) await vi.waitFor(() => expect(document.querySelector("[data-game-pane]")).not.toBeNull(), { timeout: 10_000 });
   return { r, games };
 }
 

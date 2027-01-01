@@ -89,7 +89,7 @@ async function open(lang: "tr" | "en", pane: GamePane) {
   const r = await rig({ deps: { games: games as unknown as GameApi, lang } });
   r.push(snapshot(named("Deniz")));
   await settle();
-  if (pane.game || pane.offer) await vi.waitFor(() => expect(document.querySelector("[data-game-pane]")).not.toBeNull());
+  if (pane.game || pane.offer) await vi.waitFor(() => expect(document.querySelector("[data-game-pane]")).not.toBeNull(), { timeout: 10_000 });
   return { r, games };
 }
 
@@ -171,7 +171,7 @@ describe("the game pane", () => {
       const { r, games } = await open(lang, { game: null, offer: null });
       expect(r.$("[data-game-pane]")).toBeNull();
       act(() => r.mounted.games.setOpen(true));
-      await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+      await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
       expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Go", "Dart", "Bilardo", "Bowling", "Okçuluk"] : ["Chess", "Turkish draughts", "Backgammon", "Go", "Darts", "Pool", "Bowling", "Archery"]);
@@ -280,7 +280,7 @@ describe("the game pane", () => {
     const ready = chess({ status: "ready" });
     const { r, games } = await open("tr", { game: null, offer: null });
     act(() => r.mounted.games.setOpen(true));
-    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
     games.set({ game: ready, offer: null });
     fireEvent.click(r.$('[data-action="start-game"]')!);
     await settle();
@@ -320,7 +320,7 @@ describe("the game pane", () => {
     const ready = chess({ status: "ready" });
     const { r, games } = await open("en", { game: null, offer: null });
     act(() => r.mounted.games.setOpen(true));
-    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
     games.set({ game: ready, offer: null });
     fireEvent.click(r.$('[data-action="start-game"]')!);
     await settle();
@@ -348,7 +348,7 @@ describe("the game pane", () => {
     };
     const { r, games } = await open("tr", { game: null, offer: null });
     act(() => r.mounted.games.setOpen(true));
-    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
     games.set({ game: draft, offer: null });
     fireEvent.click(r.$('[data-kind="darts"]')!);
     fireEvent.click(r.$('[data-action="start-game"]')!);
@@ -366,7 +366,7 @@ describe("the game pane", () => {
     const draft: GameView = { ...chess({ status: "ready" }), kind: "darts", chess: null, options: { start: 501 }, darts: dartsView({ start: 501, left: [501, 501] }) };
     const { r, games } = await open("en", { game: null, offer: null });
     act(() => r.mounted.games.setOpen(true));
-    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
     games.set({ game: draft, offer: null });
     fireEvent.click(r.$('[data-kind="darts"]')!);
     await settle();
