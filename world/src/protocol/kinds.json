@@ -2114,6 +2114,14 @@
       ]
     },
     {
+      "name": "never_game",
+      "table": "staged",
+      "item": "bar_counter",
+      "moves": [
+        "never_game"
+      ]
+    },
+    {
       "name": "dishes",
       "table": "chore",
       "item": "kitchen_sink",

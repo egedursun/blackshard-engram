@@ -71,6 +71,7 @@ function game(view: GoView, over: Partial<GameView> = {}, options: GameOptions =
     archery: null,
     bowling: null,
     pool: null,
+    never: null,
     options,
     created_at: 1,
     ...over,

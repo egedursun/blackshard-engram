@@ -26,3 +26,22 @@ pub const GO_SIZES: [u8; 3] = [9, 13, 19];
 pub const GO_KOMI_HALVES: u32 = 15;
 pub const GO_ESTIMATE_PLAYOUTS: u32 = 64;
 pub const GO_ESTIMATE_DEAD_SHARE: f64 = 0.5;
+/// Never have I ever: the longest statement a player writes, in characters.
+pub const NEVER_CHARS: usize = 200;
+/// The statements the engram's turn facts list, the latest last.
+pub const NEVER_RECENT: usize = 8;
+/// The tools an answer in Never have I ever is looked up with: the engram's memory (and what it received), its
+/// documents and photos, and the World's own records of its chats and what it did. Its answer to a statement is taken
+/// only after one of these ran in the same turn, after the statement was written.
+pub const NEVER_MEMORY_TOOLS: [&str; 10] = [
+    "memory_search",
+    "memory_list",
+    "memory_read",
+    "received_search",
+    "received_list",
+    "received_read",
+    "doc_search",
+    "search_photos",
+    crate::living::CHAT_HISTORY,
+    crate::living::ACTIVITY,
+];

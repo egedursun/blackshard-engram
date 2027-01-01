@@ -69,7 +69,7 @@ function poolGame(): GameView {
     head_x: 0.56,
     guide: 0.55,
   };
-  return { game_id: 7, kind: "pool", status: "playing", owner_color: "white", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go: null, darts: null, archery: null, bowling: null, pool, options: {}, created_at: 1 };
+  return { game_id: 7, kind: "pool", status: "playing", owner_color: "white", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go: null, darts: null, archery: null, bowling: null, pool, never: null, options: {}, created_at: 1 };
 }
 
 describe("aiming the pool cue", () => {

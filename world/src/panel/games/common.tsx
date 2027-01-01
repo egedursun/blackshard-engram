@@ -6,6 +6,17 @@ import { usePanel } from "../hooks";
 import { agentOf } from "../engram";
 import { GAME_WORDS, type GameLang, type GameWords } from "./words";
 
+// The engram thinking: three dots, still when motion is reduced.
+export function Thinking() {
+  return (
+    <span aria-hidden="true" data-thinking className="flex gap-0.5">
+      {[0, 1, 2].map((d) => (
+        <span key={d} className="size-1 animate-think bg-brand-violet motion-reduce:animate-none" style={{ animationDelay: `${d * 0.18}s` }} />
+      ))}
+    </span>
+  );
+}
+
 export function useWords(): GameWords {
   const lang = usePanel((c) => c.ui.lang);
   return GAME_WORDS[lang] ?? GAME_WORDS.en;

@@ -408,9 +408,15 @@ export function sipProblems(id: string, samples: Sample[], skip: (kind: string) 
     // Each sip's level just before it, and just before the next (or at the end): a sip has lowered the level once
     // the next one starts lower (a level step may land a moment after the cup leaves the lips).
     const pre = (i: number) => series(samples, key, sips[i].from - 2, sips[i].from).at(0);
+    // A glass filled again between two sips (a stream into it: a shot poured for each round) is not the sip: the
+    // level the sip left is the lowest before that pour, and a glass drunk to nothing (its drink gone) left none.
+    const pours = spans(samples, (s) => s.streams.some((st) => pairOf(s, st).into?.key === key));
+    const refilled = (i: number) => pours.find((p) => p.from > sips[i].to && (i + 1 >= sips.length || p.from < sips[i + 1].from));
     for (let i = 0; i < sips.length; i++) {
       const before = pre(i);
-      const after = i + 1 < sips.length ? pre(i + 1) : series(samples, key, sips[i].to, samples.length - 1).at(-1);
+      const refill = refilled(i);
+      const left = refill ? series(samples, key, sips[i].to, refill.from - 1) : [];
+      const after = refill ? (left.length ? Math.min(...left) : 0) : i + 1 < sips.length ? pre(i + 1) : series(samples, key, sips[i].to, samples.length - 1).at(-1);
       if (before === undefined || after === undefined) continue;
       if (before <= peak * 0.05) continue;
       if (before - after < LEVELS.eps) out.push(`${id} at ${samples[sips[i].from].t.toFixed(1)} s: a sip from ${key} does not lower its level (${before.toFixed(3)} → ${after.toFixed(3)} m)`);

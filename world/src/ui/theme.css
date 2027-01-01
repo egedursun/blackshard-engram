@@ -96,6 +96,10 @@
   --dart-rim: #0f0c22;
   --dart-flight: #22d3ee;
   --dart-flight-them: #f472b6;
+  --shot-drink: #b8473a;
+  --shot-glass: rgb(220 236 248 / 0.1);
+  --shot-rim: rgb(220 236 248 / 0.72);
+  --shot-shine: rgb(255 255 255 / 0.5);
   --target-gold: #f5c84b;
   --target-red: #e5484d;
   --target-blue: #3b82f6;
@@ -192,6 +196,10 @@
   --color-dart-rim: var(--dart-rim);
   --color-dart-flight: var(--dart-flight);
   --color-dart-flight-them: var(--dart-flight-them);
+  --color-shot-drink: var(--shot-drink);
+  --color-shot-glass: var(--shot-glass);
+  --color-shot-rim: var(--shot-rim);
+  --color-shot-shine: var(--shot-shine);
   --color-target-gold: var(--target-gold);
   --color-target-red: var(--target-red);
   --color-target-blue: var(--target-blue);

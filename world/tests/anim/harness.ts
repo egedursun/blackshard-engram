@@ -6,6 +6,7 @@ import { move } from "../../src/anim/kits";
 import type { MoveDef, Spot } from "../../src/anim/kits/types";
 import type { BookView } from "../../src/protocol/BookView";
 import type { DressView } from "../../src/protocol/DressView";
+import type { BoardView } from "../../src/protocol/BoardView";
 import { exitSeconds } from "../../src/anim/play";
 import { AFTER_LIVE } from "../../src/anim/actor";
 import { IN_PLACE_SPOT } from "../../src/anim/scripts";
@@ -160,12 +161,23 @@ export function staticSolids(area: Box, skip: Set<string>): Solid[] {
 
 export type Run = { actor: Actor; item: string | null; spot: Spot | null; end: number; stop: number | null; cut: boolean };
 
+// The stage of a staged game for the moves that need one to show their motions: Never have I ever's shots (ms from
+// the move's start, anim/kits/bar/never.ts), the engram's two in its two loops and the owner's three, so every gate
+// sweeps the drink, the pour and the glasses turned over, not only the sitting.
+export const STAGES: Record<string, BoardView> = {
+  never_game: { game: "never_have_i_ever", color: "black", cells: [], mine: [], theirs: [], moved: null, ply: 0, never: { engram: [4500, 16500], owner: [6000, 9500, 18000] } },
+};
+
+export function stageOf(id: string): { view: BoardView; at: null } | null {
+  return STAGES[id] ? { view: STAGES[id], at: null } : null;
+}
+
 export function runFor(m: MoveDef, itemId: string | null, opts: { stop?: number | null; cut?: boolean; loops?: number; body?: BodyType; build?: Build; robot?: boolean; book?: BookView | null; curves?: Map<string, Curve>; dress?: DressView | null; walk?: number | null } = {}): Run {
   const s = itemId ? spot(itemId) : null;
   const inPlace = m.item === null || m.item === IN_PLACE;
   const start = inPlace ? IN_PLACE_SPOT : m.startAt ? m.startAt(s!) : { x: s!.stand.x, y: s!.stand.y, heading: s!.look };
   const actor = new Actor({ start, robot: opts.robot ?? m.group === "robot", body: opts.body, build: opts.build, curves: opts.curves });
-  actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId, book: opts.book ?? null, dress: opts.dress ?? null, walk: opts.walk ?? null });
+  actor.push({ type: "animation_start", start: 0, animation: m.id, item: inPlace ? null : itemId, book: opts.book ?? null, dress: opts.dress ?? null, walk: opts.walk ?? null, board: stageOf(m.id) });
   const loops = opts.loops ?? LOOPS;
   const stop = opts.stop === undefined ? m.enter + m.loop * loops : opts.stop;
   if (stop !== null) actor.push({ type: "animation_stop", at: stop, animation: m.id, cut: !!opts.cut });

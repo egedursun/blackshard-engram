@@ -276,6 +276,7 @@
     {"id": "codex", "group": "tool", "item": "hacker_station", "turn": 2.5, "enter": 2.6, "exit": 2.6, "held": null},
     {"id": "board_game", "group": "idle_time", "item": "chess_table", "enter": 4.4, "loop": 4, "exit": 2.6, "held": "chess_white", "stops": ["chess_table"]},
     {"id": "go_game", "group": "idle_time", "item": "go_table", "enter": 4.4, "loop": 4, "exit": 2.3, "held": "go_black", "stops": ["go_table"]},
+    {"id": "never_game", "group": "idle_time", "item": "bar_counter", "enter": 2.8, "loop": 12, "exit": 3.2, "held": "bar.drink.liqueur", "stops": ["bar_counter.alt"]},
     {"id": "darts_game", "group": "idle_time", "item": "dartboard", "enter": 1, "loop": 17.5, "exit": 1.4, "held": "dart", "stops": ["dartboard"]},
     {"id": "pool_game", "group": "idle_time", "item": "pool_table", "enter": 6.2, "loop": 11.167, "exit": 3, "held": "pool_cue"},
     {"id": "bowling_game", "group": "idle_time", "item": "bowling_lane", "enter": 1, "loop": 24, "exit": 3.4, "held": "bowling_ball", "walkOut": true},

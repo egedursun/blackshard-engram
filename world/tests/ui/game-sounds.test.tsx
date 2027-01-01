@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AudioEngine } from "../../src/audio/engine";
-import { GAME_CUE_GAIN, playGameCues, preloadGameCues } from "../../src/panel/games/cue-sound";
+import { GAME_CUE_GAIN, playGameCues, playTurn, preloadGameCues } from "../../src/panel/games/cue-sound";
 import { GAME_CUE_SOUNDS, type GameCue } from "../../src/panel/games/cues";
-import type { GameStore } from "../../src/panel/games/store";
+import type { GameStore, Turn } from "../../src/panel/games/store";
+import type { GameView } from "../../src/protocol";
 import { useCatalogue } from "../../src/panel/games/skill3d/sound";
 import { gameSounds } from "../../src/panel/index";
 import { sounds } from "../../src/panel/sound";
@@ -70,16 +71,16 @@ describe("board game sounds", () => {
     expect(playGameCues(["win"])).toEqual([]);
   });
 
-  it("primes the sounds when the first game arrives and plays the store's cues, lazily", async () => {
+  it("primes the sounds when the first game arrives and plays each change's cues, worked out lazily", async () => {
     const listeners: (() => void)[] = [];
-    const cueFns: ((c: GameCue[]) => void)[] = [];
+    const turnFns: Turn[] = [];
     let game: unknown = null;
     const store = {
       subscribe: (fn: () => void) => (listeners.push(fn), () => undefined),
       get: () => ({ pane: { game } }),
-      onCues: (fn: (c: GameCue[]) => void) => (cueFns.push(fn), () => undefined),
+      onTurn: (fn: Turn) => (turnFns.push(fn), () => undefined),
     } as unknown as GameStore;
-    const m = { preloadGameCues: vi.fn(), playGameCues: vi.fn() };
+    const m = { preloadGameCues: vi.fn(), playTurn: vi.fn() };
     const load = vi.fn(async () => m as unknown as typeof import("../../src/panel/games/cue-sound"));
     gameSounds(store, load);
     listeners.forEach((fn) => fn());
@@ -89,8 +90,18 @@ describe("board game sounds", () => {
     listeners.forEach((fn) => fn());
     await settle();
     expect(m.preloadGameCues).toHaveBeenCalledTimes(1);
-    cueFns.forEach((fn) => fn(["dice"]));
+    const before = { game_id: 1 } as GameView;
+    const after = { game_id: 1, draw: { by: "engram", ply: 2 } } as unknown as GameView;
+    turnFns.forEach((fn) => fn(before, after));
     await settle();
-    expect(m.playGameCues).toHaveBeenCalledWith(["dice"]);
+    expect(m.playTurn).toHaveBeenCalledWith(before, after);
+  });
+
+  it("plays a change's cues from the lazily loaded module, and nothing for a change with none", () => {
+    const f = fakeEngine();
+    useCatalogue(catalogue, () => f.engine);
+    const base = { game_id: 1, draw: null, outcome: null, chess: null, dama: null, tavla: null, go: null } as unknown as GameView;
+    expect(playTurn(base, { ...base, draw: { by: "engram", ply: 2 } })).toEqual(["draw"]);
+    expect(playTurn(base, base)).toEqual([]);
   });
 });

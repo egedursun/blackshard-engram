@@ -22,6 +22,41 @@ pub enum Moved {
     Refused(GameWords),
 }
 
+/// What the engram's statement or answer in Never have I ever came to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NeverDone {
+    /// The statement was written (its kept text) and, when it carried one, the engram's own answer taken; `unanswered`
+    /// names why an answer it carried was not taken (no search yet).
+    Done {
+        written: Option<String>,
+        did: Option<bool>,
+        unanswered: Option<GameWords>,
+    },
+    Refused(GameWords),
+}
+
+fn never_refusal(r: super::never::Refusal) -> GameWords {
+    match r {
+        super::never::Refusal::Unreadable => GameWords::NeverUnreadable,
+        super::never::Refusal::NotYourStatement => GameWords::NeverNotYourStatement,
+        super::never::Refusal::NothingToAnswer => GameWords::NeverNothingToAnswer,
+        super::never::Refusal::Over => GameWords::NoGame,
+    }
+}
+
+/// Whether one of the memory tools (NEVER_MEMORY_TOOLS) ran in `job` at or after `since`, not denied.
+fn searched(conn: &Connection, job: &str, since: i64) -> bool {
+    let marks = vec!["?"; crate::rules::minigames::NEVER_MEMORY_TOOLS.len()].join(", ");
+    let sql = format!("SELECT count(*) FROM activity_log WHERE job_id = ? AND kind = 'tool' AND started_at >= ? AND status NOT IN ('denied', 'declined', ?) AND name IN ({marks})");
+    let mut args: Vec<rusqlite::types::Value> = vec![job.to_string().into(), since.into(), crate::rules::STOPPED_STEP.to_string().into()];
+    args.extend(
+        crate::rules::minigames::NEVER_MEMORY_TOOLS
+            .iter()
+            .map(|t| rusqlite::types::Value::from(t.to_string())),
+    );
+    conn.query_row(&sql, rusqlite::params_from_iter(args), |r| r.get::<_, i64>(0)).unwrap_or(0) > 0
+}
+
 fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -233,9 +268,22 @@ impl App {
     }
 
     pub fn game_owner_move(self: &Arc<Self>, world: i64, mv: &GameMove) -> Result<GamePane, Code> {
-        self.game_alter(world, |g, _| {
+        self.game_alter(world, |g, now| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
+            }
+            let me = g.color_of(Player::Owner);
+            if let Board::Never(n) = &mut g.board {
+                // The owner answers the open statement whenever they like, even while the engram thinks; a statement
+                // is written in turn.
+                return match (mv.did, mv.text.as_deref()) {
+                    (Some(did), _) => n.answer(me, did, now).map_err(|_| Code::GameNotYourTurn),
+                    (None, Some(text)) => n.say(me, text, now).map_err(|r| match r {
+                        super::never::Refusal::Unreadable => Code::GameIllegal,
+                        _ => Code::GameNotYourTurn,
+                    }),
+                    (None, None) => Err(Code::BadRequest),
+                };
             }
             if g.turn() != Some(Player::Owner) {
                 return Err(Code::GameNotYourTurn);
@@ -419,6 +467,59 @@ impl App {
         })
     }
 
+    /// The engram's statement (`say`) and/or answer (`did`) in Never have I ever, from its turn `job`. An answer is
+    /// taken only once one of the memory tools ran in that turn after the statement was written (for its own statement,
+    /// anywhere in the turn). A shot it answers it has drunk makes it drunk.
+    pub fn game_engram_never(self: &Arc<Self>, world: i64, job: &str, say: Option<&str>, did: Option<bool>) -> Result<NeverDone, Code> {
+        let engram_side = |g: &Game| g.color_of(Player::Engram);
+        let done = self.game_alter_as(world, Some(Player::Engram), |g, now| {
+            if g.status == GameStatus::Paused {
+                return Err(Code::GamePaused);
+            }
+            let me = engram_side(g);
+            let Board::Never(n) = &mut g.board else {
+                return Ok(NeverDone::Refused(GameWords::NeverOnlyHere));
+            };
+            let mut written = None;
+            if let Some(text) = say {
+                if let Err(r) = n.say(me, text, now) {
+                    return Ok(NeverDone::Refused(never_refusal(r)));
+                }
+                written = n.rounds.last().map(|r| r.text.clone());
+            }
+            let mut unanswered = None;
+            let mut taken = None;
+            if let Some(did) = did {
+                let since = n.open().filter(|_| n.owes(me)).map(|r| if r.by == me { 0 } else { r.at });
+                match since {
+                    None => unanswered = Some(GameWords::NeverNothingToAnswer),
+                    Some(since) if !searched(&self.db(), job, since) => unanswered = Some(GameWords::NeverSearchFirst),
+                    Some(_) => match n.answer(me, did, now) {
+                        Ok(()) => taken = Some(did),
+                        Err(r) => unanswered = Some(never_refusal(r)),
+                    },
+                }
+                if written.is_none() && taken.is_none() {
+                    return Ok(NeverDone::Refused(unanswered.unwrap_or(GameWords::NeverNothingToAnswer)));
+                }
+            }
+            g.moved_at = Some(now);
+            g.tries = 0;
+            g.tried = None;
+            g.asks = 0;
+            Ok(NeverDone::Done {
+                written,
+                did: taken,
+                unanswered,
+            })
+        })?;
+        if matches!(done, NeverDone::Done { did: Some(true), .. }) {
+            self.with_stage(world, |st, out| st.life_shot(now_ms(), out));
+            self.note("game_shot", &[("world", Field::Num(world))]);
+        }
+        Ok(done)
+    }
+
     pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, more: super::skill::More, target: Option<&str>) -> Result<Moved, Code> {
         let lang = self.lang_of_world(world);
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
@@ -553,7 +654,11 @@ impl App {
         let n = Named { person: &person, lang };
         let words = |l: Lang| facts::note_line(game, &Named { person: &person, lang: l });
         let input = json!({ "game": game.kind.as_str(), "with": person });
-        let result = json!({ "tr": words(Lang::Tr), "en": words(Lang::En), "outcome": game.outcome, "moves": game.ply(), "level": game.level, "level_from": game.level_from });
+        let mut result = json!({ "tr": words(Lang::Tr), "en": words(Lang::En), "outcome": game.outcome, "moves": game.ply(), "level": game.level, "level_from": game.level_from });
+        if let Board::Never(nv) = &game.board {
+            let me = game.color_of(Player::Owner);
+            result["shots"] = json!({ "owner": nv.shots(me), "engram": nv.shots(me.other()), "statements": nv.rounds.len() });
+        }
         let started = game.created_at;
         let ended = game.ended_at.unwrap_or_else(now_ms);
         let db = self.db();

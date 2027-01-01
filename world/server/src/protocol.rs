@@ -430,6 +430,17 @@ pub struct BoardView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub skill: Option<SkillStage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub never: Option<NeverStage>,
+}
+
+/// Never have I ever at the bar counter: when each shot was drunk (ms), the engram's and the owner's, so the engram's
+/// glass is drunk and filled again and the owner's glasses are emptied and turned over in order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct NeverStage {
+    pub engram: Vec<i64>,
+    pub owner: Vec<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

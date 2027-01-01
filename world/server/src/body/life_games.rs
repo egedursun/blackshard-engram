@@ -461,6 +461,7 @@ fn go_board(moved: Option<i64>) -> crate::protocol::BoardView {
         moved: moved.map(|at| crate::protocol::BoardMove { at, from: 40, to: 40 }),
         ply: 1,
         skill: None,
+        never: None,
     }
 }
 

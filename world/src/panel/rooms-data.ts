@@ -31,6 +31,7 @@ export const NAP_SEATS: readonly string[] = ["sofa", "armchair", "swivel_chair",
 export const STAGED_RULES: readonly (readonly [activity: string, item: string])[] = [
   ["board_game", "chess_table"],
   ["go_game", "go_table"],
+  ["never_game", "bar_counter"],
   ["darts_game", "dartboard"],
   ["pool_game", "pool_table"],
   ["bowling_game", "bowling_lane"],

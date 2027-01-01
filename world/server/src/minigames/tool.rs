@@ -5,16 +5,18 @@ use serde_json::{json, Map, Value};
 
 use super::facts::{self, Named};
 use super::level::Level;
-use super::play::Moved;
+use super::play::{Moved, NeverDone};
 use super::skill::Aim;
 use super::{store, DrawVerb, GameKind, PauseBy, Player, TOOL};
 use crate::app::App;
 use crate::protocol::{Body, JobKind};
-use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS};
+use crate::rules::minigames::{ILLEGAL_BEFORE_LIST, MOVE_CHARS, NEVER_CHARS};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::{fill, Code, Lang};
 
-pub const ACTIONS: [&str; 9] = ["move", "shoot", "state", "offer", "level", "draw", "pause", "resume", "resign"];
+pub const ACTIONS: [&str; 12] = [
+    "move", "shoot", "state", "offer", "level", "draw", "pause", "resume", "resign", "say", "reply", "end",
+];
 pub const DRAW_ANSWERS: [&str; 3] = ["offer", "accept", "decline"];
 
 fn level_text(lang: Lang) -> String {
@@ -45,7 +47,7 @@ pub fn description(lang: Lang) -> String {
         .collect();
     let boards: Vec<String> = GameKind::ALL
         .iter()
-        .filter(|k| !k.skill())
+        .filter(|k| crate::body::tablet::board_on_tablet(crate::life::staged_for(k.as_str())))
         .map(|k| format!("{} ({})", lang.pick(game_words(k.words())), k.as_str()))
         .collect();
     let outside = lang
@@ -53,8 +55,9 @@ pub fn description(lang: Lang) -> String {
         .replace("{station}", lang.pick(crate::places::STATION))
         .replace("{boards}", &boards.join(", "));
     format!(
-        "{} {outside}",
-        lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", "))
+        "{} {} {outside}",
+        lang.pick(game_words(GameWords::Description)).replace("{games}", &games.join(", ")),
+        lang.pick(crate::text::minigames::NEVER)
     )
 }
 
@@ -91,6 +94,8 @@ pub fn tool(lang: Lang) -> Tool {
             },
             "target": { "type": "string", "maxLength": MOVE_CHARS },
             "answer": { "type": "string", "enum": DRAW_ANSWERS },
+            "statement": { "type": "string", "maxLength": NEVER_CHARS, "description": lang.pick(game_words(GameWords::NeverStatementField)) },
+            "did": { "type": "boolean", "description": lang.pick(game_words(GameWords::NeverDidField)) },
             "level": { "type": "string", "enum": levels, "description": level_text(lang) }
         },
         "required": ["action"]
@@ -105,6 +110,11 @@ fn words(lang: Lang, w: GameWords) -> String {
 
 fn refusal(lang: Lang, w: GameWords) -> CallToolResult {
     CallToolResult::error(vec![Content::text(words(lang, w))])
+}
+
+/// A Never have I ever refusal, its placeholders filled (the memory tools, the statement's length).
+fn never_words(lang: Lang, w: GameWords) -> String {
+    fill(&words(lang, w), &[("tools", &super::never::view::tools()), ("chars", &NEVER_CHARS.to_string())])
 }
 
 pub(super) fn code_words(code: Code) -> GameWords {
@@ -131,10 +141,39 @@ impl App {
         let args = args.clone();
         let conversation = job.conversation_id;
         let action = action.to_string();
-        Ok(self.blocking(move |app| app.game_act(world, &action, &args, conversation, lang)).await)
+        let job = job.id.clone();
+        Ok(self.blocking(move |app| app.game_act(world, &job, &action, &args, conversation, lang)).await)
     }
 
-    fn game_act(self: &Arc<Self>, world: i64, action: &str, args: &Value, conversation: Option<i64>, lang: Lang) -> CallToolResult {
+    fn game_never(self: &Arc<Self>, world: i64, job: &str, say: Option<&str>, did: Option<bool>, lang: Lang) -> CallToolResult {
+        match self.game_engram_never(world, job, say, did) {
+            Ok(NeverDone::Done { written, did, unanswered }) => {
+                let mut out = json!({});
+                if let Some(text) = written {
+                    out["written"] = json!(fill(&words(lang, GameWords::NeverWritten), &[("text", &text)]));
+                }
+                if let Some(did) = did {
+                    let answer = words(lang, if did { GameWords::NeverDidYes } else { GameWords::NeverDidNo });
+                    let mut said = fill(&words(lang, GameWords::NeverReplied), &[("answer", &answer)]);
+                    if did {
+                        said = format!("{said} {}", words(lang, GameWords::NeverDrank));
+                    }
+                    out["answer"] = json!(said);
+                }
+                if let Some(why) = unanswered {
+                    out["unanswered"] = json!(never_words(lang, why));
+                }
+                if let Some(facts) = self.game_after_move(world, lang) {
+                    out["state"] = json!(facts);
+                }
+                CallToolResult::structured(out)
+            }
+            Ok(NeverDone::Refused(why)) => CallToolResult::error(vec![Content::text(never_words(lang, why))]),
+            Err(code) => refusal(lang, code_words(code)),
+        }
+    }
+
+    fn game_act(self: &Arc<Self>, world: i64, job: &str, action: &str, args: &Value, conversation: Option<i64>, lang: Lang) -> CallToolResult {
         let state = |app: &Arc<App>| -> CallToolResult {
             match app.game_facts(world, false) {
                 Some(text) => CallToolResult::structured(json!({ "state": text })),
@@ -259,7 +298,28 @@ impl App {
                 Err(Code::GameNone) => refusal(lang, GameWords::NotPaused),
                 Err(code) => refusal(lang, code_words(code)),
             },
-            "resign" => match self.game_resign(world, Player::Engram).map(|_| store::latest(&self.db(), world).ok().flatten()) {
+            "say" => {
+                let Some(text) = args.get("statement").and_then(Value::as_str).filter(|t| !t.trim().is_empty()) else {
+                    return refusal(lang, GameWords::BadInput);
+                };
+                let did = args.get("did").and_then(Value::as_bool);
+                self.game_never(world, job, Some(text), did, lang)
+            }
+            "reply" => {
+                let Some(did) = args.get("did").and_then(Value::as_bool) else {
+                    return refusal(lang, GameWords::BadInput);
+                };
+                self.game_never(world, job, None, Some(did), lang)
+            }
+            "end"
+                if store::current(&self.db(), world)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|g| g.kind != GameKind::NeverHaveIEver) =>
+            {
+                refusal(lang, GameWords::NeverOnlyHere)
+            }
+            "resign" | "end" => match self.game_resign(world, Player::Engram).map(|_| store::latest(&self.db(), world).ok().flatten()) {
                 Ok(found) => match found {
                     Some(g) => {
                         let (person, _) = self.game_named(&g);
