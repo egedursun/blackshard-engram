@@ -31664,7 +31664,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1201–1240: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1201–1240: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 152,
+   "count": 153,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.R); speed (root); stop (root)"
   },
@@ -31678,7 +31678,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1281–1320: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1281–1320: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 170,
+   "count": 171,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); spin (heading); stop (root)"
   },
@@ -31727,7 +31727,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1521–1560: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1521–1560: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 151,
+   "count": 152,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.L); speed (root); stop (root)"
   },
@@ -31741,7 +31741,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1601–1640: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1601–1640: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 154,
+   "count": 155,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.L, foot.R, forearm.L, forearm.R, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -31755,7 +31755,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 161–200: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 161–200: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 141,
+   "count": 143,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.L); speed (root); stop (root)"
   },
@@ -31776,7 +31776,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 241–280: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 241–280: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 161,
+   "count": 162,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.L, foot.R, forearm.L, forearm.R, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -31790,7 +31790,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 321–360: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 321–360: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 197,
+   "count": 198,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -31825,7 +31825,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 481–520: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 481–520: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 201,
+   "count": 202,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -31846,7 +31846,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 561–600: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 561–600: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 145,
+   "count": 144,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.L, foot.R, forearm.L, forearm.R, …); corner (root); speed (root); stop (root)"
   },
@@ -31860,7 +31860,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 641–680: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 641–680: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 134,
+   "count": 135,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (forearm.L, forearm.R, hand.L, hand.R, …); corner (root); speed (root); stop (root)"
   },
@@ -31874,7 +31874,7 @@
   "live/boundary-streams.1.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 721–760: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.1.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 721–760: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 203,
+   "count": 205,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); start (root); stop (root)"
   },
@@ -31965,7 +31965,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1001–1040: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1001–1040: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 157,
+   "count": 159,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -31979,7 +31979,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1081–1120: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1081–1120: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 179,
+   "count": 180,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.R); speed (root); stop (root)"
   },
@@ -32014,7 +32014,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 121–160: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 121–160: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 168,
+   "count": 169,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -32049,7 +32049,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1321–1360: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1321–1360: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 163,
+   "count": 164,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.L, foot.R, forearm.L, forearm.R, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -32098,7 +32098,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 1561–1600: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 1561–1600: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 184,
+   "count": 186,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -32133,7 +32133,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 281–320: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 281–320: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 154,
+   "count": 157,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -32154,7 +32154,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 361–400: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 361–400: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 135,
+   "count": 136,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); speed (root); stop (root)"
   },
@@ -32196,7 +32196,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 521–560: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 521–560: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 184,
+   "count": 186,
    "cause": "hand-over: a play and a walk hand over with no blend",
    "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); corner (root); slide (foot.L); speed (root); spin (heading); stop (root)"
   },
@@ -32217,7 +32217,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 601–640: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 601–640: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 154,
+   "count": 155,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (forearm.L, forearm.R, hand.L, hand.R, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
@@ -32245,9 +32245,9 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 761–800: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 761–800: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 158,
-   "cause": "hand-over: a play and a walk hand over with no blend",
-   "reason": "blend (foot.R, forearm.L, forearm.R, hand.L, …); pop (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
+   "count": 161,
+   "cause": "pose pop: the move's own keyed reach, grip or gaze",
+   "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 761–800: every segment starts where the last one left the body, no root ever jumps and no motion hitches › robot:opponent-1": {
    "file": "live/boundary-streams.2.test.ts",
@@ -32280,7 +32280,7 @@
   "live/boundary-streams.2.test.ts › the segment boundary gate over the server's own streams for every life kind and variant > streams 921–960: every segment starts where the last one left the body, no root ever jumps and no motion hitches › agent": {
    "file": "live/boundary-streams.2.test.ts",
    "test": "the segment boundary gate over the server's own streams for every life kind and variant > streams 921–960: every segment starts where the last one left the body, no root ever jumps and no motion hitches",
-   "count": 200,
+   "count": 201,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (foot.R, forearm.L, forearm.R, hand.L, …); blend (foot.R, forearm.L, forearm.R, hand.L, …); slide (foot.L, foot.R); corner (root); speed (root); stop (root)"
   },
