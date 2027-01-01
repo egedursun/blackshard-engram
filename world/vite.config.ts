@@ -10,7 +10,11 @@ const ROOT = fileURLToPath(new URL(".", import.meta.url));
 
 export const GATE = "engram-world-build-gate";
 
-const BLACKSHARD_SRC = fileURLToPath(new URL("../src/", import.meta.url));
+// Vite names modules with forward slashes on every system; alias targets and paths compared with module ids are kept
+// the same way (fileURLToPath gives backslashes on Windows).
+const posix = (p: string) => p.replace(/\\/g, "/");
+
+const BLACKSHARD_SRC = posix(fileURLToPath(new URL("../src/", import.meta.url)));
 
 // Whether a module is one of BlackShard's own (../src), whose packages resolve from World's node_modules. Vite names
 // modules with forward slashes on every system, and fileURLToPath gives backslashes on Windows, so both are compared
@@ -393,9 +397,9 @@ export default defineConfig({
     // gives each test ten minutes.
     testTimeout: process.env.CI ? 600_000 : 180_000,
     projects: [
-      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
-      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@tauri-apps\/.*$/, replacement: fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
-      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url)) } } },
+      { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": posix(fileURLToPath(new URL("../src/", import.meta.url))) } } },
+      { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: posix(fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url))) }, { find: /^@tauri-apps\/.*$/, replacement: posix(fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url))) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
+      { extends: true, test: { name: "ui", include: ["tests/ui/**/*.test.tsx"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts"], alias: { "@/i18n": posix(fileURLToPath(new URL("./tests/ui/blackshard-i18n.ts", import.meta.url))) } } },
     ],
   },
 });

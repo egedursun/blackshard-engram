@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -22,18 +22,20 @@ function files(dir: string): string[] {
 
 const code = (dir: string) => files(join(root, dir)).filter((f) => /\.(tsx?|css)$/.test(f));
 const screens = () => [...UI_FOLDERS.flatMap(code), ...UI_FILES.map((f) => join(root, f)).filter(existsSync)];
-const find = (list: string[], pattern: RegExp) => list.flatMap((f) => (readFileSync(f, "utf8").match(pattern) ?? []).map((m) => `${relative(root, f)}: ${m}`));
+// Paths relative to world/ with forward slashes, as the chat-copies ledger and TOKENS name them, on every system.
+const rel = (f: string) => relative(root, f).split(sep).join("/");
+const find = (list: string[], pattern: RegExp) => list.flatMap((f) => (readFileSync(f, "utf8").match(pattern) ?? []).map((m) => `${rel(f)}: ${m}`));
 
 describe("the screen wears BlackShard's design system", () => {
   it("has no raw colours outside the copied tokens file and BlackShard's own copied chat files", () => {
-    const scanned = [...screens(), ...code("src/ui").filter((f) => relative(root, f) !== TOKENS)];
+    const scanned = [...screens(), ...code("src/ui").filter((f) => rel(f) !== TOKENS)];
     // A chat file World copies byte for byte from BlackShard (world/chat-copies.json, held by the chat copy check) wears
     // BlackShard's design system by being BlackShard's file, so every colour it carries must be one its BlackShard file has.
     const copied = new Map(ledger().copies.map((c) => [c.world.replace(/^world\//, ""), c.blackshard]));
-    expect(find(scanned.filter((f) => !copied.has(relative(root, f))), HEX)).toEqual([]);
-    for (const f of scanned.filter((f) => copied.has(relative(root, f)))) {
-      const theirs = readFileSync(join(root, "..", copied.get(relative(root, f))!), "utf8");
-      for (const m of readFileSync(f, "utf8").match(HEX) ?? []) expect(theirs, `${relative(root, f)}: ${m}`).toContain(m);
+    expect(find(scanned.filter((f) => !copied.has(rel(f))), HEX)).toEqual([]);
+    for (const f of scanned.filter((f) => copied.has(rel(f)))) {
+      const theirs = readFileSync(join(root, "..", copied.get(rel(f))!), "utf8");
+      for (const m of readFileSync(f, "utf8").match(HEX) ?? []) expect(theirs, `${rel(f)}: ${m}`).toContain(m);
     }
     expect(find([...screens(), join(root, "src", "ui", "world.css")], RAW_COLOUR)).toEqual([]);
   });
