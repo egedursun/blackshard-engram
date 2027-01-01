@@ -96,6 +96,15 @@ function omega(a: THREE.Quaternion, b: THREE.Quaternion, dt: number): THREE.Vect
 
 type Past = { t: number; x: number; y: number; h: number | null; q: THREE.Quaternion[] | null; soles: THREE.Vector3[] | null; vx?: number; vy?: number; s?: number; ps?: number; w?: number; om?: THREE.Vector3[] | null };
 
+// Whether `v` beats the worst so far by more than the last bits of the maths: two bones (or soles) moving alike give
+// one value twice, and which of them is named must not depend on the system (x86 and arm64 round sin, atan2 and
+// sqrt differently), so the first of them in rig order is named.
+const SAME = 1e-9;
+
+function beyond(v: number, worst: number): boolean {
+  return v > worst * (1 + SAME) && v > worst;
+}
+
 // One actor's motion, frame by frame: what the last frame did wrong, if anything. Pure bookkeeping: the caller
 // decides what to do with it (the screen logs episodes, the gates fail).
 export class Motion {
@@ -155,7 +164,7 @@ export class Motion {
       let worst = { k: -1, v: 0 };
       now.om.forEach((w, k) => {
         const v = w.distanceTo(a.om![k]) / dt;
-        if (v > worst.v) worst = { k, v };
+        if (beyond(v, worst.v)) worst = { k, v };
       });
       if (worst.v > HITCH.pop) out.push({ kind: "pop", part: JOINTS[worst.k], value: worst.v, limit: HITCH.pop });
     }
@@ -168,7 +177,7 @@ export class Motion {
         const side = k < SOLE.length ? "L" : "R";
         if (seen.slides?.[side]) return;
         const d = Math.hypot(p.x - q.x, p.z - q.z);
-        if (d > per && d > worst.d) worst = { side, d };
+        if (d > per && beyond(d, worst.d)) worst = { side, d };
       });
       if (worst.side) out.push({ kind: "slide", part: `foot.${worst.side}`, value: (worst.d / dt) * 1000, limit: HITCH.slip * HITCH.hz * 1000 });
     }
