@@ -39,5 +39,5 @@ describe("every seat a beat or a pastime uses", () => {
           }
         }
       expect(lost).toEqual([]);
-    }, 120000);
+    });
 });
