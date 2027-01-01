@@ -700,6 +700,13 @@
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
    "reason": "pop (forearm.L, upperArm.L)"
   },
+  "anim/snaps.1.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > never_game turns in from the walk without snaps or sliding feet": {
+   "file": "anim/snaps.1.test.ts",
+   "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > never_game turns in from the walk without snaps or sliding feet",
+   "count": 4,
+   "cause": "hand-over: a play and a walk hand over with no blend",
+   "reason": "blend (forearm.L, hand.L, upperArm.L, upperArm.R)"
+  },
   "anim/snaps.1.test.ts › every move at an item after a real walk into its stand point, from the front, both sides and behind > park_picnic.korean_bbq turns in from the walk without snaps or sliding feet": {
    "file": "anim/snaps.1.test.ts",
    "test": "every move at an item after a real walk into its stand point, from the front, both sides and behind > park_picnic.korean_bbq turns in from the walk without snaps or sliding feet",

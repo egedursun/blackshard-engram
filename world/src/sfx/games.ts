@@ -6,6 +6,7 @@ import { PINBALL, ballPlan } from "../anim/kits/gameroom/pinball";
 import { scriptOf } from "../anim/kits/gameroom/pool";
 import { ballAt as tennisBall, hitsOf, tennisGame } from "../anim/kits/gameroom/tennis";
 import { GO_MOVES, goTimes } from "../anim/kits/gameroom/go";
+import { NEVER_MOVE, neverHits } from "../anim/kits/bar/never";
 import type { FxState, Spot } from "../anim/kits/types";
 import { GAME_SOUNDS } from "./rules";
 
@@ -87,6 +88,11 @@ function go(_s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
   return goTimes(move, cycle, fx?.board ?? null, fx?.started).map((t) => hit(t, G.stone));
 }
 
+function never(_s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
+  if (move !== NEVER_MOVE) return [];
+  return neverHits(fx?.board ?? null, fx?.started, cycle).map((h) => hit(h.t, G.never[h.cue]));
+}
+
 function arcade(_s: Spot, _move: string, cycle: number): Hit[] {
   return arcadePlan(cycle).buttons.map(([t]) => hit(t, G.button));
 }
@@ -99,6 +105,7 @@ const BY_ITEM: Record<string, Timing> = {
   pool_table: pool,
   arcade_cabinet: arcade,
   go_table: go,
+  bar_counter: never,
 };
 
 export function timedItems(): string[] {
@@ -109,6 +116,7 @@ export function timedFor(item: string, move: string): boolean {
   if (item === "dartboard") return move === "darts";
   if (item === "pool_table") return POOL_MOVES.includes(move);
   if (item === "go_table") return (Object.values(GO_MOVES) as string[]).includes(move);
+  if (item === "bar_counter") return move === NEVER_MOVE;
   return item in BY_ITEM;
 }
 
@@ -117,7 +125,8 @@ const cache = new Map<string, Hit[]>();
 export function hitsFor(s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
   const timing = BY_ITEM[s.kind];
   if (!timing) return [];
-  const key = `${s.id}|${move}|${cycle}|${fx?.board?.view.cells.length ?? 0}|${fx?.board?.at ?? ""}|${fx?.started ?? ""}`;
+  const shots = fx?.board?.view.never;
+  const key = `${s.id}|${move}|${cycle}|${fx?.board?.view.cells.length ?? 0}|${fx?.board?.at ?? ""}|${fx?.started ?? ""}|${shots ? `${shots.engram.join(",")}/${shots.owner.join(",")}/${fx?.board?.shift ?? 0}` : ""}`;
   let found = cache.get(key);
   if (!found) {
     found = timing(s, move, cycle, fx).sort((a, b) => a.t - b.t);

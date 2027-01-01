@@ -303,7 +303,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("plaj_book_shelf", "plaj kitap rafı", "beach book shelf"),
 ];
 
-pub const DOING: [(&str, &str, &str); 155] = [
+pub const DOING: [(&str, &str, &str); 156] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     (
         crate::plaj::SWIM_MOVE,
@@ -414,6 +414,11 @@ pub const DOING: [(&str, &str, &str); 155] = [
         "go_game",
         "oyun odasındaki Go masasında Go oynuyorum",
         "I am playing Go at the Go table in the game room",
+    ),
+    (
+        "never_game",
+        "bar tezgâhında Ben hiç oynuyorum",
+        "I am playing Never have I ever at the bar counter",
     ),
     ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
     ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
@@ -886,9 +891,10 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
 }
 
-pub const QUEUED: [(&str, &str, &str); 6] = [
+pub const QUEUED: [(&str, &str, &str); 7] = [
     ("board_game", "masa oyunu", "a board game"),
     ("go_game", "Go oyunu", "a game of Go"),
+    ("never_game", "Ben hiç oyunu", "a game of Never have I ever"),
     ("darts_game", "dart oyunu", "a game of darts"),
     ("pool_game", "bilardo oyunu", "a game of pool"),
     ("bowling_game", "bowling oyunu", "a game of bowling"),

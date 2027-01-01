@@ -1,8 +1,9 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { AimIn, GameKind, GameOptions, GamePane, ServerEnvelope, Text } from "../../protocol";
+import type { AimIn, GameKind, GameMove, GameOptions, GamePane, GameView, ServerEnvelope, Text } from "../../protocol";
 import { GameError, gameApi, type GameApi, type GameVerb } from "./api";
-import { cuesFor, type GameCue } from "./cues";
+
+export type Turn = (before: GameView | null, after: GameView | null) => void;
 
 export type GameState = {
   pane: GamePane;
@@ -21,7 +22,7 @@ const EMPTY: GamePane = { game: null, offer: null };
 export class GameStore {
   state: GameState = { pane: EMPTY, open: false, busy: false, error: null, picking: null, review: null, screen: "game", replay: 0, reviewFrom: 0 };
   private listeners = new Set<() => void>();
-  private cueListeners = new Set<(cues: GameCue[]) => void>();
+  private turnListeners = new Set<Turn>();
   private seenOffer: number | null = null;
   private loaded = false;
   private inflight: Promise<unknown> = Promise.resolve();
@@ -35,9 +36,11 @@ export class GameStore {
 
   get = (): GameState => this.state;
 
-  onCues(fn: (cues: GameCue[]) => void): () => void {
-    this.cueListeners.add(fn);
-    return () => this.cueListeners.delete(fn);
+  // The game before and after each change once the pane has loaded: the board sounds work out their cues from it in
+  // their own lazily loaded module (panel/index.tsx gameSounds, games/cue-sound.ts), so none of that loads at startup.
+  onTurn(fn: Turn): () => void {
+    this.turnListeners.add(fn);
+    return () => this.turnListeners.delete(fn);
   }
 
   private set(next: Partial<GameState>): void {
@@ -57,10 +60,10 @@ export class GameStore {
     const drafting = pane.game?.status === "ready" && !first;
     const screen = live || ended || drafting ? "game" : other && this.loaded ? "picker" : this.state.screen;
     const review = other || (this.state.review !== null && this.state.review > plies(pane)) ? null : this.state.review;
-    const cues = this.loaded ? cuesFor(before, pane.game) : [];
+    const told = this.loaded;
     this.set({ pane, open: this.state.open || fresh || (live && !this.loaded), screen, review });
     this.loaded = true;
-    if (cues.length > 0) for (const fn of this.cueListeners) fn(cues);
+    if (told) for (const fn of this.turnListeners) fn(before, pane.game);
     if (first && pane.game?.status === "ready") void this.discard();
   }
 
@@ -171,6 +174,11 @@ export class GameStore {
 
   hop(from: number, to: number): Promise<boolean> {
     return this.run(() => this.api.move({ from, to }));
+  }
+
+  // Never have I ever: the owner's statement (`text`) or answer to the open one (`did`).
+  never(asked: GameMove): Promise<boolean> {
+    return this.run(() => this.api.move(asked));
   }
 
   shoot(aim: AimIn, target?: string): Promise<boolean> {

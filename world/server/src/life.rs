@@ -172,19 +172,23 @@ pub const POOL_GAME: &str = "pool_game";
 pub const BOWLING_GAME: &str = "bowling_game";
 pub const ARCHERY_GAME: &str = "archery_game";
 pub const GO_GAME: &str = "go_game";
+pub const NEVER_GAME: &str = "never_game";
+pub const NEVER_ITEM: &str = "bar_counter";
+pub const NEVER_ROOM: &str = "bar";
 
-pub const STAGED: [(&str, &str); 6] = [
+pub const STAGED: [(&str, &str); 7] = [
     (BOARD_GAME, "chess_table"),
     (GO_GAME, "go_table"),
     (DARTS_GAME, "dartboard"),
     (POOL_GAME, "pool_table"),
     (BOWLING_GAME, "bowling_lane"),
     (ARCHERY_GAME, "bow_rack"),
+    (NEVER_GAME, NEVER_ITEM),
 ];
 
 pub const STAGED_GAMES: [(&str, &str); 4] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME), ("archery", ARCHERY_GAME)];
 
-pub const STAGED_BOARDS: [(&str, &str); 1] = [("go", GO_GAME)];
+pub const STAGED_BOARDS: [(&str, &str); 2] = [("go", GO_GAME), ("never_have_i_ever", NEVER_GAME)];
 
 pub fn staged_for(game: &str) -> &'static str {
     STAGED_GAMES
@@ -203,7 +207,7 @@ pub fn is_staged(name: &str) -> bool {
     STAGED.iter().any(|(k, _)| *k == name)
 }
 
-pub const STOPS: [(&str, &[(&str, bool)]); 20] = [
+pub const STOPS: [(&str, &[(&str, bool)]); 21] = [
     (
         crate::rules::music::RECORD_MOVE,
         &[
@@ -228,6 +232,8 @@ pub const STOPS: [(&str, &[(&str, bool)]); 20] = [
         ],
     ),
     ("chess", &[("chess_table", false), ("chess_table", true)]),
+    // Never have I ever: the engram goes straight to the guests' side of the counter, where its stool is.
+    (NEVER_GAME, &[("bar_counter", true)]),
     ("tea", &[("samovar", false), ("samovar", true), ("samovar", false)]),
     ("turkish_coffee", &[("sand_stove", false), ("sand_stove", true), ("sand_stove", false)]),
     ("ice_cream", &[("ice_cream_counter", false), ("ice_cream_counter", true)]),
@@ -805,6 +811,10 @@ pub fn spots_of(name: &str, variant: Option<&str>) -> Vec<&'static Item> {
     }
     if name == crate::park::MUSIC {
         return crate::park::SEATS.iter().flat_map(|kind| copies(kind)).collect();
+    }
+    // Never have I ever is the house bar's game: the karaoke bar's counter is not its place.
+    if name == NEVER_GAME {
+        return copies(NEVER_ITEM).into_iter().filter(|c| c.room == NEVER_ROOM).collect();
     }
     if name == NAP && variant.is_none() {
         return NAP_SEATS.iter().flat_map(|kind| copies(kind)).collect();

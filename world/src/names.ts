@@ -153,6 +153,7 @@ export const ACTIVITIES: Record<string, Name> = {
   game_chess: { tr: "Seninle satranç", en: "Chess with you" },
   board_game: { tr: "Seninle satranç masasında", en: "At the chess table with you" },
   go_game: { tr: "Seninle Go masasında", en: "At the Go table with you" },
+  never_game: { tr: "Seninle bar tezgâhında", en: "At the bar counter with you" },
   darts_game: { tr: "Seninle dart tahtasında", en: "At the dartboard with you" },
   pool_game: { tr: "Seninle bilardo masasında", en: "At the pool table with you" },
   archery_game: { tr: "Seninle okçuluk alanında", en: "At the archery range with you" },

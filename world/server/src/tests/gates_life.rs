@@ -1669,6 +1669,7 @@ fn board_of(game: &str) -> crate::protocol::BoardView {
         moved: None,
         ply: 1,
         skill: None,
+        never: None,
     }
 }
 

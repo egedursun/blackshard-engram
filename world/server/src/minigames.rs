@@ -13,6 +13,7 @@ pub mod facts;
 pub mod go;
 pub mod history;
 pub mod level;
+pub mod never;
 pub mod play;
 pub mod pool;
 pub mod routes;
@@ -38,10 +39,11 @@ pub enum GameKind {
     Pool,
     Bowling,
     Archery,
+    NeverHaveIEver,
 }
 
 impl GameKind {
-    pub const ALL: [GameKind; 8] = [
+    pub const ALL: [GameKind; 9] = [
         GameKind::Chess,
         GameKind::Dama,
         GameKind::Tavla,
@@ -50,6 +52,7 @@ impl GameKind {
         GameKind::Pool,
         GameKind::Bowling,
         GameKind::Archery,
+        GameKind::NeverHaveIEver,
     ];
 
     pub fn skill(self) -> bool {
@@ -66,6 +69,7 @@ impl GameKind {
             GameKind::Pool => "pool",
             GameKind::Bowling => "bowling",
             GameKind::Archery => "archery",
+            GameKind::NeverHaveIEver => "never_have_i_ever",
         }
     }
 
@@ -83,6 +87,7 @@ impl GameKind {
             GameKind::Pool => GameWords::Pool,
             GameKind::Bowling => GameWords::Bowling,
             GameKind::Archery => GameWords::Archery,
+            GameKind::NeverHaveIEver => GameWords::NeverHaveIEver,
         }
     }
 }
@@ -178,6 +183,7 @@ pub enum Board {
     Pool(pool::Pool),
     Bowling(bowling::Bowling),
     Archery(archery::Archery),
+    Never(never::Never),
 }
 
 impl Board {
@@ -270,6 +276,7 @@ impl Game {
             GameKind::Pool => Board::Pool(pool::Pool::new(0)),
             GameKind::Bowling => Board::Bowling(bowling::Bowling::new(0)),
             GameKind::Archery => Board::Archery(archery::Archery::new(0)),
+            GameKind::NeverHaveIEver => Board::Never(never::Never::new()),
         };
         Game {
             id: 0,
@@ -336,6 +343,7 @@ impl Game {
             Board::Pool(p) => seat(p.turn),
             Board::Bowling(b) => seat(b.turn),
             Board::Archery(a) => seat(a.turn),
+            Board::Never(n) => n.to_move(self.owner_color.other()),
         }
     }
 
@@ -415,6 +423,7 @@ impl Game {
             Board::Pool(p) => p.shots as usize,
             Board::Bowling(b) => b.cards.iter().flat_map(|c| c.frames.iter()).map(Vec::len).sum(),
             Board::Archery(a) => a.arrows(),
+            Board::Never(n) => n.events(),
         }
     }
 
@@ -495,6 +504,8 @@ impl Game {
                     points: u32::from(winner.is_some()),
                 }
             }),
+            // Never have I ever ends only when a side says enough (resign).
+            Board::Never(_) => None,
         };
         let Some(outcome) = found else { return false };
         self.finish(outcome, now);
@@ -502,6 +513,19 @@ impl Game {
     }
 
     pub fn resign(&mut self, by: Player, now: i64) {
+        let side = self.color_of(by);
+        if let Board::Never(n) = &mut self.board {
+            n.end(side);
+            self.finish(
+                Outcome {
+                    winner: None,
+                    end: "enough".into(),
+                    points: 0,
+                },
+                now,
+            );
+            return;
+        }
         let points = match &self.board {
             Board::Tavla(t) => {
                 let loser = self.color_of(by);
@@ -785,6 +809,29 @@ pub struct GoView {
     pub history: Vec<GoFrame>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct NeverRound {
+    pub by: Player,
+    pub text: String,
+    pub owner: Option<bool>,
+    pub engram: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct NeverView {
+    pub rounds: Vec<NeverRound>,
+    pub owner_shots: u32,
+    pub engram_shots: u32,
+    /// Who writes the next statement once the open one (if any) has both answers.
+    pub writer: Player,
+    /// The owner can write a statement now.
+    pub can_say: bool,
+    /// The owner can answer the open statement now.
+    pub can_answer: bool,
+    /// Who said enough, once the game is over.
+    pub enough: Option<Player>,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct GameView {
     pub game_id: i64,
@@ -812,6 +859,7 @@ pub struct GameView {
     pub archery: Option<archery::view::ArcheryView>,
     pub bowling: Option<bowling::BowlingView>,
     pub pool: Option<pool::PoolView>,
+    pub never: Option<NeverView>,
     pub created_at: i64,
 }
 
@@ -894,6 +942,10 @@ pub struct GameMove {
     #[serde(default)]
     #[ts(optional)]
     pub aim: Option<AimIn>,
+    /// Never have I ever: the owner's answer to the open statement (true: done it).
+    #[serde(default)]
+    #[ts(optional)]
+    pub did: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, TS)]

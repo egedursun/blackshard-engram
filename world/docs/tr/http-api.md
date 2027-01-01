@@ -101,9 +101,9 @@ Bunlar senin anahtarınla BlackShard'a iletilir; her kararı yine BlackShard ver
 | Yöntem ve yol | Görevi |
 |---|---|
 | `GET /api/game` | Oyun paneli: varsa süren oyun ve engramın açık teklifi. |
-| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id?, options? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `go`, `darts`, `pool`, `bowling`, `archery`. `options` oyunun seçeneklerini taşır: dartta `{ start: 301 }` ya da `{ start: 501 }`, Go'da `{ size: 9 }`, `{ size: 13 }` ya da `{ size: 19 }` (verilmezse 19). |
-| `POST /api/game/move` | Senin hamlen ya da atışın: `{ text?, from?, to?, promo?, path?, aim? }`. Go yalnızca `text` alır: `D4` gibi bir nokta ya da `pass`; sayımda `dead D4`, `alive D4`, `accept` ya da `resume`. Kurala aykırı hamle nedeniyle birlikte reddedilir. |
-| `POST /api/game/{verb}` | Süren oyunda `pause`, `resume`, `resign`, `roll` (tavla), `undo` ve `ask` (engrama yeniden sor). |
+| `POST /api/game` | Bir oyun başlatır: `{ kind, color?, conversation_id?, options? }`; `kind` şunlardan biridir: `chess`, `dama`, `tavla`, `go`, `darts`, `pool`, `bowling`, `archery`, `never_have_i_ever`. `options` oyunun seçeneklerini taşır: dartta `{ start: 301 }` ya da `{ start: 501 }`, Go'da `{ size: 9 }`, `{ size: 13 }` ya da `{ size: 19 }` (verilmezse 19). |
+| `POST /api/game/move` | Senin hamlen ya da atışın: `{ text?, from?, to?, promo?, path?, aim?, did? }`. Go yalnızca `text` alır: `D4` gibi bir nokta ya da `pass`; sayımda `dead D4`, `alive D4`, `accept` ya da `resume`. Ben hiç `text` ile cümleni (en çok 200 karakter, sırası gelince) ya da `did` ile açık cümleye cevabını (`true`: yaptın) alır; cevabı sıra engramdayken de verebilirsin. Kurala aykırı hamle nedeniyle birlikte reddedilir. |
+| `POST /api/game/{verb}` | Süren oyunda `pause`, `resume`, `resign`, `roll` (tavla), `undo` ve `ask` (engrama yeniden sor). Ben hiç'te `resign` oyunu kazanansız bitirir (`end: "enough"`). |
 | `POST /api/game/offers/{id}/{verb}` | Engramın oyun teklifini kabul eder ya da geri çevirir. |
 
 ## WebSocket

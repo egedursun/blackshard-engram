@@ -165,6 +165,7 @@ pub fn table_view(p: &Played) -> Option<crate::protocol::BoardView> {
         moved: None,
         ply: 0,
         skill: None,
+        never: None,
     })
 }
 

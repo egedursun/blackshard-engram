@@ -144,6 +144,7 @@ pub fn end_words(end: &str) -> GameWords {
         "frames" => GameWords::EndFrames,
         "ends" => GameWords::EndEnds,
         "score" => GameWords::EndScore,
+        "enough" => GameWords::EndEnough,
         _ => GameWords::EndResign,
     }
 }
@@ -333,6 +334,10 @@ pub fn turn_text(game: &Game, score: &Score, n: &Named) -> String {
     };
     let mine = game.color_of(Player::Engram);
     let mut lines = vec![p(if game.outcome.is_some() { GameWords::PlayingOver } else { GameWords::Playing }, &[])];
+    if let Board::Never(nv) = &game.board {
+        lines.extend(super::never::view::lines(game, nv, n));
+        return lines.join("\n");
+    }
     if let Some(line) = level_line(game, n) {
         lines.push(line);
     }
@@ -469,6 +474,9 @@ pub fn pause_line(game: &Game, n: &Named) -> String {
 }
 
 pub fn over_line(game: &Game, winner: Option<Player>, n: &Named) -> String {
+    if let Board::Never(nv) = &game.board {
+        return super::never::view::over_line(game, nv, n);
+    }
     let end = end_text(game, n.lang);
     let words = match winner {
         Some(Player::Engram) => GameWords::WonYou,
@@ -480,8 +488,9 @@ pub fn over_line(game: &Game, winner: Option<Player>, n: &Named) -> String {
 
 pub fn note_line(game: &Game, n: &Named) -> String {
     let vals = |words: GameWords, end: &str| fill(w(n.lang, words), &[("person", n.person), ("game", game_name(game, n.lang)), ("end", end)]);
-    match (&game.outcome, game.status) {
-        (Some(o), _) => {
+    match (&game.outcome, game.status, &game.board) {
+        (Some(_), _, Board::Never(nv)) => super::never::view::note_line(game, nv, n),
+        (Some(o), _, _) => {
             let end = end_text(game, n.lang);
             match o.winner {
                 Some(Player::Engram) => vals(GameWords::NoteWon, &end),
@@ -489,9 +498,9 @@ pub fn note_line(game: &Game, n: &Named) -> String {
                 None => vals(GameWords::NoteDrawn, &end),
             }
         }
-        (None, GameStatus::Offered) => vals(GameWords::OfferWaiting, ""),
-        (None, GameStatus::Declined) => vals(GameWords::OfferDeclined, ""),
-        (None, status) => {
+        (None, GameStatus::Offered, _) => vals(GameWords::OfferWaiting, ""),
+        (None, GameStatus::Declined, _) => vals(GameWords::OfferDeclined, ""),
+        (None, status, _) => {
             let mut out = vec![vals(GameWords::NoteGoing, "")];
             out.push(match (status, game.turn()) {
                 (GameStatus::Paused, _) => vals(GameWords::NotePaused, ""),
@@ -552,6 +561,10 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         moved: None,
         ply: game.ply() as u32,
         skill: super::skillfacts::stage(game),
+        never: match &game.board {
+            Board::Never(nv) => Some(super::never::view::stage(game, nv)),
+            _ => None,
+        },
     };
     let at = game.moved_at.unwrap_or(0);
     let mv = |from: u8, to: u8| {
@@ -670,6 +683,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         archery: None,
         bowling: None,
         pool: None,
+        never: None,
         created_at: game.created_at,
     };
     match &game.board {
@@ -755,6 +769,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
             });
         }
         Board::Go(g) => out.go = Some(go_view(game, g, owner_turn)),
+        Board::Never(nv) => out.never = Some(super::never::view::view(game, nv)),
         _ => super::skillfacts::fill_view(game, &mut out),
     }
     out

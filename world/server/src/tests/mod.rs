@@ -31,6 +31,7 @@ mod media;
 mod minigames;
 mod mirror;
 mod music;
+mod never;
 mod parity;
 mod perf;
 mod places;

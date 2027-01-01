@@ -590,6 +590,16 @@ impl Stage {
         self.life.go_level = level;
     }
 
+    /// A shot the engram drank in a game (Never have I ever) counts as a drink like a glass finished at the bar.
+    pub(crate) fn life_shot(&mut self, at: i64, out: &mut Out) {
+        if !self.life.loaded {
+            return;
+        }
+        let (at, rules) = (self.lnow(at), self.rules);
+        self.life.drunk.drink(at, &rules);
+        out.life.push(LifeWrite::Drunk(self.life.drunk));
+    }
+
     fn drank(&mut self, act: &Act, at: i64, out: &mut Out) {
         if crate::drunk::counts(act.kind.name) {
             let (at, rules) = (self.lnow(at), self.rules);

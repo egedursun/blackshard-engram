@@ -74,6 +74,7 @@ fn board(game: &str) -> BoardView {
         moved: None,
         ply: 0,
         skill: None,
+        never: None,
     }
 }
 

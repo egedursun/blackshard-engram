@@ -272,6 +272,7 @@ export const EXTRA_IDS: EkbLine[] = [
   { id: "codex", group: "tool", item: "hacker_station", section: "B.2" },
   { id: "board_game", group: "idle_time", item: "chess_table", section: "B.1" },
   { id: "go_game", group: "idle_time", item: "go_table", section: "B.1" },
+  { id: "never_game", group: "idle_time", item: "bar_counter", section: "B.1" },
   { id: "darts_game", group: "idle_time", item: "dartboard", section: "B.1" },
   { id: "pool_game", group: "idle_time", item: "pool_table", section: "B.1" },
   { id: "bowling_game", group: "idle_time", item: "bowling_lane", section: "B.1" },

@@ -44,7 +44,9 @@ export function gameSounds(games: GameStore, load: () => Promise<typeof import("
     primed = true;
     void load().then((m) => m.preloadGameCues());
   });
-  const quiet = games.onCues((cues) => void load().then((m) => m.playGameCues(cues)));
+  const quiet = games.onTurn((before, after) => {
+    if (primed) void load().then((m) => m.playTurn(before, after));
+  });
   return () => {
     off();
     quiet();
