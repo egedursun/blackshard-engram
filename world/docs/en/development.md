@@ -95,6 +95,8 @@ npx vite build
 
 On Linux, run the desktop tests inside a D-Bus session: `dbus-run-session -- cargo test --locked`.
 
+The full `npx vitest run` is about 30 hours of single-worker test files, most of it the animation and clip sweeps, so [World CI](../../../.github/workflows/world-ci.yml) runs it in 16 shards per OS (`npx vitest run --shard=<i>/16`; run one the same way locally). The long sweeps are split into slice files, `tests/anim/<name>.<i>.test.ts`, which run every n-th move of `tests/anim/<name>.ts` through the same tests (`tests/anim/slice.ts`; `tests/anim/slices.test.ts` checks that no slice is missing), so no file runs longer than about ten minutes. CI runs the server's tests with [cargo-nextest](https://nexte.st) in three hash partitions plus one partition with its two long simulations; `cargo test --locked` runs the same tests.
+
 The release scripts have their own tests:
 
 ```bash

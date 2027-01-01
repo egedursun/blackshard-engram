@@ -5,6 +5,7 @@ import type { Kit, MoveDef } from "../../src/anim/kits/types";
 import { exitSeconds, keepsHeld } from "../../src/anim/play";
 import { bodiesFor, itemsFor, runFor, sweep, FACING_TOL } from "./harness";
 import { pending } from "./pending";
+import { inSlice, sliceName, type Slice } from "./slice";
 
 const pick = process.env.MOVES ? new Set(process.env.MOVES.split(",")) : null;
 
@@ -107,9 +108,12 @@ export function poseFacing(m: MoveDef, item: string | null, r: ReturnType<typeof
   return out.slice(0, 3);
 }
 
-export function sweepSuite(name: string, kits: Kit[], items: (m: MoveDef) => (string | null)[] = itemsFor): void {
-  const moves = kits.flatMap((k) => k.moves).filter((m) => !pick || pick.has(m.id));
-  describe(`${name}: every animation at every item copy`, () => {
+export function sweepSuite(name: string, kits: Kit[], items: (m: MoveDef) => (string | null)[] = itemsFor, slice?: Slice): void {
+  const moves = inSlice(
+    kits.flatMap((k) => k.moves).filter((m) => !pick || pick.has(m.id)),
+    slice,
+  );
+  describe(`${name}: every animation at every item copy${sliceName(slice)}`, () => {
     if (!moves.length) {
       it.skip("has no moves", () => {});
       return;

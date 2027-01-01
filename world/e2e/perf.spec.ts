@@ -89,7 +89,10 @@ test("the scene draws no frames while the desktop window is minimized", async ({
   await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
   expect(await frames()).toBeLessThanOrEqual(parked);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("engram-window", { detail: { visible: true } })));
-  await expect.poll(frames).toBeGreaterThan(parked + 10);
+  // Drawing goes on again. A software GL draws this view at about one frame in four seconds (8 frames in 30 s on a
+  // 4-CPU Linux container), so there it waits longer for fewer frames.
+  const software = await softwareGl(page);
+  await expect.poll(frames, { timeout: software ? 120_000 : 30_000 }).toBeGreaterThan(parked + (software ? 3 : 10));
   await context.close();
 });
 

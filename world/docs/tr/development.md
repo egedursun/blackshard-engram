@@ -95,6 +95,8 @@ npx vite build
 
 Linux'ta masaüstü testlerini bir D-Bus oturumunda çalıştır: `dbus-run-session -- cargo test --locked`.
 
+Tam `npx vitest run`, çoğu animasyon ve çakışma taramaları olmak üzere tek işçiyle yaklaşık 30 saatlik test dosyasıdır; bu yüzden [World CI](../../../.github/workflows/world-ci.yml) onu her işletim sisteminde 16 parçada çalıştırır (`npx vitest run --shard=<i>/16`; yerelde bir parçayı aynı biçimde çalıştır). Uzun taramalar dilim dosyalarına bölünmüştür: `tests/anim/<ad>.<i>.test.ts`, `tests/anim/<ad>.ts` içindeki her n'inci hareketi aynı testlerden geçirir (`tests/anim/slice.ts`; `tests/anim/slices.test.ts` hiçbir dilimin eksik olmadığını denetler), böylece hiçbir dosya yaklaşık on dakikadan uzun sürmez. CI sunucunun testlerini [cargo-nextest](https://nexte.st) ile üç karma bölümde ve iki uzun benzetimi için bir bölümde daha çalıştırır; `cargo test --locked` aynı testleri çalıştırır.
+
 Sürüm betiklerinin kendi testleri vardır:
 
 ```bash

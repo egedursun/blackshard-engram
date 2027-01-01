@@ -40,3 +40,19 @@ describe("the probe names the item states shown between two drawn frames", () =>
     expect(itemsBetween([["dock:robot_bay_2", resident], ["agent", agent]], 0, 3)).toEqual({});
   });
 });
+
+describe("the probe keeps every item state each frame showed", () => {
+  it("a lock one frame showed is still there after later frames, with its time, and the trail stays bounded", async () => {
+    const { ITEM_TRAIL, noteItems } = await import("../../src/probe-kit");
+    const hook: { itemTrail?: { t: number; id: string; lit: boolean; lock: boolean }[] } = {};
+    noteItems(hook, 10, { hacker_station_1: [{ lit: false, lock: true }] }, { orb_cabinet_1: { lit: true, lock: false, queue: null } });
+    noteItems(hook, 14, {}, { orb_cabinet_1: { lit: false, lock: false, queue: null } });
+    expect(hook.itemTrail).toEqual([
+      { t: 10, id: "hacker_station_1", lit: false, lock: true },
+      { t: 10, id: "orb_cabinet_1", lit: true, lock: false },
+    ]);
+    for (let i = 0; i < ITEM_TRAIL; i++) noteItems(hook, 20 + i, {}, { orb_cabinet_1: { lit: true, lock: true, queue: null } });
+    expect(hook.itemTrail).toHaveLength(ITEM_TRAIL);
+    expect(hook.itemTrail!.at(-1)!.t).toBe(20 + ITEM_TRAIL - 1);
+  });
+});

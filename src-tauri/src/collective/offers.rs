@@ -178,6 +178,9 @@ pub fn any_live(conn: &Connection) -> bool {
     conn.query_row("SELECT EXISTS (SELECT 1 FROM collective_offers WHERE state IN ('open', 'accepted'))", [], |r| r.get::<_, bool>(0)).unwrap_or(false)
 }
 
+// A step this computer has just taken on the server (accept, decline, withdraw, deliver) is written to the mirror at
+// once and moves the row one past the version it changed (`updated_at + 1`, never local time), so a sync page read
+// before the step and stored after it (the background sync runs beside the step) is older and never puts the offer back.
 pub fn upsert(conn: &Connection, offer: &Offer) -> AppResult<Option<OfferState>> {
     let before: Option<(String, i64)> = conn.query_row("SELECT state, updated_at FROM collective_offers WHERE id = ?1", params![offer.id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     if before.as_ref().is_some_and(|(_, at)| *at > offer.updated_at) {
@@ -340,7 +343,7 @@ pub async fn record_delivery(me: &Me, data: &UserData, delivery: &Delivery) -> R
             crate::noted::kept(
                 "collective_offer_delivered",
                 conn.execute(
-                    "UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4) WHERE id = ?1 AND state = 'accepted'",
+                    "UPDATE collective_offers SET state = 'delivered', delivered_message = ?2, delivered_reply = ?3, closed_at = COALESCE(closed_at, ?4), updated_at = updated_at + 1 WHERE id = ?1 AND state = 'accepted'",
                     params![delivery.offer, delivery.message, delivery.reply, crate::commands::now_ms()],
                 ),
             );
@@ -901,7 +904,7 @@ pub async fn accept<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, dat
             set_chain(&conn, ask.id, chain)?;
         }
         conn.execute(
-            "UPDATE collective_offers SET state = 'accepted', accepted_at = COALESCE(accepted_at, ?2), deadline_at = ?3, accept_message = ?4, accepted_by = ?5 WHERE id = ?1 AND state = 'open'",
+            "UPDATE collective_offers SET state = 'accepted', accepted_at = COALESCE(accepted_at, ?2), deadline_at = ?3, accept_message = ?4, accepted_by = ?5, updated_at = updated_at + 1 WHERE id = ?1 AND state = 'open'",
             params![ask.id, now, accepted.deadline_at, accepted.message, by_name(Some(ask.by))],
         )?;
     }
@@ -924,7 +927,7 @@ pub async fn decline<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, da
     {
         let conn = data.conn()?;
         set_declined_by(&conn, id, by_name(Some(by)).unwrap_or("human"))?;
-        conn.execute("UPDATE collective_offers SET state = 'declined', closed_at = COALESCE(closed_at, ?2) WHERE id = ?1 AND state = 'open'", params![id, crate::commands::now_ms()])?;
+        conn.execute("UPDATE collective_offers SET state = 'declined', closed_at = COALESCE(closed_at, ?2), updated_at = updated_at + 1 WHERE id = ?1 AND state = 'open'", params![id, crate::commands::now_ms()])?;
     }
     let _ = refresh(app, data, id).await;
     crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
@@ -942,7 +945,7 @@ pub async fn withdraw<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, d
         return Err(AppError::Validation(crate::t!("core.collective.offers.errors.not_open")));
     }
     withdraw_on_server(&me, id).await.map_err(failure)?;
-    data.conn()?.execute("UPDATE collective_offers SET state = 'withdrawn', closed_at = COALESCE(closed_at, ?2) WHERE id = ?1 AND state = 'open'", params![id, crate::commands::now_ms()])?;
+    data.conn()?.execute("UPDATE collective_offers SET state = 'withdrawn', closed_at = COALESCE(closed_at, ?2), updated_at = updated_at + 1 WHERE id = ?1 AND state = 'open'", params![id, crate::commands::now_ms()])?;
     let _ = refresh(app, data, id).await;
     crate::alerts::emit_for(app, &data.profile_id, super::incoming::CHANGED_EVENT, ());
     super::changed_in(data, &[kept.session_id.as_deref().unwrap_or_default()]);

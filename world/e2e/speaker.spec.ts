@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { t } from "../src/panel/strings";
-import { Control, info } from "./world";
+import { Control, info, softwareGl } from "./world";
 
 const WORDS = {
   tr: { ask: "Kimsin?", remembered: "Kumsal olarak hatırlanacak", byUser: "Kumsal · sen belirledin", byAgent: "Valencio · engramın konuşmadan çıkardı", button: "Yazanın adı" },
@@ -63,7 +63,10 @@ async function shot(target: Page | Locator, name: string): Promise<void> {
     await control.turn({ answer: "Memnun oldum Valencio.", tools: [{ name: "speaker_set", input: { name: "Valencio" }, result: JSON.stringify({ talking_with: "Valencio" }) }] });
     await page.locator("[data-composer] textarea").fill("Merhaba, ben Valencio.");
     await page.locator('[data-action="send"]').click();
-    await expect(page.locator('li[data-role="agent"]').filter({ hasText: "Memnun oldum Valencio." }).last()).toHaveAttribute("data-status", "done");
+    // The answer comes after the engram has used the tool with its body (at the item, or on the tablet outside); on a
+    // software GL that took longer than the default 30 s on a 4-CPU Linux container.
+    const answer = (await softwareGl(page)) ? 120_000 : 30_000;
+    await expect(page.locator('li[data-role="agent"]').filter({ hasText: "Memnun oldum Valencio." }).last()).toHaveAttribute("data-status", "done", { timeout: answer });
     await expect(header.locator("[data-speaker]")).toHaveAttribute("title", W.byAgent);
     await expect(header.locator("[data-speaker]")).toHaveAttribute("data-speaker-source", "agent");
     await shot(chat, `${lang}-5-learned-valencio`);
