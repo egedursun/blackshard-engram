@@ -586,9 +586,68 @@ fn current(part: usize) {
         std::fs::write(path(part), &text).unwrap();
     }
     let stored = std::fs::read_to_string(path(part)).unwrap_or_default();
+    let differs = (stored != text)
+        .then(|| match serde_json::from_str::<Value>(&stored) {
+            Ok(kept) => first_difference(&kept, &serde_json::from_str(&text).unwrap(), "$".into()),
+            Err(_) => Some("$: the stored file is missing or not JSON".into()),
+        })
+        .flatten();
     assert!(
-        stored == text,
-        "the boundary streams (part {part}) are stale: run `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in world/server"
+        differs.is_none(),
+        "the boundary streams (part {part}) are stale at {}: run `ENGRAM_WORLD_WRITE_BOUNDARY=1 cargo test boundary` in world/server",
+        differs.unwrap_or_default()
+    );
+}
+
+/// The streams are recorded on one system and checked on every one. A float may differ in its last bits between
+/// systems (their maths libraries round `sin`, `atan2` or `powf` differently: on Linux 726 of 390,640 numbers differed,
+/// by at most 1.6e-15 of their size), so numbers match within a billionth of their size; every other value, the
+/// shape and the order match exactly.
+const SAME: f64 = 1e-9;
+
+fn first_difference(stored: &Value, now: &Value, at: String) -> Option<String> {
+    match (stored, now) {
+        (Value::Number(a), Value::Number(b)) => {
+            let (a, b) = (a.as_f64().unwrap_or(f64::NAN), b.as_f64().unwrap_or(f64::NAN));
+            ((a - b).abs() > SAME * a.abs().max(b.abs()).max(1.0)).then(|| format!("{at}: {a} became {b}"))
+        }
+        (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+            a.iter().zip(b).enumerate().find_map(|(i, (x, y))| first_difference(x, y, format!("{at}[{i}]")))
+        }
+        (Value::Object(a), Value::Object(b)) if a.len() == b.len() && a.keys().eq(b.keys()) => {
+            a.iter().zip(b.values()).find_map(|((k, x), y)| first_difference(x, y, format!("{at}.{k}")))
+        }
+        _ => (stored != now).then(|| format!("{at}: {stored} became {now}")),
+    }
+}
+
+#[test]
+fn a_stream_matches_through_float_noise_and_nothing_more() {
+    let kept = json!({ "events": [{ "x": 3.5, "y": 14.940000000000001, "name": "walk" }], "moves": ["a", "b"] });
+    let same = |v: Value| first_difference(&kept, &v, "$".into());
+    assert_eq!(
+        same(json!({ "events": [{ "x": 3.5, "y": 14.94, "name": "walk" }], "moves": ["a", "b"] })),
+        None,
+        "last-bit noise"
+    );
+    assert!(same(json!({ "events": [{ "x": 3.5001, "y": 14.94, "name": "walk" }], "moves": ["a", "b"] }))
+        .unwrap()
+        .contains("$.events[0].x"));
+    assert!(
+        same(json!({ "events": [{ "x": 3.5, "y": 14.94, "name": "run" }], "moves": ["a", "b"] })).is_some(),
+        "a string"
+    );
+    assert!(
+        same(json!({ "events": [{ "x": 3.5, "y": 14.94, "name": "walk" }], "moves": ["a"] })).is_some(),
+        "a missing value"
+    );
+    assert!(
+        same(json!({ "events": [{ "x": 3.5, "y": 14.94 }], "moves": ["a", "b"] })).is_some(),
+        "a missing key"
+    );
+    assert!(
+        same(json!({ "events": [{ "x": 3.5, "y": 14.94, "name": "walk", "z": 0 }], "moves": ["a", "b"] })).is_some(),
+        "an extra key"
     );
 }
 
