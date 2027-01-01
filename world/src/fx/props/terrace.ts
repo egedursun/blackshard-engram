@@ -161,10 +161,12 @@ export const CEZVE = {
 // The copper pot and its handle into `o`: the pot named `pot`, the handle `handle`. The pot is turned inside and out,
 // its wall 1.5 mm thick from its closed base to its open mouth (the coffee keeps 3 mm inside its outside:
 // fx/props/vessels.ts fillOn), so its inside shows with the house's one-sided copper: drawn on both faces, its copper
-// was a material class of its own and the terrace and house views each drew two calls more (e2e/perf.spec.ts).
+// was a material class of its own and the terrace and house views each drew two calls more (e2e/perf.spec.ts). Its
+// copper is a little glossier than the tray's (0.28, scene/instancer.ts ROUGH_STEP rounds it to the 0.2 class): in
+// the tray's class, the stove's merged copper grew by the pot and the lab view's second pass drew that class too.
 export function cezveBody(o: THREE.Object3D, pot: string, handle: string, brass: THREE.Material): void {
   const w = POTS.cezve.waist;
-  put(o, G.lathe("cezve", [[0, 0], ...w, ...w.map(([r, y]) => [r - 0.0015, y || 0.004] as [number, number]).reverse(), [0, 0.004]]), mat(T.copper, { rough: 0.35, metal: 0.6 }), [0, 0, 0], { name: pot });
+  put(o, G.lathe("cezve", [[0, 0], ...w, ...w.map(([r, y]) => [r - 0.0015, y || 0.004] as [number, number]).reverse(), [0, 0.004]]), mat(T.copper, { rough: 0.28, metal: 0.6 }), [0, 0, 0], { name: pot });
   const mid = CEZVE.len / 2;
   put(o, G.box(0.012, 0.006, CEZVE.len), brass, [0, CEZVE.root[1] + Math.sin(CEZVE.rise) * mid, CEZVE.root[2] + Math.cos(CEZVE.rise) * mid], { rot: [-CEZVE.rise, 0, 0], name: handle });
 }

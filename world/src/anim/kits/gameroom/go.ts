@@ -37,8 +37,10 @@ const GO = {
   // Leant over the far rows the head went down and round after the stone, its face turned from the live camera for
   // most of a second (tests/anim/faces.test.ts). While it leans the head still looks toward the stone, aimed `lift`
   // metres from it toward the camera (scene/camera.ts ISO), held at least `hold` firmly, both in full from `full` of
-  // the lean on.
-  over: { lean: 1.6, slide: 0.14, belly: 20, slack: 0.05, steps: 12, at: 0.7, carry: [0.25, 0.65] as [number, number], home: [0.7, 0.9] as [number, number], lift: 0.5, hold: 0.8, full: 0.2 },
+  // the lean on. Aimed 0.5 m out at 0.8, the head came far enough over the reaching right arm that the arm's fit
+  // (anim/fit.ts: the arms keep clear of the head) pushed the forearm off it and down into the board's grid lines
+  // (tests/anim/clip-accessories, the male body).
+  over: { lean: 1.6, slide: 0.14, belly: 20, slack: 0.05, steps: 12, at: 0.7, carry: [0.25, 0.65] as [number, number], home: [0.7, 0.9] as [number, number], lift: 0.3, hold: 0.9, full: 0.2 },
 };
 
 // The chess reach's own hold at full reach (corridor/chess.ts reachMove: bump(k, 0, 1, 0.55)).
