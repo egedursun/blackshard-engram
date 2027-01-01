@@ -10,6 +10,7 @@ import { ROOM_WORDS } from "../../src/ui/chat/collective/room-words";
 import { COLLECTIVE_WORDS } from "../../src/ui/chat/collective/words";
 import { ReplyNotice } from "../../src/ui/chat/collective/reply-notice";
 import { seriousViolations } from "./axe";
+import { LAZY, present } from "./present";
 
 const ROOM = "r0".repeat(16);
 const AYSE = "a1".repeat(16);
@@ -105,12 +106,8 @@ function frame(served: CollectiveApi, chat: string, tool: "engram_room_open" | "
 }
 
 async function opened(): Promise<HTMLElement> {
-  fireEvent.click(await waitFor(() => {
-    const b = document.querySelector("[data-room-frame] button:not([disabled])") as HTMLElement | null;
-    if (!b) throw new Error("not ready");
-    return b;
-  }));
-  return waitFor(() => document.querySelector("[data-room-dialog]") as HTMLElement);
+  fireEvent.click(await waitFor(() => present(document.querySelector<HTMLElement>("[data-room-frame] button:not([disabled])"), "the room frame's button"), LAZY));
+  return waitFor(() => present(document.querySelector<HTMLElement>("[data-room-dialog]"), "the room dialog"), LAZY);
 }
 
 const fresh = () => `roomchat${++chats}`;
@@ -287,11 +284,7 @@ describe("A reply from a room is a notice that opens the room", () => {
     const notice = document.querySelector('[data-reply-notice="room"]') as HTMLElement;
     expect(notice.textContent).toContain(COLLECTIVE_WORDS.tr.talk.replyNotice.inRoom);
     fireEvent.click(notice.querySelector("[data-reply-open]") as HTMLElement);
-    const dialog = await waitFor(() => {
-      const d = document.querySelector("[data-room-dialog] [data-room-transcript]");
-      if (!d) throw new Error("no room window");
-      return d as HTMLElement;
-    });
+    const dialog = await waitFor(() => present(document.querySelector<HTMLElement>("[data-room-dialog] [data-room-transcript]"), "the room window"), LAZY);
     expect(dialog.querySelectorAll('[data-entry="reply"]').length).toBe(1);
     expect(document.querySelector("[data-contact-dialog]")).toBeNull();
   });

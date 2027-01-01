@@ -12,6 +12,7 @@ import { ArtifactPanelContext, useArtifactPanelState } from "../../src/ui/chat/a
 import { ArtifactPanelHost } from "../../src/ui/chat/artifacts/artifact-panel";
 import { LangContext } from "../../src/ui/i18n";
 import { rig, settle } from "./rig";
+import { LAZY, present } from "./present";
 
 const NOW = Date.now();
 
@@ -151,7 +152,7 @@ describe("the artifacts panel lists everything the engram made, as BlackShard's 
     const { dialog } = await open();
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: /Deniz feneri üzerine bir mektup/ })));
     await settle();
-    const viewer = await waitFor(() => document.querySelector("[data-artifact-viewer]") as HTMLElement);
+    const viewer = await waitFor(() => present(document.querySelector<HTMLElement>("[data-artifact-viewer]"), "the artifact viewer"), LAZY);
     await waitFor(() => expect(viewer.textContent).toContain("en güncel hâli"));
     expect(s.calls).toContain("/api/artifacts/a1?format=md");
     await act(async () => fireEvent.click(within(viewer).getByRole("button", { name: "Yapıtlara dön" })));
