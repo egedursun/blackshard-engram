@@ -13438,11 +13438,11 @@
      "has": "pub fn problems"
     },
     {
-     "at": "vite.config.ts:34",
+     "at": "vite.config.ts:38",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:350",
+     "at": "vite.config.ts:354",
      "has": "plugins:"
     },
     {
@@ -13530,11 +13530,11 @@
      "has": "export function itemSpec"
     },
     {
-     "at": "vite.config.ts:34",
+     "at": "vite.config.ts:38",
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:350",
+     "at": "vite.config.ts:354",
      "has": "plugins:"
     },
     {
