@@ -81,6 +81,11 @@ jobs:
       - name: Clippy
         if: matrix.part == '1/3'
         run: cargo clippy --all-targets --locked -- -D warnings
+      # The app as it ships: without the tests' dev-dependencies, whose features (rusqlite's hooks) the test builds
+      # unify into the main ones and so can hide a missing feature (#681).
+      - name: Check the release build
+        if: matrix.part == '1/3'
+        run: cargo check --locked --bins
       - name: Tests
         if: matrix.part != 'long'
         shell: bash
@@ -125,6 +130,9 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # The app as it ships, without the tests' dev-dependencies (see the server job).
+      - name: Check the release build
+        run: cargo check --locked --bins
       - name: Tests (macOS)
         if: runner.os == 'macOS'
         run: cargo test --locked
