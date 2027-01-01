@@ -32,7 +32,7 @@ describe("the warm-up's lit copies and the venues' robots", () => {
     expect([...PARK_STATES.keys()]).toEqual([]);
     expect({ time: TABLE_CLOCK.time, frame: TABLE_CLOCK.frame }).toEqual({ time: table.time, frame: table.frame });
     expect({ time: PARK_CLOCK.time, frame: PARK_CLOCK.frame }).toEqual(park);
-  }, 120_000);
+  });
 
   it("leave every Kafe sokak robot at rest, frame by frame, while the warm-up runs with no guest anywhere", async () => {
     TABLE_STATES.clear();
@@ -56,5 +56,5 @@ describe("the warm-up's lit copies and the venues' robots", () => {
     await litCopies([...venueMoves, ...MOVES.filter((m) => m.id === restoranDrinkMove(BEVERAGES[0]))], () => {}, async () => frame());
     for (let i = 0; i < 120; i++) frame();
     expect(found).toEqual([]);
-  }, 120_000);
+  });
 });

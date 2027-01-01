@@ -12,12 +12,20 @@ export const GATE = "engram-world-build-gate";
 
 const BLACKSHARD_SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
+// Whether a module is one of BlackShard's own (../src), whose packages resolve from World's node_modules. Vite names
+// modules with forward slashes on every system, and fileURLToPath gives backslashes on Windows, so both are compared
+// with forward slashes (on Windows the parity tests could not find react from ../src).
+export function onBlackshardSide(importer: string, src = BLACKSHARD_SRC): boolean {
+  const slash = (p: string) => p.replace(/\\/g, "/");
+  return slash(importer).startsWith(slash(src));
+}
+
 export function blackshardSide(): Plugin {
   return {
     name: "engram-world-blackshard-side",
     enforce: "pre",
     async resolveId(source, importer, options) {
-      if (!importer || !importer.startsWith(BLACKSHARD_SRC) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
+      if (!importer || !onBlackshardSide(importer) || source.startsWith(".") || source.startsWith("/") || source.startsWith("@/") || source.startsWith("\0")) return null;
       return this.resolve(source, join(ROOT, "src", "main.ts"), { ...options, skipSelf: true });
     },
   };
@@ -380,7 +388,10 @@ export default defineConfig({
     },
   },
   test: {
-    testTimeout: 180000,
+    // A test's time limit is a hang guard. World CI's 4-core runners are several times slower than a developer's
+    // machine: single sweep and clip tests took 190 to 215 s there (film's accessories, the picnic snaps), so CI
+    // gives each test ten minutes.
+    testTimeout: process.env.CI ? 600_000 : 180_000,
     projects: [
       { extends: true, test: { name: "world", include: ["tests/**/*.test.ts"], exclude: ["tests/parity/**", "**/node_modules/**"], environment: "node", setupFiles: ["tests/moves.ts"], alias: { "@/": fileURLToPath(new URL("../src/", import.meta.url)) } } },
       { extends: true, plugins: [blackshardSide()], test: { name: "parity", include: ["tests/parity/**/*.test.{ts,tsx}"], environment: "happy-dom", setupFiles: ["tests/ui/react-hook.ts", "tests/ui/setup.ts", "tests/parity/setup.ts"], alias: [{ find: /^@\/lib\/api$/, replacement: fileURLToPath(new URL("./tests/parity/blackshard-api.ts", import.meta.url)) }, { find: /^@tauri-apps\/.*$/, replacement: fileURLToPath(new URL("./tests/parity/tauri.ts", import.meta.url)) }, { find: /^@\//, replacement: BLACKSHARD_SRC }] } },
