@@ -234,9 +234,12 @@ fn the_release_workflow_publishes_world_only_and_signs_and_notarizes() {
     assert!(flow.contains("npm run desktop:release"));
     assert!(flow.contains("world/desktop/release/manifest.mjs"));
     let ci = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/world-ci.yml")).unwrap();
+    // World CI runs on every push to main and every pull request that touches World, and the release reuses it.
     assert!(
-        ci.contains("on:\n  workflow_dispatch:\n  workflow_call:\n\n"),
-        "World CI stays manual and is reused by the release"
+        ci.contains(
+            "on:\n  push:\n    branches: [main]\n    paths:\n      - \"world/**\"\n      - \".github/workflows/world-ci.yml\"\n  pull_request:\n    paths:\n      - \"world/**\"\n      - \".github/workflows/world-ci.yml\"\n  workflow_dispatch:\n  workflow_call:\n\n"
+        ),
+        "World CI runs on World's pushes and pull requests, by hand, and is reused by the release"
     );
     assert!(ci.contains("working-directory: world/desktop"));
     assert!(ci.contains("node --test release/manifest.test.mjs release/signature.test.mjs release/updater-e2e.test.mjs"));

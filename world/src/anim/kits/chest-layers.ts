@@ -136,19 +136,36 @@ function liftOver(joint: THREE.Object3D, m: THREE.Mesh, layer: ChestLayer): void
   m.position.z = (front + b.min.z) / 2;
 }
 
-// The tie lies on the shirt: its knot and upper blade on the chest, its lower blade and tip on the waist, which rises a
-// layer step into the chest (behind the upper blade) so its top never lies level with the top of the waist and what is
-// printed there, and lies over the chest's front where the chest reaches down.
+// The tie lies on the shirt: its knot and upper blade on the chest, its lower blade and tip on the waist. The upper
+// blade reaches `TIE.over` below the chest's bottom, over the top of the lower blade, and the lower blade stops a clear
+// step under the chest's bottom, so it lies on the waist's own front (its buttons and placket) all the way: at a table
+// it hangs no further out than the shirt there, never a chest's depth out into the table top, and no face of it lies
+// level with the chest's.
+export const TIE = { over: 0.01 };
+
+/// The lowest bottom of what a joint's pieces (and those of `near`, in its frame) put over a footprint's width.
+function bottomOver(joint: THREE.Object3D, at: THREE.Box3, near: THREE.Object3D[]): number {
+  const own = near.length ? wornSpans(joint, "body.tie").length : 0;
+  const spans = wornSpans(joint, "body.tie", near).slice(own);
+  return Math.min(...spans.filter((c) => c.max.x > at.min.x && c.min.x < at.max.x).map((c) => c.min.y));
+}
+
 function tie(t: Tailor): void {
   const { chest, spine } = t.joints;
-  for (const m of meshes(chest, "body.tie")) layFlat(chest, [m], "body.tie", [spine]);
+  const high = meshes(chest, "body.tie");
   const low = meshes(spine, "body.tie");
+  const upper = high.filter((m) => m.rotation.z === 0).sort((a, b) => spanOf(a).min.y - spanOf(b).min.y)[0];
   const blade = low.find((m) => m.rotation.z === 0);
-  if (blade) {
+  if (upper && blade) {
+    const u = spanOf(upper);
+    const floor = bottomOver(chest, u, []);
+    if (Number.isFinite(floor)) resize(upper, u.min.x, u.max.x, Math.min(u.min.y, floor - TIE.over), u.max.y);
     const b = spanOf(blade);
-    resize(blade, b.min.x, b.max.x, b.min.y, b.max.y + LAYER.sep);
+    const roof = bottomOver(spine, b, [chest]);
+    if (Number.isFinite(roof) && roof - LAYER.edge > b.min.y) resize(blade, b.min.x, b.max.x, b.min.y, roof - LAYER.edge);
   }
-  layFlat(spine, low, "body.tie", [chest]);
+  for (const m of high) layFlat(chest, [m], "body.tie", [spine]);
+  layFlat(spine, low, "body.tie");
 }
 
 // Fits the scarf's ring round the neck: it wraps every collar it meets (crew, rib, shirt stand, hood rim, shawl roll)

@@ -178,6 +178,10 @@ pub struct Stage {
     walked: HashMap<String, Vec<ActorMove>>,
     /// The engram's tablet outside the house.
     pub(crate) tablet: tablet::Tablet,
+    /// The e2e scenario's world keeps its engram at home: no outing starts (bin/e2e.rs `/indoors`). Only the e2e
+    /// binary and the tests have it.
+    #[cfg(any(test, feature = "e2e"))]
+    pub(crate) indoors: bool,
 }
 
 #[derive(Default)]
@@ -440,6 +444,8 @@ impl Stage {
             played: HashMap::new(),
             walked: HashMap::new(),
             tablet: tablet::Tablet::default(),
+            #[cfg(any(test, feature = "e2e"))]
+            indoors: false,
         }
     }
 
@@ -2188,6 +2194,14 @@ impl App {
 
     pub fn body_view(&self, world: i64) -> View {
         view_in(&self.body.guard(), world)
+    }
+
+    /// The e2e binary's `/indoors`: keeps the world's engram at home (no outing starts; one under way ends at its
+    /// next pick, which walks it home). False when the world has no stage yet.
+    #[cfg(feature = "e2e")]
+    pub fn keep_indoors(&self, world: i64, on: bool) -> bool {
+        let mut stages = self.body.guard();
+        stages.get_mut(&world).map(|st| st.indoors = on).is_some()
     }
 
     pub fn actor_position(&self, world: i64, actor: &str) -> Option<Point> {

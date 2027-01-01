@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
-import { info } from "./world";
+import { info, softwareGl } from "./world";
 
 const LONG = "Venera Hekate Blackwell";
 const KINDS = ["pool", "bowling", "darts", "archery"] as const;
@@ -40,7 +40,7 @@ function patchText(text: string, state: State): string {
   }
 }
 
-async function signIn(page: Page, live: { state: State }, width: number): Promise<void> {
+async function signIn(page: Page, live: { state: State }, width: number, slow: number): Promise<void> {
   const world = info();
   await page.routeWebSocket(/.*/, (ws) => {
     const server = ws.connectToServer();
@@ -54,20 +54,20 @@ async function signIn(page: Page, live: { state: State }, width: number): Promis
     await route.fulfill({ response: res, body: patchText(await res.text(), live.state) });
   });
   await page.goto(`${world.world}/?quality=low`);
-  await page.locator("form[data-login]").waitFor({ timeout: 120_000 });
+  await page.locator("form[data-login]").waitFor({ timeout: 120_000 * slow });
   await page.locator("#login-key").fill(world.key);
   await page.locator("form[data-login]").evaluate((f: HTMLFormElement) => f.requestSubmit());
-  await page.locator("form[data-login]").waitFor({ state: "detached", timeout: 120_000 });
-  await page.locator("[data-composer]").waitFor({ timeout: 120_000 });
+  await page.locator("form[data-login]").waitFor({ state: "detached", timeout: 120_000 * slow });
+  await page.locator("[data-composer]").waitFor({ timeout: 120_000 * slow });
   await page.addStyleTag({ content: `[data-game-pane]{width:${width}px!important;min-width:${width}px!important;max-width:${width}px!important}` });
 }
 
-async function openGame(page: Page, kind: Kind): Promise<void> {
+async function openGame(page: Page, kind: Kind, slow: number): Promise<void> {
   const picker = page.locator("[data-game-picker]");
   for (const back of ['[data-action="back-to-games"]', '[data-action="back"]', '[data-action="close-game"]']) {
     if ((await picker.count()) || !(await page.locator(back).count())) continue;
     await page.locator(back).first().click();
-    await picker.waitFor({ timeout: 10_000 }).catch(() => {});
+    await picker.waitFor({ timeout: 10_000 * slow }).catch(() => {});
   }
   if (!(await picker.count())) {
     if (await page.locator('header [data-action="games"]').count()) await page.locator('header [data-action="games"]').first().click();
@@ -76,10 +76,10 @@ async function openGame(page: Page, kind: Kind): Promise<void> {
       await page.locator('[data-header-more] [data-action="games"]').click();
     }
   }
-  await page.locator("[data-game-picker]").waitFor({ timeout: 60_000 });
+  await page.locator("[data-game-picker]").waitFor({ timeout: 60_000 * slow });
   await page.locator(`[data-kind="${kind}"]`).click();
   await page.locator('[data-action="start-game"]').click();
-  await page.locator(`[data-skill="${kind}"] [data-hud]`).waitFor({ timeout: 60_000 });
+  await page.locator(`[data-skill="${kind}"] [data-hud]`).waitFor({ timeout: 60_000 * slow });
   await page.waitForTimeout(1500);
 }
 
@@ -119,13 +119,16 @@ for (const lang of ["tr", "en"] as const) {
           localStorage.setItem("engram-world-coach-seen", "1");
         }, lang);
         const page = await context.newPage();
+        // A software GL draws the game's venue at seconds a frame, so every wait for the screen is twice as long there
+        // (a HUD took over a minute to show on a 4-CPU Linux container).
+        const slow = (await softwareGl(page)) ? 2 : 1;
         const live: { state: State } = { state: "owner" };
         const clashes: string[] = [];
         try {
-          await signIn(page, live, width);
+          await signIn(page, live, width, slow);
           for (const state of STATES) {
             live.state = state;
-            await openGame(page, kind);
+            await openGame(page, kind, slow);
             const { frame, items } = await hudBoxes(page, kind);
             const at = `${kind} ${state}`;
             expect(items.length, `${at}: the HUD shows its elements`).toBeGreaterThan(1);

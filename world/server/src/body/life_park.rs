@@ -697,3 +697,33 @@ fn a_workout_asked_right_after_another_still_plays_its_move_through_one_whole_cy
         assert!(need >= RULES.need_full as f64 - 0.5, "{second} after {first}: the need ends full, not {need}");
     }
 }
+
+#[test]
+fn kept_indoors_the_engram_starts_no_outing_even_with_one_under_way_and_the_next_pastime_is_at_home() {
+    // The e2e binary's `/indoors` (bin/e2e.rs): the scenario's home-item steps need the engram in the house.
+    let picks = |indoors: bool| {
+        (0..30u64)
+            .map(|seed| {
+                let mut st = stage();
+                place_at(&mut st, stand_of("park_bench_1"));
+                st.life.recent.rooms.push_back(crate::park::ROOM.to_string());
+                st.life.recent.outing = Some((crate::park::ROOM.to_string(), 3));
+                st.life.rng = life::Seeded::new(seed, 1);
+                st.indoors = indoors;
+                let mut out = Out::default();
+                st.start_idle(0, false, &mut out);
+                let act = st.life.running.as_ref().or(st.life.queue.front()).expect("a pastime");
+                (act.copy.map(|c| point(c.stand)), st.life.recent.outing.clone())
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        picks(false).iter().any(|(at, _)| at.is_some_and(crate::here::outside)),
+        "without it, an outing under way keeps the engram's pastimes at the park"
+    );
+    for (seed, (at, outing)) in picks(true).into_iter().enumerate() {
+        let at = at.expect("a pastime at an item");
+        assert!(!crate::here::outside(at), "seed {seed}: the next pastime is in the house, not at {at:?}");
+        assert_eq!(outing, None, "seed {seed}: no outing goes on");
+    }
+}
