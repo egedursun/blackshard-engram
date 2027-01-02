@@ -150,7 +150,7 @@ describe("beer pong's table on the terrace", () => {
     const sc = cachedScript(plan, 0);
     const drink = sc.segs.find((x) => x.kind === "drink")!;
     expect(drink.cup[0]).toBe(5);
-    const splash = plan.shots[0].at + PONG_PLAY.lead + PONG_PLAY.rise + pathOf(plan.shots[0]).splash!;
+    const splash = plan.shots[0].at + PONG_PLAY.lead + PONG_PLAY.rise + pathOf(plan.shots[0], plan.before.engram).splash!;
     expect(drink.t0).toBeCloseTo(splash + PONG_PLAY.react, 5);
     expect(cupsAt(plan, sc, "engram", splash - 0.01).some((c) => c.n === 5)).toBe(true);
     expect(cupsAt(plan, sc, "engram", drink.t0 + PONG_PLAY.drink[2] + PONG_PLAY.handover + 0.01).some((c) => c.n === 5), "in the engram's hand").toBe(false);
@@ -163,11 +163,12 @@ describe("beer pong's table on the terrace", () => {
     const later = 1e4;
     expect(cupsAt(plan, sc, "engram", later).map((c) => c.n).sort((a, b) => a - b)).toEqual(without([5]).map((c) => c[0]));
     expect(cupsAt(plan, sc, "owner", later).map((c) => c.n).sort((a, b) => a - b)).toEqual(without([2]).map((c) => c[0]));
-    // The miss comes down on the table and bounces off it.
-    const miss = pathOf(plan.shots[2]);
+    // The miss comes down on the table, bounces and comes to rest on the table or the floor, never in the air.
+    const miss = pathOf(plan.shots[2], plan.before.owner);
     expect(miss.splash).toBeNull();
     expect(miss.hits.some((h) => h.what === "bounce")).toBe(true);
-    expect(ballAt(miss, miss.end)[1]).toBeLessThan(0.05);
+    const rest = ballAt(miss, miss.end + 5)[1];
+    expect(Math.min(Math.abs(rest - PONG.ball), Math.abs(rest - PONG.table.height - PONG.ball))).toBeLessThan(0.003);
   });
 
   it("times its sounds: every bounce and splash, the gulps and the empty set on the stack, an owner's cup lifted away", () => {

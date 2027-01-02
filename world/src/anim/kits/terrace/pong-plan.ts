@@ -186,8 +186,9 @@ export function scriptOf(plan: Plan, ls: number): Script {
   const racks: Record<Side, RackCup[]> = { owner: plan.before.owner, engram: plan.before.engram };
   const settled: Record<Side, number> = { owner: ls, engram: ls };
   for (const s of plan.shots) {
-    const path = pathOf(s);
     const defender: Side = s.thrower === "owner" ? "engram" : "owner";
+    // The ball meets the defender's cups as they stand at this throw.
+    const path = pathOf(s, racks[defender]);
     let release: number;
     if (s.thrower === "engram") {
       const t0 = Math.max(s.at, free);
