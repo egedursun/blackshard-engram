@@ -104,7 +104,7 @@ world/server/src/
 ├── wake.rs, continuity.rs                     Waking on its own, quiet hours, time zone
 ├── robots.rs, crew.rs                         Robot reports and the background panel
 ├── books.rs, tv.rs, music.rs, games.rs, wardrobe.rs   Catalogues
-├── minigames.rs, minigames/                   Chess, dama, tavla, Go, darts, pool, bowling, archery and Never have I ever
+├── minigames.rs, minigames/                   Chess, dama, tavla, Go, darts, pool, bowling, archery, Never have I ever and beer pong
 └── tests/, testkit/                            Integration tests and a fake BlackShard
 ```
 
