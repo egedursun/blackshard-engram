@@ -249,6 +249,12 @@
   --animate-think: think 1.4s ease-in-out infinite;
   --animate-land-in: land-in 0.42s cubic-bezier(0.16, 0.9, 0.3, 1.2) both;
   --animate-pin-fall: pin-fall 0.5s cubic-bezier(0.4, 0, 0.6, 1) both;
+  --animate-shot-pour: shot-pour 0.55s cubic-bezier(0.3, 0.7, 0.3, 1) 0.15s both;
+  --animate-shot-tip: shot-tip 0.8s cubic-bezier(0.45, 0, 0.25, 1) 0.7s both;
+  --animate-shot-plus: shot-plus 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.75s both;
+  --animate-shot-pop: shot-pop 0.55s cubic-bezier(0.16, 0.9, 0.3, 1.35) 0.6s both;
+  --animate-count-bump: count-bump 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both;
+  --animate-verdict-in: verdict-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes bs-beam {
@@ -326,6 +332,37 @@
     transform: rotate(var(--fall, 70deg)) scale(0.8);
     opacity: 0.22;
   }
+}
+/* Never have I ever's shot (panel/games/never.tsx): the glass fills, is knocked back and set down, a +1 rises and the
+   scoreboard's glass lands; an answer turns face up. */
+@keyframes shot-pour {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes shot-tip {
+  0% { transform: rotate(0deg) translateY(0); }
+  35% { transform: rotate(-38deg) translateY(-5px); }
+  60% { transform: rotate(-38deg) translateY(-5px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+@keyframes shot-plus {
+  0% { transform: translateY(6px); opacity: 0; }
+  25% { transform: translateY(0); opacity: 1; }
+  75% { transform: translateY(-10px); opacity: 1; }
+  100% { transform: translateY(-16px); opacity: 0; }
+}
+@keyframes shot-pop {
+  0% { transform: translateY(-6px) scale(0.55); }
+  65% { transform: translateY(1px) scale(1.3); }
+  100% { transform: none; }
+}
+@keyframes count-bump {
+  0%, 100% { transform: none; }
+  40% { transform: scale(1.4); }
+}
+@keyframes verdict-in {
+  from { transform: perspective(400px) rotateX(75deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
 }
 @keyframes think {
   0%,
