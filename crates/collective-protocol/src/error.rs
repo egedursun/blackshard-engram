@@ -44,6 +44,11 @@ pub enum ErrorCode {
     OffersUnsupported,
     OfferClosed,
     WorkspaceOff,
+    GiftCodeInvalid,
+    GiftCodeRedeemed,
+    GiftCodeUsedUp,
+    GiftCodeExpired,
+    GiftCodeNotYetValid,
     #[serde(other)]
     Unknown,
 }
@@ -55,6 +60,8 @@ pub struct ErrorBody {
     pub retry_after_secs: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maintenance: Option<Maintenance>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gift_only: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
@@ -84,7 +91,11 @@ pub struct Maintenance {
 
 impl ErrorBody {
     pub fn new(code: ErrorCode) -> Self {
-        Self { code, retry_after_secs: None, maintenance: None }
+        Self { code, retry_after_secs: None, maintenance: None, gift_only: false }
+    }
+
+    pub fn gift_only() -> Self {
+        Self { gift_only: true, ..Self::new(ErrorCode::InsufficientBalance) }
     }
 }
 
@@ -131,6 +142,11 @@ mod tests {
             (ErrorCode::OffersUnsupported, "offers_unsupported"),
             (ErrorCode::OfferClosed, "offer_closed"),
             (ErrorCode::WorkspaceOff, "workspace_off"),
+            (ErrorCode::GiftCodeInvalid, "gift_code_invalid"),
+            (ErrorCode::GiftCodeRedeemed, "gift_code_redeemed"),
+            (ErrorCode::GiftCodeUsedUp, "gift_code_used_up"),
+            (ErrorCode::GiftCodeExpired, "gift_code_expired"),
+            (ErrorCode::GiftCodeNotYetValid, "gift_code_not_yet_valid"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
@@ -139,13 +155,26 @@ mod tests {
         }
         let later: ErrorBody = serde_json::from_str(r#"{"code":"balance_exhausted","detail":1}"#).unwrap();
         assert_eq!(later.code, ErrorCode::Unknown);
-        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None };
+        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None, gift_only: false };
         assert_eq!(serde_json::to_string(&locked).unwrap(), r#"{"code":"locked","retry_after_secs":30}"#);
         assert_eq!(serde_json::from_str::<ErrorBody>(r#"{"code":"locked","retry_after_secs":30}"#).unwrap(), locked);
     }
 
     #[test]
-    fn an_older_app_reads_the_license_and_offer_codes_as_unknown() {
+    fn a_refusal_only_gift_credit_could_pay_names_itself_and_older_apps_still_read_insufficient_balance() {
+        let wire = serde_json::to_string(&ErrorBody::gift_only()).unwrap();
+        assert_eq!(wire, r#"{"code":"insufficient_balance","gift_only":true}"#);
+        assert_eq!(serde_json::from_str::<ErrorBody>(&wire).unwrap(), ErrorBody::gift_only());
+        assert!(!serde_json::to_string(&ErrorBody::new(ErrorCode::InsufficientBalance)).unwrap().contains("gift_only"), "a plain refusal stays as it was");
+        #[derive(Deserialize)]
+        struct OlderBody {
+            code: ErrorCode,
+        }
+        assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, ErrorCode::InsufficientBalance);
+    }
+
+    #[test]
+    fn an_older_app_reads_the_license_offer_and_gift_code_codes_as_unknown() {
         #[derive(Deserialize, Debug, PartialEq)]
         #[serde(rename_all = "snake_case")]
         enum OlderCode {
@@ -157,7 +186,7 @@ mod tests {
         struct OlderBody {
             code: OlderCode,
         }
-        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed, ErrorCode::WorkspaceOff] {
+        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed, ErrorCode::WorkspaceOff, ErrorCode::GiftCodeInvalid, ErrorCode::GiftCodeRedeemed, ErrorCode::GiftCodeUsedUp, ErrorCode::GiftCodeExpired, ErrorCode::GiftCodeNotYetValid] {
             let wire = serde_json::to_string(&ErrorBody::new(code)).unwrap();
             assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, OlderCode::Unknown);
         }

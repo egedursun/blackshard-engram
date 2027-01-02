@@ -10,7 +10,17 @@ use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 use crate::user_data::UserData;
 
+pub fn gift_only(fail: &Fail) -> Option<AppError> {
+    match fail {
+        Fail::Api(body) if body.gift_only => Some(AppError::GiftOnly(crate::i18n::t("core.collective.errors.gift_only"))),
+        _ => None,
+    }
+}
+
 pub fn failure(fail: Fail) -> AppError {
+    if let Some(gift) = gift_only(&fail) {
+        return gift;
+    }
     let key = match &fail {
         Fail::Api(body) => match body.code {
             ErrorCode::Unreachable | ErrorCode::UnknownId | ErrorCode::CopyDeleted | ErrorCode::CopyRemoved => "core.collective.talk.unreachable",

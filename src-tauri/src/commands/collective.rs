@@ -3,7 +3,7 @@ use tauri::{AppHandle, State};
 use zeroize::Zeroizing;
 
 use super::common::now_ms;
-use crate::collective::{self, open, recovery, setup, BalanceView, LedgerView, Note, PackagesView, PricesView, PurchaseView};
+use crate::collective::{self, open, recovery, setup, BalanceView, GiftView, LedgerView, Note, PackagesView, PricesView, PurchaseView};
 use crate::error::{AppError, AppResult};
 use crate::profiles::Profile;
 use crate::state::AppState;
@@ -104,6 +104,19 @@ pub async fn collective_top_up<R: tauri::Runtime>(app: AppHandle<R>, state: Stat
     let balance = setup::top_up(&state, &data.vault, credits, key.as_deref()).await?;
     resume(&app, &state);
     Ok(balance.into())
+}
+
+#[crate::command]
+pub async fn collective_gift_redeem<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, code: String, key: Option<String>) -> AppResult<GiftView> {
+    let data = state.active_data()?;
+    let redeemed = setup::redeem_gift(&state, &data.vault, &code, key.as_deref()).await?;
+    resume(&app, &state);
+    Ok(redeemed.into())
+}
+
+#[crate::command]
+pub async fn collective_open_gift_redeem(id: String, code: String) -> AppResult<GiftView> {
+    Ok(open::redeem_gift(&id, &code).await?.into())
 }
 
 #[crate::command]
@@ -466,6 +479,15 @@ mod tests {
             sim.fake.json("POST", "/v1/copies/{id}/top-up", serde_json::to_value(testkit::balance(30_000_000)).unwrap());
             assert_eq!(collective_open_purchase(Caller::current(), p.id.clone(), "credits-500".into(), true).await.unwrap().id, purchase_id);
             assert_eq!(collective_open_top_up(Caller::current(), p.id.clone(), 10).await.unwrap().available_micro, 30_000_000);
+            let gift = collective_protocol::gifts::gift_code_from_bytes([3u8; collective_protocol::gifts::GIFT_CODE_BYTES]);
+            let gifted = serde_json::json!({ "credits_micro": 5_000_000, "balance": testkit::balance(35_000_000) });
+            sim.fake.json("POST", "/v1/copies/{id}/gift-codes/redeem", gifted.clone());
+            sim.fake.json("POST", collective_protocol::gifts::paths::REDEEM, gifted);
+            let opened_gift = collective_open_gift_redeem(Caller::current(), p.id.clone(), gift.to_lowercase()).await.unwrap();
+            assert_eq!((opened_gift.credits_micro, opened_gift.balance.available_micro), (5_000_000, 35_000_000), "an opened copy redeems on its own key with its token");
+            let own_gift = collective_gift_redeem(Caller::current(), handle.clone(), state(), gift.clone(), None).await.unwrap();
+            assert_eq!(serde_json::to_value(own_gift).unwrap(), serde_json::json!({ "creditsMicro": 5_000_000, "balance": serde_json::to_value(BalanceView::from(testkit::balance(35_000_000))).unwrap() }));
+            assert!(collective_gift_redeem(Caller::current(), handle.clone(), state(), "BSG-NOPE".into(), None).await.is_err());
             assert_eq!(collective_purchase(Caller::current(), state(), "credits-500".into(), true, None).await.unwrap().id, purchase_id);
             let checked = collective_purchase_status(Caller::current(), handle.clone(), state(), purchase_id.clone()).await.unwrap();
             assert_eq!(serde_json::to_value(&checked).unwrap()["status"], "paid", "a paid purchase resumes a sync waiting for credits");

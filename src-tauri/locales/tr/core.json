@@ -1279,6 +1279,7 @@
       "copy_deleted": "Bu kopya Collective'den silinmiş.",
       "copy_removed": "Bu kopya Collective'den kaldırılmış.",
       "insufficient_balance": "Bakiye bu işlem için yetmiyor.",
+      "gift_only": "Hediye kredi ücretli cevaplara harcanamaz; kredi satın alabilirsin.",
       "credit_key_unknown": "Bu kredi anahtarı bulunamadı.",
       "credit_key_unverified": "Bu kredi anahtarının e-postası henüz doğrulanmamış.",
       "wrong_code": "Kod yanlış ya da süresi dolmuş.",
@@ -1300,7 +1301,13 @@
       "license_expired": "Kurumunun Collective lisansının süresi doldu. Kurumunun Collective yöneticisine başvur.",
       "engram_limit_reached": "Kurumunun Collective lisansındaki engram sınırı doldu. Kurumunun Collective yöneticisine başvur.",
       "offers_unsupported": "Arayanın uygulaması henüz teklifleri desteklemiyor.",
-      "offer_closed": "Bu teklif artık açık değil: süresi dolmuş, son tarihi geçmiş ya da kapanmış."
+      "offer_closed": "Bu teklif artık açık değil: süresi dolmuş, son tarihi geçmiş ya da kapanmış.",
+      "gift_code_invalid": "Bu hediye kodu geçerli değil. Kontrol edip yeniden dene.",
+      "gift_code_redeemed": "Bu hediye kodunu kredilerine zaten ekledin.",
+      "gift_code_used_up": "Bu hediye kodunun kullanım hakkı doldu.",
+      "gift_code_expired": "Bu hediye kodunun süresi doldu.",
+      "gift_code_not_yet_valid": "Bu hediye kodu henüz kullanılamıyor.",
+      "rate_limited": "Çok fazla deneme. {seconds} saniye sonra yeniden dene."
     },
     "insecure_url": "Collective adresi https:// ile başlamalı; şifresiz bağlantıya izin verilmez.",
     "recovery_expired": "Kurtarma oturumunun süresi doldu. E-postanı yeniden girip yeni bir kod iste.",

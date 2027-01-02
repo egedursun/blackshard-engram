@@ -55,15 +55,17 @@ pub struct Refusal {
     pub price_micro: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub need_micro: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gift_only: bool,
 }
 
 impl Refusal {
     pub fn of(id: &str, reason: Refused) -> Self {
-        Self { id: Some(id.to_string()), reason, price_micro: None, need_micro: None }
+        Self { id: Some(id.to_string()), reason, price_micro: None, need_micro: None, gift_only: false }
     }
 
     pub fn room(reason: Refused) -> Self {
-        Self { id: None, reason, price_micro: None, need_micro: None }
+        Self { id: None, reason, price_micro: None, need_micro: None, gift_only: false }
     }
 }
 

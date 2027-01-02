@@ -102,6 +102,12 @@ pub async fn top_up(id: &str, credits: i64) -> AppResult<super::BalanceView> {
     Ok(balance.into())
 }
 
+pub async fn redeem_gift(id: &str, code: &str) -> AppResult<collective_protocol::gifts::GiftRedeemed> {
+    let code = super::setup::gift_code(code)?;
+    let token = with_session(id, |s| Ok(s.token.clone()))?;
+    Ok(Client::new()?.with_token_json(Method::POST, &collective_protocol::gifts::paths::copy_redeem(id), &token, &collective_protocol::gifts::GiftRedeem { code }).await?)
+}
+
 pub async fn purchase(id: &str, package: &str, waive_withdrawal: bool) -> AppResult<collective_protocol::api::Purchase> {
     let token = with_session(id, |s| Ok(s.token.clone()))?;
     let body = collective_protocol::api::PurchaseStart { package: package.into(), waive_withdrawal };

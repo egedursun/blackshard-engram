@@ -18,7 +18,7 @@ import { SetupWizard } from "@/pages/collective/setup-wizard";
 import { useCollective } from "@/pages/collective/use-collective";
 import { Bar } from "@/components/ui/skeleton";
 
-const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp };
+const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp, redeem: api.collectiveGiftRedeem };
 
 const SELECTED_BORDER = {
   background: "linear-gradient(color-mix(in oklab, var(--card) 88%, var(--brand-violet)), var(--card)) padding-box, linear-gradient(135deg, var(--brand-violet), var(--brand-cyan) 55%, var(--brand-pink)) border-box",

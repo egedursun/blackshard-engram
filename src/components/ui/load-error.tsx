@@ -32,7 +32,7 @@ export function ErrorValue({ className }: { className?: string }) {
   );
 }
 
-export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { title: string; detail?: string | null; onRetry?: () => void; onDismiss?: () => void; className?: string }) {
+export function LoadNotice({ title, detail, onRetry, action, onDismiss, className }: { title: string; detail?: string | null; onRetry?: () => void; action?: { label: string; onClick: () => void }; onDismiss?: () => void; className?: string }) {
   return (
     <div role="alert" className={cn("rounded-lg bg-destructive/[0.06] px-3 py-2 ring-1 ring-inset ring-destructive/25", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-5">
@@ -42,6 +42,11 @@ export function LoadNotice({ title, detail, onRetry, onDismiss, className }: { t
           <button type="button" onClick={onRetry} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <RotateCcw className="size-3" aria-hidden="true" />
             {t.common.retry}
+          </button>
+        )}
+        {action && (
+          <button type="button" onClick={action.onClick} className="inline-flex cursor-pointer items-center gap-1 rounded-md font-medium text-foreground/85 underline-offset-2 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
+            {action.label}
           </button>
         )}
         {onDismiss && (
