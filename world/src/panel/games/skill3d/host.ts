@@ -5,7 +5,10 @@ import { HOST } from "./rules";
 
 export type SkillTokens = { mine: string; theirs: string; backdrop: string; text: string; muted: string; warning: string };
 
-export type Stats = { calls: number; triangles: number; frames: number; budget: number };
+/// A frame's draw calls and triangles, the frames drawn, and what the pane's renderer holds on the GPU (geometries,
+/// textures and compiled programs): counts a pane must keep flat over a whole game (tests/ui and e2e read them off
+/// `window.__skill3d`).
+export type Stats = { calls: number; triangles: number; frames: number; budget: number; geometries?: number; textures?: number; programs?: number };
 
 export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor" | "forceContextLoss">>;
 
@@ -121,7 +124,7 @@ export function createHost(o: HostOptions): SkillHost {
       scene.environmentIntensity = HOST.envIntensity;
     }
   }
-  const stats: Stats = { calls: 0, triangles: 0, frames: 0, budget: o.budget };
+  const stats: Stats = { calls: 0, triangles: 0, frames: 0, budget: o.budget, geometries: 0, textures: 0, programs: 0 };
   const query = motionQuery();
   let reduced = query?.matches ?? false;
   const reducedListeners = new Set<(r: boolean) => void>();
@@ -147,6 +150,10 @@ export function createHost(o: HostOptions): SkillHost {
     stats.calls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
     stats.frames++;
+    const info = renderer.info as Partial<THREE.WebGLInfo>;
+    stats.geometries = info.memory?.geometries ?? 0;
+    stats.textures = info.memory?.textures ?? 0;
+    stats.programs = info.programs?.length ?? 0;
     if (stats.calls > o.budget) o.onBudget?.({ ...stats });
     if (typeof window !== "undefined" && window.__skill3d) window.__skill3d[o.name] = { ...stats };
   };

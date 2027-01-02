@@ -30,6 +30,24 @@ import { cue, preloadPong } from "./sounds";
 
 type Who = "owner" | "engram";
 
+/// A drawn frame, for the stills and the play-through checks (e2e reads `window.__pongTrace` when it sets it to an
+/// array): the moment, the throw playing (or -1 while aiming and -2 for the owner's ball before the engine's answer),
+/// the ball's place in the table's frame, and what the engine scored the throw.
+export type PongTrace = { now: number; i: number; tau: number; ball: [number, number, number] | null; landing: string | null; cup: number | null; look: string; splash: boolean };
+
+declare global {
+  interface Window {
+    __pongTrace?: PongTrace[];
+  }
+}
+
+function traced(f: PongFrame, now: number, p: { i: number; t0: number; t: PongThrowView } | null, i: number): void {
+  const out = typeof window !== "undefined" ? window.__pongTrace : undefined;
+  if (!out) return;
+  out.push({ now, i: p ? p.i : i, tau: p ? (now - p.t0) / 1000 : 0, ball: f.ball ? [f.ball[0], f.ball[1], f.ball[2]] : null, landing: p ? p.t.landing : null, cup: p?.t.cup?.n ?? null, look: f.look, splash: !!f.splash });
+  if (out.length > 20000) out.splice(0, out.length - 20000);
+}
+
 type Play = {
   i: number;
   t: PongThrowView;
@@ -505,6 +523,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
           publishPlaying(null);
         }
       }
+      traced(f, now, p, p.i);
       s.draw(f);
       return true;
     }
@@ -519,6 +538,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       const v = launchLocal("owner", l.pitch, l.yaw, speedOf(inp.sentPower));
       if (t < l.flight) f.ball = flightAt(releaseLocal("owner"), v, t);
       if (now - inp.sentAt > I.wait) inp.phase = "idle";
+      traced(f, now, null, -2);
       s.draw(f);
       return true;
     }
@@ -541,6 +561,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       }
       f.hand = { pose: inp.phase === "charge" ? "cocked" : "aim", k: inp.phase === "charge" ? Math.min(1, held / 0.25) : 0, holding: true };
       meter.set(inp.phase === "charge" ? meterAt(held) : 0);
+      traced(f, now, null, -1);
       s.draw(f);
       return true;
     }
