@@ -422,6 +422,11 @@ export const FLOOR_PATTERNS: Record<string, FloorPattern> = {
   ayrilmis: { kind: "plank", size: 0.5, length: 1.0, vary: 0.03 },
 };
 
+// The least a piece fixed on a face (a lens, a trim, a print, a lip) stands out in front of the face it overlaps and
+// looks different from, wherever first person can see the two: more than first person's depth buffer tells apart
+// across the house (tests/junctions.ts, MAX_GAP). Closer than that, two such faces flicker from far off.
+export const STANDOFF = 0.006;
+
 export const PANELS = { bay: 1.2, reveal: 0.026, depth: 0.014, base: 0.1, dado: 1.0, top: 2.66, crown: 2.8 };
 
 export const SCONCE = { every: 2, w: 0.05, h: 0.4, y: 1.5, depth: 0.03, glow: 1.6, clear: 0.7 };

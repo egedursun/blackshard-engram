@@ -5,8 +5,8 @@ import drones from "../protocol/drones.json";
 import { WINDOW_HEAD, WINDOW_SILL } from "../layout";
 import { COLORS as STRUCTURE_COLORS, COURT, DOOR_LEAF_T, FIRST_PERSON_DOOR_HEAD, CUT_WALL_HEIGHT, FULL_WALL_HEIGHT, GLASS_DOORS, GREENHOUSE_ROOM, INNER, TERRACE, WALL_T, corridorRects, courtRects, doorInfos, minusBoxes, onTerraceGlass, terraceRect, uniqueWalls, type DoorDress, type DoorLeaf } from "./building";
 import { mergeSafe } from "./geometry";
-import { FLOORS, ROOM_ACCENT } from "./theme";
-import { VIEWS, viewPlans } from "./views";
+import { FLOORS, ROOM_ACCENT, STANDOFF } from "./theme";
+import { VIEWS, viewBox, viewPlans } from "./views";
 import { corridorWalls } from "./corridor-walls";
 
 // First person (human-scratchpad/DUNYAYA-GIRIS.md, "Tavan"): every room gets a real ceiling with its skylights and
@@ -25,8 +25,9 @@ export const CEILING = {
   hang: 0.003,
   // Raised walls and lintels stop this far under the slab.
   below: 0.002,
-  // A raised piece that hides a piece of the top-down view (a window's low strip and its cap) stands this far past it.
-  enclose: 0.003,
+  // A raised piece that hides a piece of the top-down view (a window's low strip and its cap) stands this far past it:
+  // far enough that the depth buffer never lets the hidden face through from across the house.
+  enclose: STANDOFF,
   // A pane's edge stands this far inside the opaque frame or cap that holds it, so its end faces lie inside that.
   bury: 0.01,
   doorHead: FIRST_PERSON_DOOR_HEAD,
@@ -441,9 +442,21 @@ export function raisedWalls(c: Collector): void {
   const own = roofed();
   const fulls = uniqueWalls().filter((w) => w.height === "full").map((w) => w.box);
   const plans = viewPlans();
+  // The view frames' wall pieces (views.ts) stand from the cut height to their top, with the raised wall on them: a
+  // raised wall of another wall meeting one (in a corner, in a T) stops at its faces up to there, as it stops at a
+  // full wall's faces, so the two never run through one square with their faces on one plane.
+  const frames = plans.map((p) => ({ box: viewBox(p, p.a, p.b, p.back, p.face), top: p.top + VIEWS.line + 0.002 }));
+  const hit = (a: Box, b: Box) => a[0] < b[2] - 1e-6 && a[2] > b[0] + 1e-6 && a[1] < b[3] - 1e-6 && a[3] > b[1] + 1e-6;
   const solid = (b: Box, y0: number, y1: number) => {
-    const into = fulls.filter((f) => f[0] < b[2] && f[2] > b[0] && f[1] < b[3] && f[3] > b[1]);
-    for (const p of clip(b, into)) c.box("solid", p, y0, y1, wall);
+    const into = fulls.filter((f) => hit(f, b));
+    for (const p of clip(b, into)) {
+      const over = frames.filter((f) => hit(f.box, p));
+      for (const q of clip(p, over.map((f) => f.box))) c.box("solid", q, y0, y1, wall);
+      for (const f of over) {
+        const q: Box = [Math.max(p[0], f.box[0]), Math.max(p[1], f.box[1]), Math.min(p[2], f.box[2]), Math.min(p[3], f.box[3])];
+        c.box("solid", q, Math.max(y0, f.top), y1, wall);
+      }
+    }
   };
   for (const w of uniqueWalls()) {
     if (w.height !== "cut") continue;

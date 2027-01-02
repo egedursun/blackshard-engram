@@ -1,8 +1,8 @@
 import { house, type Box } from "../house";
-import { CUT_WALL_HEIGHT, WALL_T, corridorRects, doorInfos, uniqueWalls } from "./building";
+import { CUT_WALL_HEIGHT, WALL_T, corridorRects, doorInfos, minusBoxes, uniqueWalls } from "./building";
 import type { Collector } from "./ceilings";
 import { CEILING_TONES, roofed } from "./ceilings";
-import { ROOM_ACCENT, TONES } from "./theme";
+import { ROOM_ACCENT, STANDOFF, TONES } from "./theme";
 import { HALL_TONES } from "./theme-venues";
 import { viewPlans } from "./views";
 
@@ -169,20 +169,20 @@ function frame(d: Dress, f: Face, u0: number, u1: number, y0: number, y1: number
   return n - 0.01;
 }
 
-// The picture inside a mat: blocks of colour, each a little prouder than the one it overlaps, so no two faces share a
-// plane. kinds: a horizon (sky, sun, stepped hills), colour blocks, bars, a portrait, a plant.
+// The picture inside a mat: blocks of colour, each laid over the ones before it. Like a real print it is flat: every
+// block is cut out of the blocks under it, and the pieces left stand side by side at one depth, STANDOFF out of the mat,
+// so no two faces of it overlap and none lies close in front of another. kinds: a horizon (sky, sun, stepped hills),
+// colour blocks, bars, a portrait, a plant.
 type Art = "horizon" | "blocks" | "bars" | "portrait" | "plant" | "shore";
 
 function picture(d: Dress, f: Face, u0: number, u1: number, y0: number, y1: number, n: number, art: Art, palette: readonly string[], seed: number): void {
   const w = u1 - u0;
   const h = y1 - y0;
-  let layer = 0;
-  // Each block sits a little prouder than the last and a little smaller, its back a little further out, so no two
-  // blocks' faces share a plane where they overlap.
+  // Each piece as a box on the wall: [u0, y0, u1, y1].
+  let laid: { r: Box; hex: string }[] = [];
   const blk = (x0: number, x1: number, b0: number, b1: number, hex: string) => {
-    layer++;
-    const e = 0.0006 * layer;
-    put(d, "art", "solid", f, u0 + x0 * w + e, u0 + x1 * w - e, y0 + b0 * h + e, y0 + b1 * h - e, n - 0.004 + 0.0004 * layer, n + 0.0015 * layer, hex);
+    const r: Box = [u0 + x0 * w, y0 + b0 * h, u0 + x1 * w, y0 + b1 * h];
+    laid = [...laid.flatMap((l) => minusBoxes(l.r, [r]).map((q) => ({ r: q, hex: l.hex }))), { r, hex }];
   };
   const P = T.photo;
   const c = (k: number) => palette[(k + Math.floor(seed * 7)) % palette.length];
@@ -220,6 +220,7 @@ function picture(d: Dress, f: Face, u0: number, u1: number, y0: number, y1: numb
     blk(0.5, 0.74, 0.6, 0.72, TONES.corridor.leaves[2]);
     blk(0.3, 0.5, 0.7, 0.82, TONES.corridor.leaves[4]);
   }
+  for (const l of laid) put(d, "art", "solid", f, l.r[0], l.r[2], l.r[1], l.r[3], n - 0.004, n + STANDOFF, l.hex);
 }
 
 // The room's accent among the corridor's painting palettes, so a print reads as the room beside it.
@@ -258,13 +259,13 @@ function photos(d: Dress, f: Face, mid: number, bottom: number, seed: number): n
   return top;
 }
 
-// A framed mirror: a pale glass face with two glints across it.
+// A framed mirror: a pale glass face STANDOFF out of the mat, two glints STANDOFF out of the glass.
 function mirror(d: Dress, f: Face, mid: number, w: number, h: number, bottom: number, seed: number): void {
   const u0 = mid - w / 2;
   const u1 = mid + w / 2;
   const n = frame(d, f, u0, u1, bottom, bottom + h, T.frames[1 + (Math.floor(seed * 2) % 2) * 2], 0.045);
-  put(d, "mirror", "solid", f, u0 + 0.05, u1 - 0.05, bottom + 0.05, bottom + h - 0.05, n - 0.002, n + 0.002, T.mirror);
-  for (const [x, g] of [[0.3, 0.05], [0.42, 0.02]] as const) put(d, "mirror", "solid", f, u0 + w * x, u0 + w * x + g, bottom + h * 0.2, bottom + h * 0.8, n + 0.002, n + 0.004, T.glint);
+  put(d, "mirror", "solid", f, u0 + 0.05, u1 - 0.05, bottom + 0.05, bottom + h - 0.05, n - 0.002, n + STANDOFF, T.mirror);
+  for (const [x, g] of [[0.3, 0.05], [0.42, 0.02]] as const) put(d, "mirror", "solid", f, u0 + w * x, u0 + w * x + g, bottom + h * 0.2, bottom + h * 0.8, n, n + 2 * STANDOFF, T.glint);
 }
 
 // A floating shelf with three keepsakes on it: a stack of books, a vase and a little standing frame.
@@ -281,7 +282,7 @@ function shelf(d: Dress, f: Face, mid: number, w: number, y: number, seed: numbe
   put(d, "keepsake", "solid", f, vx - 0.025, vx + 0.025, y + 0.2, y + 0.26, 0.055, 0.105, paletteFor(f.room, seed)[0]);
   const px = mid + w / 2 - 0.13;
   put(d, "keepsake", "solid", f, px - 0.08, px + 0.08, y + 0.03, y + 0.24, 0.05, 0.065, T.frames[0]);
-  put(d, "keepsake", "solid", f, px - 0.06, px + 0.06, y + 0.05, y + 0.22, 0.065, 0.069, T.photo.sky);
+  put(d, "keepsake", "solid", f, px - 0.06, px + 0.06, y + 0.05, y + 0.22, 0.065, 0.065 + STANDOFF, T.photo.sky);
 }
 
 // A hook rail by a door: a board with four hooks, a bag on one of them.
@@ -303,7 +304,7 @@ function hooks(d: Dress, f: Face, mid: number, seed: number): void {
 function sconce(d: Dress, f: Face, at: number): void {
   const S = W.sconce;
   put(d, "sconce", "solid", f, at - S.w, at + S.w, S.y, S.y + S.h, 0, S.depth, T.rail);
-  put(d, "sconce", "lamp", f, at - S.w * S.lens, at + S.w * S.lens, S.y + S.inset, S.y + S.h - S.inset, S.depth, S.depth + 0.004, CEILING_TONES.corridor.lamp);
+  put(d, "sconce", "lamp", f, at - S.w * S.lens, at + S.w * S.lens, S.y + S.inset, S.y + S.h - S.inset, S.depth, S.depth + STANDOFF, CEILING_TONES.corridor.lamp);
 }
 
 // The wainscot and its rail along a run of the face, in bays.

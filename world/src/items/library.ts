@@ -433,7 +433,8 @@ function mailTube(s: Size): THREE.Group {
   const pipeBottom = chamberY + 0.34;
   const pipeTop = TUBE_TOP - 0.12;
   put(g, G.cyl(0.075, 0.075, pipeTop - pipeBottom, 28), M.glass(), [tx, (pipeTop + pipeBottom) / 2, tz], { name: "tube.pipe" });
-  for (const y of [pipeBottom + 0.02, 1.75, pipeTop - 0.02 + FLUSH]) put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, y, tz], { name: "tube.joint" });
+  // The end joints sleeve the pipe's ends, standing a little past them, so a joint's end never lies on the pipe's.
+  for (const y of [pipeBottom + 0.02 - FLUSH, 1.75, pipeTop - 0.02 + FLUSH]) put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, y, tz], { name: "tube.joint" });
   put(g, G.cyl(0.05, 0.05, 0.16, 20), P.tone(2), [tx, 1.98, tz], { name: "tube.capsule" });
   const colZ = -D / 2 + 0.06;
   put(g, G.rbox(0.16, 1.62 - (H + 0.04), 0.1, 0.03), shell, [tx, (H + 0.04 + 1.62) / 2, colZ], { name: "tube.column" });
@@ -453,7 +454,7 @@ function mailTube(s: Size): THREE.Group {
   const ceiling = MAIL.ceiling;
   put(g, G.cyl(MAIL.pipeR, MAIL.pipeR, ceiling - riseFrom, 28), M.glass(), [tx, (riseFrom + ceiling) / 2, riseZ], { name: "tube.run" });
   put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, runY, runFrom], { rot: [Math.PI / 2, 0, 0], name: "tube.joint" });
-  put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, riseFrom + 0.02, riseZ], { name: "tube.joint" });
+  put(g, G.cyl(0.085, 0.085, 0.04, 28), chrome, [tx, riseFrom + 0.02 - FLUSH, riseZ], { name: "tube.joint" });
   put(g, G.cyl(0.12, 0.12, 0.03, 32), shell, [tx, ceiling, riseZ], { name: "tube.flange" });
   put(g, G.torus(0.1, 0.006, 32), M.glow(), [tx, ceiling - 0.016, riseZ], { rot: [Math.PI / 2, 0, 0], name: "glow.flange" });
   for (const y of [1.2, 1.62, 2.0]) put(g, G.torus(MAIL.pipeR + 0.004, 0.004, 28), M.glow(C.glowSoft, 1.1), [tx, y + 0.04, tz], { rot: [Math.PI / 2, 0, 0], name: "glow.pipe" });
@@ -499,7 +500,8 @@ function magnetBoard(s: Size): THREE.Group {
       put(g, G.bev(0.24, 0.18, 0.002, 0.0006), P.paper(), [ox, oy, z + 0.001], { name: "face.card" });
       put(g, G.box(0.21, 0.13, 0.002), P.print(k + j), [ox, oy + 0.012, z + 0.0016], { name: "face.image" });
       if (j === n - 1) text.push({ p: [ox - 0.03, oy - 0.07, z + 0.0026], s: [0.15, 0.008, 0.001] });
-      put(g, G.box(0.21 - 2 * FLUSH, 0.04, 0.002), mat(THEME.library.printShade, { rough: 0.6 }), [ox, oy - 0.033, z + 0.0026], { name: "face.band" });
+      // The band's underside stands FLUSH over the image's, which it overlaps.
+      put(g, G.box(0.21 - 2 * FLUSH, 0.04 - FLUSH, 0.002), mat(THEME.library.printShade, { rough: 0.6 }), [ox, oy - 0.033 + FLUSH / 2, z + 0.0026], { name: "face.band" });
       put(g, G.cyl(0.016, 0.016, 0.002, 16), M.white(), [ox + 0.06, oy + 0.04, z + 0.0028], { rot: [Math.PI / 2, 0, 0], name: "face.sun" });
       if (j === n - 1) magnets.push({ p: [ox, oy + 0.085, z + 0.006 + 2 * FLUSH], r: [Math.PI / 2, 0, 0] });
     }

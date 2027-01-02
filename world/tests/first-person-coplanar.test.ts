@@ -4,7 +4,7 @@ import { house, type Box } from "../src/house";
 import { PARTITIONS, loadLateItems, pieces, placements } from "../src/items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL } from "../src/layout";
 import { FIRST_PERSON_DOOR_HEAD, WALL_T, buildBuilding, doorInfos, uniqueWalls } from "../src/scene/building";
-import { CASING, buildHouseCeilings, doorDress } from "../src/scene/ceilings";
+import { CASING, CEILING, buildHouseCeilings, doorDress } from "../src/scene/ceilings";
 import { ISO } from "../src/scene/camera";
 import { buildBatches } from "../src/scene/instancer";
 import { viewPlans } from "../src/scene/views";
@@ -263,7 +263,9 @@ function footprints(): Box[] {
         [x1 - h, z0 - h, x1 + h, z1 + h],
       ];
     });
-  return [...uniqueWalls().map((w) => w.box), ...doors, ...house.obstacles.filter((o) => PARTITIONS[o.name]).map((o) => o.box), ...station.walls.map((w) => w.box), ...stationDoors, ...pavilions].map((b) => grow(b, 0.005));
+  // Grown by what a window's raised sill stands past the wall it encloses (CEILING.enclose), and a millimetre more.
+  const slack = Math.max(0.005, CEILING.enclose + 0.001);
+  return [...uniqueWalls().map((w) => w.box), ...doors, ...house.obstacles.filter((o) => PARTITIONS[o.name]).map((o) => o.box), ...station.walls.map((w) => w.box), ...stationDoors, ...pavilions].map((b) => grow(b, slack));
 }
 
 // No light of the ceilings comes lower than this (CEILING.pendant.low, 1.95 m, less its lamp): a solid piece of first
