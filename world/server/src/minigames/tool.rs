@@ -242,6 +242,7 @@ impl App {
                     stroke: None,
                     left: None,
                     drunk: 0,
+                    practice: 0,
                 };
                 match self.game_engram_shoot(world, aim, more, target) {
                     Ok(Moved::Played(shot)) => {

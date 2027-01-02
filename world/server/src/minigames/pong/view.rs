@@ -211,22 +211,24 @@ pub fn diagram(r: &Rack) -> String {
         .join("\n")
 }
 
-/// The hand's variation at the natural speed at the rack's middle, sideways and along the table (millimetres).
-pub fn spread_mm() -> (f64, f64) {
+/// The engram's hand's variation at the natural speed at the rack's middle, sideways and along the table (millimetres),
+/// at its practice's level, sober.
+pub fn spread_mm(practice: u32) -> (f64, f64) {
+    let k = super::hand_spread(super::hand_of(practice));
     let (x, y) = (0.0, BACK_MM + 1.5 * crate::rules::pong::row_mm());
     let aimed = physics::solve(x, y, SPEED_NATURAL);
     let at = |l: physics::Launch| physics::fly(l);
     let base = at(aimed);
     let side = at(physics::Launch {
-        yaw: aimed.yaw + ENGRAM_NOISE.yaw,
+        yaw: aimed.yaw + ENGRAM_NOISE.yaw * k,
         ..aimed
     });
     let up = at(physics::Launch {
-        pitch: aimed.pitch + ENGRAM_NOISE.pitch,
+        pitch: aimed.pitch + ENGRAM_NOISE.pitch * k,
         ..aimed
     });
     let fast = at(physics::Launch {
-        speed: aimed.speed * (1.0 + ENGRAM_NOISE.speed),
+        speed: aimed.speed * (1.0 + ENGRAM_NOISE.speed * k),
         ..aimed
     });
     let along = (up.y - base.y).hypot(fast.y - base.y);
@@ -246,7 +248,6 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
     let full = triangle(CUPS);
     let point = full.iter().map(|c| c.2).fold(0.0, f64::max);
     let natural = physics::solve(0.0, BACK_MM + 1.5 * crate::rules::pong::row_mm(), SPEED_NATURAL);
-    let (sx, sy) = spread_mm();
     let mut out = vec![
         pw(PongWords::Rules, &[]),
         pw(
@@ -264,8 +265,6 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
             &[
                 ("flight", &one(physics::fly(natural).t, lang)),
                 ("apex", &one(physics::apex(natural), lang)),
-                ("sx", &format!("{:.0}", (sx / 5.0).round() * 5.0)),
-                ("sy", &format!("{:.0}", (sy / 5.0).round() * 5.0)),
                 ("clean", &mm(CLEAN_MM)),
                 ("min", &one(SPEED_MIN, lang)),
                 ("max", &one(SPEED_MAX, lang)),
@@ -320,6 +319,25 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
         ));
     }
     out
+}
+
+/// The engram's beer pong level as a fact of its turn: what its practice has made of its hand.
+pub fn hand_line(practice: u32, lang: Lang) -> String {
+    let level = super::hand_of(practice);
+    let (sx, sy) = spread_mm(practice);
+    let next = crate::rules::pong::PRACTICE.iter().find(|&&n| n > practice);
+    let name = lang.pick(crate::text::minigames::game_words(level.name())).to_lowercase();
+    let words = if next.is_some() { PongWords::Hand } else { PongWords::HandTop };
+    fill(
+        w(lang, words),
+        &[
+            ("level", &name),
+            ("games", &practice.to_string()),
+            ("sx", &format!("{:.0}", (sx / 5.0).round() * 5.0)),
+            ("sy", &format!("{:.0}", (sy / 5.0).round() * 5.0)),
+            ("next", &next.map(|n| n.to_string()).unwrap_or_default()),
+        ],
+    )
 }
 
 /// The engram's drunk level as a fact of its turn: what it does to its hand (none when sober).
@@ -434,6 +452,7 @@ mod tests {
             },
             Player::Engram,
             2,
+            0,
             &mut rng,
             10,
         );
@@ -481,10 +500,17 @@ mod tests {
         assert_eq!(drunk_line(0, Lang::En), None);
         assert_eq!(
             drunk_line(2, Lang::En).unwrap(),
-            "Your drunk level is 2 of 3: your hand's variation is 14% wider."
+            "Your drunk level is 2 of 3: your hand's variation is 20% wider."
         );
-        let (sx, sy) = spread_mm();
-        assert!((40.0..90.0).contains(&sx) && (60.0..140.0).contains(&sy), "{sx} {sy}");
+        let (sx, sy) = spread_mm(0);
+        assert!((55.0..75.0).contains(&sx) && (85.0..125.0).contains(&sy), "a beginner's hand: {sx} {sy}");
+        let (mx, my) = spread_mm(1000);
+        assert!(mx < sx * 0.7 && my < sy * 0.7, "a master's is steadier: {mx} {my}");
+        assert_eq!(
+            hand_line(0, Lang::En),
+            "Your beer pong level is beginner (0 games of it finished before this one): at power 0.5 your throw varies by about 65 mm sideways and 105 mm along the table (one standard deviation). It steadies as you play: the next level comes at 3 games."
+        );
+        assert!(hand_line(40, Lang::Tr).contains("usta"), "{}", hand_line(40, Lang::Tr));
     }
 
     #[test]
@@ -515,6 +541,7 @@ mod tests {
                     spin: 0.0,
                 },
                 by,
+                0,
                 0,
                 &mut rng,
                 1000 * k as i64,

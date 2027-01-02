@@ -388,7 +388,7 @@ impl Game {
         let by = self.turn().unwrap_or(Player::Owner);
         if let Board::Pong(p) = &mut self.board {
             let aim = skill::clean_pong(aim, target, p.target())?;
-            let thrown = p.throw(aim, by, more.drunk, &mut skill::Fair { pull: &skill::FAIR }, crate::db::now_ms());
+            let thrown = p.throw(aim, by, more.drunk, more.practice, &mut skill::Fair { pull: &skill::FAIR }, crate::db::now_ms());
             return Ok(skill::Landed::Pong(Box::new(thrown)));
         }
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
@@ -1034,6 +1034,7 @@ impl AimIn {
                 }),
                 left: self.left,
                 drunk: 0,
+                practice: 0,
             },
         )
     }
