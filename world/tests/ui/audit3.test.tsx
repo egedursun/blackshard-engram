@@ -145,7 +145,7 @@ describe("M10. the header at the desktop minimum window", () => {
     });
     await settle();
     const menu = document.querySelector("[data-header-more]") as HTMLElement;
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Hakkında"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent)).toEqual(["Klavye kısayolları", "Hakkında", "Başka anahtarla gir", "Çıkış yap"]);
     expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Türkçe", "true"],
       ["English", "false"],
@@ -167,7 +167,7 @@ describe("M10. the header at the desktop minimum window", () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 
-  it("keeps every button in the header when the panel is wide", async () => {
+  it("keeps every button in the header when the panel is wide, with only the language and the account in its more menu", async () => {
     Width.px = 560;
     vi.stubGlobal("ResizeObserver", Width);
     const r = await rig({ messages: [msg({ message_id: 2, text: "tamam" })] });
@@ -176,8 +176,9 @@ describe("M10. the header at the desktop minimum window", () => {
     await settle();
     const head = r.$("[data-panel-header]")!;
     expect(head.hasAttribute("data-narrow")).toBe(false);
-    expect(head.querySelector('[data-action="more"]')).toBeNull();
+    expect(head.querySelector('[data-action="more"]')).not.toBeNull();
     expect(head.querySelector('[data-action="shortcuts"]')).not.toBeNull();
+    expect(head.querySelector('[data-action="info"]')).not.toBeNull();
     expect(within(r.$("[data-conversation-header]")!).getByRole("button", { name: "Görevler" })).not.toBeNull();
     Width.px = 400;
   });
