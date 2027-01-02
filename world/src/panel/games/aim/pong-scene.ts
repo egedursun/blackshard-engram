@@ -10,7 +10,7 @@ import { PONG_TONES } from "../../../scene/theme-venues";
 import type { SkillHost } from "../skill3d/host";
 import { flatten, instanced, type Pool } from "./common";
 import { elbowFor, pointHand, reach } from "./props/reach";
-import { PONG_SCENE as S } from "./rules";
+import { PONG_FOLLOW, PONG_SCENE as S } from "./rules";
 
 // Beer pong's pane scene, in the table's own frame (items/pong/dims.ts: the owner's end -z, the engram's +z): the
 // terrace at night round the very table the World draws (items/pong/models.ts), the cups instanced, the engram behind
@@ -46,6 +46,9 @@ export type PongFrame = {
   /// The camera: aiming close at the engram's rack, pulled back to see the engram's reaction and drink, or over the
   /// table watching the engram's throw come down on the owner's cups.
   look: "owner" | "react" | "watch";
+  /// A missed ball the camera follows to where it comes to rest (over `look` while set): the ball and which way along
+  /// the table it was thrown (+1 the owner's, toward the engram's end; -1 the engram's).
+  follow?: { at: [number, number, number]; dir: 1 | -1 } | null;
   /// Seconds since the last frame, for the camera's easing; null snaps it.
   dt: number | null;
 };
@@ -441,13 +444,23 @@ export function createPongScene(host: SkillHost, look: Look, tones: { mine: stri
     settling: () => goal.distanceTo(eye) > 0.002 || Math.abs(goalFov - lens.fov) > 0.02,
     draw(f) {
       const C = f.look === "watch" ? S.watch : f.look === "react" ? S.react : S.owner;
-      goal.set(...C.eye);
-      goalFov = C.fov;
+      const F = PONG_FOLLOW;
+      const chase = f.follow ?? null;
+      // Following a missed ball (as the archery pane chases its arrow): the view stands back along the ball's way and
+      // to the side, raised over it and never below `floor`, its aim on the ball itself, so a ball that sails long
+      // past the rack, off the table and onto the terrace floor stays in the middle of the frame as it bounces and
+      // rolls; then it eases back to the play's own view.
+      const want = chase ? v.set(chase.at[0] * 0.35 + F.side, Math.max(F.floor, chase.at[1] + F.up), chase.at[2] - chase.dir * F.back) : v.set(...C.eye);
+      goal.copy(want);
+      goalFov = chase ? F.fov : C.fov;
       // The camera eases between the aiming and the watching view; the first frame (and reduced motion) snaps.
-      const k = lens.fov === 0 || f.dt === null ? 1 : 1 - Math.exp(-f.dt / S.blend);
-      eye.lerp(v.set(...C.eye), k);
-      at.lerp(v.set(...C.at), k);
-      const fov = lens.fov === 0 ? C.fov : lens.fov + (C.fov - lens.fov) * k;
+      const snap = lens.fov === 0 || f.dt === null;
+      const k = snap ? 1 : 1 - Math.exp(-f.dt! / (chase ? F.eye : S.blend));
+      const kAt = snap ? 1 : 1 - Math.exp(-f.dt! / (chase ? F.look : S.blend));
+      eye.lerp(goal, k);
+      if (chase) at.lerp(v.set(...chase.at), kAt);
+      else at.lerp(v.set(...C.at), kAt);
+      const fov = lens.fov === 0 ? goalFov : lens.fov + (goalFov - lens.fov) * k;
       camera.position.copy(eye);
       if (Math.abs(lens.fov - fov) > 1e-4) {
         lens.fov = fov;

@@ -201,6 +201,24 @@ export const PONG_BEATS = {
   rack: 0.55,
   after: 0.35,
   reduced: 0.25,
+  // A missed ball is followed from this long before it reaches the rim plane to where it comes to rest (items/pong/
+  // path.ts: past the rack, off the table's end or side, the floor and the roll), held there a moment, and the view is
+  // given this long to ease back before the play is over.
+  followLead: 0.12,
+  followHold: 0.35,
+  followBack: 0.75,
 };
+
+// Beer pong's presentation timeline (pong-timeline.ts): the throws play one after another in the server's order, and
+// the owner's controls unlock only once every earlier throw has played out. A backlog (after a reconnect or a tab
+// return) catches up: with `catchUpFrom` or more throws waiting behind the one playing it plays at `catchUpRate`, and
+// past `keep` waiting the oldest are settled at once. A quick engram's four balls of a balls-back turn (they can come
+// in within a few milliseconds of each other) all play, the first a little faster.
+export const PONG_TIMELINE = { catchUpFrom: 3, catchUpRate: 2, keep: 6 };
+
+// The follow camera on a missed ball (pong-scene.ts): the view stands back along the ball's way and to the side,
+// raised, and keeps the ball in the middle (its aim eases in `look` s, its place in `eye` s, as the archery pane's
+// chase does).
+export const PONG_FOLLOW = { side: -1.35, back: 1.05, up: 0.75, floor: 1.15, fov: 44, look: 0.07, eye: 0.3 };
 
 export const RESULT_MS = { darts: 500, archery: 1400, reduced: 300, card: 1100, impact: 1600, timing: 1800 };
