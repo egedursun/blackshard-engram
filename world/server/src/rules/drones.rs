@@ -23,6 +23,8 @@ pub const HEAD_MARGIN_M: f64 = 0.062;
 pub const DIP_M: f64 = 0.45;
 pub const DIP_SLOPE: f64 = 1.0;
 
+/// The doors whose head is not the house's (the layout's `door_head`, under the first-person lintels): the greenhouse's
+/// glass door and the terrace's. Every other door has the house's head.
 pub const DOOR_HEADS: [(&str, f64); 2] = [("sera", 2.25), ("teras", 2.6)];
 
 pub const SEP_H_M: f64 = 0.9;
