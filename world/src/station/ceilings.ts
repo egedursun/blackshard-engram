@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { Box } from "../house";
-import { CEILING, Collector, ceilingMaterials, dress, type CeilingStyle } from "../scene/ceilings";
+import { CEILING, CEILING_TONES, Collector, ceilingMaterials, dress, type CeilingStyle } from "../scene/ceilings";
+import { minusBoxes } from "../scene/building";
+import { domeGlass } from "./dome-glass";
 import { station, type Venue } from "./layout";
 import { STATION } from "./rules";
 import { STATION_TONES as T } from "./theme";
@@ -27,18 +29,7 @@ export const STATION_SHELLS: Record<string, Shell> = {
   galeri: { full: GALERI.full, cap: 0.05, front: GALERI.full, partition: GALERI.cut + 0.05, pass: GALERI.cut + 0.05, back: GALERI.cut + 0.05, style: "panel", accent: "#f5f4fb" },
 };
 
-const DOME = {
-  // Rings of the faceted dome: inset from the hull's edge as a share of its half-size, and height.
-  rings: [
-    [0, STATION.far.height],
-    [0.14, 12.5],
-    [0.3, 16.5],
-    [0.46, 18.6],
-  ] as [number, number][],
-  rib: 0.12,
-  bays: 6,
-  opacity: 0.07,
-};
+const TABLES = new Set(["cafe_table", "restoran_table", "bar_high_table"]);
 
 function horizontal(b: Box): boolean {
   return b[2] - b[0] >= b[3] - b[1];
@@ -70,14 +61,21 @@ function buildings(c: Collector): void {
     const ceil = S.full + S.cap;
     c.box("solid", v.box, ceil, ceil + CEILING.slab, T.wall);
     const inner: Box = [v.box[0] + 0.16, v.box[1] + 0.16, v.box[2] - 0.16, v.box[3] - 0.16];
-    dress(c, inner, ceil, S.style, S.accent);
-    const fill = (b: Box, from: number) => c.box("solid", b, from + 0.002, ceil, T.wall);
+    // The ceiling's skin in the venue's style, under the slab inside the walls.
+    c.box("solid", inner, ceil - CEILING.skin, ceil, CEILING_TONES[S.style].skin);
+    // Lights over the venue's tables inside the building.
+    const anchors = (station.items as { item: string; box: Box }[]).filter((i) => TABLES.has(i.item) && i.box[0] >= inner[0] && i.box[2] <= inner[2] && i.box[1] >= inner[1] && i.box[3] <= inner[3]).map((i) => ({ box: i.box, low: CEILING.pendant.low }));
+    dress(c, inner, ceil - CEILING.skin, S.style, S.accent, [], anchors);
+    // A fill stops at the faces of the building's full walls it runs into (the layout lets a cut wall's end reach into
+    // the corner of a full one), so it never doubles their faces or their cap.
+    const fulls = v.walls.filter((w) => w.height === "full").map((w) => w.box);
+    const fill = (b: Box, from: number) => {
+      for (const p of minusBoxes(b, fulls)) c.box("solid", p, from + 0.002, ceil, T.wall);
+    };
     for (const w of v.walls) {
       if (w.height === "full") continue;
-      if (w.height === "glass") {
-        fill(w.box, S.full);
-        continue;
-      }
+      // A glass wall (the gallery's) already carries its stone cap up to the ceiling's height in every view.
+      if (w.height === "glass") continue;
       if (w.side === "partition") {
         const along = horizontal(w.box);
         const a0 = along ? w.box[0] : w.box[1];
@@ -105,84 +103,197 @@ function buildings(c: Collector): void {
 }
 
 // The pavilions (the park, the camp) keep their camera-side glass at rail height in the top-down view; in first person
-// it runs up to the roof beam like the far sides.
+// it runs up to the roof beam like the far sides. Each run stops at the faces of the corner posts and, where it is
+// broken for a gate, at a mullion of its own, so no end of glass or transom lies on another face; the pane stands in the
+// roof beam.
 function pavilions(c: Collector): void {
   const Pv = STATION.pavilion;
+  const half = Pv.post / 2;
+  const m = Pv.mullion;
   for (const v of station.venues as Venue[]) {
     if (v.kind !== "pavilion") continue;
     const [x0, z0, x1, z1] = [v.box[0] + Pv.inset, v.box[1] + Pv.inset, v.box[2] - Pv.inset, v.box[3] - Pv.inset];
     const y0 = Pv.rail + 0.003;
-    const y1 = Pv.height - Pv.beam - 0.003;
+    const y1 = Pv.height - Pv.beam;
     const gaps = v.gates.map((g) => g.box);
     const cuts = gaps.filter((b) => b[1] <= z1 + 1 && b[3] >= z1 - 1).map((b) => [b[0] - 0.3, b[2] + 0.3] as const);
-    let at = x0;
-    const run = (a: number, b: number) => {
-      if (b - a < 0.05) return;
-      c.box("glass", [a, z1 - 0.01, b, z1 + 0.01], y0, y1, T.glass);
-      c.box("solid", [a, z1 - Pv.mullion / 2, b, z1 + Pv.mullion / 2], Pv.transom - Pv.mullion, Pv.transom, T.rib);
+    // A run along one side from a to b (along x on the z1 side, along z on the x1 side); `openA`/`openB`: that end is
+    // at a gate, not at a post.
+    const run = (alongX: boolean, line: number, a: number, b: number, openA: boolean, openB: boolean) => {
+      const box = (s: number, e: number, w: number): Box => (alongX ? [s, line - w, e, line + w] : [line - w, s, line + w, e]);
+      // The mullion stands deeper in the roof beam than the pane, so their tops never meet on one plane.
+      if (openA) c.box("solid", box(a, a + m, m / 2), Pv.rail, y1 + 2 * CEILING.bury, T.rib);
+      if (openB) c.box("solid", box(b - m, b, m / 2), Pv.rail, y1 + 2 * CEILING.bury, T.rib);
+      const s = openA ? a + m : a;
+      const e = openB ? b - m : b;
+      if (e - s < 0.05) return;
+      // The pane's ends stand inside the post or mullion it meets; the transom meets their faces.
+      c.box("glass", box(s - CEILING.bury, e + CEILING.bury, 0.01), y0, y1 + CEILING.bury, T.glass);
+      c.box("solid", box(s, e, m / 2), Pv.transom - m, Pv.transom, T.rib);
     };
+    let at = x0 + half;
+    let open = false;
     for (const [c0, c1] of [...cuts].sort((p, q) => p[0] - q[0])) {
-      if (c0 > at) run(at, c0);
+      if (c0 > at) run(true, z1, at, c0, open, true);
       at = Math.max(at, c1);
+      open = true;
     }
-    if (at < x1) run(at, x1);
-    c.box("glass", [x1 - 0.01, z0, x1 + 0.01, z1], y0, y1, T.glass);
-    c.box("solid", [x1 - Pv.mullion / 2, z0, x1 + Pv.mullion / 2, z1], Pv.transom - Pv.mullion, Pv.transom, T.rib);
+    if (at < x1 - half) run(true, z1, at, x1 - half, open, false);
+    run(false, x1, z0 + half, z1 - half, false, false);
   }
 }
 
-// The dome: glass curtains on the two low sides of the hull, up to the height of the tall glazed far sides, and a
-// faceted glass vault over the whole station (house included) in flat rings, ribbed at every hip and bay.
+// The dome over the whole station (house included). The two low sides of the hull get glass curtains up to the height
+// of the tall glazed far sides: over the near rails the curtain stands on the rail's cap, elsewhere (the house's deck)
+// on the floor, in the rail's line either way. A rim rail runs round all four sides on the far walls' rails and the
+// curtains' heads, and the faceted vault stands on it in flat rings: tinted panes that catch the sky and brighten at a
+// grazing look (domeGlass), few deep ribs with a cap over the glass and a web under it, and a hub where the crown's
+// ribs meet.
+export const DOME = {
+  // Rings of the faceted dome: inset from the hull's edge as a share of its half-size, and height.
+  rings: [
+    [0, STATION.far.height],
+    [0.14, 12.5],
+    [0.3, 16.5],
+    [0.46, 18.6],
+  ] as [number, number][],
+  // Ribs: cap width over the glass, web width and depth under it, per rank.
+  hip: { cap: 0.7, web: 0.26, depth: 0.62 },
+  ring: { cap: 0.6, web: 0.22, depth: 0.5 },
+  bay: { cap: 0.44, web: 0.18, depth: 0.4 },
+  cap: 0.09,
+  bays: 3,
+  hub: { r: 2.4, h: 0.7, ring: 0.36 },
+  rib: "#6f8197",
+  curtain: { post: 0.16, across: 0.12, step: 6.4 },
+  tint: "#8fc7ea",
+  sky: "#35507a",
+  base: 0.07,
+  edge: 0.32,
+};
+
+type Wall = { box: Box; kind: string; side: string };
+
+// A rib along a→b on a glass surface whose outward normal there is n: a cap over the glass and a web under it, the web's
+// top inside the cap, the glass running through the web, so none of their faces lies on the glass.
+function rib(c: Collector, a: THREE.Vector3, b: THREE.Vector3, n: THREE.Vector3, r: { cap: number; web: number; depth: number }): void {
+  const len = a.distanceTo(b);
+  if (len < 1e-3) return;
+  const z = b.clone().sub(a).normalize();
+  const y = n.clone().sub(z.clone().multiplyScalar(n.dot(z))).normalize();
+  const x = new THREE.Vector3().crossVectors(y, z);
+  const basis = new THREE.Matrix4().makeBasis(x, y, z);
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  const piece = (w: number, lo: number, hi: number) => {
+    const m = basis.clone().setPosition(mid.clone().add(y.clone().multiplyScalar((lo + hi) / 2)));
+    c.oriented("solid", m, w, hi - lo, len, DOME.rib);
+  };
+  piece(r.cap, 0.012, 0.012 + DOME.cap);
+  piece(r.web, -r.depth, 0.012 + DOME.cap / 2);
+}
+
 function dome(c: Collector): void {
-  const [x0, z0, x1, z1] = station.hull;
+  const [x0, z0, x1, z1] = station.hull as Box;
   const F = STATION.far;
   const rim = F.height;
-  // Curtains on the east and south edges, just inside the hull's line.
-  c.box("glass", [x1 - 0.03, z0 + 0.2, x1 - 0.01, z1 - 0.01], 0, rim, T.glass);
-  c.box("glass", [x0 + 0.2, z1 - 0.03, x1 - 0.03, z1 - 0.01], 0, rim, T.glass);
-  const n = Math.max(2, Math.round((z1 - z0) / F.step / 2));
-  for (let i = 0; i <= n; i++) {
-    const z = z0 + 0.2 + ((z1 - z0 - 0.21) * i) / n;
-    c.box("solid", [x1 - 0.1, z - F.post / 2, x1 + 0.02, z + F.post / 2], 0, rim, T.rib);
-  }
-  const m = Math.max(2, Math.round((x1 - x0) / F.step / 2));
-  for (let i = 0; i <= m; i++) {
-    const x = x0 + 0.2 + ((x1 - x0 - 0.23) * i) / m;
-    c.box("solid", [x - F.post / 2, z1 - 0.1, x + F.post / 2, z1 + 0.02], 0, rim, T.rib);
-  }
-  c.box("solid", [x1 - 0.1, z0 + 0.2, x1 + 0.02, z1 + 0.02], rim, rim + F.rail, T.rib);
-  c.box("solid", [x0 + 0.2, z1 - 0.1, x1 - 0.1, z1 + 0.02], rim, rim + F.rail, T.rib);
+  const walls = station.walls as unknown as Wall[];
+  const top = walls.find((w) => w.kind === "far" && w.side === "top")!.box;
+  const left = walls.find((w) => w.kind === "far" && w.side === "left")!.box;
+  const nearRight = walls.find((w) => w.kind === "near" && w.side === "right")!.box;
+  const nearBottom = walls.find((w) => w.kind === "near" && w.side === "bottom")!.box;
+  const near = STATION.near;
+  const C = DOME.curtain;
+  // The curtains' lines: the near rails' middles, carried on along the house's deck.
+  const xe = (nearRight[0] + nearRight[2]) / 2;
+  const zs = (nearBottom[1] + nearBottom[3]) / 2;
+  const innerTop = top[3] + 0.03;
+  const innerLeft = left[2] + 0.03;
+  // A curtain along one low side from a to b: posts from a (the far wall's inner face) to b, standing on the near rail's
+  // cap over [r0, r1] and on the floor past it; glass from `from` (inside the far wall) into the last post, on the
+  // rail's cap up to the rail's end post and on the floor from inside that post on. Every end of glass stands inside
+  // an opaque piece, and the glass's and the posts' feet lie at different depths inside the cap.
+  const curtain = (alongX: boolean, line: number, from: number, a: number, b: number, r0: number, r1: number) => {
+    const box = (s: number, e: number, w: number): Box => (alongX ? [s, line - w, e, line + w] : [line - w, s, line + w, e]);
+    const split = r1 - 0.05;
+    c.box("glass", box(from, split, 0.01), near.height - 0.02, rim + CEILING.bury, T.glass);
+    c.box("glass", box(split, b - CEILING.bury, 0.01), 0, rim + CEILING.bury, T.glass);
+    const n = Math.max(2, Math.round((b - a) / C.step));
+    for (let i = 0; i <= n; i++) {
+      const p = Math.min(b - C.post / 2, Math.max(a + C.post / 2, a + ((b - a) * i) / n));
+      c.box("solid", box(p - C.post / 2, p + C.post / 2, C.across / 2), p >= r0 && p <= r1 ? near.height - 0.035 : 0, rim + 0.002, T.rib);
+    }
+  };
+  // The first post stands 4 cm off the far wall's inner face, clear of its posts' and rails' overhang (3 cm).
+  curtain(false, xe, (top[1] + top[3]) / 2, top[3] + 0.04, zs - C.across / 2 - 0.07, nearRight[1], nearRight[3]);
+  curtain(true, zs, (left[0] + left[2]) / 2, left[2] + 0.04, x1, nearBottom[0], nearBottom[2]);
+  // The rim rail on all four sides; each run stops against the one it meets.
+  const R = F.rail;
+  c.box("solid", [x0, top[1] - 0.03, x1, innerTop], rim, rim + R, T.rib);
+  c.box("solid", [left[0] - 0.03, innerTop, innerLeft, z1], rim, rim + R, T.rib);
+  c.box("solid", [xe - 0.07, innerTop, xe + 0.07, zs - 0.07], rim, rim + R, T.rib);
+  c.box("solid", [innerLeft, zs - 0.07, x1, zs + 0.07], rim, rim + R, T.rib);
   // The vault.
   const hx = (x1 - x0) / 2;
   const hz = (z1 - z0) / 2;
   const ring = ([k, y]: [number, number]) => [
-    new THREE.Vector3(x0 + hx * k, y + F.rail, z0 + hz * k),
-    new THREE.Vector3(x1 - hx * k, y + F.rail, z0 + hz * k),
-    new THREE.Vector3(x1 - hx * k, y + F.rail, z1 - hz * k),
-    new THREE.Vector3(x0 + hx * k, y + F.rail, z1 - hz * k),
+    new THREE.Vector3(x0 + hx * k, y + R, z0 + hz * k),
+    new THREE.Vector3(x1 - hx * k, y + R, z0 + hz * k),
+    new THREE.Vector3(x1 - hx * k, y + R, z1 - hz * k),
+    new THREE.Vector3(x0 + hx * k, y + R, z1 - hz * k),
   ];
   const rings = DOME.rings.map(ring);
+  const centre = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  // The outward normal of the panel a-b-p-q.
+  const normal = (a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) => {
+    const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(p, a)).normalize();
+    const out = a.clone().add(p).multiplyScalar(0.5).sub(centre);
+    return n.dot(out) < 0 ? n.negate() : n;
+  };
   for (let r = 0; r + 1 < rings.length; r++) {
     const lo = rings[r];
     const hi = rings[r + 1];
+    const up = r + 2 < rings.length ? rings[r + 2] : null;
     for (let s = 0; s < 4; s++) {
       const a = lo[s];
       const b = lo[(s + 1) % 4];
       const p = hi[(s + 1) % 4];
       const q = hi[s];
-      c.polygon("glass", [a, b, p, q], T.glass);
-      c.beam("solid", a, q, DOME.rib, T.rib);
-      c.beam("solid", q, p, DOME.rib * 0.8, T.rib);
+      const n = normal(a, b, p);
+      c.polygon("dome", [a, b, p, q], DOME.tint);
+      // The hip between this side and the one before it, on the mean of their two normals.
+      const prev = normal(lo[(s + 3) % 4], a, q);
+      rib(c, a, q, n.clone().add(prev).normalize(), DOME.hip);
+      // The ring beam at the top of the band, on the mean of this band's and the next one's normals.
+      const next = up ? normal(q, p, up[(s + 1) % 4]) : new THREE.Vector3(0, 1, 0);
+      rib(c, q, p, n.clone().add(next).normalize(), DOME.ring);
       for (let i = 1; i < DOME.bays; i++) {
         const t = i / DOME.bays;
-        c.beam("solid", a.clone().lerp(b, t), q.clone().lerp(p, t), DOME.rib * 0.6, T.rib);
+        rib(c, a.clone().lerp(b, t), q.clone().lerp(p, t), n, DOME.bay);
       }
     }
   }
-  const top = rings[rings.length - 1];
-  c.polygon("glass", top, T.glass);
-  c.beam("solid", top[0], top[2], DOME.rib * 0.6, T.rib);
-  c.beam("solid", top[1], top[3], DOME.rib * 0.6, T.rib);
+  // The crown: a flat pane crossed by two ribs that meet in a hub.
+  const crown = rings[rings.length - 1];
+  c.polygon("dome", crown, DOME.tint);
+  const up = new THREE.Vector3(0, 1, 0);
+  const mid = crown[0].clone().add(crown[2]).multiplyScalar(0.5);
+  const H = DOME.hub;
+  for (const k of [0, 1]) {
+    const from = crown[k];
+    const to = crown[k + 2];
+    const d = to.clone().sub(from).normalize();
+    rib(c, from, mid.clone().sub(d.clone().multiplyScalar(H.r)), up, DOME.ring);
+    rib(c, mid.clone().add(d.clone().multiplyScalar(H.r)), to, up, DOME.ring);
+  }
+  // The hub: an octagon of two crossed squares, its bottom under the ribs' webs, its top over their caps, and a ring
+  // round it.
+  const hub = (turn: number, r: number, lo: number, hi: number) => {
+    const m = new THREE.Matrix4().makeRotationY(turn).setPosition(mid.x, mid.y + (lo + hi) / 2, mid.z);
+    c.oriented("solid", m, r * 2, hi - lo, r * 2, DOME.rib);
+  };
+  hub(0, H.r * 0.82, -H.h, 0.012 + DOME.cap + 0.04);
+  hub(Math.PI / 4, H.r * 0.82 - 0.004, -H.h - 0.03, 0.012 + DOME.cap + 0.02);
+  hub(0, H.r, -DOME.ring.depth + 0.02, -DOME.ring.depth + 0.02 + H.ring);
 }
 
 export function buildStationCeilings(): THREE.Group {
@@ -193,7 +304,8 @@ export function buildStationCeilings(): THREE.Group {
   pavilions(c);
   dome(c);
   const mats = ceilingMaterials();
-  (mats.glass as THREE.MeshStandardMaterial).opacity = DOME.opacity * 2;
+  mats.glass.opacity = 0.14;
+  mats.dome = domeGlass(DOME);
   for (const m of c.meshes("ceilings.station", mats)) group.add(m);
   return group;
 }

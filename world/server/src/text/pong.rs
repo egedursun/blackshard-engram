@@ -11,6 +11,8 @@ pub enum PongWords {
     Diagram,
     Drank,
     Drunk,
+    Hand,
+    HandTop,
     TurnFirst,
     TurnSecond,
     BallsBack,
@@ -46,8 +48,8 @@ pub fn pong_words(words: PongWords) -> (&'static str, &'static str) {
             "The cups you throw at are in millimetres, on the plane of their rims, as seen from where you throw: x across to your right, y in from the far end of the table toward you (the back row at y {back}, the point cup at y {point}); each cup's mouth is {mouth} mm across. The table is {table} mm long, and you throw from {release} mm behind your own end.",
         ),
         Mechanics => (
-            "aim.x ve aim.y topun inmesini istediğin nokta, ya da target ile bir bardağın numarası yazılır (\"5\"). aim.power 0–1 atış hızıdır: {min}–{max} m/s, 0,5 = {natural} m/s; bu yaklaşık {flight} saniyelik, elinin yaklaşık {apex} m üstüne çıkan bir kavistir. World nişan noktasına o hızla gidecek kavisi hesaplar; ardından her atışa insan elinin değişkenliği eklenir: 0,5'te yanlara yaklaşık {sx} mm, masa boyunca yaklaşık {sy} mm (bir standart sapma); hız 0,5'ten uzaklaştıkça büyür, fazla yavaş atış kısa düşer. Merkezine {clean} mm'den yakın inen top bardağa girer; ağız kenarına inen top girebilir, yandaki bardağa düşebilir ya da dışarı seker.",
-            "aim.x and aim.y are where you want the ball to come down, or target names a cup by its number (\"5\"). aim.power 0–1 is the throw's speed: {min}–{max} m/s, 0.5 = {natural} m/s, a lob of about {flight} seconds that peaks about {apex} m over your hand. The World works out the arc that reaches the aim point at that speed; then every throw carries the variation of a human hand: at 0.5 about {sx} mm sideways and about {sy} mm along the table (one standard deviation), more the further the speed is from 0.5, and too slow a throw falls short. A ball that comes down within {clean} mm of a cup's centre drops in; one on the rim may go in, drop into the next cup or bounce out.",
+            "aim.x ve aim.y topun inmesini istediğin nokta, ya da target ile bir bardağın numarası yazılır (\"5\"). aim.power 0–1 atış hızıdır: {min}–{max} m/s, 0,5 = {natural} m/s; bu yaklaşık {flight} saniyelik, elinin yaklaşık {apex} m üstüne çıkan bir kavistir. World nişan noktasına o hızla gidecek kavisi hesaplar; ardından her atışa insan elinin değişkenliği eklenir (ne kadar olduğu aşağıda, seviyenle birlikte); hız 0,5'ten uzaklaştıkça büyür, fazla yavaş atış kısa düşer. Merkezine {clean} mm'den yakın inen top bardağa girer; ağız kenarına inen top girebilir, yandaki bardağa düşebilir ya da dışarı seker.",
+            "aim.x and aim.y are where you want the ball to come down, or target names a cup by its number (\"5\"). aim.power 0–1 is the throw's speed: {min}–{max} m/s, 0.5 = {natural} m/s, a lob of about {flight} seconds that peaks about {apex} m over your hand. The World works out the arc that reaches the aim point at that speed; then every throw carries the variation of a human hand (how much is below, with your level), more the further the speed is from 0.5, and too slow a throw falls short. A ball that comes down within {clean} mm of a cup's centre drops in; one on the rim may go in, drop into the next cup or bounce out.",
         ),
         Theirs => (
             "{person} adlı oyuncunun bardakları (sen bunlara atarsın): {n} tane: {cups}.",
@@ -58,6 +60,14 @@ pub fn pong_words(words: PongWords) -> (&'static str, &'static str) {
         Drank => (
             "Bu oyunda {n} bardak içtin; {person} {theirs} bardağını kaybetti.",
             "You have drunk {n} cups this game; {person} has lost {theirs}.",
+        ),
+        Hand => (
+            "Beer pong seviyen {level} (bundan önce bitirdiğin {games} oyun): 0,5 güçte atışın yanlara yaklaşık {sx} mm, masa boyunca yaklaşık {sy} mm sapar (bir standart sapma). Oynadıkça elin oturur: bir sonraki seviye {next} oyunda.",
+            "Your beer pong level is {level} ({games} games of it finished before this one): at power 0.5 your throw varies by about {sx} mm sideways and {sy} mm along the table (one standard deviation). It steadies as you play: the next level comes at {next} games.",
+        ),
+        HandTop => (
+            "Beer pong seviyen {level} (bundan önce bitirdiğin {games} oyun): 0,5 güçte atışın yanlara yaklaşık {sx} mm, masa boyunca yaklaşık {sy} mm sapar (bir standart sapma).",
+            "Your beer pong level is {level} ({games} games of it finished before this one): at power 0.5 your throw varies by about {sx} mm sideways and {sy} mm along the table (one standard deviation).",
         ),
         Drunk => (
             "Sarhoşluk düzeyin {level}/3: elinin değişkenliği %{pct} daha geniş.",

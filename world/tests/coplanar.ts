@@ -82,7 +82,7 @@ export function facesOf(roots: THREE.Object3D[], opts: { colours?: boolean } = {
   return out;
 }
 
-function flat(f: Face, axis: number): [number, number][] {
+export function flat(f: Face, axis: number): [number, number][] {
   const u = (axis + 1) % 3;
   const v = (axis + 2) % 3;
   const p = f.pts.map((q) => [q.getComponent(u), q.getComponent(v)] as [number, number]);
@@ -90,7 +90,7 @@ function flat(f: Face, axis: number): [number, number][] {
   return s < 0 ? [p[0], p[2], p[1]] : p;
 }
 
-function clip(subject: [number, number][], by: [number, number][]): [number, number][] {
+export function clip(subject: [number, number][], by: [number, number][]): [number, number][] {
   let out = subject;
   for (let i = 0; i < by.length && out.length; i++) {
     const [ax, ay] = by[i];
@@ -113,7 +113,7 @@ function clip(subject: [number, number][], by: [number, number][]): [number, num
   return out;
 }
 
-function area(poly: [number, number][]): number {
+export function area(poly: [number, number][]): number {
   let s = 0;
   for (let i = 0; i < poly.length; i++) {
     const [x0, y0] = poly[i];

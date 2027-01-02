@@ -74,13 +74,13 @@ export const PONG_MOVE = {
   elbowAim: [-0.42, -0.22, 0.72] as Vec3,
   elbowFollow: [-0.3, -0.05, 0.86] as Vec3,
   elbowReach: [-0.6, -0.9, 0.2] as Vec3,
-  elbowDrink: [-0.55, -0.95, 0.25] as Vec3,
+  elbowDrink: [-0.45, -1, 0.35] as Vec3,
   wrist: [0.3, 0, 0.3] as Vec3,
   gaze: 0.9,
   // The stack of empties in the corner at the engram's left (where its rinse cup stands on its right); a nested cup
   // sits this much higher.
   stack: { x: -PONG.rinse.x, z: L / 2 - PONG.rinse.z, nest: 0.013 },
-  knock: { chest: -0.14, head: -0.42 },
+  knock: { chest: -0.16, head: -0.5 },
   // Idle life: the weight shifting from foot to foot, and a glance at the owner now and then.
   shift: { hips: 0.018, period: 5.4 },
   glance: { period: 9.5, at: 0.55, len: 0.2 },
@@ -131,16 +131,22 @@ addProps({
 // A held cup's origin is this far up its wall, where the hand holds it (its base in the table's frame is this much
 // lower).
 export const HELD_UP = 0.05;
-// The cup held by its side, the palm on its wall a little under the middle; its mouth's near edge goes to the lips.
-export const CUP_GRIP: Grip = { tip: [0, PONG.cup.h - HELD_UP, -PONG.cup.rim], axis: [0, 1, 0], up: [0, 0, -1], grip: [0.058, 0.036 - HELD_UP, 0.012] };
-// Lifted, in front of the chin; at the lips; and drunk down, tipped past level with the head back.
-const NEAR: Aim = { point: "mouth", axis: [0, 1, -0.1], up: [0, 0, -1], shift: [0, -0.07, 0.07] };
-const LIPS: Aim = { point: "mouth", axis: [0, 0.74, -0.68], up: [0, 0, -1] };
-const DOWN: Aim = { point: "mouth", axis: [0, -0.12, -0.99], up: [0, -0.99, 0.12] };
+// The cup held by its side in the right hand, the palm on its outer wall a little under the middle (the cup's +x, the
+// wall facing the right shoulder on the table and the right cheek at the face), the thumb toward the lips; the near
+// edge of its mouth (its +z) goes to the lips, so the hand never crosses in front of the face to hold it.
+export const CUP_GRIP: Grip = { tip: [0, PONG.cup.h - HELD_UP, PONG.cup.rim], axis: [0, 1, 0], up: [0, 0, 1], grip: [0.058, 0.036 - HELD_UP, 0.012] };
+// Lifted, in front of the chin; at the lips; and drunk down, tipped past level with the head back. As the bar's
+// glasses come to the lips (bar/common.ts BAR_LIPS), the cup comes in a little from the right, the side its hand is
+// on, so the wrist stays by the right cheek and the elbow down under it.
+const LIPS_AXIS: Vec3 = [0.2, 0.72, -0.66];
+const DOWN_AXIS: Vec3 = [0.2, 0.02, -0.97];
+const NEAR: Aim = { point: "mouth", axis: [0.1, 1, -0.1], up: [0, 0, -1], shift: [-0.01, -0.07, 0.07] };
+const LIPS: Aim = { point: "mouth", axis: LIPS_AXIS, up: [0, 0, -1] };
+const DOWN: Aim = tipped(1);
 
 /// The cup tipped `k` of the way from the sip to the chug about its rim on the lips: its lip side turning with it.
 function tipped(k: number): Aim {
-  const axis = norm(lerp(LIPS.axis, DOWN.axis, k));
+  const axis = norm(lerp(LIPS_AXIS, DOWN_AXIS, k));
   return { point: "mouth", axis, up: [0, axis[2], -axis[1]] };
 }
 
@@ -602,11 +608,6 @@ function tableHoldGrip(g: Geo, root: { x: number; y: number }, base: Vec3, turn?
   return tableHold({ x: root.x, y: root.y, heading: g.heading }, base, turn).grip;
 }
 
-/// The turn of the cup in the hand at the chin (the near hold) for a body at `root`.
-function nearTurn(g: Geo, t: number, root: { x: number; y: number }): number {
-  return new THREE.Euler().setFromQuaternion(toFace(stanceFrame(g, t, root), CUP_GRIP, NEAR).quat, "YXZ").y;
-}
-
 /// The cup standing on the table at `base`, as a hold the right hand takes by its side: the side facing the right
 /// shoulder, so the arm never crosses the cup.
 /// Taken from the table or set down among other cups, the hand holds it high, by the rim, so the forearm stays over
@@ -638,7 +639,7 @@ function drinking(g: Geo, s: Drinking, now: number, t: number, look: Vec3): Fram
   const stack = g.stackAt(s.stack);
   // How far ahead of the stepped body the cup stands sets how far it leans in to take it, and the stack to set it down.
   const reach = leanFor(g, stepped, tableHoldGrip(g, stepped, base));
-  const setLean = leanFor(g, stepped, tableHoldGrip(g, stepped, stack, nearTurn(g, t, stepped)));
+  const setLean = leanFor(g, stepped, tableHoldGrip(g, stepped, stack));
   // Leaning in to take the cup, upright to drink, leaning in again to set it on the stack.
   const lean = M.lean + (reach - M.lean) * (smooth(k(0)) * (1 - smooth(k(2)))) + (setLean - M.lean) * (ease(u, D[6], D[6] + 0.45 * (D[7] - D[6])) * (1 - smooth(k(7))));
   const f = u < D[1] ? steppedStance(g, t, g.root, stepped, smooth(k(0)), lean) : u < D[8] ? stanceFrame(g, t, stepped, lean) : steppedStance(g, t, stepped, g.root, smooth(k(8)), lean);
@@ -656,8 +657,9 @@ function drinking(g: Geo, s: Drinking, now: number, t: number, look: Vec3): Fram
   lookTo(f, lerp(look, eyes, task), M.gaze * (1 - face));
   const onTable = tableHold(f, base);
   const near = toFace(f, CUP_GRIP, NEAR);
-  // Set down as it was held up at the chin (turned the same way in the hand), so the cup never spins in the fingers.
-  const onStack = tableHold(f, stack, new THREE.Euler().setFromQuaternion(near.quat, "YXZ").y);
+  // Set down on the stack held by its side toward the right shoulder, as it was taken from the table: the wall the palm
+  // is on at the chin faces the right cheek, so it turns only a little in the hand on the way down.
+  const onStack = tableHold(f, stack);
   const lips = toFace(f, CUP_GRIP, LIPS);
   const down = toFace(f, CUP_GRIP, DOWN);
   const lifted = (h: Hold, y: number): Hold => ({ ...h, at: add(h.at, [0, y, 0]), grip: add(h.grip, [0, y, 0]) });

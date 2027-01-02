@@ -45,7 +45,7 @@ function land(x: number, y: number, rack: RackCup[], rnd: () => number): Pick<Sh
   const outer = RIM_MM + BALL_MM;
   if (r > outer) return { landing: "table", cup: null, rim: null, hop: null };
   const edge = Math.min(1, Math.max(0, (outer - r) / (outer - CLEAN)));
-  if (rnd() < 0.62 * edge ** 1.4) return { landing: "rim", cup: near, rim: near, hop: null };
+  if (rnd() < PONG.rimIn.at * edge ** PONG.rimIn.curve) return { landing: "rim", cup: near, rim: near, hop: null };
   const ox = (x - near[1]) / r;
   const oy = (y - near[2]) / r;
   const a = Math.max(-0.55, Math.min(0.55, normal(rnd) * 0.55 * 0.6));

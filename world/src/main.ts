@@ -134,7 +134,7 @@ stage.scene.add(building.group);
 // First person's ceilings, raised walls and station dome, built lazily the first time first person starts
 // (scene/first-person-view.ts). INTEGRATION POINT: the first-person mode calls `ceilings.set(isFirstPerson())` whenever
 // it changes, or `ceilings.bind(source)` once with a FirstPersonSource. `?ceilings` turns it on for a dev check.
-const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), station: () => outdoor !== null, changed: () => redraw() });
+const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), doors: (make) => building.dressDoors(make), station: () => outdoor !== null, changed: () => redraw() });
 // The person's own body in first person (owner/first-person.ts) drives it.
 onFirstPerson((on) => ceilings.set(on));
 // Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
