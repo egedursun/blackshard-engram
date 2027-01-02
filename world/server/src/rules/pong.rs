@@ -156,6 +156,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
         "gravity": GRAVITY,
         "speed": { "min": SPEED_MIN, "max": SPEED_MAX, "natural": SPEED_NATURAL },
         "clean": CLEAN_MM,
+        "owner_feel": OWNER_FEEL,
         "rack": cups(CUPS),
         "small": cups(RERACK_AT),
         "throws": THROWS,

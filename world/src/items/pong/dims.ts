@@ -26,6 +26,8 @@ export const PONG = {
   gravity: data.gravity,
   speed: data.speed,
   clean: mm(data.clean),
+  // How much of a release's speed away from the natural one the owner's throw is worked out at (the rest lands short or long).
+  ownerFeel: data.owner_feel,
   rack: data.rack as RackCup[],
   small: data.small as RackCup[],
   playout: data.playout_ms / 1000,

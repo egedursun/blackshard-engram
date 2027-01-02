@@ -9,7 +9,6 @@ import { AIM_LIGHT, AIM_TONES, FLOORS, TONES } from "../../../scene/theme";
 import { PONG_TONES } from "../../../scene/theme-venues";
 import type { SkillHost } from "../skill3d/host";
 import { flatten, instanced, type Pool } from "./common";
-import { dartHand } from "./props/hand";
 import { pointHand, reach } from "./props/reach";
 import { PONG_SCENE as S } from "./rules";
 
@@ -26,8 +25,12 @@ export type CupDraw = { side: Side; x: number; y: number; lift?: number; tip?: n
 
 /// The engram's body: idle at its end, throwing (`k` through its routine's steps) or drinking (`u` 0..1 through the
 /// reach, lift, tip and set-down, the cup it drinks at `cup`, rack mm).
+/// A reaction the engram's body plays over its idle: a cheer for its own cup, a shrug for its miss, a wince for a cup
+/// of its own going in; `k` 0..1..0 over the reaction.
+export type React = { kind: "cheer" | "shrug" | "wince"; k: number };
+
 export type RigState =
-  | { do: "idle"; holding: boolean }
+  | { do: "idle"; holding: boolean; t?: number; look?: [number, number, number] | null; react?: React | null }
   | { do: "throw"; step: "settle" | "aim" | "draw" | "push" | "follow"; k: number }
   | { do: "drink"; u: number; cup: [number, number] };
 
@@ -40,7 +43,9 @@ export type PongFrame = {
   splash: { at: [number, number, number]; t: number } | null;
   rig: RigState;
   hand: { pose: "aim" | "cocked" | "pushed"; k: number; holding: boolean } | null;
-  look: "owner" | "watch";
+  /// The camera: aiming close at the engram's rack, pulled back to see the engram's reaction and drink, or over the
+  /// table watching the engram's throw come down on the owner's cups.
+  look: "owner" | "react" | "watch";
   /// Seconds since the last frame, for the camera's easing; null snaps it.
   dt: number | null;
 };
@@ -127,6 +132,9 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
   const palm = new THREE.Vector3();
   let held: { at: THREE.Vector3; tip: number } | null = null;
   const pose = emptyPose();
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const tmpC = new THREE.Vector3();
   const world = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const set = (s: RigState) => {
     const p = pose;
@@ -147,7 +155,28 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
     let point = world(0, -0.2, -1);
     rig.root.position.set(0, 0, S.rig.z);
     if (s.do === "idle") {
-      // Waiting, the arms hang easy; its turn, it holds the ball up in front of it.
+      // Waiting, alive: it breathes, shifts its weight from foot to foot and keeps its eyes on the play.
+      const t = s.t ?? 0;
+      const shift = Math.sin(t * S.rig.idle.shift);
+      rig.root.position.x = S.rig.idle.sway * shift;
+      p.joints.hips = [0, 0, S.rig.idle.hips * shift];
+      p.joints["thigh.R"] = [-0.12, 0, -0.04 - S.rig.idle.hips * shift];
+      p.joints["thigh.L"] = [0.1, 0, 0.05 - S.rig.idle.hips * shift];
+      p.joints.chest = [0.1 + S.rig.idle.breath * Math.sin(t * S.rig.idle.breathRate), 0, -S.rig.idle.hips * 0.6 * shift];
+      if (s.look) {
+        // The head turns to what it watches: the ball in flight, or the thrower.
+        const lx = -(s.look[0] - rig.root.position.x);
+        const lz = -(s.look[2] - S.rig.z);
+        const ly = s.look[1] - 1.55;
+        const yaw = THREE.MathUtils.clamp(Math.atan2(lx, lz), -0.9, 0.9);
+        const pitch = THREE.MathUtils.clamp(Math.atan2(-ly, Math.hypot(lx, lz)), -0.6, 0.7);
+        p.joints.neck = [0.4 * pitch, 0.45 * yaw, 0];
+        p.joints.head = [0.6 * pitch, 0.55 * yaw, 0];
+      }
+      if (s.react?.kind === "cheer") rig.root.position.y = Math.max(0, Math.sin(t * 9)) * 0.035 * s.react.k;
+      if (s.react?.kind === "wince") p.joints.chest = [0.1 - 0.22 * s.react.k, 0, 0];
+      if (s.react?.kind === "shrug") p.joints.head = [p.joints.head[0] + 0.15 * s.react.k, p.joints.head[1], 0.2 * s.react.k];
+      // Its turn, it holds the ball up in front of it.
       if (s.holding) {
         wrist = world(0.19, 1.14, S.rig.z - 0.27);
         point = world(0, 0.4, -1);
@@ -229,6 +258,21 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
         w.add(target.clone().sub(palm));
       }
     } else measure();
+    if (s.do === "idle" && s.react && s.react.k > 0.001) {
+      // Both arms go to the reaction's places from wherever they hang: up over the head, out at the sides palms up,
+      // or in to the face.
+      const R = S.rig.react[s.react.kind];
+      const x0 = rig.root.position.x;
+      for (const side of ["R", "L"] as const) {
+        if (side === "R" && s.holding) continue;
+        const sx = side === "R" ? 1 : -1;
+        rig.root.updateMatrixWorld(true);
+        const from = rig.joints[`hand.${side}`].getWorldPosition(tmpA);
+        const to = tmpB.set(x0 + sx * R.wrist[0], R.wrist[1] + rig.root.position.y, S.rig.z + R.wrist[2]);
+        reach(rig, side, from.lerp(to, s.react.k), tmpC.set(x0 + sx * R.pole[0], R.pole[1], S.rig.z + R.pole[2]));
+      }
+      measure();
+    }
     if (held) held.at.copy(palm);
   };
   set({ do: "idle", holding: false });
@@ -296,9 +340,10 @@ export function createPongScene(host: SkillHost, look: Look, tones: { mine: stri
   const who = makePongRig(look);
   who.rig.root.traverse((o) => (o.castShadow = false));
   scene.add(who.rig.root);
-  const hand = flatten(dartHand(tones.mine), "pong.hand");
+  // The owner's ball, held up in the foreground of the aiming view (no hand: the ball alone reads cleaner and never
+  // hides the rack).
   const holder = new THREE.Group();
-  holder.add(hand);
+  holder.name = "pong.held";
   holder.visible = false;
   camera.add(holder);
   scene.add(camera);
@@ -334,7 +379,7 @@ export function createPongScene(host: SkillHost, look: Look, tones: { mine: stri
     cupInHand: () => inHand,
     settling: () => goal.distanceTo(eye) > 0.002 || Math.abs(goalFov - lens.fov) > 0.02,
     draw(f) {
-      const C = f.look === "watch" ? S.watch : S.owner;
+      const C = f.look === "watch" ? S.watch : f.look === "react" ? S.react : S.owner;
       goal.set(...C.eye);
       goalFov = C.fov;
       // The camera eases between the aiming and the watching view; the first frame (and reduced motion) snaps.
@@ -392,14 +437,13 @@ export function createPongScene(host: SkillHost, look: Look, tones: { mine: stri
         const squash = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(S.hand.fov / 2));
         holder.position.set((a.pos[0] + (b.pos[0] - a.pos[0]) * k) * squash, (a.pos[1] + (b.pos[1] - a.pos[1]) * k) * squash, a.pos[2] + (b.pos[2] - a.pos[2]) * k);
         holder.scale.set(squash, squash, 1);
-        hand.rotation.set(a.rot[0] + (b.rot[0] - a.rot[0]) * k, a.rot[1] + (b.rot[1] - a.rot[1]) * k, a.rot[2] + (b.rot[2] - a.rot[2]) * k);
       }
       ball.scale.setScalar(1);
       if (f.ball) ball.position.set(...f.ball);
       else if (f.rig.do === "throw" || (f.rig.do === "idle" && f.rig.holding)) ball.position.copy(who.palm());
       else if (f.hand?.holding && holder.visible) {
         holder.updateMatrixWorld(true);
-        ball.position.copy(hand.localToWorld(v.set(...S.hand.ball)));
+        ball.position.copy(holder.localToWorld(v.set(0, 0, 0)));
         ball.scale.setScalar(holder.scale.x);
       }
       marks.visible = !!f.reticle;

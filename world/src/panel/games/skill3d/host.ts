@@ -10,7 +10,7 @@ export type SkillTokens = { mine: string; theirs: string; backdrop: string; text
 /// `window.__skill3d`).
 export type Stats = { calls: number; triangles: number; frames: number; budget: number; geometries?: number; textures?: number; programs?: number };
 
-export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor" | "forceContextLoss">>;
+export type RendererLike = Pick<THREE.WebGLRenderer, "setPixelRatio" | "setSize" | "render" | "dispose" | "info"> & Partial<Pick<THREE.WebGLRenderer, "outputColorSpace" | "toneMapping" | "toneMappingExposure" | "shadowMap" | "setClearColor" | "forceContextLoss" | "compileAsync">>;
 
 export type HostOptions = {
   canvas: HTMLCanvasElement;
@@ -36,6 +36,9 @@ export type SkillHost = {
   animate(step: Step): () => void;
   resize(width: number, height: number): void;
   track<T extends { dispose(): void }>(resource: T): T;
+  /// Compiles every material of the scene (hidden ones too) off the main thread where the GPU allows, drawing nothing
+  /// until done, so the first frames and the first time a hidden part shows never stall on a shader compile.
+  warm?(): Promise<void>;
   onReduced(cb: (reduced: boolean) => void): () => void;
   dispose(): void;
 };
@@ -139,12 +142,13 @@ export function createHost(o: HostOptions): SkillHost {
   let last = 0;
   let lost = false;
   let disposed = false;
+  let warming = false;
   let width = 0;
   let height = 0;
   const raf$ = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16) as unknown as number;
   const caf$ = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : (id: number) => clearTimeout(id);
   const draw = () => {
-    if (lost || disposed || width === 0 || height === 0) return;
+    if (lost || disposed || warming || width === 0 || height === 0) return;
     renderer.info.reset();
     hooked(hooks, () => renderer.render(scene, camera));
     stats.calls = renderer.info.render.calls;
@@ -159,6 +163,9 @@ export function createHost(o: HostOptions): SkillHost {
   };
   const tick = (now: number) => {
     raf = 0;
+    // While the materials compile nothing steps or draws (warm() shows hidden parts to the compiler meanwhile); it
+    // picks up once they are done.
+    if (warming) return;
     const dt = last ? Math.min(HOST.maxStep, (now - last) / 1000) : 0;
     last = now;
     for (const s of [...steps]) if (!s(dt, now)) steps.delete(s);
@@ -222,6 +229,30 @@ export function createHost(o: HostOptions): SkillHost {
     },
     resize,
     track,
+    async warm() {
+      const real = renderer.compileAsync;
+      if (!real || disposed) return;
+      warming = true;
+      const hidden: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if (!o.visible) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      try {
+        await hooked(hooks, () => real.call(renderer, scene, camera));
+      } catch {
+        // A GPU that cannot compile ahead compiles on the first draw instead.
+      } finally {
+        for (const o of hidden) o.visible = false;
+        warming = false;
+        if (!disposed) {
+          pending = true;
+          schedule();
+        }
+      }
+    },
     onReduced(cb) {
       reducedListeners.add(cb);
       return () => reducedListeners.delete(cb);
