@@ -51,6 +51,12 @@ function testServer(url: string): CollectiveServerTest {
   if (/kapali|unavailable/.test(url)) return { ok: true, checkout: "unavailable", error: null };
   return { ok: true, checkout: "internal", error: null };
 }
+const PREVIEW_ANNOUNCEMENTS = [
+  { id: 901, title: { tr: "Planlı bakım", en: "Planned maintenance" }, body: { tr: "Cumartesi 03:00–04:00 arasında kısa bir bakım yapılacak; bu sürede sync bekletilir, ücret işlemez.", en: "A short maintenance runs on Saturday 03:00–04:00; sync waits meanwhile and nothing is charged." }, starts_at: Date.now() - 3_600_000, ends_at: Date.now() + 4 * day },
+  { id: 902, title: { tr: "Endeks ve trafik fiyatları değişiyor", en: "Index and traffic prices are changing" }, body: { tr: "Endeks depolaması GB başına aylık 5, trafik GB başına 5 kredi olacak. Mevcut kopyalar için yeni fiyat 30 gün sonra geçerli; o güne kadar bugünkü fiyat işler ve kredi ekranındaki tahminler yeni fiyata göre güncellenir.", en: "Index storage becomes 5 per GB a month and traffic 5 credits per GB. For existing copies the new price takes effect in 30 days; until then today's price applies and the estimates on the credits screen follow the new price." }, starts_at: Date.now() - 2 * day, ends_at: null },
+  { id: 903, title: { tr: "Duyuru: güvenlik", en: "Notice: security" }, body: { tr: "Kurtarma e-postanı güncel tut.", en: "Keep your recovery email up to date." }, starts_at: Date.now() - 9 * day, ends_at: null },
+  { id: 904, title: { tr: "Yeni arama sayfası", en: "A new search page" }, body: { tr: "Collective aramasında sonuçlar artık sayfa sayfa gelir.", en: "Collective search results now come in pages." }, starts_at: Date.now() - 12 * day, ends_at: null },
+];
 let blocked: { opens: number; micro: number }[] = [];
 let matureMicro = 0;
 let payoutAccount: CollectivePayoutAccountStatus = (params.get("payout") as CollectivePayoutAccountStatus | null) ?? "missing";
@@ -301,7 +307,7 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       if (params.get("lasterror") && !status.lastError) status.lastError = await coreError(String(params.get("lasterror")));
       return { ...status };
     case "collective_notices":
-      return { maintenance: null, announcements: [], supportAddress: null };
+      return { maintenance: null, announcements: PREVIEW_ANNOUNCEMENTS.slice(0, Number(params.get("announcements")) || 0), supportAddress: null };
     case "collective_prices":
       return { storageMonthMicroPerGb: MICRO, serverShareMonthMicro: 30 * MICRO, trafficMicroPerGb: 4 * MICRO, reservationMicroPerGb: 3 * MICRO, indexMonthMicroPerGb: 4 * MICRO, indexReservationMicroPerGb: 12 * MICRO, indexDiskPpm: 1_400_000 };
     case "collective_credit_key_new":
