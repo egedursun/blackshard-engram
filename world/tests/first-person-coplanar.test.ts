@@ -5,6 +5,7 @@ import { PARTITIONS, loadLateItems, pieces, placements } from "../src/items/cata
 import { WINDOW_HEAD, WINDOW_SILL } from "../src/layout";
 import { FIRST_PERSON_DOOR_HEAD, WALL_T, buildBuilding, doorInfos, uniqueWalls } from "../src/scene/building";
 import { CASING, buildHouseCeilings, doorDress } from "../src/scene/ceilings";
+import { ISO } from "../src/scene/camera";
 import { buildBatches } from "../src/scene/instancer";
 import { viewPlans } from "../src/scene/views";
 import { loadStation } from "../src/station";
@@ -26,6 +27,8 @@ import { useStation } from "./station-setup";
 // Three checks:
 // - no face of first person's layer lies on one plane with another face it overlaps that looks different (material,
 //   vertex colour, instance colour), in any orientation: walls, slabs, caps, ceilings, the dome's slanted panes;
+//   and no face of the house's walls turned away from the top-down camera (which the scene-coplanar gate drops) lies
+//   on one plane with another wall face that looks different: the house's corners and joins seen from the walkway;
 // - no solid piece of it stands in a door, window or view-frame opening of the layout (house and station);
 // - no solid piece of it reaching lower than the lowest light (1.9 m) stands anywhere but on a real wall's, door's or
 //   partition's footprint: a raised wall is the wall under it, never a slab across a room.
@@ -33,6 +36,8 @@ import { useStation } from "./station-setup";
 // Every finding prints where it is and what it is.
 
 const FP = /ceilings\.|door\.leaf|door\.line|door\.dress/;
+// The house's walls (scene/building.ts): their bodies, skins and caps.
+const WALLS = /^building > wall(\.top)?$/;
 // A face's plane, bucketed: its normal in cells of 0.02 and its distance in millimetres. Two faces closer than the
 // coplanar gap fall in the same or a neighbouring distance bucket.
 const CELL = 0.02;
@@ -103,32 +108,48 @@ function facing(f: Face, g: Face): boolean {
 // planes, each with where the two overlap.
 export function firstPersonClashes(roots: THREE.Object3D[]): string[] {
   const list = drawables(roots);
-  const buckets = new Map<string, { f: Face; fp: boolean; box: THREE.Box3 }[]>();
-  const add = (t: Tri, fp: boolean) => {
+  const buckets = new Map<string, { f: Face; wide: boolean; box: THREE.Box3 }[]>();
+  // wide: the face is scanned against every face on its plane (first person's layer); otherwise only against the
+  // house's walls.
+  const add = (t: Tri, wide: boolean) => {
     const f = toFace(t);
     const [n, dist] = canonical(f.n, f.d);
     const k = keyOf(n, dist);
     const l = buckets.get(k);
-    const e = { f, fp, box: new THREE.Box3().setFromPoints(f.pts).expandByScalar(COPLANAR.gap) };
+    const e = { f, wide, box: new THREE.Box3().setFromPoints(f.pts).expandByScalar(COPLANAR.gap) };
     if (l) l.push(e);
     else buckets.set(k, [e]);
     return e;
   };
   const mine: ReturnType<typeof add>[] = [];
   const planes = new Set<string>();
-  for (const d of list.filter((q) => FP.test(q.name)))
-    for (const t of triangles(d)) {
-      const e = add(t, true);
-      mine.push(e);
-      const [n, dist] = canonical(e.f.n, e.f.d);
-      for (const c of cellsNear(n)) for (const k of [-1, 0, 1]) planes.add(keyOf(c, dist + k * MM));
-    }
+  const check = (t: Tri, wide: boolean) => {
+    const e = add(t, wide);
+    mine.push(e);
+    const [n, dist] = canonical(e.f.n, e.f.d);
+    for (const c of cellsNear(n)) for (const k of [-1, 0, 1]) planes.add(keyOf(c, dist + k * MM));
+  };
+  for (const d of list.filter((q) => FP.test(q.name))) for (const t of triangles(d)) check(t, true);
+  // The house's walls are checked here too, where the top-down gate (scene-coplanar) cannot see them: it drops every
+  // one-sided face turned away from its camera (ISO), the outer faces of the house's north and west walls among them,
+  // which first person sees as soon as the eye walks round the house on the station walkway. Two faces on one plane
+  // facing one way are both turned away or neither, so each such pair is scanned by exactly one of the two gates. These
+  // faces are scanned against the house's walls themselves (corners, joins, skins); FP_CULLED=all scans every face
+  // turned away from ISO against everything, for an audit (slow: the whole station).
+  const all = process.env.FP_CULLED === "all";
+  const rest: Tri[] = [];
   for (const d of list.filter((q) => !FP.test(q.name)))
     for (const t of triangles(d)) {
-      const [n, dist] = canonical(t.n, t.n.dot(t.a));
-      if (planes.has(keyOf(n, dist))) add(t, false);
+      const culled = !t.both && t.n.dot(ISO) <= 1e-3;
+      // A face looking down at floor level is never seen (hidden, below).
+      if (culled && (all || WALLS.test(d.name)) && !(t.n.y < COPLANAR.down && Math.max(t.a.y, t.b.y, t.c.y) <= 0.01)) check(t, all);
+      else rest.push(t);
     }
-  type Entry = { f: Face; fp: boolean; box: THREE.Box3 };
+  for (const t of rest) {
+    const [n, dist] = canonical(t.n, t.n.dot(t.a));
+    if (planes.has(keyOf(n, dist))) add(t, false);
+  }
+  type Entry = { f: Face; wide: boolean; box: THREE.Box3 };
   const near = (f: Face): Entry[] => {
     const [n, dist] = canonical(f.n, f.d);
     const out: Entry[] = [];
@@ -167,7 +188,7 @@ export function firstPersonClashes(roots: THREE.Object3D[]): string[] {
       for (const k of [-1, 0, 1]) {
         const key = keyOf(c, dist + k * MM);
         for (const o of buckets.get(key) ?? []) {
-          if (o === e) continue;
+          if (o === e || (!e.wide && !WALLS.test(o.f.mesh))) continue;
           if (o.f.look === e.f.look || !facing(e.f, o.f) || !e.box.intersectsBox(o.box)) continue;
           if (Math.abs(canonical(o.f.n, o.f.d)[1] - dist) > COPLANAR.gap) continue;
           const size = overlapArea(e.f, o.f);
@@ -327,5 +348,23 @@ describe("first person's ceilings, raised walls and dome", () => {
     block.name = "ceilings.block.solid";
     block.position.set(r.x + r.w / 2, 0.35 + 1.3, r.y + r.h / 2);
     expect(phantoms([block]).some((s) => s.includes("stands on no wall"))).toBe(true);
+  });
+
+  it("catches two house walls of different finish both running to the outer corner on a side the top-down camera never sees", () => {
+    // The house's north-west corner before the mitre: the front wall (plain) and the side wall (self-lit) both reach
+    // the corner, so the front wall's end lies on the side wall's outer face (facing -x) and the other way round.
+    const building = new THREE.Group();
+    building.name = "building";
+    const front = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.16), new THREE.MeshStandardMaterial({ color: "#f3f5f8" }));
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3, 4), new THREE.MeshStandardMaterial({ color: "#f3f5f8", emissive: "#f3f5f8", emissiveIntensity: 0.5 }));
+    front.name = side.name = "wall";
+    front.position.set(-0.16 + 2, 1.5, -0.08);
+    side.position.set(-0.08, 1.5, -0.16 + 2);
+    building.add(front, side);
+    expect(firstPersonClashes([building]).some((s) => s.includes("facing (-1.00, 0.00, 0.00)") || s.includes("facing (0.00, 0.00, -1.00)"))).toBe(true);
+    // Butted: the side wall stops at the front wall's inner face.
+    side.geometry = new THREE.BoxGeometry(0.16, 3, 3.84);
+    side.position.z = 1.92;
+    expect(firstPersonClashes([building])).toEqual([]);
   });
 });

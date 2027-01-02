@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DOOR_SIDE, house, houseBounds, overlaps, type Box, type HouseWall, type Side } from "../house";
+import { DOOR_SIDE, clip, house, houseBounds, overlaps, type Box, type HouseWall, type Side } from "../house";
 import { PARTITIONS } from "../items/catalog";
 import { WINDOW_HEAD, WINDOW_SILL, typewriters, type Point } from "../layout";
 import { LEDGE, buildExterior, type Exterior } from "./exterior";
@@ -645,14 +645,15 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const hw = hull[2] - hull[0];
   const hd = hull[3] - hull[1];
   const sunk = sunkenBoxes();
-  const cut = { at: [(hull[0] + hull[2]) / 2, (hull[1] + hull[3]) / 2] as [number, number], boxes: sunk };
+  const markX = (hull[0] + hull[2]) / 2;
+  const midZ = (hull[1] + hull[3]) / 2;
+  const cut = { at: [markX, midZ] as [number, number], boxes: sunk };
   // The hull stops where the deck plate starts (-0.07), so the walls of a sunken pit are not drawn twice on one plane.
   const hullGeo = roundedRect(hw, hd, 0.5, HULL_DEPTH - 0.07, cut);
-  solid.add(hullMat, hullGeo, (hull[0] + hull[2]) / 2, -HULL_DEPTH, (hull[1] + hull[3]) / 2);
-  tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05, cut), (hull[0] + hull[2]) / 2, -0.07, (hull[1] + hull[3]) / 2);
+  solid.add(hullMat, hullGeo, markX, -HULL_DEPTH, midZ);
+  tops.add(deckMat, roundedRect(hw - 0.08, hd - 0.08, 0.46, 0.05, cut), markX, -0.07, midZ);
   // The slab starts where the deck plate stops (-0.02), so a sunken pit's walls are not drawn twice on one plane.
   for (const b of minusBoxes(bounds, sunk)) solid.box(slabMat, b, -0.02, -0.004);
-  const markX = (hull[0] + hull[2]) / 2;
   const R = HULL_DECK;
   const faceX = hull[2];
   const faceZ = hull[3];
@@ -667,9 +668,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     if (Math.abs(x - markX) < HULL_MARK.clear) continue;
     solid.box(trimMat, [x - R.seam / 2, faceZ - 0.002, x + R.seam / 2, faceZ + R.proud], R.base[1] + 0.03, R.light[0] - 0.03);
   }
-  solid.box(trimMat, [faceX - 0.002, runZ[0], faceX + R.proud, runZ[1]], R.mid - R.seam / 2, R.mid + R.seam / 2);
-  solid.box(trimMat, [runX[0], faceZ - 0.002, markX - HULL_MARK.clear, faceZ + R.proud], R.mid - R.seam / 2, R.mid + R.seam / 2);
-  solid.box(trimMat, [markX + HULL_MARK.clear, faceZ - 0.002, runX[1], faceZ + R.proud], R.mid - R.seam / 2, R.mid + R.seam / 2);
+  for (const b of [[faceX - 0.002, runZ[0], faceX + R.proud, runZ[1]], [runX[0], faceZ - 0.002, markX - HULL_MARK.clear, faceZ + R.proud], [markX + HULL_MARK.clear, faceZ - 0.002, runX[1], faceZ + R.proud]] as Box[]) solid.box(trimMat, b, R.mid - R.seam / 2, R.mid + R.seam / 2);
   const deckIn = 0.04;
   for (let z = runZ[0] + R.panel; z < runZ[1] - 0.2; z += R.panel) tops.box(deckSeam, [bounds[2] + deckIn, z - R.seam / 2, hull[2] - deckIn, z + R.seam / 2], -0.02, -0.017);
   for (let x = runX[0] + R.panel; x < runX[1] - 0.2; x += R.panel) tops.box(deckSeam, [x - R.seam / 2, bounds[3] + deckIn, x + R.seam / 2, hull[3] - deckIn], -0.02, -0.017);
@@ -759,7 +758,7 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   }
   const greenhouse = house.rooms[GREENHOUSE_ROOM];
   const ready = greenhouse ? import("./greenhouse").then((m) => void group.add(m.greenhouseShell(greenhouse))) : Promise.resolve();
-  const fullBoxes = pieces.filter((q) => q.height === "full" && !q.glass).map((q) => q.box);
+  const fulls = pieces.filter((q) => q.height === "full" && !q.glass);
   for (const p of pieces) {
     if (shell && onTerraceGlass(p.box)) continue;
     if (p.kind === "glass-partition") {
@@ -786,17 +785,34 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       tops.box(frameMat, p.box, p.y1, p.y1 + 0.008);
       continue;
     }
-    const side = p.height === "full" && !horizontal(p.box);
-    // A low wall that runs into a full-height wall stops at its face instead of sharing its end faces inside it.
-    const into = p.height === "cut" ? fullBoxes.filter((f) => f[0] < p.box[2] && f[2] > p.box[0] && f[1] < p.box[3] && f[3] > p.box[1]).map((f): Box => [Math.max(f[0], p.box[0]), Math.max(f[1], p.box[1]), Math.min(f[2], p.box[2]), Math.min(f[3], p.box[3])]) : [];
+    const along = horizontal(p.box);
+    const full = p.height === "full";
+    const mat = full && !along ? sideWallMat : wallMat;
+    // A low wall that runs into a full-height wall stops at its face instead of sharing its end faces inside it. Where a
+    // full front wall (along x, plain) and a full side wall (along z, self-lit) meet in an L, both would run to the outer
+    // corner through one WALL_T square, each one's end face lying on the other's outer face, two materials on one plane
+    // flickering up the corner: the square is cut out of both and mitred below.
+    const into = fulls.map((f) => (!full || (horizontal(f.box) !== along && f.y0 === p.y0 && f.y1 === p.y1)) && clip(f.box, p.box)).filter(Boolean) as Box[];
     // A wall's own top stops 2 mm under its cap, which covers it: two walls meeting at a corner, or a piece of furniture
     // as tall as a low wall, never share a plane with it.
-    const capped = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
-    for (const b of into.length ? minusBoxes(p.box, into) : [p.box]) solid.box(side ? sideWallMat : wallMat, b, p.y0, capped ? p.y1 - (side ? 0.003 : 0.002) : p.y1);
-    const top = p.y1 === (p.height === "full" ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
+    const top = p.y1 === (full ? FULL_WALL_HEIGHT : CUT_WALL_HEIGHT);
+    const y1 = top ? p.y1 - (full && !along ? 0.003 : 0.002) : p.y1;
+    for (const b of into.length ? minusBoxes(p.box, into) : [p.box]) solid.box(mat, b, p.y0, y1);
+    // The mitre: the square split on its diagonal from the outer corner (o) to the inner one (n), this wall taking the
+    // half that carries its outer face, so each outer face is one material up to the edge and no two faces share a plane.
+    // The shape's y is -z: turned up, it stands on the plan triangle.
+    if (full)
+      for (const q of into) {
+        // s: this wall starts at the square; o: its outer face is the square's low side across it.
+        const s = p.box[along ? 0 : 1] === q[along ? 0 : 1];
+        const o = p.outer === (along ? "top" : "left");
+        const [ox, nx] = (along ? s : o) ? [q[0], q[2]] : [q[2], q[0]];
+        const [oz, nz] = (along ? o : s) ? [q[1], q[3]] : [q[3], q[1]];
+        const tri = [ox, oz, nx, nz, along ? nx : ox, along ? oz : nz];
+        solid.add(mat, new THREE.ExtrudeGeometry(new THREE.Shape([0, 2, 4].map((k) => new THREE.Vector2(tri[k], -tri[k + 1]))), { depth: y1 - p.y0, bevelEnabled: false }).rotateX(-Math.PI / 2), 0, p.y0, 0);
+      }
     if (top) tops.add(cutMat, new THREE.PlaneGeometry(p.box[2] - p.box[0], p.box[3] - p.box[1]).rotateX(-Math.PI / 2), (p.box[0] + p.box[2]) / 2, p.y1 + 0.0015, (p.box[1] + p.box[3]) / 2);
-    if (top && p.height === "cut") {
-      const along = horizontal(p.box);
+    if (top && !full) {
       const len = along ? p.box[2] - p.box[0] : p.box[3] - p.box[1];
       if (len > 0.3) {
         const line = along ? new THREE.PlaneGeometry(len - 0.08, CUT_STRIP_W) : new THREE.PlaneGeometry(CUT_STRIP_W, len - 0.08);

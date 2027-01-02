@@ -14375,7 +14375,7 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1088",
+     "at": "src/scene/building.ts:1104",
      "has": "update("
     },
     {
@@ -14488,7 +14488,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1088",
+     "at": "src/scene/building.ts:1104",
      "has": "update("
     }
    ],
