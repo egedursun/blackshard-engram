@@ -820,9 +820,35 @@ impl App {
         }
         let engram_turn = matches!(game.status, GameStatus::Playing | GameStatus::Ready) && game.turn() == Some(Player::Engram) && game.asks < TURN_ASKS;
         let waking = lock(&self.games.waking).contains(&world);
+        if engram_turn && !waking && self.game_held(world, &game) {
+            return;
+        }
         if engram_turn || waking {
             self.game_spawn(world);
         }
+    }
+
+    /// Whether the engram's turn waits a moment yet: a beer pong turn straight after the owner's throw starts once the
+    /// owner's ball has had time to land and be seen (`pong_engram_wait_ms`); this sets one wake for then.
+    fn game_held(self: &Arc<Self>, world: i64, game: &Game) -> bool {
+        let Some(at) = game.wake_at(self.rules.pong_engram_wait_ms) else {
+            return false;
+        };
+        let left = at - now_ms();
+        if left <= 0 {
+            return false;
+        }
+        if lock(&self.games.held).insert(world) {
+            let app = Arc::clone(self);
+            crate::app::spawn_off(async move {
+                let slept = app.rest_for(Duration::from_millis(left as u64)).await;
+                lock(&app.games.held).remove(&world);
+                if slept {
+                    app.game_next(world);
+                }
+            });
+        }
+        true
     }
 
     fn game_spawn(self: &Arc<Self>, world: i64) {

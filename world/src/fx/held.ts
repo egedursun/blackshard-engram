@@ -144,27 +144,18 @@ function ride(o: THREE.Object3D, top: number): void {
 // grow as it goes on (Never have I ever's row of the owner's glasses: one more empty glass for every shot, a new row
 // of full ones every sixth) built props all game long, each with its own materials, a frame's work in the middle of
 // play. Such a move names the most of each kind it ever holds at once (`heldPool`), and the layer builds them as the
-// move starts, a few a frame (HELD_POOL.perFrame), so the rest of the play builds nothing.
+// move starts, a few a frame (HELD_POOL_PER_FRAME), so the rest of the play builds nothing.
 
-export const HELD_POOL = { perFrame: 6 };
+export const HELD_POOL_PER_FRAME = 6;
 
 const POOLS = new Map<string, () => Record<string, number>>();
-const POOLED = new Map<string, Record<string, number>>();
 
 export function heldPool(move: string, most: () => Record<string, number>): void {
   POOLS.set(move, most);
-  POOLED.delete(move);
 }
 
-export function poolOf(move: string): Record<string, number> | null {
-  const hit = POOLED.get(move);
-  if (hit) return hit;
-  const most = POOLS.get(move);
-  if (!most) return null;
-  const counts = most();
-  POOLED.set(move, counts);
-  return counts;
-}
+// Worked out once each time a layer meets the move (the layer keeps what it built), so nothing is cached here.
+export const poolOf = (move: string): Record<string, number> | null => POOLS.get(move)?.() ?? null;
 
 export type HeldLayer = { group: THREE.Group; update(s: (Solved & { move?: string | null }) | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
 
@@ -197,26 +188,23 @@ export function heldLayer(): HeldLayer {
   const reserve = (move: string | null | undefined) => {
     if (move && move !== pooled) {
       pooled = move;
-      const most = poolOf(move);
-      due = most ? Object.entries(most) : [];
+      due = Object.entries(POOLS.get(move)?.() ?? {});
     }
-    let built = 0;
-    while (due.length > 0 && built < HELD_POOL.perFrame) {
+    for (let built = 0; due.length && built < HELD_POOL_PER_FRAME; ) {
       const [kind, n] = due[0];
       const have = pool.get(kind)?.length ?? 0;
-      if (have >= n) {
-        due.shift();
-        continue;
+      if (have >= n) due.shift();
+      else {
+        get(kind, have);
+        built++;
       }
-      get(kind, have);
-      built++;
     }
   };
   return {
     group,
     update(s) {
       // Built before everything is hidden below, so a prop built ahead stays hidden until a frame holds it.
-      if (s) reserve(s.move);
+      reserve(s?.move);
       for (const list of pool.values()) for (const o of list) o.visible = false;
       current = [];
       if (!s) return;

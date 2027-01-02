@@ -82,7 +82,7 @@ function surfaces(): NonNullable<StationBrief["surfaces"]> {
 /// What the rest of the screen needs to know about the station: its outline, items, placements and walk blockers.
 export function stationBrief(placements: Placement[] = stationPlacements()): StationBrief {
   const blockers = [...station.walls.map((w) => w.box), ...station.obstacles.map((o) => o.box), ...station.items.filter((i) => !WALK_IN.has(i.item)).map((i) => i.box)];
-  return { hull: station.hull, site: station.site, items: station.items, placements, blockers, floors: parkFloors(), surfaces: surfaces() };
+  return { hull: station.hull, site: station.site, items: station.items, placements, blockers, obstacles: station.obstacles.map((o) => o.box), floors: parkFloors(), surfaces: surfaces() };
 }
 
 export function loadStation(options: { reducedMotion?: boolean } = {}): StationLayer {

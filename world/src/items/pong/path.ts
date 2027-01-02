@@ -76,6 +76,9 @@ export const SIM = {
   bob: { k: 900, damp: 9, drag: 7 },
   settle: 0.22,
   gap: 0.03,
+  // A ball that reaches the floor is followed as it bounces and rolls away: until it is at rest, or this long after it
+  // first touched the floor (s).
+  roll: 1.8,
 };
 
 // ---- the cup's section (metres, from its base): the outer wall, the rolled rim and the inner wall ------------------
@@ -341,7 +344,7 @@ function simulate(s0: State, cups: Cup[], steer: Steer, until: number): Run {
   const floorAt = hits.find((h) => h.what === "floor")?.t ?? null;
   let settled: number;
   if (splash !== null) settled = splash + SIM.settle;
-  else if (floorAt !== null) settled = floorAt + 0.5;
+  else if (floorAt !== null) settled = resting >= 0 ? Math.min(resting + 0.2, floorAt + SIM.roll) : floorAt + SIM.roll;
   else if (resting >= 0) settled = resting + 0.2;
   else settled = until;
   const end: V3 = [p[0], p[1], p[2]];

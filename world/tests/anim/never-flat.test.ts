@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { Actor } from "../../src/anim/actor";
-import { HELD_POOL, heldLayer, poolOf, type HeldLayer } from "../../src/fx/held";
+import { HELD_POOL_PER_FRAME, heldLayer, poolOf, type HeldLayer } from "../../src/fx/held";
 import { move } from "../../src/anim/kits";
 import { NEVER, NEVER_MOVE } from "../../src/anim/kits/bar/never";
 import type { Staged } from "../../src/anim/kits/types";
@@ -62,7 +62,7 @@ describe("Never have I ever over a whole game", () => {
       layer.update(f);
       shownMost = Math.max(shownMost, f.held.length);
       // Every prop a frame holds is one the pool built: nothing of the move is built after its start.
-      if (t > Math.ceil(built / HELD_POOL.perFrame) / 30 + 0.1) for (const h of f.held) expect(pool[h.kind], `${h.kind} at ${t.toFixed(2)} s is in the pool`).toBeGreaterThan(0);
+      if (t > Math.ceil(built / HELD_POOL_PER_FRAME) / 30 + 0.1) for (const h of f.held) expect(pool[h.kind], `${h.kind} at ${t.toFixed(2)} s is in the pool`).toBeGreaterThan(0);
       const k = Math.floor((t - NEVER.enter) / ROUND);
       if (k >= 0 && (seen.length === 0 || seen[seen.length - 1].round !== k)) seen.push({ round: k, counts: count(layer) });
     }

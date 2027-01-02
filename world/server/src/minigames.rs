@@ -409,6 +409,14 @@ impl Game {
         Ok(landed)
     }
 
+    /// Beer pong: when the engram's turn straight after the owner's throw may start (`wait` ms after that throw), or
+    /// None when the engram's turn does not follow an owner's throw.
+    pub fn wake_at(&self, wait: i64) -> Option<i64> {
+        let Board::Pong(p) = &self.board else { return None };
+        let last = p.throws.last()?;
+        (self.player_at(last.by) == Player::Owner && self.turn() == Some(Player::Engram)).then_some(last.at + wait)
+    }
+
     pub fn turn(&self) -> Option<Player> {
         matches!(self.status, GameStatus::Playing | GameStatus::Ready).then(|| self.player_of(self.to_move()))
     }
@@ -1047,6 +1055,8 @@ pub struct Games {
     pub waking: Mutex<HashSet<i64>>,
     pub ending: Mutex<HashMap<i64, i64>>,
     pub staged: Mutex<HashSet<i64>>,
+    /// Worlds whose engram turn waits for the owner's ball to be seen (beer pong), with a wake already set.
+    pub held: Mutex<HashSet<i64>>,
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {

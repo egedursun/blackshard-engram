@@ -10,7 +10,7 @@ import { useName } from "../common";
 import { usePongWords, type PongWords } from "../pong-words";
 import { useGame, useGameStore } from "../store";
 import { fillIn } from "../words";
-import { racksAt, smallAt, talliesAt, turnAt, useShown } from "./pong-state";
+import { racksAt, smallAt, talliesAt, turnAt, useDone, useShown } from "./pong-state";
 
 // Beer pong's scoreboard, pinned over the pane's scroller as Never have I ever's is: both sides side by side,
 // each with its rack as a small triangle of the cups left (a cup that goes swells and drops to its outline), its
@@ -65,14 +65,15 @@ export function MiniRack({ cups, small, label, game, className }: { cups: PongCu
   );
 }
 
-function Side({ who, game, view, shown }: { who: Who; game: GameView; view: PongView; shown: number }) {
+function Side({ who, game, view, shown, done }: { who: Who; game: GameView; view: PongView; shown: number; done: number }) {
   const w = usePongWords();
   const name = useName();
   const racks = racksAt(view, shown);
   const cups = racks[who];
   const small = smallAt(view, shown, who);
   const first: Who = game.owner_color === "white" ? "owner" : "engram";
-  const turn = turnAt(view, shown, first);
+  // The turn moves on once the throw before it has played out, when the owner's controls do.
+  const turn = turnAt(view, done, first);
   const live = !game.outcome && (game.status === "playing" || game.status === "ready" || game.status === "paused");
   const lit = live && turn.by === who;
   const label = who === "owner" ? w.you : name;
@@ -126,13 +127,14 @@ function Badge({ text, tone, warn, data }: { text: string; tone?: Who; warn?: bo
 export function PongScores({ game, view }: { game: GameView; view: PongView }) {
   const w = usePongWords();
   const shown = useShown(game.game_id, view.throws.length);
+  const done = useDone(game.game_id, view.throws.length);
   const first: Who = game.owner_color === "white" ? "owner" : "engram";
   const ot = turnAt(view, shown, first).overtime;
   return (
     <div data-pong-scores aria-label={w.scoreLabel} role="group" className="relative shrink-0 border-b border-border/60 bg-background/25">
       <div className="grid grid-cols-2">
-        <Side who="owner" game={game} view={view} shown={shown} />
-        <Side who="engram" game={game} view={view} shown={shown} />
+        <Side who="owner" game={game} view={view} shown={shown} done={done} />
+        <Side who="engram" game={game} view={view} shown={shown} done={done} />
       </div>
       {ot > 0 && (
         <div data-overtime className="flex justify-center border-t border-border/50 py-1">

@@ -219,7 +219,7 @@ const ROW_HALF = new THREE.Vector3();
 function rowGlass(x: Geo, base: Vec3, level: number, turn: number, heading: number): Held[] {
   const a = Math.PI * turn;
   const lift = NEVER.flipLift * Math.sin(Math.PI * turn);
-  const q = ROW_Q.setFromEuler(ROW_E.set(a, x.along, 0, "YXZ"));
+  const q = ROW_Q.setFromEuler(ROW_E.set(a, x.along, 0));
   const half = ROW_HALF.set(0, -H_SHOT / 2, 0).applyQuaternion(q);
   const at: Vec3 = [base[0] + half.x, base[1] + H_SHOT / 2 + lift + half.y, base[2] + half.z];
   return levelled(rowAt, level, (kind) => standing(kind, at, heading, a, x.along));

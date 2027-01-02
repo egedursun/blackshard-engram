@@ -134,7 +134,7 @@ stage.scene.add(building.group);
 // First person's ceilings, raised walls and station dome, built lazily the first time first person starts
 // (scene/first-person-view.ts). INTEGRATION POINT: the first-person mode calls `ceilings.set(isFirstPerson())` whenever
 // it changes, or `ceilings.bind(source)` once with a FirstPersonSource. `?ceilings` turns it on for a dev check.
-const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), station: () => outdoor !== null, changed: () => redraw() });
+const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), doors: (make) => building.dressDoors(make), station: () => outdoor !== null, changed: () => redraw() });
 // The person's own body in first person (owner/first-person.ts) drives it.
 onFirstPerson((on) => ceilings.set(on));
 // Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
@@ -675,6 +675,8 @@ const ownerOthers = (): { x: number; y: number }[] => {
   const out: { x: number; y: number }[] = [];
   if (world) for (const b of world.bodies.values()) if (b.last && b.last.opacity > 0.5) out.push({ x: b.last.x, y: b.last.y });
   for (const p of mops?.positions() ?? []) out.push(p);
+  // The station's venue robots (waiters, the bartender, the park's) are bodies too: walked around, never through.
+  for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) out.push({ x: r.x, y: r.y });
   return out;
 };
 function enterWorld(): void {
@@ -1229,6 +1231,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;
   memory.programs = stage.renderer.info.programs?.length ?? 0;
+  hook.owner = owner?.probe() ?? null;
   if (mops) hook.mops = { shown: mops.group.visible, robots: mops.heard.length, ...mops.fx(), at: mops.heard.map((h) => ({ x: h.x, y: h.y, kind: h.kind })) };
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);

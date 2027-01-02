@@ -362,8 +362,18 @@ export function sunkenBoxes(): Box[] {
   return house.items.filter((i) => SUNKEN.has(i.item)).map((i) => [i.box[0], i.box[1], i.box[2], i.box[3]] as Box);
 }
 
+// The parts of b left once the holes are cut out of it. Each hole is clipped to the piece it cuts first: a hole that
+// reaches past a piece's edge (a full wall a low wall runs into, a roofed room's margin past the slab) would otherwise
+// stretch the side pieces out to the hole's own length, far outside b.
 export function minusBoxes(b: Box, holes: Box[]): Box[] {
-  return holes.reduce<Box[]>((out, h) => out.flatMap((r): Box[] => (h[0] >= r[2] || h[2] <= r[0] || h[1] >= r[3] || h[3] <= r[1] ? [r] : ([[r[0], r[1], r[2], h[1]], [r[0], h[3], r[2], r[3]], [r[0], h[1], h[0], h[3]], [h[2], h[1], r[2], h[3]]] as Box[]).filter((p) => p[2] > p[0] && p[3] > p[1]))), [b]);
+  return holes.reduce<Box[]>(
+    (out, q) =>
+      out.flatMap((r): Box[] => {
+        const h: Box = [Math.max(q[0], r[0]), Math.max(q[1], r[1]), Math.min(q[2], r[2]), Math.min(q[3], r[3])];
+        return h[0] >= h[2] || h[1] >= h[3] ? [r] : ([[r[0], r[1], r[2], h[1]], [r[0], h[3], r[2], r[3]], [r[0], h[1], h[0], h[3]], [h[2], h[1], r[2], h[3]]] as Box[]).filter((p) => p[2] > p[0] && p[3] > p[1]);
+      }),
+    [b],
+  );
 }
 
 type FloorRect = { box: Box; color: string; origin: [number, number]; pattern: FloorPattern };
@@ -393,6 +403,23 @@ export type Building = {
   ready: Promise<void>;
   // First person (scene/first-person-view.ts): the door leaves stand at door height instead of the cut height.
   setSolid(on: boolean): void;
+  // First person's door dress (scene/ceilings.ts doorDress), given once when first person's layer loads; shown only
+  // while solid. Built by the lazy layer so none of it is in the startup bundle.
+  dressDoors(make: (leaves: DoorLeaf[], panels: THREE.InstancedMesh, plain: THREE.Material) => DoorDress): void;
+};
+
+// A door leaf as first person's door dress needs it: its room, its width, the way it slides, whether it is glass.
+export type DoorLeaf = { room: string; width: number; dir: number; glass: boolean };
+
+export type DoorDress = {
+  // The dress's mesh, added to the building.
+  mesh: THREE.Object3D;
+  // Places leaf k's dress at the leaf's middle (x, z), the leaf running along x or z; `on`: first person is on.
+  place(k: number, x: number, z: number, alongX: boolean, on: boolean): void;
+  // Every leaf has been placed.
+  placed(): void;
+  // First person starts (true) or ends: shows the dress, tints the leaves in their rooms' tones or back to plain.
+  solid(on: boolean): void;
 };
 
 export function roomLines(): { room: string; box: Box }[] {
@@ -1002,6 +1029,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const scl = new THREE.Vector3();
   // The leaves' height: the cut height in the top-down view, door height in first person (setSolid).
   let H = CUT_WALL_HEIGHT - 0.03;
+  let solidDoors = false;
+  let dress: DoorDress | null = null;
 
   const place = () => {
     leaves.forEach((l, k) => {
@@ -1022,13 +1051,14 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
         return;
       }
       panels.setMatrixAt(k, mtx.compose(pos.set(x, H / 2, z), rot, scl.set(w, H, d)));
-      panels.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.004, z), rot, scl.set(along ? w - 0.012 : d + 0.012, 0.008, along ? d + 0.012 : w - 0.012).set(along ? w - 0.012 : w + 0.012, 0.008, along ? d + 0.012 : d - 0.012)));
+      dress?.place(k, x, z, along, solidDoors);
       lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, H + 0.03 - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
       lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.03 - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
     });
     panels.instanceMatrix.needsUpdate = true;
     panes.instanceMatrix.needsUpdate = true;
     lines.instanceMatrix.needsUpdate = true;
+    dress?.placed();
     panels.computeBoundingSphere();
     panes.computeBoundingSphere();
     lines.computeBoundingSphere();
@@ -1044,6 +1074,15 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     ready,
     setSolid(on) {
       H = (on ? FIRST_PERSON_DOOR_HEAD : CUT_WALL_HEIGHT) - 0.03;
+      solidDoors = on;
+      dress?.solid(on);
+      place();
+    },
+    dressDoors(make) {
+      if (dress) return;
+      dress = make(leaves.map((l, k) => ({ room: infos[l.door].room, width: Math.max(leafSize[k].w, leafSize[k].d), dir: l.dir, glass: glassy[k] })), panels, doorMat);
+      group.add(dress.mesh);
+      dress.solid(solidDoors);
       place();
     },
     update(time, dt, actors) {
