@@ -111,7 +111,8 @@ const RUG_SPOTS: RugSpot[] = [
   rug("mutfak", [6.95, 10.12, 9.45, 11.84], "bar", 0.18),
 ];
 
-export const RUNNER = { inset: 3.6, width: 0.7, lead: { inset: 2.8, width: 0.75 }, spine: { room: "lab", next: "teras", from: 0.88, to: 6.28 } };
+// hall: the shortest corridor run between two rooms that gets a runner, end: how far it stops short of each end.
+export const RUNNER = { inset: 3.6, width: 0.7, lead: { inset: 2.8, width: 0.75 }, hall: 6, end: 0.9 };
 
 function runners(): Rug[] {
   const tone = { color: RUG_TONES.runner.color, inner: RUG_TONES.runner.inner, radius: 0.18, kind: "runner" as const };
@@ -120,11 +121,11 @@ function runners(): Rug[] {
     const mid = (b[1] + b[3]) / 2;
     return { ...tone, box: [b[0] + inset, mid - width / 2, b[2] - RUNNER.inset, mid + width / 2] };
   });
-  const a = house.rooms[RUNNER.spine.room];
-  const c = house.rooms[RUNNER.spine.next];
-  if (a && c) {
-    const mid = (a.x + a.w + c.x) / 2;
-    out.push({ ...tone, box: [mid - RUNNER.width / 2, a.y + RUNNER.spine.from, mid + RUNNER.width / 2, a.y + RUNNER.spine.to] });
+  // Down the middle of every corridor run between two rooms, wherever nothing stands on its band.
+  for (const b of corridorRects()) {
+    const mid = (b[0] + b[2]) / 2;
+    const r: Box = [mid - RUNNER.width / 2, b[1] + RUNNER.end, mid + RUNNER.width / 2, b[3] - RUNNER.end];
+    if (b[3] - b[1] >= RUNNER.hall && b[3] - b[1] > b[2] - b[0] && ![...house.items, ...house.obstacles].some((t) => overlaps(t.box, r))) out.push({ ...tone, box: r });
   }
   return out;
 }

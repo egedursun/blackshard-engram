@@ -303,6 +303,33 @@ describe("the About plan follows the house and station data", () => {
       expect(container.querySelector(`[data-plan-room="${room}"] [data-silhouette="${[r.x + 0.2, r.y + 0.2, r.x + 0.6, r.y + 0.6].join(",")}"]`)).not.toBeNull();
     });
 
+    it(`draws the corridors' decor from the data: a piece added, one moved along its wall and one taken away (${lang})`, () => {
+      // The corridor pieces standing in the corridors (the archery range keeps two corridor benches of its own).
+      const corridorPiece = (o: { name: string; box: Box }) => {
+        const [x, y] = centre(o.box);
+        return o.name.startsWith("koridor ") && !Object.values(house.rooms).some((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      };
+      const halls = house.obstacles.filter(corridorPiece);
+      const stand = halls.find((o) => o.name === "koridor askiligi")!;
+      const niche = halls.find((o) => o.name === "koridor nisi")!;
+      const moved: Box = [niche.box[0], niche.box[1] + 0.3, niche.box[2], niche.box[3] + 0.3];
+      const added: Box = [stand.box[0], stand.box[3] + 0.2, stand.box[2], stand.box[3] + 1.2];
+      const { container: before } = show(lang);
+      const hall = (c: HTMLElement) => c.querySelector(`[data-plan] [data-plan-room="${CORRIDOR}"]`)!;
+      for (const o of halls) expect(hall(before).querySelector(`[data-silhouette="${o.box.join(",")}"]`), `${o.name} ${o.box}`).not.toBeNull();
+      const data = mutate((h) => {
+        h.obstacles = h.obstacles.filter((o) => o.box.join() !== stand.box.join());
+        h.obstacles = h.obstacles.map((o) => (o.box.join() === niche.box.join() ? { ...o, box: moved } : o));
+        h.obstacles.push({ name: "koridor kitapligi", box: added });
+      });
+      const { container } = show(lang, data);
+      checkAll(container, lang, data, stationPlan());
+      expect(hall(container).querySelector(`[data-silhouette="${stand.box.join(",")}"]`)).toBeNull();
+      expect(hall(container).querySelector(`[data-silhouette="${niche.box.join(",")}"]`)).toBeNull();
+      expect(hall(container).querySelector(`[data-silhouette="${moved.join(",")}"]`)).not.toBeNull();
+      expect(hall(container).querySelector(`[data-silhouette="${added.join(",")}"]`)).not.toBeNull();
+    });
+
     it(`draws only the house, sized to it, before the station has loaded (${lang})`, () => {
       const { container } = show(lang, PLAN_DATA, null);
       checkAll(container, lang, PLAN_DATA, null);

@@ -35,7 +35,8 @@ import { useStation } from "./station-setup";
 //
 // Every finding prints where it is and what it is.
 
-const FP = /ceilings\.|door\.leaf|door\.line|door\.dress/;
+// The corridors' wall dress (scene/corridor-walls.ts, "hall.walls") is part of first person's layer.
+const FP = /ceilings\.|hall\.walls|door\.leaf|door\.line|door\.dress/;
 // The house's walls (scene/building.ts): their bodies, skins and caps.
 const WALLS = /^building > wall(\.top)?$/;
 // A face's plane, bucketed: its normal in cells of 0.02 and its distance in millimetres. Two faces closer than the

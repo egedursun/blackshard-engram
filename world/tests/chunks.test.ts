@@ -145,7 +145,7 @@ describe("the shipped timing table", () => {
 });
 
 describe("the shipped house layout", () => {
-  it("leaves out only the layout note, the items' Turkish labels and the poses that repeat a stand or a look, and the screen reads back every box and point", () => {
+  it("leaves out only the layout note, the items' Turkish labels and the poses that repeat a stand or a look, ships the obstacles as rows, and the screen reads back every box and point", () => {
     const path = join(__dirname, "..", "layout", "ev-yerlesimi.json");
     expect(LAYOUT_FILE.test(path)).toBe(true);
     const full = JSON.parse(readFileSync(path, "utf8"));
@@ -153,6 +153,7 @@ describe("the shipped house layout", () => {
     expect(shipped.note).toBeUndefined();
     expect(shipped.items.every((i: { name?: string }) => i.name === undefined)).toBe(true);
     expect(shipped.items.filter((i: { pose?: number[] }) => i.pose === undefined).length, "a pose the same as its stand is left out").toBeGreaterThan(100);
+    expect(shipped.obstacles.every((o: unknown) => Array.isArray(o) && o.length === 5 && typeof o[0] === "string"), "every obstacle ships as [name, x0, y0, x1, y1]").toBe(true);
     delete full.note;
     for (const i of full.items) delete i.name;
     expect(expandLayout(shipped)).toEqual(full);

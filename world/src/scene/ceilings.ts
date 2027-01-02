@@ -7,6 +7,7 @@ import { COLORS as STRUCTURE_COLORS, COURT, DOOR_LEAF_T, FIRST_PERSON_DOOR_HEAD,
 import { mergeSafe } from "./geometry";
 import { FLOORS, ROOM_ACCENT } from "./theme";
 import { VIEWS, viewPlans } from "./views";
+import { corridorWalls } from "./corridor-walls";
 
 // First person (human-scratchpad/DUNYAYA-GIRIS.md, "Tavan"): every room gets a real ceiling with its skylights and
 // lights, and the walls the top-down view cuts to 0.35 m stand at their full 3 m. Built once, lazily, the first time
@@ -416,7 +417,7 @@ function roomRect(id: string): Box {
 }
 
 // Rooms with their own roof (the terrace's glass dome, the greenhouse): no slab over them, no raised wall round them.
-function roofed(): Box[] {
+export function roofed(): Box[] {
   const out: Box[] = [];
   const t = terraceRect();
   if (t) out.push([t[0] - WALL_T / 2, t[1] - WALL_T / 2, t[2] + WALL_T / 2, t[3] + WALL_T / 2]);
@@ -778,14 +779,24 @@ export function doorCasings(c: Collector): void {
   }
 }
 
-// The house's first-person layer: ceilings and raised walls, a few merged meshes.
+// The house's first-person layer: ceilings and raised walls, a few merged meshes, and beside them the corridors' wall
+// dress (corridor-walls.ts) in two more, with the same materials.
 export function buildHouseCeilings(): THREE.Group {
   const group = new THREE.Group();
-  group.name = "ceilings.house";
+  group.name = "firstperson.house";
+  const shell = new THREE.Group();
+  shell.name = "ceilings.house";
   const c = new Collector();
   houseCeilings(c);
   raisedWalls(c);
   doorCasings(c);
-  for (const m of c.meshes("ceilings.house", ceilingMaterials())) group.add(m);
+  const mats = ceilingMaterials();
+  for (const m of c.meshes("ceilings.house", mats)) shell.add(m);
+  const dress = new THREE.Group();
+  dress.name = "hall.walls";
+  const hall = new Collector();
+  corridorWalls(hall);
+  for (const m of hall.meshes("hall.walls", mats)) dress.add(m);
+  group.add(shell, dress);
   return group;
 }

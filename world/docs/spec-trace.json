@@ -13452,7 +13452,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:362",
+     "at": "vite.config.ts:365",
      "has": "plugins:"
     },
     {
@@ -13544,7 +13544,7 @@
      "has": "export function buildGate"
     },
     {
-     "at": "vite.config.ts:362",
+     "at": "vite.config.ts:365",
      "has": "plugins:"
     },
     {
@@ -13951,7 +13951,7 @@
    "text": "Corridors run between the room rows; with the five-row plan of 2026-12-27 there are four, each 2.84 m clear, and a 2.84 m corridor also runs between every two rooms of a row.",
    "impl": [
     {
-     "at": "src/scene/building.ts:264",
+     "at": "src/scene/building.ts:265",
      "has": "export function corridorBoxes"
     }
    ],
@@ -14070,7 +14070,7 @@
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
     {
-     "at": "src/scene/building.ts:132",
+     "at": "src/scene/building.ts:133",
      "has": "export const RUGS"
     }
    ],
@@ -14375,7 +14375,7 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1104",
+     "at": "src/scene/building.ts:1105",
      "has": "update("
     },
     {
@@ -14435,7 +14435,7 @@
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
     {
-     "at": "src/scene/building.ts:165",
+     "at": "src/scene/building.ts:166",
      "has": "export function wallPieces"
     }
    ],
@@ -14453,7 +14453,7 @@
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
     {
-     "at": "src/scene/building.ts:165",
+     "at": "src/scene/building.ts:166",
      "has": "export function wallPieces"
     }
    ],
@@ -14488,7 +14488,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1104",
+     "at": "src/scene/building.ts:1105",
      "has": "update("
     }
    ],
@@ -14526,7 +14526,7 @@
    "text": "The wall cut never cuts items.",
    "impl": [
     {
-     "at": "src/scene/building.ts:165",
+     "at": "src/scene/building.ts:166",
      "has": "export function wallPieces"
     }
    ],
@@ -16443,7 +16443,7 @@
      "has": "pub fn nearest"
     },
     {
-     "at": "layout/ev-yerlesimi.json:15055",
+     "at": "layout/ev-yerlesimi.json:16081",
      "has": "\"actor_radius\": 0.3,"
     },
     {
@@ -16979,7 +16979,7 @@
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
     {
-     "at": "src/scene/building.ts:165",
+     "at": "src/scene/building.ts:166",
      "has": "export function wallPieces"
     },
     {
@@ -16987,7 +16987,7 @@
      "has": "export const CUT_WALL_HEIGHT"
     },
     {
-     "at": "layout/ev-yerlesimi.json:15057",
+     "at": "layout/ev-yerlesimi.json:16083",
      "has": "\"wall_cut_height\": 0.35,"
     }
    ],
@@ -18218,7 +18218,7 @@
      "has": "grid_mm:"
     },
     {
-     "at": "src/scene/building.ts:255",
+     "at": "src/scene/building.ts:256",
      "has": "export function doorOpenTarget"
     },
     {

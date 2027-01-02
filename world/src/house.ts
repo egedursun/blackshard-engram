@@ -45,13 +45,15 @@ export type House = {
   door_head: number;
 };
 
-// The shipped layout leaves out an item's pose and pose look where they are its stand and look (vite.config.ts
-// shippedLayout); they are put back here, so the screen reads every item whole.
-export function expandLayout<T extends { items: { stand: Pair; look: Pair; pose?: Pair; pose_look?: Pair }[] }>(layout: T): T {
+// The shipped layout leaves out an item's pose and pose look where they are its stand and look, and ships each obstacle
+// as a row [name, x0, y0, x1, y1] (vite.config.ts shippedLayout); they are put back here, so the screen reads every item
+// and obstacle whole.
+export function expandLayout<T extends { items: { stand: Pair; look: Pair; pose?: Pair; pose_look?: Pair }[]; obstacles?: unknown[] }>(layout: T): T {
   for (const i of layout.items) {
     i.pose ??= i.stand;
     i.pose_look ??= i.look;
   }
+  if (layout.obstacles) layout.obstacles = layout.obstacles.map((o) => (Array.isArray(o) ? { name: o[0], box: o.slice(1) } : o));
   return layout;
 }
 
