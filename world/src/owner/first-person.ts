@@ -24,6 +24,7 @@ import { OwnerPlay, goalOf, type Place, type Shift, type Use } from "./play";
 import { findPath } from "../anim/planner";
 import type { Point } from "../layout";
 import { Bridge } from "./bridge";
+import { FRAMING, anglesTo, framed, type Angles } from "./framing";
 import type { TvView } from "../protocol/TvView";
 
 // The person in the world as their own body, seen through their own eyes (DUNYAYA-GIRIS.md). The body is the
@@ -79,7 +80,7 @@ export const FIRST_PERSON = {
   // how far Q / E turn the look from the body's way (radians, at `turn`), how long the view eases back to the keys'
   // body afterwards (seconds), how fast a look let go levels again, and how far back from the face the eyes ride
   // (metres: a body leaning over a counter never puts them in it); the view takes `share` of the head's own turn
-  // from the body's way.
+  // from the body's way, and how fast the view widens and narrows to keep the props in frame (per second).
   // The walk to an item (`approach`): a route point counts as passed this near (metres), the end as reached this
   // near; the turn to a point is steered at `steer` per radian of it, walked straight under `straight` radians off,
   // at `slow` of the pace up to `wide`, not at all beyond; the last `ease` metres slow down to at least `creep` of
@@ -88,7 +89,7 @@ export const FIRST_PERSON = {
   // `close` it starts after `wait` (a stand just inside a piece of furniture's clearance: the move's own bridge walks
   // the rest).
   way: { close: 0.45, wait: 0.6, pass: 0.3, there: 0.14, steer: 2.2, straight: 0.5, wide: 1.2, slow: 0.35, ease: 0.5, creep: 0.3, faced: 0.2, turnMax: 1.2, progress: 0.04, stuck: 2.5, near: 0.7 },
-  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06, share: 0.5 },
+  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06, share: 0.5, widen: 3 },
 };
 
 // In first person the head joint (and with it the head, face and hair skinned to it) is shrunk to nothing, so the
@@ -212,7 +213,7 @@ export class FirstPerson {
   private play: OwnerPlay | null = null;
   // The camera as drawn (the eyes, or the head they ride while the body plays), and how long it still eases to the
   // keys' body after a play.
-  private readonly cam = { p: new THREE.Vector3(), yaw: 0, pitch: 0, seen: false };
+  private readonly cam = { p: new THREE.Vector3(), yaw: 0, pitch: 0, seen: false, fov: FIRST_PERSON.fov };
   private easeBack = 0;
   private lookYaw = 0;
   // The engram's game the body last joined (followGame).
@@ -364,9 +365,14 @@ export class FirstPerson {
     this.rig.root.updateMatrixWorld(true);
     const v = new THREE.Vector3();
     const props = this.world instanceof Bridge ? this.world.props() : [];
+    // A prop is in view when any of it is (its middle or a corner of its bounds).
     const seen = props.filter((p) => {
-      const q = p.position.clone().project(this.camera);
-      return Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && q.z > -1 && q.z < 1;
+      const b = p.box;
+      const corners = [p.position, ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => new THREE.Vector3(k & 1 ? b.max.x : b.min.x, k & 2 ? b.max.y : b.min.y, k & 4 ? b.max.z : b.min.z))];
+      return corners.some((c) => {
+        const q = c.clone().project(this.camera);
+        return Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && q.z > -1 && q.z < 1;
+      });
     }).length;
     return { hipsY: round(this.rig.joints.hips.getWorldPosition(v).y), headY: round(this.rig.joints.head.getWorldPosition(v).y), camY: round(this.camera.position.y), props: props.length, propsSeen: seen };
   }
@@ -560,6 +566,7 @@ export class FirstPerson {
     const c = this.cam;
     let yaw: number;
     let pitch: number;
+    let fov = F.fov;
     const goal = new THREE.Vector3();
     if (this.play) {
       const hd = this.head;
@@ -573,6 +580,11 @@ export class FirstPerson {
       goal.set(hd.p.x - Math.sin(across) * R.behind, hd.p.y + eyeOverHead(this.host.body, this.look), hd.p.z - Math.cos(across) * R.behind);
       yaw = across + this.lookYaw;
       pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, Math.asin(Math.max(-1, Math.min(1, hd.f.y))) * R.pitch + this.pitch + lookDown(this.play.use.move)));
+      // The props in the hands and what the move is about stay in frame (owner/framing.ts).
+      const f = this.frameFor(goal, { yaw, pitch });
+      yaw = f.yaw;
+      pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, f.pitch));
+      fov = f.fov;
     } else {
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
@@ -599,6 +611,11 @@ export class FirstPerson {
       c.pitch = pitch;
     }
     c.seen = true;
+    c.fov = this.host.reduced ? fov : approach(c.fov, fov, R.widen, dt).v;
+    if (Math.abs(this.camera.fov - c.fov) > 0.01) {
+      this.camera.fov = c.fov;
+      this.camera.updateProjectionMatrix();
+    }
     const sin = Math.sin(c.yaw);
     const cos = Math.cos(c.yaw);
     const cp = Math.cos(c.pitch);
@@ -606,6 +623,24 @@ export class FirstPerson {
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(c.p.x + sin * cp, c.p.y + Math.sin(c.pitch), c.p.z + cos * cp);
     this.camera.updateMatrixWorld();
+  }
+
+  /// The look that keeps the held props and what the move is about in frame, from the eyes at `eye` (FRAMING_FOR).
+  private frameFor(eye: THREE.Vector3, view: Angles): Angles & { fov: number } {
+    const play = this.play!;
+    const points: Angles[] = [];
+    for (const p of this.world instanceof Bridge ? this.world.props() : []) {
+      const a = anglesTo(eye, p.position);
+      if (a.d >= FRAMING.near) points.push(a);
+    }
+    const s = subjectOf(play.use, this.yaw, this.x, this.y, (id) => this.world?.height(id) ?? 1);
+    let base = view;
+    if (s) {
+      const a = anglesTo(eye, s.at);
+      points.push(a);
+      if (s.look) base = { yaw: a.yaw, pitch: a.pitch };
+    }
+    return framed(base, points, FIRST_PERSON.fov, this.camera.aspect || 1.6);
   }
 
   /// One frame of a play: the body is where the engram's player draws it; Q / E turn the look, R / C and the wheel
@@ -981,4 +1016,38 @@ export function routeTo(from: Point, to: Point): Point[] {
   const b = snapToFree(g, to, ROUTE.snap);
   const found = a && b ? findPath(g, a, b) : null;
   return found ? [from, ...found.slice(1, -1), to] : [from, to];
+}
+
+// What a move is about, kept in frame with the props (owner/framing.ts): the TV's screen and the console's (the
+// remote and the pad in the lap come into the lower frame, the view widening a little when both cannot fit), and,
+// looked at, the canvas at the easel (the brush hand works on it), the pour point at a plant bed, and the aim line
+// down the cue at the pool table (a metre ahead at the table's height). By the move's family: `up` is the point's
+// height as a share of the item's, `look` whether the view turns to it.
+export const SUBJECTS: Record<string, { up?: number; ahead?: number; y?: number; look: boolean }> = {
+  tv: { up: 0.72, look: false },
+  video_game: { up: 0.7, look: false },
+  painting: { up: 0.7, look: true },
+  pool: { ahead: 1.0, y: 0.8, look: true },
+  water_plants: { up: 0.5, look: true },
+  prune: { up: 0.5, look: true },
+  sow: { up: 0.4, look: true },
+  repot: { up: 0.5, look: true },
+  harvest: { up: 0.5, look: true },
+  pick_flowers: { up: 0.5, look: true },
+  plants: { up: 0.5, look: true },
+  planter: { up: 0.5, look: true },
+};
+
+export function subjectOf(use: Use, heading: number, x: number, y: number, height: (id: string) => number): { at: { x: number; y: number; z: number }; look: boolean } | null {
+  const dot = use.move.indexOf(".");
+  const s = SUBJECTS[dot < 0 ? use.move : use.move.slice(0, dot)];
+  if (!s) return null;
+  if (s.ahead !== undefined) return { at: { x: x + Math.sin(heading) * s.ahead, y: s.y ?? 0.8, z: y + Math.cos(heading) * s.ahead }, look: s.look };
+  let b: [number, number, number, number];
+  try {
+    b = spot(use.item).box;
+  } catch {
+    return null;
+  }
+  return { at: { x: (b[0] + b[2]) / 2, y: floorAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) + height(use.item) * (s.up ?? 0.5), z: (b[1] + b[3]) / 2 }, look: s.look };
 }
