@@ -7,7 +7,7 @@ use ts_rs::TS;
 use super::{physics, Cup, Landing, Pong, Rack, Then, Throw};
 use crate::minigames::facts::Named;
 use crate::minigames::{Game, GameStatus, Player};
-use crate::rules::pong::{triangle, BACK_MM, CLEAN_MM, CUPS, CUP_RIM_MM, ENGRAM_NOISE, RELEASE_BACK_M, SPEED_NATURAL, TABLE_M};
+use crate::rules::pong::{triangle, BACK_MM, CLEAN_MM, CUPS, CUP_RIM_MM, ENGRAM_NOISE, RELEASE_BACK_M, SPEED_MAX, SPEED_MIN, SPEED_NATURAL, TABLE_M};
 use crate::text::pong::{pong_words, PongWords};
 use crate::text::{fill, Lang};
 
@@ -263,6 +263,9 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
                 ("sx", &format!("{:.0}", (sx / 5.0).round() * 5.0)),
                 ("sy", &format!("{:.0}", (sy / 5.0).round() * 5.0)),
                 ("clean", &mm(CLEAN_MM)),
+                ("min", &one(SPEED_MIN, lang)),
+                ("max", &one(SPEED_MAX, lang)),
+                ("natural", &one(SPEED_NATURAL, lang)),
             ],
         ),
         pw(PongWords::Theirs, &[("n", &p.racks[them].cups.len().to_string()), ("cups", &cups_text(&p.racks[them]))]),

@@ -32,15 +32,15 @@ pub const BALL_MM: f64 = 20.0;
 pub const BACK_MM: f64 = 60.0;
 
 /// Where the ball leaves the hand: behind the thrower's own end of the table (the elbow stays behind the edge), and
-/// above the floor (metres).
-pub const RELEASE_BACK_M: f64 = 0.18;
-pub const RELEASE_H_M: f64 = 1.3;
+/// above the floor at about eye level, the arc shot's release (metres).
+pub const RELEASE_BACK_M: f64 = 0.16;
+pub const RELEASE_H_M: f64 = 1.48;
 pub const GRAVITY: f64 = 9.81;
 
 /// The throw's speed (m/s) over aim.power 0..1, and the natural lob at 0.5.
-pub const SPEED_MIN: f64 = 3.4;
-pub const SPEED_MAX: f64 = 6.4;
-pub const SPEED_NATURAL: f64 = 4.9;
+pub const SPEED_MIN: f64 = 3.2;
+pub const SPEED_MAX: f64 = 6.0;
+pub const SPEED_NATURAL: f64 = 4.6;
 /// How much a throw away from the natural speed widens the hand's variation (as in darts).
 pub const SPEED_STRAIN: f64 = 1.2;
 
@@ -72,16 +72,16 @@ pub struct Noise {
 /// (minigames/pong.rs calibration tests). A natural owner's release in the pane lands the same.
 pub const ENGRAM_NOISE: Noise = Noise {
     yaw: 0.0245,
-    pitch: 0.029,
-    speed: 0.016,
+    pitch: 0.033,
+    speed: 0.018,
 };
 
 /// The owner's hand tremor; the pane adds the sway of holding the aim (OWNER_SWAY_MM, its amplitude at the rack) and the
 /// timing of the release.
 pub const TREMOR: Noise = Noise {
     yaw: 0.022,
-    pitch: 0.014,
-    speed: 0.0085,
+    pitch: 0.016,
+    speed: 0.0095,
 };
 
 /// How much of a speed away from the meant one the hand makes up for: the engram's throw is worked out at its own
@@ -91,7 +91,7 @@ pub const ENGRAM_FEEL: f64 = 1.0;
 pub const OWNER_FEEL: f64 = 0.5;
 /// The pane's aim sway (millimetres, at the rack) and release timing spread at natural inputs, for the calibration.
 pub const OWNER_SWAY_MM: (f64, f64) = (30.0, 30.0);
-pub const OWNER_TIMING: f64 = 0.064;
+pub const OWNER_TIMING: f64 = 0.071;
 
 /// Each drunk level (drunk.rs, 0..3) widens the engram's variation by this share.
 pub const DRUNK_SPREAD: f64 = 0.07;
