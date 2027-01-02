@@ -8,7 +8,7 @@ import { buildSpace, type Opening, type Space } from "./space";
 import { keepClass, materialClass } from "./instancer";
 import { contactShadows, wallOcclusion } from "./shading";
 import { G, markGeometry } from "../items/kit";
-import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STRUCTURE, WINDOW_GLOW, type FloorPattern, type Quality } from "./theme";
+import { FLOORS, FLOOR_CHECKER, FLOOR_PATTERNS, GLOW, PANELS, QUALITY, QUALITY_PRESETS, ROOM_ACCENT, ROOM_LINE, RUG_STYLE, RUG_TONES, SCONCE, STANDOFF, STRUCTURE, WINDOW_GLOW, type FloorPattern, type Quality } from "./theme";
 import { FACET } from "../items/blocky-rules";
 import * as Facet from "../items/facet";
 import { mergeSafe } from "./geometry";
@@ -31,7 +31,7 @@ export const FIRST_PERSON_DOOR_HEAD = house.door_head;
 export const NO_CONTACT = new Set(["glass_wall", "bowling_lane", "bowling pisti"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const WALKABLE = new Set(["robot_bay", "jump_rope", "yoga_mat"]);
-export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9 };
+export const HULL_MARK = { height: 0.62, y: -0.62, plate: 0.62, clear: 0.9, proud: 0.008 };
 export const TERRACE = { room: "teras", head: 2.6, curb: 0.12, bay: 1.9, post: 0.036, rail: 0.04, rise: 1.2, ribs: 2, rib: 0.011, lantern: 0.42, shoulder: 0.6, glass: 0.1, dome: 0.07, strip: 0.02 };
 export const GLASS_DOORS = new Set([TERRACE.room]);
 export const COURT = "avlu";
@@ -377,6 +377,13 @@ export function minusBoxes(b: Box, holes: Box[]): Box[] {
   );
 }
 
+// The parts of [a, b] outside the cuts.
+export function spansOutside(a: number, b: number, cuts: [number, number][]): [number, number][] {
+  let out: [number, number][] = [[a, b]];
+  for (const [p, q] of cuts) out = out.flatMap(([s, e]): [number, number][] => (q <= s || p >= e ? [[s, e]] : ([[s, Math.min(p, e)], [Math.max(q, s), e]] as [number, number][]).filter(([x, y]) => y - x > 1e-6)));
+  return out;
+}
+
 type FloorRect = { box: Box; color: string; origin: [number, number]; pattern: FloorPattern };
 
 const BASE_TILE: FloorPattern = { kind: "tile", size: TILE };
@@ -663,7 +670,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   glow.box(hullLight, [faceX - 0.004, runZ[0], faceX + R.proud, runZ[1]], R.light[0], R.light[1]);
   glow.box(hullLight, [runX[0], faceZ - 0.004, runX[1], faceZ + R.proud], R.light[0], R.light[1]);
   glow.box(hullBase, [faceX - 0.004, runZ[0], faceX + R.proud, runZ[1]], R.base[0], R.base[1]);
-  glow.box(hullBase, [runX[0], faceZ - 0.004, runX[1], faceZ + R.proud], R.base[0], R.base[1]);
+  // The front's base line stops at the brand plate's sides (it runs at the plate's foot), butting into the plate.
+  for (const [a, b] of spansOutside(runX[0], runX[1], [[markX - HULL_MARK.plate / 2, markX + HULL_MARK.plate / 2]])) glow.box(hullBase, [a, faceZ - 0.004, b, faceZ + R.proud], R.base[0], R.base[1]);
   for (let z = runZ[0] + R.panel; z < runZ[1] - 0.2; z += R.panel) solid.box(trimMat, [faceX - 0.002, z - R.seam / 2, faceX + R.proud, z + R.seam / 2], R.base[1] + 0.03, R.light[0] - 0.03);
   for (let x = runX[0] + R.panel; x < runX[1] - 0.2; x += R.panel) {
     if (Math.abs(x - markX) < HULL_MARK.clear) continue;
@@ -677,11 +685,13 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   for (let x = hull[0] + deckIn + R.panel; x < hull[2]; x += R.panel) tops.box(deckSeam, [x - R.seam / 2, hull[1] + deckIn, x + R.seam / 2, bounds[1] - deckIn], -0.02, -0.017);
   glow.box(hullLight, [hull[2] - R.lip - 0.03, runZ[0], hull[2] - 0.03, runZ[1]], -0.02, -0.014);
   glow.box(hullLight, [runX[0], hull[3] - R.lip - 0.03, runX[1], hull[3] - 0.03], -0.02, -0.014);
-  const mark = new THREE.Mesh(markGeometry(HULL_MARK.height), new THREE.MeshBasicMaterial({ vertexColors: true }));
+  // The mark stands off the plate it is fixed to, and its layered facets off each other, by STANDOFF: the hull's face
+  // is looked at straight on from across the station.
+  const mark = new THREE.Mesh(markGeometry(HULL_MARK.height, 0, STANDOFF), new THREE.MeshBasicMaterial({ vertexColors: true }));
   mark.name = "glow.brand";
-  mark.position.set(markX, HULL_MARK.y, hull[3] + 0.012);
+  mark.position.set(markX, HULL_MARK.y, hull[3] + HULL_MARK.proud + STANDOFF);
   group.add(mark);
-  solid.bevel(frameMat, [markX - HULL_MARK.plate / 2, hull[3] - 0.004, markX + HULL_MARK.plate / 2, hull[3] + 0.008], HULL_MARK.y - HULL_MARK.height * 0.62, HULL_MARK.y + HULL_MARK.height * 0.62, 0.004);
+  solid.bevel(frameMat, [markX - HULL_MARK.plate / 2, hull[3] - 0.004, markX + HULL_MARK.plate / 2, hull[3] + HULL_MARK.proud], HULL_MARK.y - HULL_MARK.height * 0.62, HULL_MARK.y + HULL_MARK.height * 0.62, 0.004);
   solid.box(trimMat, [hull[0] + 0.5, hull[3] - 0.002, hull[2] - 0.5, hull[3] + 0.006], -0.13, -0.115);
   solid.box(trimMat, [hull[2] - 0.002, hull[1] + 0.5, hull[2] + 0.006, hull[3] - 0.5], -0.13, -0.115);
 
@@ -832,6 +842,10 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     const s0 = Math.max(a0, 0);
     const s1 = Math.min(a1, along ? INNER[2] : INNER[3]);
     if (s1 - s0 < 0.2) continue;
+    const open = house.windows.filter((o) => o.side === wall.outer && o.b > s0 && o.a < s1);
+    // A glass wall's opening runs from the floor to GLASS_WALL_HEAD: a strip that would cross it lower than that stops
+    // at its sides, so its back never lies on the glass wall's frame in the opening.
+    const glassCuts = open.filter((o) => isGlassWall(o.side, o.a, o.b)).map((o): [number, number] => [o.a, o.b]);
     const strip = (a: number, b: number, y0: number, y1: number, t: number, m: THREE.Material, target: Collector = solid) => {
       // A side wall's strips start and stop clear of the front wall's strips where the two meet in a corner.
       if (!along) {
@@ -839,10 +853,11 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
         if (b >= s1 - 1e-6 && s1 >= INNER[3] - 1e-6) b -= t + 0.001;
         if (b - a <= 0) return;
       }
-      const bx: Box = along ? [a, face, b, face + t] : [face, a, face + t, b];
-      target.box(m, bx, y0, y1);
+      for (const [p, q] of y0 < GLASS_WALL_HEAD ? spansOutside(a, b, glassCuts) : [[a, b] as [number, number]]) {
+        const bx: Box = along ? [p, face, q, face + t] : [face, p, face + t, q];
+        target.box(m, bx, y0, y1);
+      }
     };
-    const open = house.windows.filter((o) => o.side === wall.outer && o.b > s0 && o.a < s1);
     const inOpen = (a: number) => open.some((o) => a > o.a - 0.06 && a < o.b + 0.06);
     const segs: [number, number][] = [];
     let cur = s0;
@@ -854,10 +869,16 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       }
     }
     if (s1 > cur) segs.push([cur, s1]);
-    // The skirting stops 1 mm short of wherever it ends away from a corner of the house (an opening, the end of the wall
-    // piece), clear of the low wall that may meet the wall there.
+    // The skirting butts into every wall or partition that stands against the wall's face (it stops at that wall's face,
+    // pressed flat against it), and stops 1 mm short of wherever else it ends away from a corner of the house (an
+    // opening, the end of the wall piece).
     const lim = along ? INNER[2] : INNER[3];
-    for (const [a, b] of segs) strip(a > 1e-6 ? a + 0.001 : a, b < lim - 1e-6 ? b - 0.001 : b, 0, 0.08, 0.02, baseMat);
+    const foot: Box = along ? [a0, face, a1, face + 0.02] : [face, a0, face + 0.02, a1];
+    const butts = [...uniqueWalls().map((w) => w.box), ...house.obstacles.filter((o) => PARTITIONS[o.name]).map((o) => o.box)]
+      .filter((q) => q[0] < foot[2] && q[2] > foot[0] && q[1] < foot[3] && q[3] > foot[1])
+      .map((q): [number, number] => (along ? [q[0], q[2]] : [q[1], q[3]]));
+    const butted = (u: number) => butts.some(([p, q]) => Math.abs(u - p) < 1e-6 || Math.abs(u - q) < 1e-6);
+    for (const [a, b] of segs) for (const [p, q] of spansOutside(a, b, butts)) strip(p > 1e-6 && !butted(p) ? p + 0.001 : p, q < lim - 1e-6 && !butted(q) ? q - 0.001 : q, 0, 0.08, 0.02, baseMat);
     strip(s0 + 0.05, s1 - 0.05, FULL_WALL_HEIGHT - 0.24, FULL_WALL_HEIGHT - 0.215, 0.02, stripMat, glow);
     const panel = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 0.12 || y1 - y0 < 0.08) return;
@@ -917,7 +938,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       const d = PANELS.depth;
       const housing: Box = along ? [a - SCONCE.w, face + d, a + SCONCE.w, face + d + SCONCE.depth] : [face + d, a - SCONCE.w, face + d + SCONCE.depth, a + SCONCE.w];
       solid.bevel(frameMat, housing, SCONCE.y, SCONCE.y + SCONCE.h, 0.008);
-      const lens: Box = along ? [a - SCONCE.w * 0.45, face + d + SCONCE.depth, a + SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004] : [face + d + SCONCE.depth, a - SCONCE.w * 0.45, face + d + SCONCE.depth + 0.004, a + SCONCE.w * 0.45];
+      // The lens stands STANDOFF out of the housing's face.
+      const lens: Box = along ? [a - SCONCE.w * 0.45, face + d + SCONCE.depth, a + SCONCE.w * 0.45, face + d + SCONCE.depth + STANDOFF] : [face + d + SCONCE.depth, a - SCONCE.w * 0.45, face + d + SCONCE.depth + STANDOFF, a + SCONCE.w * 0.45];
       glow.box(sconceMat(room), lens, SCONCE.y + 0.03, SCONCE.y + SCONCE.h - 0.03);
       lamps.push({ x: at.x, z: at.y });
     }

@@ -86,7 +86,8 @@ export function panRail(s: Size): THREE.Group {
   const g = new THREE.Group();
   const back = -s.d / 2;
   block(g, s.w, 0.025, 0.025, P.copper(), [0, 1.9, back + 0.04], { name: "mutfak.rail.bar" });
-  for (const sx of [-1, 1]) block(g, 0.02, 0.02, 0.05, P.copperDeep(), [sx * (s.w / 2 - 0.02), 1.9, back + 0.02], { name: "mutfak.rail.mount" });
+  // The mounts sit in the middle of the rail's height, so their undersides never lie on the rail's.
+  for (const sx of [-1, 1]) block(g, 0.02, 0.02, 0.05, P.copperDeep(), [sx * (s.w / 2 - 0.02), 1.9 + 0.0025, back + 0.02], { name: "mutfak.rail.mount" });
   const sizes = [0.12, 0.1, 0.14, 0.09];
   sizes.forEach((r, k) => {
     const x = -s.w / 2 + 0.12 + (k * (s.w - 0.24)) / (sizes.length - 1);

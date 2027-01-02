@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DOOR_SIDE, house, type Box, type HouseRoom, type Side } from "../house";
-import { TONES } from "./theme";
+import { STANDOFF, TONES } from "./theme";
 import { GREENHOUSE_ROOM } from "./building";
 import * as Facet from "../items/facet";
 import { mergeSafe } from "./geometry";
@@ -30,6 +30,10 @@ export const SHELL = {
   ventLift: 0.32,
   ventLen: 1.2,
   finial: { every: 2.0, r: 0.035, h: 0.16 },
+  // A pane's edges stand this far inside the bar or ridge that holds them, so no face of the glass lies on the frame's.
+  bury: 0.01,
+  // How far under the knee the sill rests: on the low wall's body, under its cap.
+  rest: 0.002,
   facet: { side: 4, turn: Math.PI / 4, corner: Math.SQRT2, leaf: [4, 2] as [number, number] },
   path: { w: 1.6, brick: [0.2, 0.1] as [number, number], joint: 0.008, edge: 0.06, lip: 0.012, y: 0.004 },
   gravel: { y: 0.002, inset: 0.02, stones: 260, r: [0.012, 0.03] as [number, number] },
@@ -107,9 +111,14 @@ function walls(r: HouseRoom, openings: Opening[], frame: THREE.BufferGeometry[],
       frame.push(sd.hz ? piece(u1 - u0, y1 - y0, t, cx, cy, cz) : piece(t, y1 - y0, u1 - u0, cx, cy, cz));
     };
     for (const [a, b] of spans(sd.lo, sd.hi, cuts)) {
-      const [cx, cy, cz] = at((a + b) / 2, (S.knee + S.eave) / 2);
-      glass.push(sd.hz ? piece(b - a, S.eave - S.knee, 0.012, cx, cy, cz) : piece(0.012, S.eave - S.knee, b - a, cx, cy, cz));
-      bar(a, b, S.knee, S.knee + S.sill, S.wallT + 0.02);
+      // The pane stands in the sill under it, the eave bar over it and the posts at its ends.
+      const [g0, g1] = [S.knee + S.bury, S.eave - S.bury];
+      const [cx, cy, cz] = at((a + b) / 2, (g0 + g1) / 2);
+      const len = b - a - 2 * S.bury;
+      glass.push(sd.hz ? piece(len, g1 - g0, 0.012, cx, cy, cz) : piece(0.012, g1 - g0, len, cx, cy, cz));
+      // The sill rests on the low wall's body (2 mm under its cap, like the raised walls), so its underside lies on no
+      // cap's or window frame's underside.
+      bar(a, b, S.knee - S.rest, S.knee + S.sill, S.wallT + 0.02);
       bar(a, b, S.transom - S.bar / 2, S.transom + S.bar / 2, S.bar * 1.6);
       bar(a, b, S.eave - S.bar * 2, S.eave, S.wallT * 0.7);
       const n = Math.max(1, Math.round((b - a) / S.bay));
@@ -120,11 +129,14 @@ function walls(r: HouseRoom, openings: Opening[], frame: THREE.BufferGeometry[],
       }
     }
     for (const [a, b] of cuts) {
-      bar(a - S.post, a, S.knee * 0, S.eave, S.post * 1.6);
-      bar(b, b + S.post, 0, S.eave, S.post * 1.6);
+      // The jambs run to the floor past the end of the low wall under the glazing: each stands STANDOFF out of that
+      // wall's end into the opening, so its face and the wall's never share a plane.
+      bar(a - S.post, a + STANDOFF, 0, S.eave, S.post * 1.6);
+      bar(b - STANDOFF, b + S.post, 0, S.eave, S.post * 1.6);
       bar(a - S.post, b + S.post, S.doorHead, S.doorHead + S.post, S.post * 1.6);
-      const [gx, gy, gz] = at((a + b) / 2, (S.doorHead + S.post + S.eave) / 2);
-      glass.push(sd.hz ? piece(b - a, S.eave - S.doorHead - S.post, 0.012, gx, gy, gz) : piece(0.012, S.eave - S.doorHead - S.post, b - a, gx, gy, gz));
+      const [g0, g1] = [S.doorHead + S.post - S.bury, S.eave - S.bury];
+      const [gx, gy, gz] = at((a + b) / 2, (g0 + g1) / 2);
+      glass.push(sd.hz ? piece(b - a, g1 - g0, 0.012, gx, gy, gz) : piece(0.012, g1 - g0, b - a, gx, gy, gz));
     }
   }
 }
@@ -141,9 +153,11 @@ function roof(r: HouseRoom, frame: THREE.BufferGeometry[], glass: THREE.BufferGe
   const ridge = new THREE.Vector3(0, S.ridge, mid);
   const eaveS = new THREE.Vector3(0, S.eave, z1);
   for (const [a, b] of [[eaveN, ridge], [ridge, eaveS]] as const) {
-    const len = a.distanceTo(b);
+    // Each slope stops S.bury short of the eave and the ridge, its ends inside the eave bar and the ridge piece.
+    const len = a.distanceTo(b) - 2 * S.bury;
     const tilt = Math.atan2(b.y - a.y, b.z - a.z);
-    const g = new THREE.BoxGeometry(x1 - x0, 0.01, len);
+    // Across, the slope stops S.bury inside the gable rafters, so its ends lie on no eave bar's end.
+    const g = new THREE.BoxGeometry(x1 - x0 - 2 * S.bury, 0.01, len);
     g.applyMatrix4(new THREE.Matrix4().makeRotationX(-tilt));
     g.translate((x0 + x1) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     glass.push(g);
@@ -181,7 +195,8 @@ function roof(r: HouseRoom, frame: THREE.BufferGeometry[], glass: THREE.BufferGe
     const len = S.ventLen;
     const tilt = Math.atan2(ridge.y - eaveN.y, ridge.z - eaveN.z) - S.ventLift;
     const hinge = new THREE.Vector3(x, S.ridge - 0.02, mid - 0.05);
-    const pane = new THREE.BoxGeometry(w, 0.012, len);
+    // The vent's pane stops S.bury inside its edge bar's ends.
+    const pane = new THREE.BoxGeometry(w - 2 * S.bury, 0.012, len);
     pane.translate(0, 0, -len / 2);
     pane.applyMatrix4(new THREE.Matrix4().makeRotationX(-tilt));
     pane.translate(hinge.x, hinge.y, hinge.z);
@@ -282,10 +297,11 @@ function baskets(r: HouseRoom, frame: THREE.BufferGeometry[]): { pots: THREE.Buf
         leaves.push(tinted(leaf, (k + s) % 3 ? T.leaf : T.leafDeep));
       }
     }
+    // The blobs overlap: each stands a little higher than the last, so no two of their tops lie on one plane.
     for (let k = 0; k < 6; k++) {
       const blob = new THREE.BoxGeometry(0.1, 0.088, 0.1);
       blob.rotateY(Math.round(k * 1.7) * 0.13);
-      blob.translate(x + Math.cos(k) * 0.07, y + 0.15, z + Math.sin(k) * 0.07);
+      blob.translate(x + Math.cos(k) * 0.07, y + 0.15 + k * STANDOFF, z + Math.sin(k) * 0.07);
       leaves.push(tinted(blob, k % 2 ? T.leafLight : T.leaf));
     }
   });

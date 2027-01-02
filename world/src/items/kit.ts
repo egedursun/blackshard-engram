@@ -299,7 +299,7 @@ function leafMesh(parent: THREE.Object3D, geo: THREE.BufferGeometry, k: number, 
 }
 
 export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, o: PlantOpts = {}): void {
-  const cube = (s: number) => G.bev(s, s * 0.88, s, Math.min(0.01, s * 0.08));
+  const cube = (s: number, h: number) => G.bev(s, h, s, Math.min(0.01, s * 0.08));
   const turn = (k: number): V3 => [0, Math.round((hash(seed * 5 + k) - 0.5) * 4) * 0.13, 0];
   const tiers: [number, number, number, number, number][] = [
     [4, 0.27, 0.4, 0.0, 0],
@@ -315,8 +315,14 @@ export function foliage(parent: THREE.Object3D, at: V3, size: number, seed = 0, 
       const s = size * sz * (0.9 + 0.2 * hash(seed * 11 + k));
       const r = size * rad;
       const t = tone + (i % 2) * (tone === 0 ? 1 : 0);
-      const top = layered(at[1] + size * y + s * 0.88, t, layers);
-      leafMesh(parent, cube(s), t, [at[0] + Math.cos(a) * r, top - s * 0.44, at[2] + Math.sin(a) * r], o, turn(k));
+      // Both the underside and the top stand on the tone's own layer (the height a whole number of layer steps), so no
+      // two cubes of different tones share the plane of their tops or of their undersides, seen from below; the
+      // underside stands just over the tier's base, clear of whatever the plant rests on.
+      const step = FLUSH * Math.max(1, layers);
+      const phase = (t % Math.max(1, layers)) * FLUSH;
+      const h = Math.max(step, Math.round((s * 0.88) / step) * step);
+      const bottom = (Math.floor((at[1] + size * y - phase) / step + 1e-6) + 1) * step + phase;
+      leafMesh(parent, cube(s, h), t, [at[0] + Math.cos(a) * r, bottom + h / 2, at[2] + Math.sin(a) * r], o, turn(k));
       k++;
     }
 }
@@ -376,7 +382,8 @@ export function plantBlob(parent: THREE.Object3D, at: V3, size: number, seed = 0
   foliage(parent, [at[0], at[1] - size * 0.3, at[2]], size * 1.2, seed);
 }
 
-export function markGeometry(height: number, depth = 0): THREE.BufferGeometry {
+// step: how far each layer of facets stands in front of the one under it.
+export function markGeometry(height: number, depth = 0, step = FLUSH): THREE.BufferGeometry {
   const [vx, vy, vw, vh] = MARK.view;
   const k = height / vh;
   const cx = vx + vw / 2;
@@ -389,7 +396,7 @@ export function markGeometry(height: number, depth = 0): THREE.BufferGeometry {
     const v = [0, 2, 4].map((i) => [(p[i] - cx) * k, -(p[i + 1] - cy) * k]);
     const ccw = (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) > 0;
     c.set(f.color);
-    const z = depth + (f.layer ?? 0) * FLUSH;
+    const z = depth + (f.layer ?? 0) * step;
     for (const q of ccw ? v : [v[0], v[2], v[1]]) {
       pos.push(q[0], q[1], z);
       col.push(c.r, c.g, c.b);

@@ -356,8 +356,9 @@ function buildShowcase(s: Size): THREE.Group {
   const gy = SHOWCASE_BASE + 0.012;
   put(g, G.box(s.w - 0.03, SHOWCASE_GLASS - 2 * FLUSH, s.d - 0.03), mat(C.glass, { rough: 0.05, opacity: 0.3 }), [0, gy + SHOWCASE_GLASS / 2, 0], { name: "showcase.glass", shadow: false });
   const edge = mat(GEM_EDGE, { rough: 0.2, glow: 0.5 });
-  for (const sz of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(s.w - 0.05, 0.008, 0.008), edge, [0, y, sz * (s.d / 2 - 0.015)], { name: "showcase.edge", shadow: false });
-  for (const sx of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(0.008, 0.008, s.d - 0.05), edge, [sx * (s.w / 2 - 0.015), y, 0], { name: "showcase.edge", shadow: false });
+  // The edges butt into the corner posts (they stop at the posts' faces), so their undersides never lie on the posts'.
+  for (const sz of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(s.w - 0.052, 0.008, 0.008), edge, [0, y, sz * (s.d / 2 - 0.015)], { name: "showcase.edge", shadow: false });
+  for (const sx of [-1, 1]) for (const y of [gy + 0.004, gy + SHOWCASE_GLASS - 0.004 - 2 * FLUSH]) put(g, G.box(0.008, 0.008, s.d - 0.052), edge, [sx * (s.w / 2 - 0.015), y, 0], { name: "showcase.edge", shadow: false });
   const glint = mat(C.white, { rough: 0.1, glow: 0.4, opacity: 0.4, side: THREE.DoubleSide });
   for (const [x, w] of [[-0.32, 0.05], [-0.22, 0.022], [0.42, 0.04]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [x * s.w, gy + SHOWCASE_GLASS / 2, s.d / 2 - 0.012], { rot: [0, 0, 0.5], name: "showcase.glint", shadow: false });
   for (const [z, w] of [[-0.1, 0.04], [0.08, 0.02]] as const) put(g, G.plane(w, SHOWCASE_GLASS * 0.8), glint, [s.w / 2 - 0.012, gy + SHOWCASE_GLASS / 2, z], { rot: [0, Math.PI / 2, 0.5], name: "showcase.glint", shadow: false });

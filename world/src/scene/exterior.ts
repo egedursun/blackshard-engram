@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { houseBounds, type Box } from "../house";
 import { G } from "../items/kit";
 import { materialClass } from "./instancer";
-import { BRAND, DERIVED, ITEM } from "./theme";
+import { BRAND, DERIVED, ITEM, STANDOFF } from "./theme";
 import { FACET } from "../items/blocky-rules";
 import * as Facet from "../items/facet";
 import { geoBox, mergeSafe } from "./geometry";
@@ -209,17 +209,20 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   const R = SITE_RADIUS;
   const [s0, s1, s2, s3] = site;
   const [l0, l1, l2, l3] = ledge;
+  // Where the high terrace tucks under the hull, its step down to the low terrace stands STANDOFF out of the hull's
+  // face instead of on it: the hull and the terrace are two finishes, and their faces never share a plane.
+  const lip = STANDOFF;
   const high = outline([
     [l2, s1, 0],
     [s2, s1, R],
     [s2, s3, R],
     [s0, s3, R],
     [s0, l3, 0],
-    [l0, l3, 0],
-    [l0, l3 - TUCK, 0],
+    [l0 - lip, l3, 0],
+    [l0 - lip, l3 - TUCK, 0],
     [l2 - TUCK, l3 - TUCK, 0],
-    [l2 - TUCK, l1, 0],
-    [l2, l1, 0],
+    [l2 - TUCK, l1 - lip, 0],
+    [l2, l1 - lip, 0],
   ]);
   const low = outline([
     [s0, s1, R],
@@ -233,10 +236,11 @@ export function buildExterior(reducedMotion: boolean): Exterior {
   ]);
   kit.geo("terrace", "deck", deckMat, extrude(high, FAR_TOP, top));
   kit.geo("terrace", "deck", deckMat, extrude(low, TERRACE_FLOOR, FAR_TOP));
-  kit.box("terrace trim", "deck", seamMat, s0 + R, top - 0.32, s3 - 0.004, s2 - R, top - 0.29, s3 + 0.004);
-  kit.box("terrace trim", "deck", seamMat, s2 - 0.004, top - 0.32, s1 + R, s2 + 0.004, top - 0.29, s3 - R);
-  kit.box("hull light", "deck", edgeMat, s0 + R, top - 0.592, s3 - 0.004, s2 - R, top - 0.58, s3 + 0.006);
-  kit.box("hull light", "deck", edgeMat, s2 - 0.004, top - 0.592, s1 + R, s2 + 0.006, top - 0.58, s3 - R);
+  // The trim and the light stand STANDOFF out of the terrace's face.
+  kit.box("terrace trim", "deck", seamMat, s0 + R, top - 0.32, s3 - 0.004, s2 - R, top - 0.29, s3 + STANDOFF);
+  kit.box("terrace trim", "deck", seamMat, s2 - 0.004, top - 0.32, s1 + R, s2 + STANDOFF, top - 0.29, s3 - R);
+  kit.box("hull light", "deck", edgeMat, s0 + R, top - 0.592, s3 - 0.004, s2 - R, top - 0.58, s3 + STANDOFF);
+  kit.box("hull light", "deck", edgeMat, s2 - 0.004, top - 0.592, s1 + R, s2 + STANDOFF, top - 0.58, s3 - R);
 
   const frames: Frame[] = [
     { band: "left", level: FAR_TOP, near: false, along: [s1 + R, l3], depth: l0 - s0, at: (a, s) => [l0 - s, a] },

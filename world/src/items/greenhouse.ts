@@ -384,7 +384,8 @@ function stagingShelf(s: Size): THREE.Group {
       const pot = staticPot("gh_shelf.pot", 0.06, 0.085);
       pot.position.set(x, y, z);
       g.add(pot);
-      foliage(g, [x, y + 0.08, z], 0.11 + 0.03 * (((i + k) * 7) % 3), i + k * 5, { name: "gh_shelf.plant" });
+      // The plant grows from the pot's top, clear of the underside of its lip.
+      foliage(g, [x, y + 0.085, z], 0.11 + 0.03 * (((i + k) * 7) % 3), i + k * 5, { name: "gh_shelf.plant" });
     }
   });
   return g;
