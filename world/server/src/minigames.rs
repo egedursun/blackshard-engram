@@ -59,7 +59,10 @@ impl GameKind {
     ];
 
     pub fn skill(self) -> bool {
-        matches!(self, GameKind::Darts | GameKind::Pool | GameKind::Bowling | GameKind::Archery | GameKind::BeerPong)
+        matches!(
+            self,
+            GameKind::Darts | GameKind::Pool | GameKind::Bowling | GameKind::Archery | GameKind::BeerPong
+        )
     }
 
     pub fn as_str(self) -> &'static str {

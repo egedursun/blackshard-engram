@@ -84,12 +84,7 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
             continue;
         }
         let target = cups(&now, "engram")[0].clone();
-        let (status, thrown) = post(
-            &sc,
-            "/api/game/move",
-            json!({ "aim": { "x": target["x"], "y": target["y"], "power": 0.5 } }),
-        )
-        .await;
+        let (status, thrown) = post(&sc, "/api/game/move", json!({ "aim": { "x": target["x"], "y": target["y"], "power": 0.5 } })).await;
         assert_eq!(status, 200, "{thrown}");
         moves += 1;
         assert!(moves < 250, "the game ends");
@@ -118,7 +113,11 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
             racks[usize::from(t["engram"] != true)] = t["left"].clone();
         }
     }
-    assert_eq!(racks, [stage["owner"].clone(), stage["engram"].clone()], "the table's throws take the racks from before to now");
+    assert_eq!(
+        racks,
+        [stage["owner"].clone(), stage["engram"].clone()],
+        "the table's throws take the racks from before to now"
+    );
     let over = pane(&sc).await;
     let g = &over["game"];
     assert_eq!(g["outcome"]["end"], "cups");
@@ -127,19 +126,22 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
     assert!(cups(&over, loser).is_empty(), "the loser's cups are all gone");
     let throws = g["pong"]["throws"].as_array().unwrap();
     let last = throws.last().unwrap();
-    assert_eq!((last["then"].clone(), last["rebuttal"].clone(), last["by"].clone()), (json!("over"), json!(true), json!(loser)), "it ends on a missed rebuttal");
+    assert_eq!(
+        (last["then"].clone(), last["rebuttal"].clone(), last["by"].clone()),
+        (json!("over"), json!(true), json!(loser)),
+        "it ends on a missed rebuttal"
+    );
     assert!(
         throws.iter().any(|t| t["by"] == "engram" && t["drunk"].as_u64().unwrap() > 0),
         "the engram throws with what it has drunk in its hand"
     );
     let engram_drank = g["pong"]["lost"][1].as_u64().unwrap();
     assert_eq!(engram_drank, owner_hits, "every cup the owner sank came off the engram's side");
-    let row = sc
-        .w
-        .activity(sc.world)
-        .into_iter()
-        .find(|a| a.name == "game_beer_pong")
-        .expect("the game in the activity log");
+    let row =
+        sc.w.activity(sc.world)
+            .into_iter()
+            .find(|a| a.name == "game_beer_pong")
+            .expect("the game in the activity log");
     let result: Value = serde_json::from_str(&row.result.unwrap_or_default()).unwrap();
     assert_eq!(result["cups"]["engram_drank"], json!(owner_hits));
     assert_eq!(result["cups"]["throws"], json!(throws.len()));
@@ -148,9 +150,7 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
     if loser == "owner" {
         // The owner's missed rebuttal ended it: the engram gets its end turn.
         eventually("the engram's end turn", || {
-            games_asked(&sc)
-                .last()
-                .is_some_and(|(body, _)| prompt(body).contains("beer pong oyunu bitti"))
+            games_asked(&sc).last().is_some_and(|(body, _)| prompt(body).contains("beer pong oyunu bitti"))
         })
         .await;
         let facts = prompt(&games_asked(&sc).last().unwrap().0);
@@ -212,10 +212,19 @@ async fn the_engram_throws_two_a_turn_from_facts_only_a_named_cup_must_be_on_the
     assert!(!failed, "{shot}");
     assert!(shot["shot"].as_str().unwrap().starts_with("Atışın yapıldı: "), "{shot}");
     let state = shot["state"].as_str().unwrap();
-    has_all(state, &["Sarhoşluk düzeyin 2/3: elinin değişkenliği %14 daha geniş.", "Son atışın: (0, 140) noktasına 0,50 güçle attın"]);
+    has_all(
+        state,
+        &[
+            "Sarhoşluk düzeyin 2/3: elinin değişkenliği %14 daha geniş.",
+            "Son atışın: (0, 140) noktasına 0,50 güçle attın",
+        ],
+    );
     let now = pane(&sc).await;
     let first = now["game"]["pong"]["throws"][0].clone();
-    assert_eq!((first["by"].clone(), first["drunk"].clone(), first["aim_x"].clone()), (json!("engram"), json!(2), json!(0.0)));
+    assert_eq!(
+        (first["by"].clone(), first["drunk"].clone(), first["aim_x"].clone()),
+        (json!("engram"), json!(2), json!(0.0))
+    );
     let hit = ["cup", "rim", "next"].contains(&first["landing"].as_str().unwrap());
     if hit {
         let gone = first["cup"]["n"].as_u64().unwrap();
@@ -233,7 +242,12 @@ async fn the_engram_throws_two_a_turn_from_facts_only_a_named_cup_must_be_on_the
     assert!(!failed, "{second}");
     hold.notify_one();
     let after = pane(&sc).await;
-    let both = after["game"]["pong"]["throws"].as_array().unwrap().iter().filter(|t| ["cup", "rim", "next"].contains(&t["landing"].as_str().unwrap())).count();
+    let both = after["game"]["pong"]["throws"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| ["cup", "rim", "next"].contains(&t["landing"].as_str().unwrap()))
+        .count();
     let want = if both == 2 { "engram" } else { "owner" };
     assert_eq!(after["game"]["turn"], want, "two throws, then the owner's turn (balls back when both went in)");
     let (status, _) = post(&sc, "/api/game/move", json!({ "aim": { "x": 0.0, "y": 180.0, "power": 0.5 } })).await;

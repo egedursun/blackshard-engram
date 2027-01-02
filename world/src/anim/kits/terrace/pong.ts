@@ -66,9 +66,14 @@ const M = PONG_MOVE;
 
 export const CUP_LEVELS = 10;
 
-export function cupKind(level: number): string {
+// Each cup the engram drinks is a cup of its own to the level gates (tests/anim/levels.ts tells vessels apart by name),
+// never one cup filled again: the held cups go by the drink's place on the stack, eight names round.
+export const CUP_NAMES = 8;
+
+export function cupKind(level: number, drink = 0): string {
   const n = Math.max(0, Math.min(CUP_LEVELS, Math.round(level * CUP_LEVELS)));
-  return n >= CUP_LEVELS ? "pong.cup" : `pong.cup.f${n}`;
+  const base = `pong.cup.n${((drink % CUP_NAMES) + CUP_NAMES) % CUP_NAMES}`;
+  return n >= CUP_LEVELS ? base : `${base}.f${n}`;
 }
 
 export const EMPTY_CUP = "pong.cup.empty";
@@ -85,7 +90,9 @@ function prop(name: string, build: (g: THREE.Group) => void): () => THREE.Group 
 addProps({
   "pong.ball": prop("pong.ball", (g) => void pongBall(g, "pong.ball")),
   [EMPTY_CUP]: prop(EMPTY_CUP, (g) => void partyCup(g, 0, "pong.cup.body")),
-  ...Object.fromEntries(Array.from({ length: CUP_LEVELS + 1 }, (_, n) => [cupKind(n / CUP_LEVELS), prop(cupKind(n / CUP_LEVELS), (g) => void partyCup(g, n / CUP_LEVELS, "pong.cup.body"))])),
+  ...Object.fromEntries(
+    Array.from({ length: CUP_NAMES }, (_, d) => Array.from({ length: CUP_LEVELS + 1 }, (_, n) => [cupKind(n / CUP_LEVELS, d), prop(cupKind(n / CUP_LEVELS, d), (g) => void partyCup(g, n / CUP_LEVELS, "pong.cup.body"))])).flat(),
+  ),
 });
 
 // The cup held by its side, the palm on its wall a little under the middle; its mouth's near edge goes to the lips.
@@ -300,9 +307,9 @@ function tableHold(f: Frame, base: Vec3): Hold {
   return { at: base, quat: q, grip: [grip.x, grip.y, grip.z] };
 }
 
-function cupHeld(f: Frame, h: Hold, level: number, opacity: number): Held[] {
+function cupHeld(f: Frame, h: Hold, level: number, opacity: number, drink: number): Held[] {
   const rot = bodyRot(h, f.heading);
-  return levelProps(level, CUP_LEVELS, cupKind).map((p) => ({ kind: p.kind, hand: "R" as const, opacity: p.opacity * opacity, at: h.at, rot, ...(p.blend ? { blend: p.blend } : {}) }));
+  return levelProps(level, CUP_LEVELS, (l) => cupKind(l, drink)).map((p) => ({ kind: p.kind, hand: "R" as const, opacity: p.opacity * opacity, at: h.at, rot, ...(p.blend ? { blend: p.blend } : {}) }));
 }
 
 /// The engram drinks a cup the owner sank: it steps in, takes it, drinks it down with its head back, and sets the
@@ -370,7 +377,7 @@ function drinking(g: Geo, s: Drinking, now: number, t: number): Frame {
   }
   reachTo(f, "R", lerp(hold.grip, restPalm(f), back), 1, { elbow, wrist: lerp([0.2, 0, 0.3], M.wrist, back) });
   pinPalm(f, "R");
-  if (inHand) f.held.push(...cupHeld(f, hold, level, ramp(u, D[2]) * (1 - ramp(u, D[7]))));
+  if (inHand) f.held.push(...cupHeld(f, hold, level, ramp(u, D[2]) * (1 - ramp(u, D[7])), s.stack));
   return f;
 }
 

@@ -24,8 +24,8 @@ pub const CUP_RIM_MM: f64 = 46.0;
 pub const CUP_INNER_MM: f64 = 44.0;
 pub const CUP_BASE_MM: f64 = 30.0;
 pub const CUP_H_MM: f64 = 120.0;
-/// The beer in a full cup, measured up from the cup's floor: about 165 ml.
-pub const BEER_MM: f64 = 48.0;
+/// The beer in a full cup, measured up from the cup's floor: about 300 ml, so it shows from the World's camera.
+pub const BEER_MM: f64 = 72.0;
 /// The ball's radius: a 40 mm ball.
 pub const BALL_MM: f64 = 20.0;
 /// The back row's centres, in from the table's end (the rack touches the end with a finger's room).
@@ -174,7 +174,10 @@ mod tests {
         assert_eq!(rack.len(), 10);
         assert_eq!(rack.iter().map(|c| c.0).collect::<Vec<_>>(), (1..=10).collect::<Vec<u8>>());
         let (_, x1, y1) = rack[0];
-        assert!(x1.abs() < 1e-9 && rack.iter().all(|c| c.2 <= y1 + 1e-9), "cup 1 is the point, nearest the thrower");
+        assert!(
+            x1.abs() < 1e-9 && rack.iter().all(|c| c.2 <= y1 + 1e-9),
+            "cup 1 is the point, nearest the thrower"
+        );
         let back: Vec<_> = rack.iter().filter(|c| (c.2 - BACK_MM).abs() < 1e-9).collect();
         assert_eq!(back.iter().map(|c| c.0).collect::<Vec<_>>(), vec![7, 8, 9, 10]);
         assert!(back[0].1 < back[3].1, "7 is on the thrower's left");
@@ -188,6 +191,6 @@ mod tests {
         let small = triangle(RERACK_AT);
         assert_eq!(small.iter().map(|c| c.0).collect::<Vec<_>>(), vec![1, 2, 3]);
         assert!(small[0].1.abs() < 1e-9 && small[0].2 > small[1].2 && small[1].1 < small[2].1);
-        assert!(BEER_MM < CUP_H_MM && CUP_INNER_MM < CUP_RIM_MM && CLEAN_MM < CUP_INNER_MM && BALL_MM * 2.0 < CUP_INNER_MM * 2.0);
+        const { assert!(BEER_MM < CUP_H_MM && CUP_INNER_MM < CUP_RIM_MM && CLEAN_MM < CUP_INNER_MM && BALL_MM * 2.0 < CUP_INNER_MM * 2.0) };
     }
 }

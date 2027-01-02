@@ -146,7 +146,10 @@ mod tests {
         assert!((at(0.5, 0.5) - 180.0).abs() < 0.01, "a natural release lands on the aim");
         assert!((at(0.62, 1.0) - 180.0).abs() < 0.01, "the engram's throw is worked out at its own speed");
         let (weak, strong) = (at(0.46, 0.5), at(0.54, 0.5));
-        assert!(weak > 180.0 + 25.0 && weak < 180.0 + 140.0, "a release a little early lands about a cup short: {weak}");
+        assert!(
+            weak > 180.0 + 25.0 && weak < 180.0 + 140.0,
+            "a release a little early lands about a cup short: {weak}"
+        );
         assert!(strong < 180.0 - 25.0 && strong > 180.0 - 140.0, "and a little late about a cup long: {strong}");
         assert!(strain(6.4) > strain(4.9) && strain(3.6) > strain(4.9));
     }

@@ -422,7 +422,11 @@ pub const DOING: [(&str, &str, &str); 157] = [
         "I am playing Never have I ever at the bar counter",
     ),
     ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
-    ("pong_game", "terastaki masada beer pong oynuyorum", "I am playing beer pong at the table on the terrace"),
+    (
+        "pong_game",
+        "terastaki masada beer pong oynuyorum",
+        "I am playing beer pong at the table on the terrace",
+    ),
     ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
     ("bowling_game", "bowling salonunda bowling oynuyorum", "I am bowling in the bowling alley"),
     ("archery_game", "okçuluk alanında ok atıyorum", "I am shooting arrows at the archery range"),

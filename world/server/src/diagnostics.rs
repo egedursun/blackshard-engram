@@ -65,7 +65,19 @@ pub const REASONS: [&str; 10] = ["none", "device", "unlock", "wake", "shell", "r
 pub const SINKS: [&str; 4] = ["unknown", "default", "custom", "silent"];
 pub const OTHER: &str = "other";
 pub const QUALITIES: [&str; 3] = ["low", "medium", "high"];
-pub const PANELS: [&str; 11] = ["chat", "games", "chess", "dama", "tavla", "go", "darts", "pool", "bowling", "archery", "beer_pong"];
+pub const PANELS: [&str; 11] = [
+    "chat",
+    "games",
+    "chess",
+    "dama",
+    "tavla",
+    "go",
+    "darts",
+    "pool",
+    "bowling",
+    "archery",
+    "beer_pong",
+];
 pub const NO_PANEL: &str = "none";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

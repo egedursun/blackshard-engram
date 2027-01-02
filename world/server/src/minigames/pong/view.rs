@@ -173,7 +173,11 @@ fn cups_text(r: &Rack) -> String {
     if r.cups.is_empty() {
         return "-".into();
     }
-    r.cups.iter().map(|c| format!("{} ({}, {})", c.n, mm(c.x), mm(c.y))).collect::<Vec<_>>().join(", ")
+    r.cups
+        .iter()
+        .map(|c| format!("{} ({}, {})", c.n, mm(c.x), mm(c.y)))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn labels(r: &Rack) -> String {
@@ -268,7 +272,10 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
                 ("natural", &one(SPEED_NATURAL, lang)),
             ],
         ),
-        pw(PongWords::Theirs, &[("n", &p.racks[them].cups.len().to_string()), ("cups", &cups_text(&p.racks[them]))]),
+        pw(
+            PongWords::Theirs,
+            &[("n", &p.racks[them].cups.len().to_string()), ("cups", &cups_text(&p.racks[them]))],
+        ),
         pw(PongWords::Diagram, &[("diagram", &diagram(&p.racks[them]))]),
         pw(PongWords::Mine, &[("n", &p.racks[me].cups.len().to_string()), ("cups", &labels(&p.racks[me]))]),
         pw(PongWords::Drank, &[("n", &p.hits_by(them).to_string()), ("theirs", &p.hits_by(me).to_string())]),
@@ -307,7 +314,10 @@ pub fn lines(game: &Game, p: &Pong, n: &Named) -> Vec<String> {
         ));
     }
     if let Some(t) = p.throws.last().filter(|t| t.by == them) {
-        out.push(pw(PongWords::LastTheirs, &[("x", &mm(t.x)), ("y", &mm(t.y)), ("landing", &landing_text(t, lang))]));
+        out.push(pw(
+            PongWords::LastTheirs,
+            &[("x", &mm(t.x)), ("y", &mm(t.y)), ("landing", &landing_text(t, lang))],
+        ));
     }
     out
 }
@@ -392,7 +402,10 @@ pub fn stage(game: &Game, p: &Pong) -> crate::protocol::PongStage {
 }
 
 fn triangle_cups() -> Vec<Cup> {
-    triangle(crate::rules::pong::OVERTIME_CUPS).into_iter().map(|(n, x, y)| Cup { n, x, y }).collect()
+    triangle(crate::rules::pong::OVERTIME_CUPS)
+        .into_iter()
+        .map(|(n, x, y)| Cup { n, x, y })
+        .collect()
 }
 
 #[cfg(test)]
@@ -412,11 +425,40 @@ mod tests {
         assert_eq!(p.turn, 0, "white throws first: the engram here");
         let c = *p.target().cup(5).unwrap();
         let mut rng = super::super::tests::Seeded(5);
-        p.throw(Aim { x: c.x, y: c.y, power: 0.5, spin: 0.0 }, Player::Engram, 2, &mut rng, 10);
+        p.throw(
+            Aim {
+                x: c.x,
+                y: c.y,
+                power: 0.5,
+                spin: 0.0,
+            },
+            Player::Engram,
+            2,
+            &mut rng,
+            10,
+        );
         let p = p.clone();
         for (lang, parts) in [
-            (Lang::En, vec!["Beer pong, one on one", "x across to your right", "aim.power 0–1", "Your cups: 10 left", "Seen from where you throw, back row on top:\n 7   8   9  10", "Your last throw: aimed at (0, 140) with power 0.50"]),
-            (Lang::Tr, vec!["Beer pong, bire bir", "x sağına doğru", "Senin bardakların: 10 tane", "Son atışın: (0, 140) noktasına 0,50 güçle"]),
+            (
+                Lang::En,
+                vec![
+                    "Beer pong, one on one",
+                    "x across to your right",
+                    "aim.power 0–1",
+                    "Your cups: 10 left",
+                    "Seen from where you throw, back row on top:\n 7   8   9  10",
+                    "Your last throw: aimed at (0, 140) with power 0.50",
+                ],
+            ),
+            (
+                Lang::Tr,
+                vec![
+                    "Beer pong, bire bir",
+                    "x sağına doğru",
+                    "Senin bardakların: 10 tane",
+                    "Son atışın: (0, 140) noktasına 0,50 güçle",
+                ],
+            ),
         ] {
             let text = lines(&g, &p, &Named { person: "Deniz", lang }).join("\n");
             for part in parts {
@@ -426,10 +468,21 @@ mod tests {
                 assert!(!text.to_lowercase().contains(advice), "facts only: {advice}\n{text}");
             }
         }
-        let text = lines(&g, &p, &Named { person: "Deniz", lang: Lang::En }).join("\n");
+        let text = lines(
+            &g,
+            &p,
+            &Named {
+                person: "Deniz",
+                lang: Lang::En,
+            },
+        )
+        .join("\n");
         assert!(text.contains("It is your turn: throw 2 of 2 (your first ball: "), "{text}");
         assert_eq!(drunk_line(0, Lang::En), None);
-        assert_eq!(drunk_line(2, Lang::En).unwrap(), "Your drunk level is 2 of 3: your hand's variation is 14% wider.");
+        assert_eq!(
+            drunk_line(2, Lang::En).unwrap(),
+            "Your drunk level is 2 of 3: your hand's variation is 14% wider."
+        );
         let (sx, sy) = spread_mm();
         assert!((40.0..90.0).contains(&sx) && (60.0..140.0).contains(&sy), "{sx} {sy}");
     }
@@ -454,7 +507,18 @@ mod tests {
         for k in 0..(crate::rules::pong::STAGE_THROWS + 4) {
             let by = if p.turn == 0 { Player::Engram } else { Player::Owner };
             let c = p.target().cups[0];
-            p.throw(Aim { x: c.x, y: c.y, power: 0.5, spin: 0.0 }, by, 0, &mut rng, 1000 * k as i64);
+            p.throw(
+                Aim {
+                    x: c.x,
+                    y: c.y,
+                    power: 0.5,
+                    spin: 0.0,
+                },
+                by,
+                0,
+                &mut rng,
+                1000 * k as i64,
+            );
         }
         let p = p.clone();
         let s = stage(&g, &p);
@@ -470,9 +534,16 @@ mod tests {
                 racks[defender] = t.left.clone();
             }
         }
-        assert_eq!(racks, [s.owner.clone(), s.engram.clone()], "replaying the kept throws on the racks before them gives the racks now");
+        assert_eq!(
+            racks,
+            [s.owner.clone(), s.engram.clone()],
+            "replaying the kept throws on the racks before them gives the racks now"
+        );
         let t = &p.throws[s.first as usize];
         let st = &s.throws[0];
-        assert_eq!((st.x_mm, st.y_mm, st.flight_ms), (t.x.round() as i32, t.y.round() as i32, (t.flight * 1000.0).round() as u32));
+        assert_eq!(
+            (st.x_mm, st.y_mm, st.flight_ms),
+            (t.x.round() as i32, t.y.round() as i32, (t.flight * 1000.0).round() as u32)
+        );
     }
 }

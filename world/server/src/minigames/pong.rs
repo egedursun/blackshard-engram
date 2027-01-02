@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use super::skill::{Aim, Spread};
 use super::Player;
 use crate::rules::pong::{
-    triangle, AIM_X_MM, AIM_Y_MM, BALL_MM, CLEAN_MM, CUPS, CUP_RIM_MM, DRUNK_SPREAD, ENGRAM_FEEL, ENGRAM_NOISE, HOP_DRIFT_MM, HOP_MM, HOP_TURN, OVERTIME_CUPS, OWNER_FEEL,
-    RERACK_AT, RIM_CURVE, RIM_IN, TABLE_W_M, THROWS, TREMOR,
+    triangle, AIM_X_MM, AIM_Y_MM, BALL_MM, CLEAN_MM, CUPS, CUP_RIM_MM, DRUNK_SPREAD, ENGRAM_FEEL, ENGRAM_NOISE, HOP_DRIFT_MM, HOP_MM, HOP_TURN, OVERTIME_CUPS,
+    OWNER_FEEL, RERACK_AT, RIM_CURVE, RIM_IN, TABLE_W_M, THROWS, TREMOR,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,7 +162,9 @@ pub fn clean(aim: Aim, target: Option<&str>, rack: &Rack) -> Option<Aim> {
 pub fn cup_named(text: &str) -> Option<u8> {
     let digits: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
     let rest: String = text.chars().filter(|c| !c.is_ascii_digit()).collect::<String>().to_lowercase();
-    let words_ok = rest.split_whitespace().all(|w| matches!(w.trim_matches(|c: char| !c.is_alphanumeric()), "" | "cup" | "bardak" | "no" | "n"));
+    let words_ok = rest
+        .split_whitespace()
+        .all(|w| matches!(w.trim_matches(|c: char| !c.is_alphanumeric()), "" | "cup" | "bardak" | "no" | "n"));
     let n: u8 = digits.parse().ok()?;
     ((1..=CUPS as u8).contains(&n) && words_ok).then_some(n)
 }
@@ -171,20 +173,20 @@ fn rotate((x, y): (f64, f64), a: f64) -> (f64, f64) {
     (x * a.cos() - y * a.sin(), x * a.sin() + y * a.cos())
 }
 
+/// How a ball came down: where it ended, the cup it went into, the rim it touched and where a hop off that rim came down
+/// (millimetres).
+pub type CameDown = (Landing, Option<Cup>, Option<Cup>, Option<(f64, f64)>);
+
 /// Where a ball coming down at (x, y) ends: in a cup clean, on a rim (and in, or off it into another cup, or out), on the
 /// table, long or wide. `spread` draws the rim's chance and the hop.
-pub fn land(x: f64, y: f64, rack: &Rack, spread: &mut dyn Spread) -> (Landing, Option<Cup>, Option<Cup>, Option<(f64, f64)>) {
+pub fn land(x: f64, y: f64, rack: &Rack, spread: &mut dyn Spread) -> CameDown {
     if x.abs() > TABLE_W_M * 500.0 + BALL_MM {
         return (Landing::Wide, None, None, None);
     }
     if y < -BALL_MM {
         return (Landing::Long, None, None, None);
     }
-    let nearest = rack
-        .cups
-        .iter()
-        .map(|c| (*c, (x - c.x).hypot(y - c.y)))
-        .min_by(|a, b| a.1.total_cmp(&b.1));
+    let nearest = rack.cups.iter().map(|c| (*c, (x - c.x).hypot(y - c.y))).min_by(|a, b| a.1.total_cmp(&b.1));
     let Some((cup, r)) = nearest else {
         return (Landing::Table, None, None, None);
     };
@@ -203,11 +205,7 @@ pub fn land(x: f64, y: f64, rack: &Rack, spread: &mut dyn Spread) -> (Landing, O
     let (dx, dy) = rotate(out, (spread.normal() * HOP_TURN * 0.6).clamp(-HOP_TURN, HOP_TURN));
     let far = HOP_MM.0 + spread.unit() * (HOP_MM.1 - HOP_MM.0);
     let hop = (x + dx * far, y + dy * far - HOP_DRIFT_MM);
-    let next = rack
-        .cups
-        .iter()
-        .filter(|c| c.n != cup.n)
-        .find(|c| (hop.0 - c.x).hypot(hop.1 - c.y) <= CLEAN_MM);
+    let next = rack.cups.iter().filter(|c| c.n != cup.n).find(|c| (hop.0 - c.x).hypot(hop.1 - c.y) <= CLEAN_MM);
     match next {
         Some(into) => (Landing::Next, Some(*into), Some(cup), Some(hop)),
         None => (Landing::Out, None, Some(cup), Some(hop)),
@@ -435,7 +433,11 @@ mod tests {
         assert_eq!((t.then, p.turn), (Then::Next, 0));
         hit(&mut p);
         let t = hit(&mut p);
-        assert_eq!((t.then, p.turn, p.thrown), (Then::Back, 0, 0), "both in: balls back, the same side throws again");
+        assert_eq!(
+            (t.then, p.turn, p.thrown),
+            (Then::Back, 0, 0),
+            "both in: balls back, the same side throws again"
+        );
         assert_eq!(p.racks[1].cups.len(), 7);
         let t = miss(&mut p);
         assert_eq!(t.then, Then::Again, "balls back is two more throws");
@@ -475,7 +477,11 @@ mod tests {
             assert!(t.rebuttal);
         }
         let t = miss(&mut p);
-        assert_eq!((t.then, p.winner), (Then::Over, Some(0)), "the rebuttal misses: the side that hit the last cup wins");
+        assert_eq!(
+            (t.then, p.winner),
+            (Then::Over, Some(0)),
+            "the rebuttal misses: the side that hit the last cup wins"
+        );
         assert!(p.over());
         let before = p.throws.len();
         miss(&mut p);
@@ -492,7 +498,10 @@ mod tests {
         let t = hit(&mut p);
         assert_eq!((t.then, p.overtime, p.turn, p.rebuttal), (Then::Overtime, 1, 0, false));
         assert_eq!(t.left.len(), OVERTIME_CUPS, "the defender's fresh three");
-        assert!(p.racks.iter().all(|r| r.cups.len() == OVERTIME_CUPS && r.reracked), "three each, no re-rack in overtime");
+        assert!(
+            p.racks.iter().all(|r| r.cups.len() == OVERTIME_CUPS && r.reracked),
+            "three each, no re-rack in overtime"
+        );
         assert_eq!(miss(&mut p).overtime, 1, "overtime: the side that hit the last regulation cup throws first");
         assert_eq!(miss(&mut p).then, Then::Next);
         assert_eq!(p.turn, 1);
@@ -511,7 +520,10 @@ mod tests {
         assert_eq!(land(0.0, -60.0, &rack, &mut rng).0, Landing::Long);
         assert_eq!(land(400.0, 200.0, &rack, &mut rng).0, Landing::Wide);
         assert_eq!(land(0.0, 700.0, &rack, &mut rng).0, Landing::Table, "short of the rack");
-        let lone = Rack { cups: vec![c5], reracked: true };
+        let lone = Rack {
+            cups: vec![c5],
+            reracked: true,
+        };
         let mut ins = 0;
         let mut outs = 0;
         for _ in 0..4000 {
@@ -543,10 +555,49 @@ mod tests {
         assert_eq!(cup_named("Bardak 10"), Some(10));
         assert_eq!(cup_named("11"), None);
         assert_eq!(cup_named("T20"), None);
-        let gone = Rack { cups: vec![c5], reracked: false };
-        assert!(clean(Aim { x: 0.0, y: 0.0, power: 0.5, spin: 0.0 }, Some("4"), &gone).is_none(), "a cup no longer on the table");
-        assert_eq!(clean(Aim { x: 0.0, y: 0.0, power: 0.5, spin: 0.0 }, Some("5"), &gone).map(|a| (a.x, a.y)), Some((c5.x, c5.y)));
-        assert!(clean(Aim { x: 900.0, y: 0.0, power: 0.5, spin: 0.0 }, None, &gone).is_none());
+        let gone = Rack {
+            cups: vec![c5],
+            reracked: false,
+        };
+        assert!(
+            clean(
+                Aim {
+                    x: 0.0,
+                    y: 0.0,
+                    power: 0.5,
+                    spin: 0.0
+                },
+                Some("4"),
+                &gone
+            )
+            .is_none(),
+            "a cup no longer on the table"
+        );
+        assert_eq!(
+            clean(
+                Aim {
+                    x: 0.0,
+                    y: 0.0,
+                    power: 0.5,
+                    spin: 0.0
+                },
+                Some("5"),
+                &gone
+            )
+            .map(|a| (a.x, a.y)),
+            Some((c5.x, c5.y))
+        );
+        assert!(clean(
+            Aim {
+                x: 900.0,
+                y: 0.0,
+                power: 0.5,
+                spin: 0.0
+            },
+            None,
+            &gone
+        )
+        .is_none());
     }
 
     fn rate_at(rack: &Rack, n: u8, by: Player, drunk: u64, rng: &mut Seeded, runs: usize) -> f64 {
@@ -555,7 +606,12 @@ mod tests {
         for _ in 0..runs {
             let mut p = Pong::new(0);
             p.racks[1] = rack.clone();
-            let a = Aim { x: c.x, y: c.y, power: 0.5, spin: 0.0 };
+            let a = Aim {
+                x: c.x,
+                y: c.y,
+                power: 0.5,
+                spin: 0.0,
+            };
             if p.throw(a, by, drunk, rng, 0).landing.hit() {
                 hits += 1;
             }
@@ -567,13 +623,22 @@ mod tests {
     fn the_engram_plays_like_an_amateur_at_a_full_rack_and_a_lone_cup_and_drinking_costs_it_a_little() {
         let mut rng = Seeded(0x9e37_79b9_7f4a_7c15);
         let full = rate_at(&Rack::full(), 5, Player::Engram, 0, &mut rng, 20_000);
-        assert!((CALIBRATION_FULL.0..=CALIBRATION_FULL.1).contains(&full), "full rack, aimed at its middle: {full}");
+        assert!(
+            (CALIBRATION_FULL.0..=CALIBRATION_FULL.1).contains(&full),
+            "full rack, aimed at its middle: {full}"
+        );
         let c1 = *Rack::full().cup(1).unwrap();
-        let lone = Rack { cups: vec![c1], reracked: true };
+        let lone = Rack {
+            cups: vec![c1],
+            reracked: true,
+        };
         let one = rate_at(&lone, 1, Player::Engram, 0, &mut rng, 20_000);
         assert!((CALIBRATION_LONE.0..=CALIBRATION_LONE.1).contains(&one), "a lone cup: {one}");
         let drunk = rate_at(&lone, 1, Player::Engram, 3, &mut rng, 20_000);
-        assert!(drunk < one * 0.9 && drunk > one * 0.6, "three drinks down, a little worse, still in the game: {drunk} vs {one}");
+        assert!(
+            drunk < one * 0.9 && drunk > one * 0.6,
+            "three drinks down, a little worse, still in the game: {drunk} vs {one}"
+        );
     }
 
     fn owner_aim(rng: &mut Seeded, c: &Cup) -> Aim {
@@ -589,7 +654,10 @@ mod tests {
     fn the_owner_at_natural_inputs_plays_like_the_engram_and_a_late_release_costs_cups() {
         let mut rng = Seeded(0x51ed_270b_1d3a_9f47);
         let c1 = *Rack::full().cup(1).unwrap();
-        let lone = Rack { cups: vec![c1], reracked: true };
+        let lone = Rack {
+            cups: vec![c1],
+            reracked: true,
+        };
         let shoot = |rng: &mut Seeded, power: Option<f64>| {
             let mut hits = 0;
             let n = 20_000;
@@ -607,7 +675,10 @@ mod tests {
             hits as f64 / n as f64
         };
         let natural = shoot(&mut rng, None);
-        assert!((CALIBRATION_LONE.0..=CALIBRATION_LONE.1 + 0.04).contains(&natural), "the owner at a lone cup: {natural}");
+        assert!(
+            (CALIBRATION_LONE.0..=CALIBRATION_LONE.1 + 0.04).contains(&natural),
+            "the owner at a lone cup: {natural}"
+        );
         let late = shoot(&mut rng, Some(0.6));
         assert!(late < natural * 0.6, "a release well past the sweet band sails long: {late} vs {natural}");
     }
@@ -621,9 +692,22 @@ mod tests {
             let rack = p.target();
             let cx = rack.cups.iter().map(|c| c.x).sum::<f64>() / rack.cups.len() as f64;
             let cy = rack.cups.iter().map(|c| c.y).sum::<f64>() / rack.cups.len() as f64;
-            let c = *rack.cups.iter().min_by(|a, b| (a.x - cx).hypot(a.y - cy).total_cmp(&(b.x - cx).hypot(b.y - cy))).unwrap();
+            let c = *rack
+                .cups
+                .iter()
+                .min_by(|a, b| (a.x - cx).hypot(a.y - cy).total_cmp(&(b.x - cx).hypot(b.y - cy)))
+                .unwrap();
             let by = if p.turn == 0 { Player::Owner } else { Player::Engram };
-            let a = if by == Player::Owner { owner_aim(&mut rng, &c) } else { Aim { x: c.x, y: c.y, power: 0.5, spin: 0.0 } };
+            let a = if by == Player::Owner {
+                owner_aim(&mut rng, &c)
+            } else {
+                Aim {
+                    x: c.x,
+                    y: c.y,
+                    power: 0.5,
+                    spin: 0.0,
+                }
+            };
             p.throw(a, by, (p.hits_by(0) as u64).min(3), &mut rng, n);
             n += 1;
             assert!(n < 2000, "a game always ends");
@@ -687,12 +771,21 @@ mod tests {
                 assert!(t.left.len() <= CUPS);
             }
         }
-        assert!(backs > 100 && reracks >= 3000 && rebuttals >= 3000 && overtimes > 30, "{backs} {reracks} {rebuttals} {overtimes}");
+        assert!(
+            backs > 100 && reracks >= 3000 && rebuttals >= 3000 && overtimes > 30,
+            "{backs} {reracks} {rebuttals} {overtimes}"
+        );
         // The engram drinks each cup it loses and its hand widens (level 3 at most), so the owner, who has no body, wins a
         // little more often at equal hands.
-        assert!(wins[0] > 1500 && wins[1] > 900, "both sides win their share, the sober owner somewhat more: {wins:?}");
+        assert!(
+            wins[0] > 1500 && wins[1] > 900,
+            "both sides win their share, the sober owner somewhat more: {wins:?}"
+        );
         let rate = hits as f64 / throws as f64;
-        assert!((CALIBRATION_GAME.0..=CALIBRATION_GAME.1).contains(&rate), "the share of throws that hit over whole games: {rate}");
+        assert!(
+            (CALIBRATION_GAME.0..=CALIBRATION_GAME.1).contains(&rate),
+            "the share of throws that hit over whole games: {rate}"
+        );
         let per = throws as f64 / 3000.0;
         assert!((45.0..110.0).contains(&per), "a game is some forty to a hundred throws: {per}");
     }

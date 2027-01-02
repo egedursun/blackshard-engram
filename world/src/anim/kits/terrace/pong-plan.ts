@@ -115,29 +115,31 @@ function cupAt(cups: RackCup[], n: number): RackCup {
   return cups.find((c) => c[0] === n) ?? cups[0];
 }
 
-function demoShot(thrower: Side, at: number, index: number, into: RackCup, left: RackCup[]): PlanShot {
+function demoShot(thrower: Side, at: number, index: number, into: RackCup, left: RackCup[], rerack: boolean): PlanShot {
   const s = solveShot(into[1], into[2]);
-  return { thrower, ...s, x: into[1], y: into[2], landing: "cup", cup: into, rim: null, hop: null, index, at, rerack: false, then: "next", left };
+  return { thrower, ...s, x: into[1], y: into[2], landing: "cup", cup: into, rim: null, hop: null, index, at, rerack, then: "next", left };
 }
 
 const demos = new Map<string, Plan>();
 
 /// The demo: each cycle the owner sinks one of the engram's cups (the engram drinks it) and the engram sinks one of the
-/// owner's (taken off), down to four cups a side, then the racks start full again.
+/// owner's (taken off), down to three cups a side, which are re-racked into the small triangle as in a game; then the
+/// racks start full again.
 export function demoPlan(started: number, cycle: number): Plan {
   const key = `${started}|${cycle}`;
   const hit = demos.get(key);
   if (hit) return hit;
   const ls = started + P.enter;
-  const order = [5, 2, 8, 1, 9, 4];
+  const order = [5, 2, 8, 1, 9, 4, 10];
   const k = cycle % order.length;
   const full = PONG.rack;
   const gone = order.slice(0, k);
   const before = full.filter((c) => !gone.includes(c[0]));
   const n = order[k];
   const t0 = ls + cycle * P.loop;
-  const rest = before.filter((c) => c[0] !== n);
-  const shots = [demoShot("owner", t0 + P.demo.owner, cycle * 2, cupAt(before, n), rest), demoShot("engram", t0 + P.demo.engram, cycle * 2 + 1, cupAt(before, n), rest)];
+  const rerack = before.length - 1 === PONG.small.length;
+  const rest = rerack ? PONG.small : before.filter((c) => c[0] !== n);
+  const shots = [demoShot("owner", t0 + P.demo.owner, cycle * 2, cupAt(before, n), rest, rerack), demoShot("engram", t0 + P.demo.engram, cycle * 2 + 1, cupAt(before, n), rest, rerack)];
   const plan: Plan = { game: 1, over: false, next: false, before: { owner: before, engram: before }, shots, demo: true, drunk: k };
   demos.set(key, plan);
   if (demos.size > 64) demos.delete(demos.keys().next().value!);
