@@ -13,6 +13,7 @@ import { COACH_KEY } from "../../src/panel/status";
 import { STRINGS } from "../../src/panel/strings";
 import { seriousViolations } from "./axe";
 import { rig, SETUP, settle, snapshot } from "./rig";
+import { valueOf } from "./pick";
 
 const ROOT = join(__dirname, "..", "..");
 
@@ -51,7 +52,7 @@ describe("signing out and switching keys", () => {
     expect(k.clear).toHaveBeenCalledWith(7);
     expect(r.$("[data-login]")).not.toBeNull();
     expect(r.$("[data-switching]")).toBeNull();
-    expect((document.querySelector("#login-connection") as HTMLSelectElement).value).toBe("7");
+    expect(valueOf(document.querySelector("#login-connection"))).toBe("7");
     expect(document.body.textContent).toContain("Çıkış yaptın");
   });
 

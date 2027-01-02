@@ -7,6 +7,7 @@ import { STRINGS, t, type Key, type Lang } from "../../src/panel/strings";
 import { rule } from "../rules";
 import { seriousViolations } from "./axe";
 import { ApiError, rig, SETUP, settle, snapshot } from "./rig";
+import { optionLabels, pick, valueOf } from "./pick";
 
 const BLACKSHARD = import.meta.glob<string>(["../../../src/i18n/locales/*/*.ts", "../../../src-tauri/locales/*/*.json"], { query: "?raw", import: "default", eager: true });
 const PANEL = import.meta.glob<string>("../../src/panel/*.tsx", { query: "?raw", import: "default", eager: true });
@@ -190,14 +191,15 @@ async function open(tab: string, opts: Parameters<typeof rig>[0] = {}) {
 describe("World's settings controls are BlackShard's", () => {
   it("sets quiet hours with two hour lists in one row, as BlackShard does", async () => {
     const { r, dialog } = await open("life");
-    const from = within(dialog).getByRole("combobox", { name: "Sessiz saatlerin başlangıcı" }) as HTMLSelectElement;
-    const to = within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }) as HTMLSelectElement;
-    expect([...from.options].map((o) => o.textContent)).toEqual(Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`));
-    expect(from.value).toBe("22");
-    expect(to.value).toBe("9");
+    const from = within(dialog).getByRole("combobox", { name: "Sessiz saatlerin başlangıcı" });
+    const to = within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" });
+    expect(await optionLabels(from)).toEqual(Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`));
+    expect(valueOf(from)).toBe("22");
+    expect(from.textContent).toBe("22:00");
+    expect(valueOf(to)).toBe("9");
     expect(from.closest("[data-quiet-hours]")).toBe(to.closest("[data-quiet-hours]"));
     expect(dialog.querySelector("[data-wake]")!.contains(from)).toBe(true);
-    fireEvent.change(to, { target: { value: "7" } });
+    await pick(to, "7");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ wake: { quiet_to: 7 } });
@@ -205,11 +207,11 @@ describe("World's settings controls are BlackShard's", () => {
 
   it("sets the wake interval as a number and a unit in one row, as BlackShard does", async () => {
     const { r, dialog } = await open("life");
-    const unit = within(dialog).getByRole("combobox", { name: "Birim" }) as HTMLSelectElement;
-    expect([...unit.options].map((o) => o.textContent)).toEqual(["dakika", "saat", "gün", "hafta", "ay"]);
+    const unit = within(dialog).getByRole("combobox", { name: "Birim" });
+    expect(await optionLabels(unit)).toEqual(["dakika", "saat", "gün", "hafta", "ay"]);
     const count = within(dialog).getByRole("spinbutton", { name: "Uyanma aralığı" });
     expect(count.closest("[data-wake-every]")).toBe(unit.closest("[data-wake-every]"));
-    fireEvent.change(unit, { target: { value: "hour" } });
+    await pick(unit, "hour");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ wake: { unit: "hour" } });

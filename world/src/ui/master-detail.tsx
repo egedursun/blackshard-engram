@@ -6,7 +6,7 @@ import { cn } from "./utils";
 import { Button } from "./button";
 import { Pagination } from "./pagination";
 import { SearchField } from "./search-field";
-import { Select } from "./select";
+import { Picker as PickerField } from "./picker";
 import { Delayed, DetailSkeleton, ListSkeleton } from "./skeleton";
 
 export const SPLIT_MIN = 280;
@@ -234,13 +234,7 @@ export function ListControls({ query, onQuery, placeholder, pickers, count, acti
   const changed = filters.filter((p) => p.value !== p.options[0]?.value).length;
   const [open, setOpen] = useState(changed > 0);
   const select = (p: Picker) => (
-    <Select aria-label={p.label} title={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
-      {p.options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </Select>
+    <PickerField aria-label={p.label} title={p.label} value={p.value} options={p.options} onChange={p.onChange} />
   );
   return (
     <div className="space-y-2.5">

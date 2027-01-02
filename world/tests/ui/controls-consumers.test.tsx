@@ -102,7 +102,7 @@ function controlsIn(root: Element): string[] {
   for (const s of root.querySelectorAll('[role="switch"]')) out.push(`switch:${s.getAttribute("aria-label")}`);
   for (const s of root.querySelectorAll('[role="spinbutton"]')) out.push(s.closest("[data-needs]") ? "spin:need" : `spin:${s.getAttribute("aria-label")}`);
   for (const s of root.querySelectorAll('input[type="range"]')) out.push(`range:${s.getAttribute("aria-label")}`);
-  for (const s of root.querySelectorAll("select")) out.push(`select:${s.getAttribute("aria-label")}`);
+  for (const s of root.querySelectorAll('select, [role="combobox"]')) out.push(`select:${s.getAttribute("aria-label")}`);
   for (const b of root.querySelectorAll<HTMLButtonElement>("button")) {
     const name = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
     if (b.getAttribute("aria-haspopup") === "menu") {

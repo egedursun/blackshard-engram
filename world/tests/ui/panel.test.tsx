@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ApiError, C1, C2, msg, rig, settle, snapshot, text, type Rig } from "./rig";
+import { pick } from "./pick";
 
 function type(r: Rig, value: string) {
   fireEvent.change(r.$("[data-composer] textarea")!, { target: { value } });
@@ -360,7 +361,7 @@ describe("the chat panel", () => {
     r.push(snapshot());
     fireEvent.click(screen.getByRole("button", { name: "Sohbetleri göster" }));
     r.api.conversations.mockResolvedValueOnce({ conversations: [C1], total: 3, next_offset: 1 });
-    fireEvent.change(screen.getByRole("combobox", { name: "Sırala" }), { target: { value: "oldest" } });
+    await pick(screen.getByRole("combobox", { name: "Sırala" }), "oldest");
     await settle();
     expect(r.api.conversations).toHaveBeenLastCalledWith({ query: undefined, sort: "oldest", offset: 0 });
     r.api.conversations.mockResolvedValueOnce({ conversations: [C2], total: 3, next_offset: null });
