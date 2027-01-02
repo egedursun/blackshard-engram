@@ -189,8 +189,8 @@ export function slide(from: Body, dx: number, dy: number, s: Solid): Body {
 /// Eases the body out of anything nearer than it may be: a body that walked into it, a blocker that appeared around
 /// it, a small piece of decor it walked into. At most `rate` metres per second, so it is nudged aside rather than
 /// snapped, and never into a wall (the nudge itself slides). Decor the body walks into (`heading`, the way it moves)
-/// nudges it around, to the side, and never back against the way it goes: a plant pot in the way is passed, not a
-/// wall.
+/// nudges it around, to the side only (never back against the way it goes, never on ahead): a plant pot in the way
+/// is passed, not a wall.
 export function ease(from: Body, s: Solid, rate: number, dt: number, heading: Body | null = null): Body {
   const max = rate * dt;
   let px = 0;
@@ -219,11 +219,12 @@ export function ease(from: Body, s: Solid, rate: number, dt: number, heading: Bo
     if (hl > EPS) {
       const hx = heading!.x / hl;
       const hy = heading!.y / hl;
-      const back = nx * hx + ny * hy;
-      if (back < 0) {
-        // Only the part across the way it goes; head on, the side its centre already leans to (or the left).
-        nx -= back * hx;
-        ny -= back * hy;
+      const along = nx * hx + ny * hy;
+      {
+        // Only the part across the way it goes (never back against it, never a push ahead that would outrun the
+        // walk); head on, the side its centre already leans to (or the left).
+        nx -= along * hx;
+        ny -= along * hy;
         let m = Math.hypot(nx, ny);
         if (m < 0.2) {
           const cx = (h.box[0] + h.box[2]) / 2;

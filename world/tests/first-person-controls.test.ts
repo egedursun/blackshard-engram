@@ -275,6 +275,19 @@ describe("the first person's collisions", () => {
       p = ease(p, open([], [pot]), FIRST_PERSON.push, 1 / 60, { x: 0, y: 2 / 60 });
     }
     expect(p.y).toBeGreaterThan(3);
+    // Between a wall and a pot the nudge has nowhere to go: it never speeds the walk along the wall.
+    const side = wall([-5, 1.4, 5, 1.56]);
+    const potAtWall: Blocker = { box: [0.9, 0.9, 1.22, 1.22], r: SOLIDS.nudge, kind: "decor" };
+    let q = { x: 0, y: 1.1 };
+    let fastest = 0;
+    for (let i = 0; i < 90; i++) {
+      const s = open([side], [potAtWall]);
+      const a = slide(q, 4.6 / 60, 0, s);
+      const b = ease(a, s, FIRST_PERSON.push, 1 / 60, { x: 4.6 / 60, y: 0 });
+      fastest = Math.max(fastest, Math.hypot(b.x - q.x, b.y - q.y) * 60);
+      q = b;
+    }
+    expect(fastest).toBeLessThan(4.6 * 1.06);
   });
 
   it("is nudged aside by a body walking into it, never snapped, and never into a wall", () => {
