@@ -51,6 +51,7 @@ function chess(over: Partial<GameView> = {}): GameView {
     bowling: null,
     pool: null,
     never: null,
+    pong: null,
     created_at: 1,
     ...over,
   };
@@ -176,7 +177,7 @@ describe("the game pane", () => {
       await vi.waitFor(() => expect(document.querySelector("[data-game-picker]")).not.toBeNull(), { timeout: 10_000 });
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
-      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Go", "Dart", "Bilardo", "Bowling", "Okçuluk", "Ben hiç"] : ["Chess", "Turkish draughts", "Backgammon", "Go", "Darts", "Pool", "Bowling", "Archery", "Never have I ever"]);
+      expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Go", "Dart", "Bilardo", "Bowling", "Okçuluk", "Ben hiç", "Beer pong"] : ["Chess", "Turkish draughts", "Backgammon", "Go", "Darts", "Pool", "Bowling", "Archery", "Never have I ever", "Beer pong"]);
       expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Başlat" : "Start");
       expect(r.$('[data-action="start-game"]')!.getAttribute("aria-label")).toBe(lang === "tr" ? "Oyunu başlat · Satranç" : "Start the game · Chess");
       fireEvent.click(r.$('[data-kind="dama"]')!);
@@ -208,7 +209,7 @@ describe("the game pane", () => {
       expect(bar.className).toContain("shrink-0");
       expect(r.$("[data-game-scroll] [data-action='start-game']")).toBeNull();
       const kinds = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.getAttribute("data-kind")!);
-      expect(kinds).toHaveLength(9);
+      expect(kinds).toHaveLength(10);
       for (const k of kinds) {
         const card = r.$(`[data-kind="${k}"]`)!;
         fireEvent.click(card);

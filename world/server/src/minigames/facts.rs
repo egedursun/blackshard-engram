@@ -145,6 +145,7 @@ pub fn end_words(end: &str) -> GameWords {
         "ends" => GameWords::EndEnds,
         "score" => GameWords::EndScore,
         "enough" => GameWords::EndEnough,
+        "cups" => GameWords::EndCups,
         _ => GameWords::EndResign,
     }
 }
@@ -154,6 +155,11 @@ fn end_text(game: &Game, lang: Lang) -> String {
     let mut end = w(lang, end_words(&o.end)).to_string();
     if game.kind == super::GameKind::Tavla && o.winner.is_some() {
         end = format!("{end}, {}", fill(w(lang, GameWords::Points), &[("points", &o.points.to_string())]));
+    }
+    if let (Board::Pong(p), "cups") = (&game.board, o.end.as_str()) {
+        if let Some(left) = super::pong::view::end_left(p, lang) {
+            end = format!("{end}, {left}");
+        }
     }
     if let (Board::Go(g), "score") = (&game.board, o.end.as_str()) {
         let margin = g.count().margin_halves().unsigned_abs();
@@ -684,6 +690,7 @@ pub fn view(game: &Game, score: Score, thinking: bool, stalled: bool) -> GameVie
         bowling: None,
         pool: None,
         never: None,
+        pong: None,
         created_at: game.created_at,
     };
     match &game.board {

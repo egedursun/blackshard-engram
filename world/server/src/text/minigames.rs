@@ -196,6 +196,9 @@ pub enum GameWords {
     NoteNever,
     NoteNeverMine,
     NoteNeverTheirs,
+    BeerPong,
+    EndCups,
+    PongNoCup,
 }
 
 pub fn game_words(words: GameWords) -> (&'static str, &'static str) {
@@ -451,6 +454,12 @@ pub fn game_words(words: GameWords) -> (&'static str, &'static str) {
         NoteNever => ("{person} ile Ben hiç oynadım: ben {mine}, {person} {theirs} shot içti; {ender}.", "I played Never have I ever with {person}: I drank {mine} shots and {person} {theirs}; {ender}."),
         NoteNeverMine => ("oyunu ben bitirdim", "I ended it"),
         NoteNeverTheirs => ("oyunu {person} bitirdi", "{person} ended it"),
+        BeerPong => ("beer pong", "beer pong"),
+        EndCups => ("son bardak", "the last cup"),
+        PongNoCup => (
+            "O bardak artık masada değil; kalan bardaklar durumda yazılı.",
+            "That cup is no longer on the table; the state lists the cups left.",
+        ),
     }
 }
 

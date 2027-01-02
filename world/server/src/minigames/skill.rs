@@ -21,6 +21,9 @@ pub struct More {
     pub stroke: Option<Stroke>,
     #[serde(default)]
     pub left: Option<bool>,
+    /// The thrower's drunk level (drunk.rs), which the World sets for the engram's own beer pong throw.
+    #[serde(default)]
+    pub drunk: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -43,6 +46,7 @@ pub enum Landed {
     Arrow(super::archery::Arrow),
     Ball(Box<super::bowling::Roll>),
     Shot(Box<super::pool::Played>),
+    Pong(Box<super::pong::Throw>),
 }
 
 pub const FAIR: Pull = Pull {
@@ -74,6 +78,21 @@ pub fn clean(kind: super::GameKind, aim: Aim, target: Option<&str>) -> Option<Ai
     }
 }
 
+/// A beer pong aim: finite power and spin, and the point (or the named cup, which must still be on the table) within
+/// reach of the rack.
+pub fn clean_pong(aim: Aim, target: Option<&str>, rack: &super::pong::Rack) -> Result<Aim, crate::text::minigames::GameWords> {
+    use crate::text::minigames::GameWords;
+    let power = finite(aim.power).filter(|p| (0.0..=1.0).contains(p)).ok_or(GameWords::BadAim)?;
+    let spin = finite(aim.spin).filter(|s| (-1.0..=1.0).contains(s)).ok_or(GameWords::BadAim)?;
+    if let Some(t) = target.filter(|t| !t.trim().is_empty()) {
+        let n = super::pong::cup_named(t).ok_or(GameWords::BadAim)?;
+        if rack.cup(n).is_none() {
+            return Err(GameWords::PongNoCup);
+        }
+    }
+    super::pong::clean(Aim { power, spin, ..aim }, target, rack).ok_or(GameWords::BadAim)
+}
+
 pub struct Pull {
     pub sigma: f64,
     pub ideal: f64,
@@ -91,6 +110,25 @@ pub trait Spread {
     }
 
     fn land(&mut self, aim: Aim) -> (f64, f64);
+
+    /// A draw uniform on (0, 1): a normal one through its distribution function, so every spread (the fair one, a
+    /// test's seeded or fixed one) gives it with no source of its own.
+    fn unit(&mut self) -> f64 {
+        phi(self.normal()).clamp(1e-12, 1.0 - 1e-12)
+    }
+}
+
+/// The standard normal distribution function (Abramowitz and Stegun 7.1.26, good to 1.5e-7).
+pub fn phi(z: f64) -> f64 {
+    let x = z.abs() / std::f64::consts::SQRT_2;
+    let t = 1.0 / (1.0 + 0.327_591_1 * x);
+    let poly = t * (0.254_829_592 + t * (-0.284_496_736 + t * (1.421_413_741 + t * (-1.453_152_027 + t * 1.061_405_429))));
+    let erf = 1.0 - poly * (-x * x).exp();
+    if z >= 0.0 {
+        0.5 * (1.0 + erf)
+    } else {
+        0.5 * (1.0 - erf)
+    }
 }
 
 pub fn uniform(bytes: &[u8; 8]) -> f64 {
@@ -192,5 +230,6 @@ mod tests {
             "a weak throw drops below the aim"
         );
         assert!(uniform(&[0; 8]) > 0.0 && uniform(&[255; 8]) < 1.0);
+        assert!((phi(0.0) - 0.5).abs() < 1e-7 && (phi(1.0) - 0.841_344_7).abs() < 1e-6 && (phi(-1.96) - 0.025).abs() < 1e-4);
     }
 }

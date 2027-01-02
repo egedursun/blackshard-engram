@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BowArrow, ChevronUp, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
+import { ArrowLeft, Beer, BowArrow, ChevronUp, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
 
-import type { GameKind, GameView } from "../../protocol";
+import type { GameKind, GameView, PongView } from "../../protocol";
 import { MoreBelow } from "../../ui/board-controls";
 import { Button } from "../../ui/button";
 import { ConfirmAction, type ConfirmCopy } from "../../ui/confirm-action";
@@ -21,19 +21,23 @@ import { chessLine, damaLine, goLine, tavlaLine } from "./line";
 import { NeverBoard, NeverComposer, NeverResult, NeverScores, neverStatus, useNeverWords } from "./never";
 import { shotsOf } from "./never-words";
 import { SkillPane } from "./skill";
+import { PongResult, PongScores, pongEnd } from "./aim/pong-board";
+import { racksAt } from "./aim/pong-state";
+import { usePongWords, type PongWords } from "./pong-words";
 import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
 import { usePlaying } from "./skill3d/playing";
 import { useGame, useGameStore } from "./store";
 import { TavlaBoardView } from "./tavla";
 import { fillIn } from "./words";
 
-const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, go: Grid3x3, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow, never_have_i_ever: GlassWater };
+const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, go: Grid3x3, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow, never_have_i_ever: GlassWater, beer_pong: Beer };
 const BOARD_KINDS = ["chess", "dama", "tavla", "go"] as const;
 const SKILL_KINDS = ["darts", "pool", "bowling", "archery"] as const;
-const BAR_KINDS = ["never_have_i_ever"] as const;
+const BAR_KINDS = ["never_have_i_ever", "beer_pong"] as const;
 
+// The games played with the skill controls in a 3D pane: the skill games, and beer pong from the bar games.
 function isSkill(kind: GameKind): boolean {
-  return (SKILL_KINDS as readonly string[]).includes(kind);
+  return (SKILL_KINDS as readonly string[]).includes(kind) || kind === "beer_pong";
 }
 
 function isLive(game: GameView | null): boolean {
@@ -168,7 +172,7 @@ function StatusLine({ game }: { game: GameView }) {
   const declined = game.declined === "engram" ? fillIn(w.drawDeclinedThem, { name }) : game.declined === "owner" ? w.drawDeclinedYou : null;
   // Never have I ever shows whose turn it is on its scoreboard, spotlight and footer; its line is read out, and shown
   // only for a pause or a stalled engram.
-  const quiet = !!game.never && game.status !== "paused" && !game.stalled;
+  const quiet = (!!game.never || !!game.pong) && game.status !== "paused" && !game.stalled;
   return (
     <div className={cn("space-y-1.5", quiet && "sr-only")}>
       <div
@@ -281,6 +285,7 @@ function Result({ game }: { game: GameView }) {
   const lang = useLang();
   if (!game.outcome) return null;
   if (game.never) return <NeverResult game={game} view={game.never} />;
+  if (game.pong) return <PongResult game={game} view={game.pong} />;
   const { head, end } = resultText(game, w, name, lang);
   const tone = game.outcome.winner === "owner" ? "win" : game.outcome.winner === "engram" ? "loss" : "draw";
   return (
@@ -306,16 +311,26 @@ function Result({ game }: { game: GameView }) {
   );
 }
 
+function pongLast(game: GameView, view: PongView, pw: PongWords, name: string): { head: string; end: string } {
+  const o = game.outcome!;
+  const left = racksAt(view, view.throws.length)[o.winner === "engram" ? "engram" : "owner"].length;
+  const head = o.winner === "owner" ? pw.won : fillIn(pw.lost, { name });
+  return { head, end: o.end === "cups" ? `${pongEnd(pw, view)} · ${left === 1 ? pw.cupsOne : fillIn(pw.cupsLeft, { n: left })}` : pw.resign };
+}
+
 function LastGame({ game }: { game: GameView }) {
   const w = useWords();
   const nw = useNeverWords();
+  const pw = usePongWords();
   const name = useName();
   const store = useGameStore();
   const lang = useLang();
   if (!game.outcome) return null;
   const { head, end } = game.never
     ? { head: game.never.enough === "owner" ? nw.endedYou : fillIn(nw.endedThem, { name }), end: `${fillIn(shotsOf(nw, game.never.owner_shots).label, { who: nw.you, n: game.never.owner_shots })} · ${fillIn(shotsOf(nw, game.never.engram_shots).label, { who: name, n: game.never.engram_shots })}` }
-    : resultText(game, w, name, lang);
+    : game.pong
+      ? pongLast(game, game.pong, pw, name)
+      : resultText(game, w, name, lang);
   const Icon = KIND_ICON[game.kind];
   return (
     <section data-last-game className="mt-5 flex items-center gap-3 bg-background/40 px-3 py-2.5 ring-1 ring-border/70">
@@ -378,7 +393,7 @@ function Picker({ again }: { again: boolean }) {
           const still = el.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
           el.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
         }}
-        className={cn("h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal p-3 text-left", (BAR_KINDS as readonly string[]).includes(k) && "col-span-2")}
+        className="h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal p-3 text-left"
       >
         <Icon className={cn("size-5", on ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
         <span className="text-sm font-semibold text-foreground">{w.kind[k]}</span>
@@ -434,7 +449,7 @@ function PickerBar() {
   const Icon = KIND_ICON[kind];
   const bar = (BAR_KINDS as readonly string[]).includes(kind);
   const skill = isSkill(kind) || bar;
-  const first = bar ? nw.first : w.first;
+  const first = kind === "never_have_i_ever" ? nw.first : w.first;
   const sideLabel = skill ? first : w.side;
   const sides = skill ? [{ value: "white" as const, label: w.you }, { value: "black" as const, label: name }, { value: "auto" as const, label: w.alternate }] : [{ value: "white" as const, label: w.white }, { value: "black" as const, label: w.black }, { value: "auto" as const, label: w.alternate }];
   const summary = [`${sideLabel}: ${sides.find((o) => o.value === side)?.label ?? ""}`, kind === "darts" ? String(dartStart) : kind === "go" ? fillIn(w.sizeLabel, { n: goSize }) : null].filter(Boolean).join(" · ");
@@ -677,6 +692,7 @@ export function GamePane() {
           </Button>
         </header>
         {never?.never && !never.outcome && <NeverScores game={never} view={never.never} />}
+        {showing && game?.pong && !game.outcome && <PongScores game={game} view={game.pong} />}
         <Scroller label={title} fill={!!never} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}-${reviewing ? "review" : "live"}`}>
           <Offer />
           {game && showing && game.never ? (
@@ -686,6 +702,17 @@ export function GamePane() {
                 <StatusLine game={game} />
               </div>
               <NeverBoard game={game} view={game.never} onEnd={() => setAsking("resign")} />
+            </div>
+          ) : game && showing && game.pong ? (
+            <div data-game={game.kind} data-status={game.status}>
+              <Result game={game} />
+              <div className="relative">
+                <SkillPane game={game} w={w} name={name} />
+              </div>
+              <div className="mt-2 space-y-2">
+                <StatusLine game={game} />
+                <Score game={game} />
+              </div>
             </div>
           ) : game && showing ? (
             <div data-game={game.kind} data-status={game.status}>

@@ -120,7 +120,7 @@ pub fn section_name(id: &str) -> Option<(&'static str, &'static str)> {
     SECTIONS.iter().find(|(k, _, _)| *k == id).map(|(_, tr, en)| (*tr, *en))
 }
 
-pub const ITEMS: [(&str, &str, &str); 180] = [
+pub const ITEMS: [(&str, &str, &str); 181] = [
     ("aquarium", "akvaryum", "aquarium"),
     ("armchair", "tekli koltuk", "armchair"),
     ("ashtray_stand", "ayaklı kül tablası", "standing ashtray"),
@@ -207,6 +207,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("robot_station", "robot emir konsolu", "robot order console"),
     ("samovar", "semaver", "samovar"),
     ("sand_stove", "kum ocağı", "hot-sand stove"),
+    ("beer_pong_table", "beer pong masası", "beer pong table"),
     ("scan_cabin", "tarama kabini", "scan cabin"),
     ("sculpture", "heykel", "sculpture"),
     ("showcase", "vitrin", "showcase"),
@@ -303,7 +304,7 @@ pub const ITEMS: [(&str, &str, &str); 180] = [
     ("plaj_book_shelf", "plaj kitap rafı", "beach book shelf"),
 ];
 
-pub const DOING: [(&str, &str, &str); 156] = [
+pub const DOING: [(&str, &str, &str); 157] = [
     ("eat", "yemek yiyorum", "I am eating a meal"),
     (
         crate::plaj::SWIM_MOVE,
@@ -421,6 +422,11 @@ pub const DOING: [(&str, &str, &str); 156] = [
         "I am playing Never have I ever at the bar counter",
     ),
     ("darts_game", "dart tahtasında dart oynuyorum", "I am playing darts at the dartboard"),
+    (
+        "pong_game",
+        "terastaki masada beer pong oynuyorum",
+        "I am playing beer pong at the table on the terrace",
+    ),
     ("pool_game", "bilardo masasında bilardo oynuyorum", "I am playing pool at the pool table"),
     ("bowling_game", "bowling salonunda bowling oynuyorum", "I am bowling in the bowling alley"),
     ("archery_game", "okçuluk alanında ok atıyorum", "I am shooting arrows at the archery range"),
@@ -891,7 +897,7 @@ pub fn doing_named(kind: &str, id: &str) -> Option<(String, String)> {
     Some((tr.replace("{drink}", dt), en.replace("{a_drink}", &da).replace("{drink}", de)))
 }
 
-pub const QUEUED: [(&str, &str, &str); 7] = [
+pub const QUEUED: [(&str, &str, &str); 8] = [
     ("board_game", "masa oyunu", "a board game"),
     ("go_game", "Go oyunu", "a game of Go"),
     ("never_game", "Ben hiç oyunu", "a game of Never have I ever"),
@@ -899,6 +905,7 @@ pub const QUEUED: [(&str, &str, &str); 7] = [
     ("pool_game", "bilardo oyunu", "a game of pool"),
     ("bowling_game", "bowling oyunu", "a game of bowling"),
     ("archery_game", "okçuluk maçı", "an archery match"),
+    ("pong_game", "beer pong oyunu", "a game of beer pong"),
 ];
 
 pub fn queued_name(kind: &str) -> Option<(&'static str, &'static str)> {

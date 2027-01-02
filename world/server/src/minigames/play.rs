@@ -268,6 +268,8 @@ impl App {
     }
 
     pub fn game_owner_move(self: &Arc<Self>, world: i64, mv: &GameMove) -> Result<GamePane, Code> {
+        // A beer pong ball the owner lands in one of the engram's cups: the engram drinks that cup.
+        let mut drank = false;
         self.game_alter(world, |g, now| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
@@ -314,10 +316,17 @@ impl App {
                 }
                 _ => {
                     let (aim, more) = mv.aim.ok_or(Code::BadRequest)?.split();
-                    g.shoot(aim, more, mv.text.as_deref()).map(|_| g.stamp(now_ms())).map_err(|_| Code::BadRequest)
+                    let landed = g.shoot(aim, more, mv.text.as_deref()).map_err(|_| Code::BadRequest)?;
+                    drank = matches!(&landed, super::skill::Landed::Pong(t) if t.landing.hit());
+                    g.stamp(now_ms());
+                    Ok(())
                 }
             }
         })?;
+        if drank {
+            self.with_stage(world, |st, out| st.life_shot(now_ms(), out));
+            self.note("game_cup", &[("world", Field::Num(world))]);
+        }
         Ok(self.game_pane(world))
     }
 
@@ -520,8 +529,10 @@ impl App {
         Ok(done)
     }
 
-    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, more: super::skill::More, target: Option<&str>) -> Result<Moved, Code> {
+    pub fn game_engram_shoot(self: &Arc<Self>, world: i64, aim: super::skill::Aim, mut more: super::skill::More, target: Option<&str>) -> Result<Moved, Code> {
         let lang = self.lang_of_world(world);
+        // The engram's own hand: at beer pong, what it has drunk widens its throw (pong.rs `drunk_spread`).
+        more.drunk = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
@@ -605,14 +616,20 @@ impl App {
         Ok(())
     }
 
-    pub fn game_facts(&self, world: i64, resumed: bool) -> Option<String> {
+    pub fn game_facts(self: &Arc<Self>, world: i64, resumed: bool) -> Option<String> {
         let game = store::current(&self.db(), world)
             .ok()
             .flatten()
             .filter(|g| g.status != GameStatus::Ready || g.turn() == Some(Player::Engram))?;
         let (person, lang) = self.game_named(&game);
         let score = self.game_score(world, game.kind);
-        let text = facts::turn_text(&game, &score, &Named { person: &person, lang });
+        let mut text = facts::turn_text(&game, &score, &Named { person: &person, lang });
+        if matches!(game.board, Board::Pong(_)) {
+            let level = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
+            if let Some(line) = super::pong::view::drunk_line(level, lang) {
+                text = format!("{text}\n{line}");
+            }
+        }
         if !game.level_done && super::level::leveled(game.kind) && game.turn() == Some(Player::Engram) {
             let started = fill(
                 lang.pick(game_words(GameWords::Started)),
@@ -658,6 +675,18 @@ impl App {
         if let Board::Never(nv) = &game.board {
             let me = game.color_of(Player::Owner);
             result["shots"] = json!({ "owner": nv.shots(me), "engram": nv.shots(me.other()), "statements": nv.rounds.len() });
+        }
+        if let Board::Pong(p) = &game.board {
+            let (owner, engram) = (game.index_of(Player::Owner), game.index_of(Player::Engram));
+            result["cups"] = json!({
+                "owner_left": p.racks[owner].cups.len(),
+                "engram_left": p.racks[engram].cups.len(),
+                "engram_drank": p.hits_by(owner),
+                "owner_hits": p.hits_by(owner),
+                "engram_hits": p.hits_by(engram),
+                "throws": p.throws.len(),
+                "overtime": p.overtime,
+            });
         }
         let started = game.created_at;
         let ended = game.ended_at.unwrap_or_else(now_ms);

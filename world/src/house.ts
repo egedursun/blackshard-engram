@@ -43,7 +43,17 @@ export type House = {
   wall_cut_height: number;
 };
 
-export const house = raw as unknown as House;
+// The shipped layout leaves out an item's pose and pose look where they are its stand and look (vite.config.ts
+// shippedLayout); they are put back here, so the screen reads every item whole.
+export function expandLayout<T extends { items: { stand: Pair; look: Pair; pose?: Pair; pose_look?: Pair }[] }>(layout: T): T {
+  for (const i of layout.items) {
+    i.pose ??= i.stand;
+    i.pose_look ??= i.look;
+  }
+  return layout;
+}
+
+export const house = expandLayout(raw as unknown as House);
 
 export const DOOR_SIDE: Record<HouseDoor["side"], Side> = { üst: "top", alt: "bottom", sol: "left", sağ: "right" };
 

@@ -44,7 +44,7 @@ const W = 466;
 const H = 420;
 
 function base(over: Partial<GameView>): GameView {
-  return { game_id: 7, kind: "pool", status: "playing", owner_color: "white", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go: null, darts: null, archery: null, bowling: null, pool: null, never: null, options: {}, created_at: 1, ...over };
+  return { game_id: 7, kind: "pool", status: "playing", owner_color: "white", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go: null, darts: null, archery: null, bowling: null, pool: null, never: null, pong: null, options: {}, created_at: 1, ...over };
 }
 
 function breakRack(): PoolView {

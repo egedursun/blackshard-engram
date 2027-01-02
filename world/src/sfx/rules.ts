@@ -128,6 +128,16 @@ export const GAME_SOUNDS = {
   stone: play("go-stone", 0.32),
   // Never have I ever at the bar counter (anim/kits/bar/never.ts): the engram's shot poured, the bottle put back, the
   // shot knocked back and the empty glass set down; each of the owner's glasses landing upside down.
+  pong: {
+    rim: play("pingpong-bounce", 0.24),
+    bounce: play("pingpong-bounce", 0.3),
+    floor: play("pingpong-bounce", 0.16),
+    splash: play("water-step", 0.24),
+    gulp: play("sip", 0.3),
+    set: play("cup-set", 0.28),
+    lift: play("cup-set", 0.18),
+    glide: play("cup-set", 0.14),
+  },
   never: { gulp: play("sip", 0.34), set: play("glass-set", 0.34), pour: play("pour-glass", 0.3), bottle: play("glass-set", 0.22), flip: play("glass-set", 0.3) },
   tennis: { step: 0.005, clear: 0.04, tail: 1.2 },
   pool: { step: 1 / 120, span: 6, moved: 0.001 },

@@ -1,5 +1,5 @@
 use super::facts::Named;
-use super::{archery, bowling, darts, pool, Board, Game, GameView, Player};
+use super::{archery, bowling, darts, pong, pool, Board, Game, GameView, Player};
 use crate::text::minigames::{game_words, GameWords};
 use crate::text::Lang;
 
@@ -13,6 +13,7 @@ pub fn shot_text(game: &Game, lang: Lang) -> String {
         Board::Archery(a) => archery::view::shot_text(a),
         Board::Bowling(b) => bowling::shot_text(b, lang),
         Board::Pool(p) => pool::shot_text(p, lang),
+        Board::Pong(p) => pong::view::shot_text(p, lang),
         _ => String::new(),
     }
 }
@@ -23,6 +24,7 @@ pub fn last_move(game: &Game) -> Option<(Player, String)> {
         Board::Archery(a) => archery::view::last_move(game, a),
         Board::Bowling(b) => b.last.as_ref().map(|r| (game.player_at(r.by), r.down.len().to_string())),
         Board::Pool(p) => p.last.as_ref().map(|l| (game.player_at(l.by), format!("{:.1}°", l.angle))),
+        Board::Pong(p) => pong::view::last_move(game, p, Lang::En),
         _ => None,
     }
 }
@@ -42,6 +44,7 @@ pub fn lines(game: &Game, n: &Named) -> Vec<String> {
             let you = w(lang, GameWords::You);
             out.extend(pool::facts(pl, &pool::Who { me, person: n.person, you }, lang));
         }
+        Board::Pong(p) => out.extend(pong::view::lines(game, p, n)),
         _ => {}
     }
     out
@@ -54,6 +57,7 @@ pub fn fill_view(game: &Game, out: &mut GameView) {
         Board::Archery(a) => out.archery = Some(archery::view::view(game, a)),
         Board::Bowling(b) => out.bowling = Some(bowling::view(b, |i| game.player_at(i), owner)),
         Board::Pool(p) => out.pool = Some(pool::view(p, |i| game.player_at(i), owner)),
+        Board::Pong(p) => out.pong = Some(pong::view::view(game, p)),
         _ => {}
     }
 }
@@ -90,6 +94,7 @@ pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
                 pool: None,
                 bowling: None,
                 archery: None,
+                pong: None,
             })
         }
         Board::Pool(p) => Some(SkillStage {
@@ -97,6 +102,7 @@ pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
             pool: Some(pool::stage(p, game.index_of(Player::Engram))),
             bowling: None,
             archery: None,
+            pong: None,
         }),
         Board::Bowling(b) => Some(SkillStage {
             visits: Vec::new(),
@@ -109,12 +115,21 @@ pub fn stage(game: &Game) -> Option<crate::protocol::SkillStage> {
                 game.status == super::GameStatus::Over,
             ))),
             archery: None,
+            pong: None,
         }),
         Board::Archery(a) => Some(SkillStage {
             visits: Vec::new(),
             pool: None,
             bowling: None,
             archery: Some(Box::new(archery::view::stage(game, a))),
+            pong: None,
+        }),
+        Board::Pong(p) => Some(SkillStage {
+            visits: Vec::new(),
+            pool: None,
+            bowling: None,
+            archery: None,
+            pong: Some(Box::new(pong::view::stage(game, p))),
         }),
         _ => None,
     }

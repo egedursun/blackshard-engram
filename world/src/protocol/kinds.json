@@ -2122,6 +2122,14 @@
       ]
     },
     {
+      "name": "pong_game",
+      "table": "staged",
+      "item": "beer_pong_table",
+      "moves": [
+        "pong_game"
+      ]
+    },
+    {
       "name": "dishes",
       "table": "chore",
       "item": "kitchen_sink",

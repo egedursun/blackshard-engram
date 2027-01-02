@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { expandLayout } from "../src/house";
 import config, { ANIMATION_KEYS, ANIMATIONS_FILE, CHUNK_MAX, highlightProblems, LAYOUT_FILE, shippedAnimations, LAZY, shippedLayout, shippedThemes, STARTUP_JS_MAX, startupFiles, startupProblems } from "../vite.config";
 import { hasProp } from "../src/fx/props";
 import { expandAnimations, type ShippedTable } from "../src/anim/animations";
@@ -144,16 +145,17 @@ describe("the shipped timing table", () => {
 });
 
 describe("the shipped house layout", () => {
-  it("leaves out only the layout note and the items' Turkish labels, which the screen never reads, and keeps every box and point", () => {
+  it("leaves out only the layout note, the items' Turkish labels and the poses that repeat a stand or a look, and the screen reads back every box and point", () => {
     const path = join(__dirname, "..", "layout", "ev-yerlesimi.json");
     expect(LAYOUT_FILE.test(path)).toBe(true);
     const full = JSON.parse(readFileSync(path, "utf8"));
     const shipped = JSON.parse(shippedLayout(readFileSync(path, "utf8")));
     expect(shipped.note).toBeUndefined();
     expect(shipped.items.every((i: { name?: string }) => i.name === undefined)).toBe(true);
+    expect(shipped.items.filter((i: { pose?: number[] }) => i.pose === undefined).length, "a pose the same as its stand is left out").toBeGreaterThan(100);
     delete full.note;
     for (const i of full.items) delete i.name;
-    expect(shipped).toEqual(full);
+    expect(expandLayout(shipped)).toEqual(full);
     const reads = readdirSync(join(__dirname, "..", "src"), { recursive: true })
       .map(String)
       .filter((f) => /\.(ts|tsx)$/.test(f))

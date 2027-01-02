@@ -14,6 +14,12 @@ export const AIM_CUES = {
   hit: { id: "arrow-hit", gain: 0.6 },
   air: { id: "outdoor-air", gain: 0.25 },
   birds: { id: "birds-day", gain: 0.12 },
+  rim: { id: "pingpong-hit", gain: 0.42, rate: 1.35 },
+  bounce: { id: "pingpong-bounce", gain: 0.7 },
+  floor: { id: "pingpong-bounce", gain: 0.42, rate: 0.82 },
+  splash: { id: "water-step", gain: 0.5, rate: 1.55 },
+  sip: { id: "sip", gain: 0.55 },
+  cupSet: { id: "glass-set", gain: 0.32, rate: 1.25 },
 } as const;
 
 export const AIR_GAIN = { min: 0.12, max: 0.5, at: 6 };
@@ -26,6 +32,10 @@ export function preloadDarts(): void {
 
 export function preloadArchery(): void {
   preloadCues([AIM_CUES.nock.id, AIM_CUES.draw.id, AIM_CUES.clicker.id, AIM_CUES.loose.id, AIM_CUES.whoosh.id, AIM_CUES.hit.id, AIM_CUES.air.id, AIM_CUES.birds.id]);
+}
+
+export function preloadPong(): void {
+  preloadCues([AIM_CUES.throw.id, AIM_CUES.rim.id, AIM_CUES.bounce.id, AIM_CUES.splash.id, AIM_CUES.sip.id, AIM_CUES.cupSet.id]);
 }
 
 export function cueDart(d: DartView): void {

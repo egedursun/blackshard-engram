@@ -35,6 +35,7 @@ mod never;
 mod parity;
 mod perf;
 mod places;
+mod pong;
 mod protocol;
 mod rebinding;
 mod recovery;
