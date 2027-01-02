@@ -20,6 +20,7 @@ pub mod karaoke;
 pub mod meals;
 pub mod minigames;
 pub mod mops;
+pub mod owner;
 pub mod park;
 pub mod plaj;
 pub mod pong;
