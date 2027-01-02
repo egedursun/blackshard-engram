@@ -89,7 +89,7 @@ export const FIRST_PERSON = {
   // `close` it starts after `wait` (a stand just inside a piece of furniture's clearance: the move's own bridge walks
   // the rest).
   way: { close: 0.45, wait: 0.6, pass: 0.3, there: 0.14, steer: 2.2, straight: 0.5, wide: 1.2, slow: 0.35, ease: 0.5, creep: 0.3, faced: 0.2, turnMax: 1.2, progress: 0.04, stuck: 2.5, near: 0.7 },
-  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06, share: 0.5, widen: 3 },
+  ride: { across: 14, up: 6, turn: 6, tilt: 5, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06, share: 0.5, widen: 3 },
 };
 
 // In first person the head joint (and with it the head, face and hair skinned to it) is shrunk to nothing, so the
@@ -364,7 +364,9 @@ export class FirstPerson {
   private heights(): { hipsY: number; headY: number; camY: number; props: number; propsSeen: number } {
     this.rig.root.updateMatrixWorld(true);
     const v = new THREE.Vector3();
-    const props = this.world instanceof Bridge ? this.world.props() : [];
+    // (Props at the face, a cup at the lips or a toothbrush in the mouth, are not in a person's view: as the framing,
+    // the probe leaves out what is nearer the eyes than FRAMING.near.)
+    const props = (this.world instanceof Bridge ? this.world.props() : []).filter((p) => p.position.distanceTo(this.camera.position) >= FRAMING.near);
     // A prop is in view when any of it is (its middle or a corner of its bounds).
     const seen = props.filter((p) => {
       const b = p.box;
@@ -567,6 +569,7 @@ export class FirstPerson {
     let yaw: number;
     let pitch: number;
     let fov = F.fov;
+    let framing: Angles[] = [];
     const goal = new THREE.Vector3();
     if (this.play) {
       const hd = this.head;
@@ -585,6 +588,7 @@ export class FirstPerson {
       yaw = f.yaw;
       pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, f.pitch));
       fov = f.fov;
+      framing = f.points;
     } else {
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
@@ -612,6 +616,14 @@ export class FirstPerson {
     }
     c.seen = true;
     c.fov = this.host.reduced ? fov : approach(c.fov, fov, R.widen, dt).v;
+    // The eased look never leaves a framed prop behind: where a prop moves faster than the easing follows, the look
+    // is held just far enough to keep it in frame, and the view widens at once when it must (it narrows slowly).
+    if (framing.length) {
+      const held = framed({ yaw: c.yaw, pitch: c.pitch }, framing, c.fov, this.camera.aspect || 1.6);
+      c.yaw = held.yaw;
+      c.pitch = held.pitch;
+      c.fov = held.fov;
+    }
     if (Math.abs(this.camera.fov - c.fov) > 0.01) {
       this.camera.fov = c.fov;
       this.camera.updateProjectionMatrix();
@@ -626,7 +638,7 @@ export class FirstPerson {
   }
 
   /// The look that keeps the held props and what the move is about in frame, from the eyes at `eye` (FRAMING_FOR).
-  private frameFor(eye: THREE.Vector3, view: Angles): Angles & { fov: number } {
+  private frameFor(eye: THREE.Vector3, view: Angles): Angles & { fov: number; points: Angles[] } {
     const play = this.play!;
     const points: Angles[] = [];
     for (const p of this.world instanceof Bridge ? this.world.props() : []) {
@@ -640,7 +652,7 @@ export class FirstPerson {
       points.push(a);
       if (s.look) base = { yaw: a.yaw, pitch: a.pitch };
     }
-    return framed(base, points, FIRST_PERSON.fov, this.camera.aspect || 1.6);
+    return { ...framed(base, points, FIRST_PERSON.fov, this.camera.aspect || 1.6), points };
   }
 
   /// One frame of a play: the body is where the engram's player draws it; Q / E turn the look, R / C and the wheel

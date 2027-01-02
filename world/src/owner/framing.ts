@@ -7,11 +7,12 @@
 
 export const FRAMING = {
   // The share of the frame's half-height and half-width a point may sit out to (the rest is a margin).
-  margin: 0.8,
+  margin: 0.72,
   // The widest the view gets (degrees, vertical).
   fovMax: 90,
-  // Props nearer the eyes than this are not framed (a cup at the lips, a fork at the mouth).
-  near: 0.3,
+  // Props nearer the eyes than this are at the face and not framed (a cup at the lips, a fork or a toothbrush at the
+  // mouth, a bottle tipped up to drink).
+  near: 0.4,
 };
 
 export type Angles = { yaw: number; pitch: number };
