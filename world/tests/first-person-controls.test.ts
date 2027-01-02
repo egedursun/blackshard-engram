@@ -234,6 +234,21 @@ describe("the first person's collisions", () => {
     expect(SOLIDS.item).toBeLessThan(SOLIDS.wall);
   });
 
+  it("rounds a furniture corner no faster than it walks", () => {
+    const sofa: Blocker = { box: [0.1, 1.1, 2.9, 1.9], r: SOLIDS.item + 0.1, kind: "item" };
+    for (const x0 of [2.6, 2.9, 3.1]) {
+      let p = { x: x0, y: 0.4 };
+      let fastest = 0;
+      for (let i = 0; i < 120; i++) {
+        const q = slide(p, 0.02, 0.03, open([sofa]));
+        fastest = Math.max(fastest, Math.hypot(q.x - p.x, q.y - p.y));
+        p = q;
+      }
+      expect(fastest, String(x0)).toBeLessThanOrEqual(Math.hypot(0.02, 0.03) * 1.05 + 1e-9);
+      expect(p.y, String(x0)).toBeGreaterThan(2.5);
+    }
+  });
+
   it("never steps through a thin wall, however long the step", () => {
     const glass = wall([-5, 1, 5, 1.02]);
     for (const step of [0.05, 0.5, 3]) {

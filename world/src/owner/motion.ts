@@ -123,6 +123,22 @@ function floors(p: Body, s: Solid): { box: number[]; body: number[] } {
   };
 }
 
+/// The outward normals of what `p` touches (within a millimetre of how near it may come).
+function touching(p: Body, s: Solid, f: { box: number[]; body: number[] }): { nx: number; ny: number }[] {
+  const out: { nx: number; ny: number }[] = [];
+  s.hard.forEach((h, i) => {
+    const n = boxNormal(p.x, p.y, h.box);
+    if (n.d <= f.box[i] + 1e-3) out.push({ nx: n.nx, ny: n.ny });
+  });
+  s.others.forEach((o, j) => {
+    const dx = p.x - o.x;
+    const dy = p.y - o.y;
+    const d = Math.hypot(dx, dy);
+    if (d > EPS && d <= f.body[j] + 1e-3) out.push({ nx: dx / d, ny: dy / d });
+  });
+  return out;
+}
+
 /// Moves `from` by (dx, dy), sliding along every wall, piece of furniture and body it meets instead of stopping: in
 /// steps of at most SUBSTEP, each pushed back out along the surface's normal (so a glancing bump keeps the along-wall
 /// part of the move, and a rounded corner or a door jamb turns the body into the opening). A step that would leave
@@ -136,7 +152,19 @@ export function slide(from: Body, dx: number, dy: number, s: Solid): Body {
   const p = { x: from.x, y: from.y };
   for (let i = 0; i < n; i++) {
     const f = floors(p, s);
+    // Against what it already touches, the step keeps only its part along the surface (so a slide is never faster
+    // than the step, round a corner included); the settle below only mends the curve.
+    let [ax, ay] = [sx, sy];
+    for (let pass = 0; pass < 2; pass++)
+      for (const c of touching(p, s, f)) {
+        const into = ax * c.nx + ay * c.ny;
+        if (into < 0) {
+          ax -= into * c.nx;
+          ay -= into * c.ny;
+        }
+      }
     const tries: [number, number][] = [
+      [ax, ay],
       [sx, sy],
       [sx, 0],
       [0, sy],
@@ -146,8 +174,8 @@ export function slide(from: Body, dx: number, dy: number, s: Solid): Body {
       if (tx === 0 && ty === 0) continue;
       const q = { x: p.x + tx, y: p.y + ty };
       if (!settle(q, s, f.box, f.body) || !s.inBounds(q.x, q.y)) continue;
-      // A push-back bigger than the step itself would be a jump through something: not taken.
-      if (Math.hypot(q.x - p.x, q.y - p.y) > SUBSTEP * 1.5) continue;
+      // A move longer than the step itself would be a jolt (or a jump through something): not taken.
+      if (Math.hypot(q.x - p.x, q.y - p.y) > Math.hypot(sx, sy) * 1.05 + 1e-6) continue;
       p.x = q.x;
       p.y = q.y;
       moved = true;
