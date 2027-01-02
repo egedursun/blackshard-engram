@@ -53,3 +53,15 @@ describe("offer rows in the credits ledger", () => {
     });
   }
 });
+
+describe("gift rows in the credits ledger", () => {
+  for (const lang of ["tr", "en"] as const) {
+    test(`a redeemed gift code shows as a gift code credit (${lang})`, () => {
+      setDeviceLanguage(lang);
+      const markup = renderToStaticMarkup(<CreditsPanel profileId={PROFILE} state={state([{ at: Date.now() - 1000, kind: "gift", amountMicro: 25 * micro, copy: null }])} onBuy={noop} />);
+      expect(markup).toContain(`>${t.collective.credit.kinds.gift}<`);
+      expect(markup).not.toContain(`>${t.collective.credit.kinds.unknown}<`);
+      expect(markup).toMatch(/text-success[^"]*">\+(<!-- -->)?25</);
+    });
+  }
+});

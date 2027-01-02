@@ -76,6 +76,18 @@ describe("a room in Outgoing", () => {
     expect(screen.getByText(t.chat.talk.room.wentToNobody)).toBeInTheDocument();
   });
 
+  test("a room only gift credit could pay for says why once and offers to buy credits", () => {
+    const GIFT = "Hediye kredi ücretli cevaplara harcanamaz; kredi satın alabilirsin.";
+    render(<RoomRefused refused={[{ peer: null, name: null, reason: "gift_only", text: GIFT, why: GIFT, priceMicro: null, needMicro: 3_000_000 }]} />);
+    expect(screen.getByText(GIFT)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: t.collective.buy.title })).toHaveLength(1);
+  });
+
+  test("a plain balance refusal has no buy link of its own", () => {
+    render(<RoomRefused refused={[{ peer: null, name: null, reason: "balance", text: "Bakiye yetmiyor", why: "Bakiye yetmiyor", priceMicro: null, needMicro: 3_000_000 }]} />);
+    expect(screen.queryByRole("button", { name: t.collective.buy.title })).toBeNull();
+  });
+
   test("an older refusal that only has a short id shows the person's name from the room, never the id", () => {
     render(
       <RoomFacesScope faces={new Map([[CAN, { name: "Can Öztürk", photo: null }]])}>

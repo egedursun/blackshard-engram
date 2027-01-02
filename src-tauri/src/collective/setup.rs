@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use collective_protocol::api::{self, paths, Balance, CopyState, CreditKeyStart, CreditKeyVerify, LedgerPage, Prices, Register, TopUp, CREDIT_KEY_HEADER};
 use reqwest::Method;
 
+use collective_protocol::gifts::{GiftRedeem, GiftRedeemed};
 use collective_protocol::ErrorCode;
 
 use super::client::{Client, Fail, Signer};
@@ -191,6 +192,16 @@ pub async fn top_up(state: &AppState, vault: &Vault, credits: i64, explicit: Opt
     Ok(Client::new()?.json(Method::POST, paths::DEV_TOP_UP, &[], Some(&TopUp { credit_key: key, credits })).await?)
 }
 
+pub fn gift_code(code: &str) -> AppResult<String> {
+    collective_protocol::gifts::normalize_gift_code(code).ok_or_else(|| AppError::Validation(crate::t!("core.collective.errors.gift_code_invalid")))
+}
+
+pub async fn redeem_gift(state: &AppState, vault: &Vault, code: &str, explicit: Option<&str>) -> AppResult<GiftRedeemed> {
+    let code = gift_code(code)?;
+    let key = key_for(state, vault, explicit)?;
+    Ok(Client::new()?.json(Method::POST, collective_protocol::gifts::paths::REDEEM, &[(CREDIT_KEY_HEADER, &key)], Some(&GiftRedeem { code })).await?)
+}
+
 pub async fn register(state: &AppState, vault: &Vault, password: &str) -> AppResult<CopyState> {
     let profile = vault.profile_id();
     let credit_key = keys::load(state, vault)?.ok_or_else(|| AppError::Validation(crate::t!("core.collective.no_credit_key")))?;
@@ -284,6 +295,47 @@ mod tests {
             assert_eq!(fake.seen("POST", paths::CREDIT_KEYS_VERIFY).last().unwrap().json()["code"], "123456");
             assert_eq!(keys::load(&p.state, &p.data.vault).unwrap(), Some(key));
             assert!(verify_credit_key(&p.state, &p.data.vault, "123456").await.is_err(), "a used request is gone");
+        }
+
+        #[tokio::test]
+        async fn a_gift_code_is_checked_before_sending_goes_out_whole_with_the_key_and_refusals_read_plainly() {
+            use collective_protocol::gifts::{gift_code_from_bytes, paths as gift_paths};
+            let fake = Fake::current().await;
+            let p = testkit::profile("setup-gift");
+            let code = gift_code_from_bytes([7u8; collective_protocol::gifts::GIFT_CODE_BYTES]);
+            assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::t!("core.collective.no_credit_key"), "no key, nothing to add to");
+            fake.json("GET", paths::BALANCE, serde_json::to_value(testkit::balance(20_000_000)).unwrap());
+            use_credit_key(&p.state, &p.data.vault, testkit::CREDIT_KEY).await.unwrap();
+            let mut typo = code.clone().into_bytes();
+            let at = typo.len() - 3;
+            typo[at] = if typo[at] == b'2' { b'3' } else { b'2' };
+            for wrong in [String::from_utf8(typo).unwrap(), "BSG-12345".into(), String::new(), testkit::CREDIT_KEY.into()] {
+                assert_eq!(redeem_gift(&p.state, &p.data.vault, &wrong, None).await.unwrap_err().to_string(), crate::t!("core.collective.errors.gift_code_invalid"), "{wrong:?}");
+            }
+            assert!(fake.seen("POST", gift_paths::REDEEM).is_empty(), "a code that fails its check symbol never leaves the computer");
+            fake.json("POST", gift_paths::REDEEM, json!({ "credits_micro": 25_000_000, "balance": testkit::balance(45_000_000) }));
+            let typed = code.to_lowercase().replace('-', " ");
+            let redeemed = redeem_gift(&p.state, &p.data.vault, &typed, None).await.unwrap();
+            assert_eq!((redeemed.credits_micro, redeemed.balance.available_micro), (25_000_000, 45_000_000));
+            let sent = fake.seen("POST", gift_paths::REDEEM);
+            assert_eq!(sent.len(), 1);
+            assert_eq!(sent[0].json(), json!({ "code": code }), "the code goes in its one written form");
+            assert_eq!(sent[0].header(CREDIT_KEY_HEADER).as_deref(), Some(testkit::CREDIT_KEY));
+            assert!(redeem_gift(&p.state, &p.data.vault, &code, Some("BSC-SOMETHING-ELSE")).await.is_err(), "only the waiting key can be named");
+            for (status, refused, key) in [
+                (404, ErrorCode::GiftCodeInvalid, "core.collective.errors.gift_code_invalid"),
+                (409, ErrorCode::GiftCodeRedeemed, "core.collective.errors.gift_code_redeemed"),
+                (409, ErrorCode::GiftCodeUsedUp, "core.collective.errors.gift_code_used_up"),
+                (410, ErrorCode::GiftCodeExpired, "core.collective.errors.gift_code_expired"),
+                (409, ErrorCode::GiftCodeNotYetValid, "core.collective.errors.gift_code_not_yet_valid"),
+            ] {
+                fake.fail("POST", gift_paths::REDEEM, status, refused);
+                assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::i18n::t(key), "{refused:?}");
+            }
+            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::RateLimited, retry_after_secs: Some(42), maintenance: None, gift_only: false }).unwrap()));
+            assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::t!("core.collective.errors.rate_limited", seconds = 42));
+            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(600), maintenance: None, gift_only: false }).unwrap()));
+            assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::t!("core.collective.errors.locked_minutes", minutes = 10));
         }
 
         #[tokio::test]

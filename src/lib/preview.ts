@@ -1672,6 +1672,10 @@ export async function previewInvoke(cmd: string, args?: Record<string, unknown>)
       previewTalk.outSpecters = (args?.specters as string[]) ?? [];
       return null;
     case "collective_send":
+      if (new URLSearchParams(window.location.search).has("giftonly")) {
+        const core = previewParams().lang === "en" ? (await import("../../src-tauri/locales/en/core.json")).default : (await import("../../src-tauri/locales/tr/core.json")).default;
+        throw { code: "gift_only", message: core.collective.errors.gift_only };
+      }
       return previewTalk.messages[1];
     case "collective_cancel":
     case "collective_letters":

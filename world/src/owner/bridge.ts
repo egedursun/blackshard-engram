@@ -182,10 +182,26 @@ export class Bridge implements OwnerWorld {
     this.outline.show(g ? (this.placement(g.id) ?? null) : null);
   }
 
-  /// The props the body holds now, where they are (the probe: are they in view).
-  props(): { kind: string; position: THREE.Vector3 }[] {
-    const b = this.actor ? (this.world?.bodies.get(OWNER_BODY) as { held?: { shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] } } | undefined) : undefined;
-    return (b?.held?.shown() ?? []).filter((h) => h.opacity > 0.3);
+  /// The props the body holds now, where they are and what space they take (the ride camera frames them, the probe
+  /// checks they are in view): each shown prop's bounds in the world.
+  props(): { position: THREE.Vector3; box: THREE.Box3 }[] {
+    const b = this.actor ? (this.world?.bodies.get(OWNER_BODY) as { held?: { group: THREE.Group } } | undefined) : undefined;
+    const out: { position: THREE.Vector3; box: THREE.Box3 }[] = [];
+    if (!b?.held) return out;
+    b.held.group.updateMatrixWorld(true);
+    for (const o of b.held.group.children) {
+      if (!o.visible) continue;
+      let lit = false;
+      o.traverse((m) => {
+        const mat = (m as THREE.Mesh).material as THREE.Material | undefined;
+        if ((m as THREE.Mesh).isMesh && m.visible && mat && !Array.isArray(mat) && mat.opacity > 0.3) lit = true;
+      });
+      if (!lit) continue;
+      const box = new THREE.Box3().setFromObject(o);
+      if (box.isEmpty()) continue;
+      out.push({ position: box.getCenter(new THREE.Vector3()), box });
+    }
+    return out;
   }
 
   dispose(): void {

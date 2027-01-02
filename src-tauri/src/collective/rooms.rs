@@ -277,6 +277,7 @@ pub fn split(mut head: Letter, room: RoomHead, transcript: Vec<(FileHead, Vec<u8
 pub fn refusal_text(conn: &Connection, refusal: &Refusal) -> String {
     let name = refusal.id.as_deref().map(|id| names_of(conn, id)).unwrap_or_default();
     match refusal.reason {
+        Refused::Balance if refusal.gift_only => crate::i18n::t("core.collective.errors.gift_only"),
         Refused::Balance => crate::t!("core.collective.rooms.refused.balance", total = super::format_credits(refusal.need_micro.unwrap_or(0))),
         Refused::PriceChanged => crate::t!("core.collective.rooms.refused.price_changed", name = name),
         Refused::Unreachable => crate::t!("core.collective.rooms.refused.unreachable", name = name),
@@ -290,6 +291,7 @@ pub fn refusal_text(conn: &Connection, refusal: &Refusal) -> String {
 
 pub fn why(refusal: &Refusal) -> String {
     match refusal.reason {
+        Refused::Balance if refusal.gift_only => crate::i18n::t("core.collective.errors.gift_only"),
         Refused::Balance => crate::t!("core.collective.rooms.why.balance", total = super::format_credits(refusal.need_micro.unwrap_or(0))),
         Refused::PriceChanged => crate::t!("core.collective.rooms.why.price_changed", price = super::format_credits(refusal.price_micro.unwrap_or(0))),
         Refused::Unreachable | Refused::Unknown => crate::t!("core.collective.rooms.why.unreachable"),
@@ -330,7 +332,7 @@ pub fn explained(conn: &Connection, refused: &[Refusal]) -> Vec<Refusing> {
         .iter()
         .map(|r| {
             let named = r.id.as_ref().filter(|_| r.reason.names_a_person());
-            Refusing { peer: named.cloned(), name: named.map(|id| names_of(conn, id)), reason: reason_name(r.reason).to_string(), text: refusal_text(conn, r), why: why(r), price_micro: r.price_micro, need_micro: r.need_micro }
+            Refusing { peer: named.cloned(), name: named.map(|id| names_of(conn, id)), reason: if r.gift_only && r.reason == Refused::Balance { "gift_only".to_string() } else { reason_name(r.reason).to_string() }, text: refusal_text(conn, r), why: why(r), price_micro: r.price_micro, need_micro: r.need_micro }
         })
         .collect()
 }

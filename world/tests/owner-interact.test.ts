@@ -4,6 +4,7 @@ import { house } from "../src/house";
 import { LEFT_OUT, offersFor } from "../src/owner/offers";
 import { CHANNELS } from "../src/tv/channels";
 import { placed, unplaced } from "../src/owner/play";
+import { framed } from "../src/owner/framing";
 import { gameSeat, lookDown } from "../src/owner/first-person";
 import { spot } from "../src/anim/spots";
 
@@ -70,5 +71,36 @@ describe("the person's play placed elsewhere, the look and a game's seat", () =>
     const at = gameSeat(lane.id, "bowling_game", { x: lane.stand[0], y: lane.stand[1], heading: 0 });
     expect(at?.place).toBeUndefined();
     expect(at?.to).toBeDefined();
+  });
+});
+
+describe("what the eyes keep in frame while the body does something", () => {
+  const inside = (view: { yaw: number; pitch: number; fov: number }, p: { yaw: number; pitch: number }, aspect: number) => {
+    const v = ((view.fov * Math.PI) / 180) / 2;
+    const h = Math.atan(Math.tan(v) * aspect);
+    return Math.abs(p.pitch - view.pitch) <= v + 1e-9 && Math.abs(Math.atan2(Math.sin(p.yaw - view.yaw), Math.cos(p.yaw - view.yaw))) <= h + 1e-9;
+  };
+
+  it("keeps a look that already frames everything", () => {
+    const out = framed({ yaw: 0, pitch: -0.2 }, [{ yaw: 0.1, pitch: -0.3 }], 68, 1.6);
+    expect(out).toEqual({ yaw: 0, pitch: -0.2, fov: 68 });
+  });
+
+  it("tilts down just enough for the remote in the lap, and widens when the screen and the lap cannot both fit", () => {
+    const screen = { yaw: 0, pitch: -0.05 };
+    const remote = { yaw: 0.1, pitch: -0.95 };
+    const out = framed({ yaw: 0, pitch: -0.3 }, [screen, remote], 68, 1.6);
+    expect(inside(out, screen, 1.6) && inside(out, remote, 1.6)).toBe(true);
+    const near = framed({ yaw: 0, pitch: 0 }, [{ yaw: 0, pitch: -0.55 }], 68, 1.6);
+    expect(near.fov).toBe(68);
+    expect(near.pitch).toBeLessThan(0);
+    expect(inside(near, { yaw: 0, pitch: -0.55 }, 1.6)).toBe(true);
+  });
+
+  it("turns toward a prop held out to the side", () => {
+    const can = { yaw: 1.2, pitch: -0.3 };
+    const out = framed({ yaw: 0, pitch: -0.2 }, [can], 68, 1.6);
+    expect(out.yaw).toBeGreaterThan(0);
+    expect(inside(out, can, 1.6) && inside(out, { yaw: 0, pitch: -0.2 }, 1.6)).toBe(true);
   });
 });

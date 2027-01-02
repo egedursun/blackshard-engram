@@ -212,7 +212,7 @@ export interface RoomView {
   said: RoomSaid[];
 }
 
-export type RoomRefusalReason = "balance" | "price_changed" | "unreachable" | "queue_full" | "room_full" | "blocked" | "rooms_unsupported" | "unknown";
+export type RoomRefusalReason = "balance" | "gift_only" | "price_changed" | "unreachable" | "queue_full" | "room_full" | "blocked" | "rooms_unsupported" | "unknown";
 
 export interface RoomRefusal {
   peer: string | null;
