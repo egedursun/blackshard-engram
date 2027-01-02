@@ -4,7 +4,7 @@ import { KeyRound, LogOut, PanelLeftClose } from "lucide-react";
 import type { ConversationView, Sort } from "../protocol";
 import { RowMenu } from "../ui/row-menu";
 import { SearchField } from "../ui/search-field";
-import { Select } from "../ui/select";
+import { Picker } from "../ui/picker";
 import { IconButton } from "../ui/chat/controls";
 import { NewChatButton, SessionList, type SessionRow } from "../ui/chat/session-list";
 import { useController, usePanel, useTr } from "./hooks";
@@ -157,10 +157,7 @@ export function ConversationList({ onPicked, onClose }: { onPicked?: () => void;
       {!incoming && (
       <div className="flex gap-2 px-4 pb-3">
         <SearchField value={query} onChange={search} placeholder={tr("searchShort")} label={tr("search")} className="min-w-0 flex-1" />
-        <Select value={sort} onChange={(e) => c.setSort(e.target.value as Sort)} aria-label={tr("sortBy")} className="w-[104px] shrink-0">
-          <option value="newest">{tr("newest")}</option>
-          <option value="oldest">{tr("oldest")}</option>
-        </Select>
+        <Picker<Sort> value={sort} onChange={(s) => c.setSort(s)} options={[{ value: "newest", label: tr("newest") }, { value: "oldest", label: tr("oldest") }]} aria-label={tr("sortBy")} className="w-[104px] shrink-0" />
       </div>
       )}
       <div data-session-scroll className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 scrollbar-thin [mask-image:linear-gradient(to_bottom,transparent,black_12px)]" aria-labelledby="panel-list-title" onKeyDown={moveFocus}>

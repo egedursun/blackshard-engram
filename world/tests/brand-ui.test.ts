@@ -60,7 +60,7 @@ describe("the screen wears BlackShard's design system", () => {
   it("builds the panel from the shared ui kit", () => {
     const kit = new Set<string>();
     for (const f of code("src/panel")) for (const m of readFileSync(f, "utf8").matchAll(/from "\.\.\/ui\/([\w/-]+)"/g)) kit.add(m[1]);
-    for (const part of ["button", "input", "password-input", "select", "search-field", "alert", "alert-dialog", "badge", "settings-shell", "master-detail", "skeleton", "load-error", "no-results", "tip", "toggle", "fields", "header-button", "icons", "language-select", "copy-value", "show-more", "chat/composer", "chat/session-list", "chat/markdown", "chat/controls", "chat/code", "utils", "i18n"]) {
+    for (const part of ["button", "input", "password-input", "picker", "search-field", "alert", "alert-dialog", "badge", "settings-shell", "master-detail", "skeleton", "load-error", "no-results", "tip", "toggle", "fields", "header-button", "icons", "language-select", "copy-value", "show-more", "chat/composer", "chat/session-list", "chat/markdown", "chat/controls", "chat/code", "utils", "i18n"]) {
       expect(kit.has(part), part).toBe(true);
     }
   });
