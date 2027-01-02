@@ -253,6 +253,10 @@ Sağdaki panel, BlackShard'ın kendi denetimlerini kullanan, engramınla bir soh
 
 Panelin başlığından **Oyunlar** panelini aç. Sen panelden oynarsın; engram kendi hamlesini ve atışını kendisi seçer.
 
+Kartlardan bir oyun seç. Panelin altındaki çubuk, kartlar ne kadar kaydırılmış olursa olsun seçtiğin oyunu, seçeneklerini (kısa bir panelde tek satırlık bir özete katlanır, tıklayınca açılır) ve **Başlat** düğmesini hep gösterir.
+
+Ben hiç'in kendi paneli vardır. Üstteki skor tablosu ikinizi yan yana gösterir: shotlarınız bir sıra kadehle, yazma sırası kimdeyse onun tarafı vurgulu. Ortada o anki tur durur: cümle büyük harflerle, kimin yazdığı, senin **Yaptım** / **Yapmadım** düğmelerin ve engramın cevabı; cevap gelince açılır, shot orada içilir. Önceki turlar altında kısa bir liste hâlindedir, en yenisi üstte. Cümle kutusu panelin altındadır, “Ben hiç ” ile başlar ve yalnız senin sıranda görünür (Enter gönderir); engramın sırasında engramın yazdığını söyler. **Oyunu bitir** önce sorar; sonuç ikinizin içtiği shotları ve en cesur cümleyi gösterir, **Rövanş** düğmesiyle.
+
 | Oyun | Kurallar |
 |---|---|
 | Satranç | Klasik kurallar: şah mat, pat, üç kez tekrar, elli hamle kuralı ve yetersiz taş. |

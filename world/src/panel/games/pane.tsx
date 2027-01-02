@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BowArrow, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
+import { ArrowLeft, BowArrow, ChevronUp, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
 
 import type { GameKind, GameView } from "../../protocol";
 import { MoreBelow } from "../../ui/board-controls";
@@ -18,7 +18,8 @@ import { DamaBoardView, mustCapture } from "./dama";
 import { GO_SIZES, GoBoardView, GoControls, GoSizeChoice, goNumber } from "./go";
 import { hasHistory, HistoryNav, MoveList, ReviewBanner } from "./history";
 import { chessLine, damaLine, goLine, tavlaLine } from "./line";
-import { NeverBoard, NeverResult, neverStatus, ShotCount, useNeverWords } from "./never";
+import { NeverBoard, NeverComposer, NeverResult, NeverScores, neverStatus, useNeverWords } from "./never";
+import { shotsOf } from "./never-words";
 import { SkillPane } from "./skill";
 import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
 import { usePlaying } from "./skill3d/playing";
@@ -41,7 +42,6 @@ function isLive(game: GameView | null): boolean {
 
 function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top: boolean }) {
   const w = useWords();
-  const nw = useNeverWords();
   const lang = useLang();
   const name = useName();
   const review = useGame((s) => s.review);
@@ -74,9 +74,6 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   } else if (game.tavla) {
     const i = who === "owner" ? 0 : 1;
     extra = <span className="text-xs text-muted-foreground tabular-nums">{w.pips} {game.tavla.pips[i]} · {w.off} {game.tavla.off[i]}</span>;
-  } else if (game.never) {
-    const n = who === "owner" ? game.never.owner_shots : game.never.engram_shots;
-    extra = <ShotCount who={who} n={n} unit={nw.shots} label={fillIn(nw.shotsLabel, { who: who === "owner" ? nw.you : name, n })} />;
   } else if (game.go) {
     const i = who === "owner" ? 0 : 1;
     extra = (
@@ -102,7 +99,7 @@ function Seat({ who, game, top }: { who: "owner" | "engram"; game: GameView; top
   }
   return (
     <div data-seat={who} data-turn={turn || undefined} className={cn("flex min-h-10 items-center gap-3 px-3 py-2 transition-colors duration-300", turn ? "bg-brand-violet/[0.12] shadow-[inset_3px_0_0_var(--brand-violet)]" : "bg-transparent", top ? "mb-2" : "mt-2")}>
-      {isSkill(game.kind) || game.never ? (
+      {isSkill(game.kind) ? (
         <span className={cn("size-3 shrink-0", who === "owner" ? "bg-dart-flight" : "bg-dart-flight-them")} />
       ) : (
         <span className={cn("size-3 shrink-0 rotate-45 ring-1", shade === "light" ? "bg-piece-light ring-piece-light-edge" : "bg-piece-dark ring-piece-dark-edge")} />
@@ -169,8 +166,11 @@ function StatusLine({ game }: { game: GameView }) {
     text = game.thinking ? fillIn(w.thinking, { name }) : fillIn(w.theirTurn, { name });
   }
   const declined = game.declined === "engram" ? fillIn(w.drawDeclinedThem, { name }) : game.declined === "owner" ? w.drawDeclinedYou : null;
+  // Never have I ever shows whose turn it is on its scoreboard, spotlight and footer; its line is read out, and shown
+  // only for a pause or a stalled engram.
+  const quiet = !!game.never && game.status !== "paused" && !game.stalled;
   return (
-    <div className="space-y-1.5">
+    <div className={cn("space-y-1.5", quiet && "sr-only")}>
       <div
         data-game-status={tone}
         role="status"
@@ -314,7 +314,7 @@ function LastGame({ game }: { game: GameView }) {
   const lang = useLang();
   if (!game.outcome) return null;
   const { head, end } = game.never
-    ? { head: game.never.enough === "owner" ? nw.endedYou : fillIn(nw.endedThem, { name }), end: `${fillIn(nw.shotsLabel, { who: nw.you, n: game.never.owner_shots })} · ${fillIn(nw.shotsLabel, { who: name, n: game.never.engram_shots })}` }
+    ? { head: game.never.enough === "owner" ? nw.endedYou : fillIn(nw.endedThem, { name }), end: `${fillIn(shotsOf(nw, game.never.owner_shots).label, { who: nw.you, n: game.never.owner_shots })} · ${fillIn(shotsOf(nw, game.never.engram_shots).label, { who: name, n: game.never.engram_shots })}` }
     : resultText(game, w, name, lang);
   const Icon = KIND_ICON[game.kind];
   return (
@@ -354,26 +354,32 @@ function DrawOffer({ game }: { game: GameView }) {
   );
 }
 
+// The games to pick from. Only the cards scroll: the picked game, its options and the start button are the bar under
+// them (PickerBar), so they stay in sight whatever card is picked and however short the pane is.
 function Picker({ again }: { again: boolean }) {
   const w = useWords();
-  const nw = useNeverWords();
   const name = useName();
   const store = useGameStore();
-  const busy = useGame((s) => s.busy);
   const picking = useGame((s) => s.picking);
-  const conversation = usePanel((c) => c.state.selected);
-  const [side, setSide] = useState<"white" | "black" | "auto">("auto");
-  const [dartStart, setDartStart] = useState<number>(DART_STARTS[0]);
-  const [goSize, setGoSize] = useState<number>(GO_SIZES[GO_SIZES.length - 1]);
   const kind = picking ?? "chess";
-  const bar = (BAR_KINDS as readonly string[]).includes(kind);
-  const skill = isSkill(kind) || bar;
-  const first = bar ? nw.first : w.first;
   const card = (k: GameKind) => {
     const Icon = KIND_ICON[k];
     const on = kind === k;
     return (
-      <Button key={k} variant={on ? "tinted" : "secondary"} role="radio" aria-checked={on} data-kind={k} onClick={() => store.pick(k)} className={cn("h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal p-3 text-left", (BAR_KINDS as readonly string[]).includes(k) && "col-span-2")}>
+      <Button
+        key={k}
+        variant={on ? "tinted" : "secondary"}
+        role="radio"
+        aria-checked={on}
+        data-kind={k}
+        onClick={(e) => {
+          store.pick(k);
+          const el = e.currentTarget;
+          const still = el.ownerDocument.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? true;
+          el.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+        }}
+        className={cn("h-auto flex-col items-start justify-start gap-1.5 self-stretch whitespace-normal p-3 text-left", (BAR_KINDS as readonly string[]).includes(k) && "col-span-2")}
+      >
         <Icon className={cn("size-5", on ? "text-brand-lavender" : "text-muted-foreground")} aria-hidden="true" />
         <span className="text-sm font-semibold text-foreground">{w.kind[k]}</span>
         <span className="text-[11px] leading-snug font-normal text-muted-foreground">{w.kindLine[k]}</span>
@@ -386,21 +392,6 @@ function Picker({ again }: { again: boolean }) {
         <h3 className="text-sm font-semibold text-foreground">{again ? w.newGame : w.pick}</h3>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{fillIn(w.pickHint, { name })}</p>
       </div>
-      <Button className="w-full" onClick={() => void store.start(kind, side === "auto" ? null : side, conversation, kind === "darts" ? { start: dartStart } : kind === "go" ? { size: goSize } : undefined)} disabled={busy} data-action="start-game">
-        <Play aria-hidden="true" />
-        {w.start} · {w.kind[kind]}
-      </Button>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-xs text-muted-foreground">{skill ? first : w.side}</span>
-        <Segmented
-          value={side}
-          onChange={setSide}
-          label={skill ? first : w.side}
-          options={skill ? [{ value: "white", label: w.you }, { value: "black", label: name }, { value: "auto", label: w.alternate }] : [{ value: "white", label: w.white }, { value: "black", label: w.black }, { value: "auto", label: w.alternate }]}
-        />
-      </div>
-      {kind === "darts" && <DartStartChoice value={dartStart} onChange={setDartStart} />}
-      {kind === "go" && <GoSizeChoice value={goSize} onChange={setGoSize} />}
       <div role="radiogroup" aria-label={w.pick} className="space-y-3">
         <div>
           <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{w.boardGames}</h4>
@@ -416,6 +407,76 @@ function Picker({ again }: { again: boolean }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// Whether the picker bar opens with its options showing: on a pane tall enough to spare them; a short one starts with
+// the one-line summary and the options a click away.
+function roomForOptions(): boolean {
+  return typeof window === "undefined" || window.innerHeight >= 760;
+}
+
+// The bar under the picker: the picked game, its few options (or their summary with an expander) and Start. It is
+// the pane's footer, never scrolled away.
+function PickerBar() {
+  const w = useWords();
+  const nw = useNeverWords();
+  const name = useName();
+  const store = useGameStore();
+  const busy = useGame((s) => s.busy);
+  const picking = useGame((s) => s.picking);
+  const conversation = usePanel((c) => c.state.selected);
+  const [side, setSide] = useState<"white" | "black" | "auto">("auto");
+  const [dartStart, setDartStart] = useState<number>(DART_STARTS[0]);
+  const [goSize, setGoSize] = useState<number>(GO_SIZES[GO_SIZES.length - 1]);
+  const [more, setMore] = useState(roomForOptions);
+  const kind = picking ?? "chess";
+  const Icon = KIND_ICON[kind];
+  const bar = (BAR_KINDS as readonly string[]).includes(kind);
+  const skill = isSkill(kind) || bar;
+  const first = bar ? nw.first : w.first;
+  const sideLabel = skill ? first : w.side;
+  const sides = skill ? [{ value: "white" as const, label: w.you }, { value: "black" as const, label: name }, { value: "auto" as const, label: w.alternate }] : [{ value: "white" as const, label: w.white }, { value: "black" as const, label: w.black }, { value: "auto" as const, label: w.alternate }];
+  const summary = [`${sideLabel}: ${sides.find((o) => o.value === side)?.label ?? ""}`, kind === "darts" ? String(dartStart) : kind === "go" ? fillIn(w.sizeLabel, { n: goSize }) : null].filter(Boolean).join(" · ");
+  const start = () => void store.start(kind, side === "auto" ? null : side, conversation, kind === "darts" ? { start: dartStart } : kind === "go" ? { size: goSize } : undefined);
+  return (
+    <footer data-picker-bar={kind} className="shrink-0 border-t border-border/60 bg-popover/80 px-4 pt-3 pb-3.5 shadow-[0_-16px_28px_-20px_rgb(0_0_0/0.9)]">
+      {more && (
+        <div id="picker-options" data-picker-options className="mb-3 animate-accordion-down space-y-2.5 motion-reduce:animate-none">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="text-xs text-muted-foreground">{sideLabel}</span>
+            <Segmented value={side} onChange={setSide} label={sideLabel} options={sides} />
+          </div>
+          {kind === "darts" && <DartStartChoice value={dartStart} onChange={setDartStart} />}
+          {kind === "go" && <GoSizeChoice value={goSize} onChange={setGoSize} />}
+        </div>
+      )}
+      <div className="flex items-center gap-3">
+        <IconTile icon={Icon} tone="cyan" className="size-10" />
+        <div className="min-w-0 flex-1">
+          <p key={kind} data-picked className="animate-result-in truncate text-[15px] font-semibold text-foreground motion-reduce:animate-none">
+            {w.kind[kind]}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-action="picker-options"
+            aria-expanded={more}
+            aria-controls="picker-options"
+            aria-label={more ? w.optionsHide : w.optionsShow}
+            onClick={() => setMore((v) => !v)}
+            className="-mx-1.5 h-auto max-w-[calc(100%+0.75rem)] justify-start gap-1 px-1.5 py-0.5 text-left text-xs font-normal max-md:h-auto max-md:px-1.5 max-md:text-xs"
+          >
+            <span className="min-w-0 truncate">{more ? w.options : summary}</span>
+            <ChevronUp className={cn("size-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none", !more && "rotate-180")} aria-hidden="true" />
+          </Button>
+        </div>
+        <Button size="lg" className="shrink-0 px-5" onClick={start} disabled={busy} data-action="start-game" aria-label={`${w.start} · ${w.kind[kind]}`}>
+          <Play aria-hidden="true" />
+          {w.startNow}
+        </Button>
+      </div>
+    </footer>
   );
 }
 
@@ -470,7 +531,7 @@ function Inset({ layer }: { layer: HTMLElement | null }) {
   return null;
 }
 
-function Scroller({ children, label, moreLabel, top }: { children: ReactNode; label: string; moreLabel: string; top: string }) {
+function Scroller({ children, label, moreLabel, top, fill = false }: { children: ReactNode; label: string; moreLabel: string; top: string; fill?: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   useEffect(() => {
@@ -498,7 +559,7 @@ function Scroller({ children, label, moreLabel, top }: { children: ReactNode; la
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 flex-1">
         <div ref={ref} data-game-scroll data-label={label} className="h-full overflow-y-auto px-4 py-4 outline-none scrollbar-thin">
-          <div>{children}</div>
+          <div className={cn(fill && "flex min-h-full flex-col")}>{children}</div>
         </div>
         <div aria-hidden="true" data-fade="top" className={cn("pointer-events-none absolute inset-x-0 top-0 h-4 bg-gradient-to-b from-popover to-transparent transition-opacity duration-200", edges.top ? "opacity-100" : "opacity-0")} />
         <div aria-hidden="true" data-fade="bottom" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-popover to-transparent transition-opacity duration-200", edges.bottom ? "opacity-100" : "opacity-0")} />
@@ -552,6 +613,7 @@ export function GamePane() {
   const title = game && showing ? w.kind[game.kind] : w.open;
   const needPause = game?.pause?.by === "need";
   const board = showing && game && hasHistory(game) && !ready;
+  const never = showing && game?.never ? game : null;
   const copy: ConfirmCopy | null =
     asking === "resign" && game?.never
       ? { title: nw.end, body: fillIn(nw.endConfirm, { name }), action: nw.endYes, cancel: nw.keepPlaying }
@@ -614,9 +676,18 @@ export function GamePane() {
             <X aria-hidden="true" />
           </Button>
         </header>
-        <Scroller label={title} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}-${reviewing ? "review" : "live"}`}>
+        {never?.never && !never.outcome && <NeverScores game={never} view={never.never} />}
+        <Scroller label={title} fill={!!never} moreLabel={w.moreBelow} top={`${screen}-${game?.game_id ?? 0}-${game?.status ?? ""}-${game?.draw?.by ?? ""}-${reviewing ? "review" : "live"}`}>
           <Offer />
-          {game && showing ? (
+          {game && showing && game.never ? (
+            <div data-game={game.kind} data-status={game.status} className="flex flex-1 flex-col">
+              <Result game={game} />
+              <div className={cn((game.status === "paused" || game.stalled) && "mb-3")}>
+                <StatusLine game={game} />
+              </div>
+              <NeverBoard game={game} view={game.never} onEnd={() => setAsking("resign")} />
+            </div>
+          ) : game && showing ? (
             <div data-game={game.kind} data-status={game.status}>
               <Result game={game} />
               <DrawOffer game={game} />
@@ -629,7 +700,6 @@ export function GamePane() {
                   {game.dama && <DamaBoardView game={game} view={game.dama} />}
                   {game.tavla && <TavlaBoardView game={game} view={game.tavla} />}
                   {game.go && <GoBoardView game={game} view={game.go} />}
-                  {game.never && <NeverBoard game={game} view={game.never} />}
                   {isSkill(game.kind) && <SkillPane game={game} w={w} name={name} />}
                 </div>
                 <Seat who="owner" game={game} top={false} />
@@ -655,11 +725,13 @@ export function GamePane() {
           )}
           {error && <p role="alert" className="mt-3 text-sm text-destructive">{lang === "tr" ? error.tr : error.en}</p>}
         </Scroller>
-        {board && game && (
+        {board && game && !game.never && (
           <footer data-game-footer className="shrink-0 border-t border-border/60 px-3 py-2">
             <HistoryNav game={game} />
           </footer>
         )}
+        {never?.never && <NeverComposer game={never} view={never.never} />}
+        {!showing && <PickerBar />}
       </aside>
       <ConfirmAction
         open={asking !== null}

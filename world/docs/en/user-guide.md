@@ -253,6 +253,10 @@ The panel on the right is a chat with your engram that uses BlackShard's own con
 
 Open the **Games** pane from the panel's header. You play from the pane, and the engram picks its own moves and shots.
 
+Pick a game from the cards. The bar at the bottom of the pane always shows the picked game, its options (on a short pane folded into a one-line summary that opens with a click) and **Start**, however far the cards are scrolled.
+
+Never have I ever has a pane of its own. A scoreboard on top shows you both side by side, your shots as a row of glasses, with the side writing now lit. The current round sits in the middle: the statement large, who wrote it, your **I have** / **I haven't** buttons and the engram's answer, which turns face up when it comes; a shot is drunk on the spot. The earlier rounds are a compact list under it, newest first. The statement box is the pane's footer, prefilled with "Never have I ever ", and shows only on your turn (Enter sends); on the engram's turn it says the engram is writing. **End the game** asks first, and the summary shows the shots each of you drank and the most daring statement, with **Rematch**.
+
 | Game | Rules |
 |---|---|
 | Chess | Classic rules: checkmate, stalemate, threefold repetition, the fifty-move rule and insufficient material. |

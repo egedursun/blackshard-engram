@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GameApi } from "../../src/panel/games/api";
 import "../../src/panel/games/pane";
 import type { ArcheryView, ArrowView, DartView, DartsView, GamePane, GameView, WindView } from "../../src/protocol";
+import { LAZY, present } from "./present";
 import { named, rig, settle, snapshot } from "./rig";
 
 const START = ["wr", "wn", "wb", "wq", "wk", "wb", "wn", "wr", "wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp", ...Array(32).fill(""), "bp", "bp", "bp", "bp", "bp", "bp", "bp", "bp", "br", "bn", "bb", "bq", "bk", "bb", "bn", "br"];
@@ -176,7 +177,8 @@ describe("the game pane", () => {
       expect(r.$("[data-game-picker]")).not.toBeNull();
       const names = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.querySelector("span")!.textContent);
       expect(names).toEqual(lang === "tr" ? ["Satranç", "Dama", "Tavla", "Go", "Dart", "Bilardo", "Bowling", "Okçuluk", "Ben hiç"] : ["Chess", "Turkish draughts", "Backgammon", "Go", "Darts", "Pool", "Bowling", "Archery", "Never have I ever"]);
-      expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Oyunu başlat · Satranç" : "Start the game · Chess");
+      expect(r.$('[data-action="start-game"]')!.textContent).toBe(lang === "tr" ? "Başlat" : "Start");
+      expect(r.$('[data-action="start-game"]')!.getAttribute("aria-label")).toBe(lang === "tr" ? "Oyunu başlat · Satranç" : "Start the game · Chess");
       fireEvent.click(r.$('[data-kind="dama"]')!);
       fireEvent.click(r.$('[data-action="start-game"]')!);
       await settle();
@@ -184,6 +186,83 @@ describe("the game pane", () => {
       expect((games.start.mock.calls as unknown as [Record<string, unknown>][])[0][0]).not.toHaveProperty("color");
     });
   }
+
+  it("keeps the picked game, its options and Start in a bar outside the scrolling cards, for every game", async () => {
+    const seen: Element[] = [];
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) {
+        seen.push(this);
+      },
+    });
+    try {
+      const { r, games } = await open("en", { game: null, offer: null });
+      act(() => r.mounted.games.setOpen(true));
+      await vi.waitFor(() => present(document.querySelector("[data-game-picker]"), "the picker"), LAZY);
+      const pane = present(r.$("[data-game-pane]"), "the pane");
+      const bar = present(r.$("[data-picker-bar]"), "the picker bar");
+      // The bar is the pane's own footer, beside the scroller rather than in it, so no scroll position can hide it.
+      expect(bar.parentElement).toBe(pane);
+      expect(bar.closest("[data-game-scroll]")).toBeNull();
+      expect(bar.className).toContain("shrink-0");
+      expect(r.$("[data-game-scroll] [data-action='start-game']")).toBeNull();
+      const kinds = [...document.querySelectorAll("[data-game-picker] [data-kind]")].map((e) => e.getAttribute("data-kind")!);
+      expect(kinds).toHaveLength(9);
+      for (const k of kinds) {
+        const card = r.$(`[data-kind="${k}"]`)!;
+        fireEvent.click(card);
+        await settle();
+        expect(seen[seen.length - 1], k).toBe(card);
+        const now = present(r.$("[data-picker-bar]"), "the picker bar");
+        expect(now.getAttribute("data-picker-bar")).toBe(k);
+        const name = card.querySelector("span")!.textContent!;
+        expect(now.querySelector("[data-picked]")!.textContent).toBe(name);
+        const start = now.querySelector('[data-action="start-game"]')!;
+        expect(start.getAttribute("aria-label")).toBe(`Start the game · ${name}`);
+        expect(start.closest("[data-game-scroll]")).toBeNull();
+      }
+      // The options fold into a one-line summary and open again.
+      fireEvent.click(r.$('[data-kind="darts"]')!);
+      await settle();
+      expect(r.$("[data-picker-bar] [data-dart-start]")).not.toBeNull();
+      fireEvent.click(r.$('[data-action="picker-options"]')!);
+      await settle();
+      expect(r.$("[data-picker-options]")).toBeNull();
+      expect(r.$('[data-action="picker-options"]')!.textContent).toBe("First shot: Take turns · 301");
+      expect(r.$('[data-action="picker-options"]')!.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(r.$('[data-action="picker-options"]')!);
+      await settle();
+      fireEvent.click([...r.$("[data-dart-start]")!.querySelectorAll("button")].find((b) => b.textContent === "501")!);
+      fireEvent.click(r.$('[data-kind="never_have_i_ever"]')!);
+      await settle();
+      expect(r.$("[data-picker-options]")!.textContent).toContain("First statement");
+      fireEvent.click(r.$('[data-action="start-game"]')!);
+      await settle();
+      expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "never_have_i_ever" }));
+    } finally {
+      if (had) Object.defineProperty(Element.prototype, "scrollIntoView", had);
+      else delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("starts a short pane's picker bar with the options folded to their summary", async () => {
+    const tall = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 600 });
+    try {
+      const { r } = await open("tr", { game: null, offer: null });
+      act(() => r.mounted.games.setOpen(true));
+      await vi.waitFor(() => present(document.querySelector("[data-picker-bar]"), "the picker bar"), LAZY);
+      expect(r.$("[data-picker-options]")).toBeNull();
+      expect(r.$('[data-action="picker-options"]')!.textContent).toBe("Taşların: Sırayla");
+      fireEvent.click(r.$('[data-kind="never_have_i_ever"]')!);
+      await settle();
+      expect(r.$('[data-action="picker-options"]')!.textContent).toBe("İlk cümle: Sırayla");
+      expect(r.$('[data-action="start-game"]')!.textContent).toBe("Başlat");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: tall });
+    }
+  });
 
   it("rolls the dice in tavla, offers only the points with a legal hop and moves one checker", async () => {
     const owner = Array(26).fill(0);

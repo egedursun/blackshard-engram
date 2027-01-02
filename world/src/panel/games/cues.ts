@@ -1,6 +1,6 @@
 import type { GameView } from "../../protocol";
 
-export type GameCue = "move" | "capture" | "check" | "dice" | "checker" | "hit" | "off" | "stone" | "stones" | "draw" | "win" | "loss" | "drawn";
+export type GameCue = "move" | "capture" | "check" | "dice" | "checker" | "hit" | "off" | "stone" | "stones" | "draw" | "win" | "loss" | "drawn" | "clink";
 
 export const GAME_CUE_SOUNDS: Record<GameCue, string> = {
   move: "chess-piece",
@@ -16,6 +16,7 @@ export const GAME_CUE_SOUNDS: Record<GameCue, string> = {
   win: "game-win",
   loss: "game-loss",
   drawn: "game-draw",
+  clink: "ice-glass",
 };
 
 export function cuesFor(before: GameView | null, after: GameView | null): GameCue[] {
@@ -45,6 +46,13 @@ export function cuesFor(before: GameView | null, after: GameView | null): GameCu
     const f = after.go.history[after.go.history.length - 1];
     if (f.at !== null) out.push("stone");
     if (f.taken.length > 0) out.push("stones");
+  }
+  if (after.never && before.never) {
+    // Never have I ever: a round turned face up, its last answer in (the owner's click or the engram's reply).
+    const done = (r: { owner: boolean | null; engram: boolean | null } | undefined) => !!r && r.owner !== null && r.engram !== null;
+    const a = after.never.rounds;
+    const b = before.never.rounds;
+    if (a.some((r, i) => done(r) && !done(b[i]))) out.push("clink");
   }
   if (after.draw && !before.draw) out.push("draw");
   if (after.outcome && !before.outcome) out.push(after.outcome.winner === "owner" ? "win" : after.outcome.winner === "engram" ? "loss" : "drawn");

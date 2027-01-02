@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { cuesFor, GAME_CUE_SOUNDS } from "../src/panel/games/cues";
-import type { ChessFrame, GameView, HopView, TavlaView } from "../src/protocol";
+import type { ChessFrame, GameView, HopView, NeverRound, TavlaView } from "../src/protocol";
 
 function view(over: Partial<GameView>): GameView {
   return {
@@ -52,7 +52,8 @@ function tavla(over: Partial<TavlaView>): GameView {
 
 describe("board game sound cues", () => {
   it("names a cue for every moment and maps each to a sound", () => {
-    expect(Object.keys(GAME_CUE_SOUNDS).sort()).toEqual(["capture", "check", "checker", "dice", "draw", "drawn", "hit", "loss", "move", "off", "stone", "stones", "win"]);
+    expect(Object.keys(GAME_CUE_SOUNDS).sort()).toEqual(["capture", "check", "checker", "clink", "dice", "draw", "drawn", "hit", "loss", "move", "off", "stone", "stones", "win"]);
+    expect(GAME_CUE_SOUNDS.clink).toBe("ice-glass");
     expect(GAME_CUE_SOUNDS.move).toBe("chess-piece");
     expect(GAME_CUE_SOUNDS.stone).toBe("go-stone");
     expect(GAME_CUE_SOUNDS.stones).toBe("checker-off");
@@ -77,5 +78,15 @@ describe("board game sound cues", () => {
     expect(cuesFor(tavla({ dice: [6, 3] }), tavla({ dice: [6, 3], pending: [hop({ from: 3, to: 0 })] }))).toEqual(["off"]);
     const engram = { by: "engram" as const, dice: [6, 3], hops: [hop({}), hop({ from: 13, to: 10, die: 3, hit: true })], text: "", after: { owner: [], engram: [] } };
     expect(cuesFor(tavla({}), tavla({ history: [engram] }))).toEqual(["hit"]);
+  });
+
+  it("clinks once a Never have I ever round turns face up, whoever answers last", () => {
+    const never = (rounds: NeverRound[]): GameView => view({ kind: "never_have_i_ever", never: { rounds, owner_shots: 0, engram_shots: 0, writer: "owner", can_say: false, can_answer: true, enough: null } });
+    const round = (owner: boolean | null, engram: boolean | null): NeverRound => ({ by: "owner", text: "Ben hiç uçmadım.", owner, engram });
+    expect(cuesFor(never([]), never([round(null, null)]))).toEqual([]);
+    expect(cuesFor(never([round(null, null)]), never([round(true, null)]))).toEqual([]);
+    expect(cuesFor(never([round(true, null)]), never([round(true, false)]))).toEqual(["clink"]);
+    expect(cuesFor(never([round(null, true)]), never([round(false, true)]))).toEqual(["clink"]);
+    expect(cuesFor(never([round(false, true)]), never([round(false, true), round(null, null)]))).toEqual([]);
   });
 });

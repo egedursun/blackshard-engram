@@ -16,6 +16,7 @@ export const GAME_CUE_GAIN: Record<GameCue, number> = {
   win: 0.45,
   loss: 0.4,
   drawn: 0.4,
+  clink: 0.35,
 };
 
 export function preloadGameCues(): void {
