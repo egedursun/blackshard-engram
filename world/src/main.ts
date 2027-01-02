@@ -93,6 +93,7 @@ import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
 import { launch as recorder, type Launch } from "./launch";
+import { ceilingView } from "./scene/first-person-view";
 
 declare global {
   interface Window {
@@ -127,6 +128,10 @@ const quality = qualityFrom(window.location.search, detectQuality());
 const stage = launch.span("stage", () => buildStage(canvas, quality));
 const building = launch.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
+// First person's ceilings, raised walls and station dome, built lazily the first time first person starts
+// (scene/first-person-view.ts). INTEGRATION POINT: the first-person mode calls `ceilings.set(isFirstPerson())` whenever
+// it changes, or `ceilings.bind(source)` once with a FirstPersonSource. `?ceilings` turns it on for a dev check.
+const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), station: () => outdoor !== null, changed: () => redraw() });
 // Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
 // records the draw calls of the next frame: the steady scene the perf gate holds to ROOM_DRAWS_STEADY, beside the first
 // frame's draw calls it holds to ROOM_DRAWS (e2e/perf.spec.ts).
@@ -238,6 +243,7 @@ const stationDone = lateItems
     layer.setNight(poolLevel);
     layer.sky(daylight.input);
     outdoor = layer;
+    ceilings.stationReady();
     // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
     layer.redraw(redraw);
     if (sfx) layer.listen(audio, sfx.bank);
@@ -861,6 +867,11 @@ window.addEventListener("keydown", wake);
 window.addEventListener("resize", wake);
 document.addEventListener(SCENE_INSET_EVENT, wake);
 media.addEventListener?.("change", wake);
+// Dev check of first person's ceilings (`?ceilings`): on from the start, and reachable from the console.
+if (new URLSearchParams(window.location.search).has("ceilings")) {
+  ceilings.set(true);
+  (window as unknown as { __ceilings?: unknown }).__ceilings = { view: ceilings, stage, eye: new THREE.PerspectiveCamera(70, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.05, 400) };
+}
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
 let focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
@@ -879,9 +890,11 @@ function updateGhosts(x: number, z: number, time: number, body: ActorFrame | nul
   const live = keepOf(world ? world.lives.values() : [], body);
   const points = body ? framePoints(body) : bodyPoints(x, z);
   // Framing one item ghosts what hides that item; any other view ghosts what hides the engram.
-  const now = new Set(focusOwner ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(points, { x, z }, time, live));
+  // In first person nothing ghosts: the walls and the furniture stay solid (scene/first-person-view.ts).
+  const solid = ceilings.on();
+  const now = new Set(solid ? [] : focusOwner ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(points, { x, z }, time, live));
   // The station's walls, partitions, frames and kerbs ghost the same way while the engram is on the station floor.
-  outdoor?.walls.update(!focusOwner && outdoor.outside({ x, y: z }) ? points : null, { x, z }, time);
+  outdoor?.walls.update(!solid && !focusOwner && outdoor.outside({ x, y: z }) ? points : null, { x, z }, time);
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
