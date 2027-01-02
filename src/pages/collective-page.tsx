@@ -74,7 +74,7 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
 
   return (
     <Page title={L.title} description={L.description}>
-      <div className="mb-5 space-y-3 empty:hidden">
+      <div className="space-y-3 empty:hidden">
         <ServerNotices notices={notices} />
       </div>
       {phone ? (
