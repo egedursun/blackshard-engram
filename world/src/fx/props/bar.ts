@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { C, FLUSH, G, M, mat, put } from "../../items/kit";
+import { C, FLUSH, G, M, mat, put, shared } from "../../items/kit";
+import { mergeSafe } from "../../scene/geometry";
 import { BAR_BOTTLE, BAR_TONES, spiritGeo, wineGeo } from "../../items/bar";
 import { DRINKS, type Drink, type GlassKind } from "../../items/drinks";
 import type { PropBuild } from "./core";
@@ -154,12 +155,27 @@ export function drinkOfKind(kind: string): Drink | null {
   return m ? (DRINKS.find((d) => d.id === m[1]) ?? null) : null;
 }
 
-export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? GLASS[kind].fill : 0, name = drink ? `bar.drink.${drink.id}` : `bar.glass.${kind}`): THREE.Group {
+// The glass as one mesh: its foot and stem (or its solid base) and its bowl in one geometry, the same shapes in the
+// same places. A see-through double-sided glass draws twice, so each of its parts cost two draw calls; a prop shown
+// many times over (Never have I ever's row of up to eighteen glasses) draws each glass in two.
+function wholeGlass(kind: GlassKind): THREE.BufferGeometry {
+  const d = GLASS[kind];
+  return shared(`bar.glass.whole.${kind}`, () => {
+    const at = (geo: THREE.BufferGeometry, y: number) => new THREE.BufferGeometry().copy(geo).translate(0, y, 0);
+    const foot = d.stem ? [at(G.cyl(0.032, 0.032, 0.004, 18), 0.002), at(G.cyl(0.004, 0.004, d.stem, 8), d.stem / 2)] : [at(G.cyl(d.base, d.base, BASE_H, 18), BASE_H / 2)];
+    return mergeSafe([...foot, at(G.lathe(`bar.vessel.${kind}`, profile(kind), 22), d.stem)]);
+  });
+}
+
+export function glassProp(kind: GlassKind, drink: Drink | null, level = drink ? GLASS[kind].fill : 0, name = drink ? `bar.drink.${drink.id}` : `bar.glass.${kind}`, whole = false): THREE.Group {
   const o = g(name);
   const d = GLASS[kind];
   const glass = glassMat();
-  stem(o, d, glass);
-  put(o, G.lathe(`bar.vessel.${kind}`, profile(kind), 22), glass, [0, d.stem, 0], { name: "prop.vessel" });
+  if (whole) put(o, wholeGlass(kind), glass, [0, 0, 0], { name: "prop.vessel" });
+  else {
+    stem(o, d, glass);
+    put(o, G.lathe(`bar.vessel.${kind}`, profile(kind), 22), glass, [0, d.stem, 0], { name: "prop.vessel" });
+  }
   if (drink && level > 0) {
     put(o, G.lathe(`bar.fill.${kind}.${level.toFixed(2)}`, fillShape(kind, level), 22), mat(drink.colour, { rough: 0.18 }), [0, d.stem, 0], { name: "prop.fill" });
     const wall = (y: number) => d.base + ((d.rim - d.base) * Math.min(d.h, y)) / d.h;
