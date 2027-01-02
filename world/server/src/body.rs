@@ -2456,3 +2456,30 @@ mod quit_tests {
         assert_eq!(driving, Some(false), "no driver is started with no runtime to run it");
     }
 }
+
+#[cfg(test)]
+mod owner_tests {
+    use super::*;
+
+    #[test]
+    fn the_engram_never_takes_the_item_the_persons_body_uses_nor_a_seat_on_the_same_spot() {
+        let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
+        st.owner_item = Some("sofa_1".to_string());
+        assert!(st.owner_holds("sofa_1") && st.owner_holds("tv_1"), "the TV is watched from the sofa's seat");
+        assert!(!st.owner_holds("armchair_1"));
+        let kind = st
+            .copies
+            .iter()
+            .map(|c| c.kind)
+            .find(|k| st.copies.iter().filter(|c| c.kind == *k).count() > 1)
+            .expect("a kind of two copies");
+        let first = st.copies.iter().find(|c| c.kind == kind).map(|c| c.id).expect("a copy");
+        let before = st.free_copies(kind).len();
+        st.owner_item = Some(first.to_string());
+        let free = st.free_copies(kind);
+        assert_eq!(free.len(), before - 1);
+        assert!(free.iter().all(|c| st.copies[*c].id != first));
+        let (c, _) = st.choose(AGENT, kind, 0).expect("another copy");
+        assert_ne!(st.copies[c].id, first);
+    }
+}

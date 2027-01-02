@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Actor, ActorFrame } from "../anim/actor";
-import { floorAt } from "../anim/spots";
+import { floorAt, spot } from "../anim/spots";
 import { OUTFITS, lookFor, type BodyType } from "../character/outfit";
 import { STRIDE, applyPose, idlePose, mix, walkPose } from "../character/pose";
 import { GAIT_IK, runArms } from "../anim/gait";
@@ -74,9 +74,10 @@ export const FIRST_PERSON = {
   // While the body does something at an item (owner/play.ts), the eyes ride its head: how fast the camera follows
   // the eyes across and up (per second; up slower, so a sway never bobs the view), how fast it turns with the
   // head and how much of the head's own pitch it takes (the rest stays level: no lurch as the body sits or lies),
-  // how far Q / E turn the look from the body's way (radians, at `turn`), and how long the view eases back to the
-  // keys' body afterwards (seconds).
-  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.6, lookMax: 1.5, back: 0.45, level: 0.8 },
+  // how far Q / E turn the look from the body's way (radians, at `turn`), how long the view eases back to the keys'
+  // body afterwards (seconds), how fast a look let go levels again, and how far back from the face the eyes ride
+  // (metres: a body leaning over a counter never puts them in it).
+  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06 },
 };
 
 // In first person the head joint (and with it the head, face and hair skinned to it) is shrunk to nothing, so the
@@ -122,26 +123,23 @@ function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
-// The eyes' height over the floor for each body, and where they sit in the head joint's own frame (the camera rides
-// the head there while the body plays a move): measured once on a plain rig in the idle pose.
+// The eyes' height over the floor for each body, and how far over the head joint they sit (the camera rides the
+// head there while the body plays a move): measured once on a plain rig in the idle pose.
 const eyes = new Map<BodyType, number>();
-const eyesInHead = new Map<BodyType, THREE.Vector3>();
+const eyesOverHead = new Map<BodyType, number>();
 
-function eyeInHead(body: BodyType, look: ReturnType<typeof lookFor>): THREE.Vector3 {
-  const known = eyesInHead.get(body);
-  if (known) return known;
+function eyeOverHead(body: BodyType, look: ReturnType<typeof lookFor>): number {
+  const known = eyesOverHead.get(body);
+  if (known !== undefined) return known;
   const eye = eyeHeight(body, look);
   const rig = buildRig(look, { merged: false });
   applyPose(rig, idlePose(0));
   rig.root.position.set(0, 0, 0);
   rig.root.rotation.set(0, 0, 0);
   rig.root.updateMatrixWorld(true);
-  const p = new THREE.Vector3();
-  const q = new THREE.Quaternion();
-  rig.joints.head.matrixWorld.decompose(p, q, new THREE.Vector3());
-  const local = new THREE.Vector3(0, eye, FIRST_PERSON.ahead).sub(p).applyQuaternion(q.invert());
-  eyesInHead.set(body, local);
-  return local;
+  const lift = eye - rig.joints.head.getWorldPosition(new THREE.Vector3()).y;
+  eyesOverHead.set(body, lift);
+  return lift;
 }
 
 function eyeHeight(body: BodyType, look: ReturnType<typeof lookFor>): number {
@@ -206,6 +204,8 @@ export class FirstPerson {
   private readonly cam = { p: new THREE.Vector3(), yaw: 0, pitch: 0, seen: false };
   private easeBack = 0;
   private lookYaw = 0;
+  // The engram's game the body last walked to (followGame).
+  private game = "";
   private readonly head = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), f: new THREE.Vector3() };
 
   constructor(private readonly host: FirstPersonHost) {
@@ -304,7 +304,7 @@ export class FirstPerson {
             return self.y;
           },
           lang: () => (document.documentElement.lang === "en" ? "en" : "tr") as Lang,
-          doing: () => (self.play && !self.play.stopping ? self.play.use : null),
+          doing: () => (self.play && !self.play.stopping && !self.play.walkOnly ? self.play.use : null),
           start: (use, shift) => self.start(use, shift),
           stop: () => self.stopUse(),
           retune: (tv, activity) => self.retune(tv, activity),
@@ -322,6 +322,8 @@ export class FirstPerson {
     host.canvas.addEventListener("click", click);
     this.undo.push(() => host.canvas.removeEventListener("click", click));
     requestAnimationFrame(() => requestAnimationFrame(() => (this.flash.style.opacity = "0")));
+    // The scripted drivers (`?probe`) reach the body itself, to place it and to read it.
+    if (typeof location !== "undefined" && new URLSearchParams(location.search).has("probe")) (window as { __ownerBody?: FirstPerson }).__ownerBody = this;
     this.beat = setInterval(() => this.report(false), FIRST_PERSON.beatMs);
     this.report(true);
   }
@@ -392,7 +394,7 @@ export class FirstPerson {
     const r = this.reported;
     const t = performance.now();
     // The item the body uses and what it does there (the move, and its channel), while it does (owner/play.ts).
-    const use = this.play && !this.play.stopping ? this.play.use : null;
+    const use = this.play && !this.play.stopping && !this.play.walkOnly ? this.play.use : null;
     const act = use ? `${use.item}|${use.activity}` : "";
     const changed = !(Math.hypot(this.x - r.x, this.y - r.y) < FIRST_PERSON.moved) || Math.abs(wrap(this.yaw - r.yaw)) >= FIRST_PERSON.turned;
     if (!now && act === r.act && !(changed && t - r.at >= FIRST_PERSON.reportMs) && t - r.at < FIRST_PERSON.beatMs - 50) return;
@@ -437,6 +439,7 @@ export class FirstPerson {
     this.clock += dt;
     const k = this.keys;
     let moved = 0;
+    if (!this.play && !this.leaving) this.followGame();
     if (this.play && !this.leaving) this.playing(dt);
     else if (!this.leaving) {
       const turn = approach(this.spin, (k.turnL - k.turnR) * F.turn, F.turnEase, dt);
@@ -531,10 +534,11 @@ export class FirstPerson {
       const hd = this.head;
       this.rig.root.updateMatrixWorld(true);
       this.rig.joints.head.matrixWorld.decompose(hd.p, hd.q, hd.s);
-      goal.copy(eyeInHead(this.host.body, this.look)).applyQuaternion(hd.q).add(hd.p);
       hd.f.set(0, 0, 1).applyQuaternion(hd.q);
       // The way the head looks, across; lying on the back (the head looking up) the body's own way.
       const across = Math.abs(hd.f.y) < 0.8 ? Math.atan2(hd.f.x, hd.f.z) : this.yaw;
+      // Over the head joint, a little back from the face: a body leaning over a counter never puts the eyes in it.
+      goal.set(hd.p.x - Math.sin(across) * R.behind, hd.p.y + eyeOverHead(this.host.body, this.look), hd.p.z - Math.cos(across) * R.behind);
       yaw = across + this.lookYaw;
       pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, Math.asin(Math.max(-1, Math.min(1, hd.f.y))) * R.pitch + this.pitch));
     } else {
@@ -596,6 +600,21 @@ export class FirstPerson {
     this.report(false);
   }
 
+  /// A game with the engram started from the panel while the body is in (DUNYAYA-GIRIS.md "Oyunlar"): the body walks
+  /// to its side of the table (across from the engram), or beside it at a lane or the dartboard, once per game.
+  private followGame(): void {
+    const e = this.world?.engram();
+    if (!e?.move || !e.move.endsWith("_game") || (e.phase !== "enter" && e.phase !== "loop")) return;
+    const item = e.items.find((i) => i.actor && i.move === e.move)?.id;
+    if (!item) return;
+    const key = `${e.move}|${item}`;
+    if (key === this.game) return;
+    this.game = key;
+    const at = gameSpot(item, e);
+    if (!at) return;
+    this.start({ move: "", item, activity: "", to: at.to, face: at.face }, { x: 0, y: 0 });
+  }
+
   /// Starts what the person chose at an item (owner/interact.ts): the engram's move, on this body.
   private start(use: Use, shift: Shift): void {
     const world = this.world;
@@ -625,9 +644,12 @@ export class FirstPerson {
     this.report(true);
   }
 
-  /// The play is over: the rig is the keys' again, standing where the exit left it.
+  /// The play is over: the rig is the keys' again, standing where the exit left it (after a walk to a game's table,
+  /// turned to the table).
   private endUse(): void {
     if (!this.play) return;
+    const face = this.play.walkOnly ? this.play.use.face : undefined;
+    if (face) this.yaw = Math.atan2(face.x - this.x, face.y - this.y);
     this.play = null;
     this.world?.part();
     this.feet = standing(this.x, this.y, this.yaw);
@@ -756,4 +778,23 @@ export class FirstPerson {
 
 function round(v: number): number {
   return Math.round(v * 1000) / 1000;
+}
+
+// Where the person stands for a game with the engram at `item`: across the table from the engram, or beside it at a
+// lane (bowling, archery) or the dartboard; a free spot of the nav grid, facing the table (or down the lane).
+export const GAME_SIDE = { lanes: new Set(["bowling_lane", "bow_rack", "archery_target", "dartboard"]), beside: 1.1, free: 0.8, ahead: 3 };
+
+export function gameSpot(item: string, e: { x: number; y: number; heading: number }): { to: { x: number; y: number }; face: { x: number; y: number } } | null {
+  let s;
+  try {
+    s = spot(item);
+  } catch {
+    return null;
+  }
+  const c = { x: (s.box[0] + s.box[2]) / 2, y: (s.box[1] + s.box[3]) / 2 };
+  const lane = GAME_SIDE.lanes.has(s.kind);
+  const want = lane ? { x: e.x - Math.cos(e.heading) * GAME_SIDE.beside, y: e.y + Math.sin(e.heading) * GAME_SIDE.beside } : { x: 2 * c.x - e.x, y: 2 * c.y - e.y };
+  const to = snapToFree(houseGrid(), want, GAME_SIDE.free) ?? want;
+  const face = lane ? { x: to.x + Math.sin(e.heading) * GAME_SIDE.ahead, y: to.y + Math.cos(e.heading) * GAME_SIDE.ahead } : c;
+  return { to, face };
 }

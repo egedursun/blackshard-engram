@@ -23,6 +23,9 @@ export type Use = {
   book?: BookView | null;
   // What the screen reports for it (presence `activity`): the move, and a detail after a colon (`tv:haber`).
   activity: string;
+  // A walk only (no move: `move` is empty), to `to`, turning to face `face` on arrival (a game's table).
+  to?: Point;
+  face?: Point;
 };
 
 export type Shift = { x: number; y: number };
@@ -77,9 +80,7 @@ export class OwnerPlay {
     readonly shift: Shift = { x: 0, y: 0 },
   ) {
     this.actor = new OwnerActor(from, body, build, shift);
-    const m = move(use.move);
-    const s = spot(use.item);
-    const goal = m.startAt ? m.startAt(s) : { x: s.stand.x, y: s.stand.y };
+    const goal = use.move ? this.goalOf(use) : (use.to ?? from);
     const to: Point = { x: goal.x + shift.x, y: goal.y + shift.y };
     const gap = Math.hypot(to.x - from.x, to.y - from.y);
     let begins = now;
@@ -92,7 +93,18 @@ export class OwnerPlay {
       begins = now + duration;
     }
     this.begins = begins;
-    this.actor.push({ type: "animation_start", start: begins, animation: use.move, item: use.item, tv: use.tv ?? null, book: use.book ?? null });
+    if (use.move) this.actor.push({ type: "animation_start", start: begins, animation: use.move, item: use.item, tv: use.tv ?? null, book: use.book ?? null });
+  }
+
+  private goalOf(use: Use): Point {
+    const m = move(use.move);
+    const s = spot(use.item);
+    return m.startAt ? m.startAt(s) : { x: s.stand.x, y: s.stand.y };
+  }
+
+  /// Whether it is a walk only (to a game's table).
+  get walkOnly(): boolean {
+    return !this.use.move;
   }
 
   /// Whether the person asked it to end.
@@ -106,7 +118,7 @@ export class OwnerPlay {
     this.stopAt = now;
     if (now < this.begins) {
       const at = this.actor.frameAt(now);
-      this.actor.push({ type: "animation_stop", at: now, animation: this.use.move });
+      if (this.use.move) this.actor.push({ type: "animation_stop", at: now, animation: this.use.move });
       this.actor.push({ type: "actor_move", start: now, duration: 0, path: [{ x: at.x, y: at.y }] });
       this.haltAt = now;
     } else this.actor.push({ type: "animation_stop", at: now, animation: this.use.move, cut: false });
@@ -122,6 +134,7 @@ export class OwnerPlay {
 
   /// Whether it is over and the body may go back to the keys: the exit has played out (or the halt has settled).
   done(f: ActorFrame | null, now: number): boolean {
+    if (this.walkOnly && now >= this.begins + 0.1) return true;
     if (this.stopAt === null) return false;
     if (this.haltAt !== null) return now >= this.haltAt + 0.05;
     if (now - this.stopAt > PLAY.exitMax) return true;

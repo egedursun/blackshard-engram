@@ -21,6 +21,14 @@ import { usable, type Shift, type Use } from "./play";
 export const INTERACT = {
   // How far the look reaches (metres, from the eyes to where it meets the item).
   reach: 2.2,
+  // A look at most this much up (the ray's rise per unit) also takes what lies ahead on the floor plan.
+  level: 0.12,
+  // The look meets an item this much outside its box (metres): across, above its top, and across on the floor plan.
+  give: 0.06,
+  over: 0.3,
+  side: 0.15,
+  // How far above the window's bottom the hint sits while the body does something (px).
+  foot: 96,
   // Kinds looked at from further (the TV on the wall, from across the room).
   far: { tv: 4.6 } as Record<string, number>,
   // Items nearer than this are looked at (the body's centre to the item's box).
@@ -110,13 +118,21 @@ export class Interact {
     return this.list;
   }
 
-  /// The item the look from `camera` through the screen point (`ndcX`, `ndcY`) meets first within reach.
+  /// The item the look from `camera` through the screen point (`ndcX`, `ndcY`) meets first within reach. A look that
+  /// meets nothing (level over a low seat, as the view eases back to level) takes what lies ahead on the floor plan:
+  /// the first item the look's way across crosses within reach.
   pick(camera: THREE.Camera, ndcX = 0, ndcY = 0): Target | null {
     centre.set(ndcX, ndcY);
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(centre, camera);
     ray.copy(raycaster.ray);
     let best: Target | null = null;
+    let flat: Target | null = null;
+    const o = ray.origin;
+    const across = Math.hypot(ray.direction.x, ray.direction.z);
+    const ux = across > 1e-6 ? ray.direction.x / across : 0;
+    const uz = across > 1e-6 ? ray.direction.z / across : 0;
+    const down = ray.direction.y < INTERACT.level;
     for (const i of this.items()) {
       const reach = INTERACT.far[i.item] ?? INTERACT.reach;
       const near = Math.max(INTERACT.near, reach + 1);
@@ -124,13 +140,17 @@ export class Interact {
       const dx = Math.max(x0 - this.body.x, 0, this.body.x - x1);
       const dy = Math.max(y0 - this.body.y, 0, this.body.y - y1);
       if (dx * dx + dy * dy > near * near) continue;
-      box.min.set(x0, 0, y0);
-      box.max.set(x1, Math.max(0.3, this.world.height(i.id)), y1);
+      const g = INTERACT.give;
+      box.min.set(x0 - g, 0, y0 - g);
+      box.max.set(x1 + g, Math.max(0.3, this.world.height(i.id)) + INTERACT.over, y1 + g);
       // A walk-in item (a shower, the sauna) the eyes stand in is met where they are.
-      const d = box.containsPoint(ray.origin) ? 0 : ray.intersectBox(box, hit) ? hit.distanceTo(ray.origin) : Infinity;
+      const d = box.containsPoint(o) ? 0 : ray.intersectBox(box, hit) ? hit.distanceTo(o) : Infinity;
       if (d <= reach && (!best || d < best.at)) best = { item: i, offers: offersFor(i.item), at: d };
+      if (best || !down || across < 1e-6) continue;
+      const f = slab(o.x, o.z, ux, uz, x0 - INTERACT.side, y0 - INTERACT.side, x1 + INTERACT.side, y1 + INTERACT.side);
+      if (f <= INTERACT.reach && (!flat || f < flat.at)) flat = { item: i, offers: offersFor(i.item), at: f };
     }
-    return best;
+    return best ?? flat;
   }
 
   /// One frame: what the crosshair (at `x`, `y` on the page) rests on, lit and named.
@@ -145,7 +165,8 @@ export class Interact {
       this.target = null;
       this.world.glow(null);
       const tv = doing.tv ? ` · ${this.say(WORDS.retuneKey)}` : "";
-      this.menu.label(`${this.say(WORDS.doingFoot)}${tv}`, null, x, y);
+      // Low on the view, out of the way of what the body does.
+      this.menu.label(`${this.say(WORDS.doingFoot)}${tv}`, null, x, Math.max(y + 24, (typeof window !== "undefined" ? window.innerHeight : 2 * y) - INTERACT.foot));
       return;
     }
     const t = this.pick(camera);
@@ -332,4 +353,27 @@ export class Interact {
 function benchOf(p: { x: number; y: number }): [number, number, number, number] | null {
   const on = [...house.items, ...stationItems()].find((i) => p.x >= i.box[0] && p.x <= i.box[2] && p.y >= i.box[1] && p.y <= i.box[3]);
   return on ? on.box : null;
+}
+
+/// How far along the way (ux, uz) from (x, z) the box [x0, z0, x1, z1] is first met on the floor plan (0 inside,
+/// Infinity when never).
+export function slab(x: number, z: number, ux: number, uz: number, x0: number, z0: number, x1: number, z1: number): number {
+  let lo = 0;
+  let hi = Infinity;
+  for (const [p, u, a, b] of [
+    [x, ux, x0, x1],
+    [z, uz, z0, z1],
+  ] as const) {
+    if (Math.abs(u) < 1e-9) {
+      if (p < a || p > b) return Infinity;
+      continue;
+    }
+    let t0 = (a - p) / u;
+    let t1 = (b - p) / u;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    lo = Math.max(lo, t0);
+    hi = Math.min(hi, t1);
+    if (lo > hi) return Infinity;
+  }
+  return lo;
 }
