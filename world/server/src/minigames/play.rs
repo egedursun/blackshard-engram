@@ -533,6 +533,8 @@ impl App {
         let lang = self.lang_of_world(world);
         // The engram's own hand: at beer pong, what it has drunk widens its throw (pong.rs `drunk_spread`).
         more.drunk = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
+        // And what it has played before steadies it (pong.rs `practice`).
+        more.practice = self.game_pong_practice(world).unwrap_or(0);
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
@@ -555,6 +557,13 @@ impl App {
                 Err(reason) => Ok(Moved::Refused(reason)),
             }
         })
+    }
+
+    /// The engram's beer pong practice for the live game: the games of it finished before.
+    fn game_pong_practice(&self, world: i64) -> Option<u32> {
+        let db = self.db();
+        let game = store::current(&db, world).ok().flatten().filter(|g| matches!(g.board, Board::Pong(_)))?;
+        Some(super::pong::practice(&db, world, game.id))
     }
 
     pub fn game_level(self: &Arc<Self>, world: i64, level: Level, lang: Lang) -> Result<String, String> {
@@ -626,6 +635,8 @@ impl App {
         let mut text = facts::turn_text(&game, &score, &Named { person: &person, lang });
         if matches!(game.board, Board::Pong(_)) {
             let level = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
+            let practice = self.game_pong_practice(world).unwrap_or(0);
+            text = format!("{text}\n{}", super::pong::view::hand_line(practice, lang));
             if let Some(line) = super::pong::view::drunk_line(level, lang) {
                 text = format!("{text}\n{line}");
             }
