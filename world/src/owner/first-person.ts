@@ -957,7 +957,7 @@ export function gameSeat(item: string, move: string, e: { x: number; y: number; 
 // it. By the move's family; the rest a little.
 export const LOOK_DOWN: Record<string, number> = {
   read: 0.5, eat: 0.5, drink: 0.38, coffee: 0.38, tea: 0.38, turkish_coffee: 0.38, wine: 0.34, snack: 0.42, fruit: 0.42, ice_cream: 0.38, popcorn: 0.38,
-  handheld: 0.55, video_game: 0.32, guitar: 0.45, violin: 0.3, flute: 0.28, piano: 0.45, harp: 0.3, listen_music: 0.25,
+  handheld: 0.55, video_game: 0.5, guitar: 0.45, violin: 0.3, flute: 0.28, piano: 0.45, harp: 0.3, listen_music: 0.25,
   knitting: 0.55, sewing: 0.55, jewellery: 0.55, calligraphy: 0.55, origami: 0.55, pottery: 0.5, scale_model: 0.55, wood_carving: 0.55, painting: 0.35, run_model_train: 0.45, jigsaw: 0.6, block_building: 0.6, puzzle: 0.55,
   board_game: 0.6, go_game: 0.6, chess: 0.55, go: 0.55, never_game: 0.35, water_plants: 0.45, prune: 0.45, sow: 0.5, repot: 0.5, harvest: 0.5, pick_flowers: 0.45, plants: 0.2, planter: 0.4,
   tv: 0.5, film: 0.08, series: 0.08, documentary: 0.08, lounge: 0.25, nap: 0.1, sleep: 0, shower: 0.15, brush: 0.12, toilet: 0.3,
