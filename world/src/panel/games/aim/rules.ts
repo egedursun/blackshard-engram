@@ -144,7 +144,7 @@ export const PONG_SCENE = {
   // Aiming: close on the engram's rack, the cups large (as the darts and archery panes frame their targets).
   owner: { eye: [-0.16, 1.5, -1.45] as [number, number, number], at: [0.0, 0.97, 1.02] as [number, number, number], fov: 15 },
   // The owner's ball down: pulled back to the engram behind its rack, its reaction and its drink.
-  react: { eye: [-0.28, 1.56, -1.5] as [number, number, number], at: [0.02, 1.2, 1.1] as [number, number, number], fov: 30 },
+  react: { eye: [-0.28, 1.56, -1.5] as [number, number, number], at: [0.02, 1.05, 1.0] as [number, number, number], fov: 34 },
   watch: { eye: [-0.82, 1.78, -2.4] as [number, number, number], at: [0.06, 0.98, 0.25] as [number, number, number], fov: 50 },
   blend: 0.28,
   hand: {
