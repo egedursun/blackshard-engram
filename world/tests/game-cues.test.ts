@@ -30,6 +30,7 @@ function view(over: Partial<GameView>): GameView {
     bowling: null,
     pool: null,
     never: null,
+    pong: null,
     options: {},
     created_at: 1,
     ...over,

@@ -15,7 +15,7 @@ import * as library from "./library";
 import * as mopDock from "./mop-dock";
 import * as muster from "./muster";
 import * as pantry from "./pantry";
-import { LATE_ROOMS, isLateRoom } from "./late";
+import { LATE_ITEMS, LATE_ROOMS, isLateItem, isLateRoom } from "./late";
 import { placeItem, placeObstacle } from "./place";
 import * as priv from "./private";
 import * as robots from "./robots";
@@ -65,7 +65,7 @@ export function itemPlacements(): Placement[] {
   const seen = new Map<string, number>();
   const out: Placement[] = [];
   for (const h of house.items) {
-    if (!ITEM_MODELS[h.item] && isLateRoom(h.room)) continue;
+    if (!ITEM_MODELS[h.item] && (isLateRoom(h.room) || isLateItem(h.item))) continue;
     const n = seen.get(h.item) ?? 0;
     seen.set(h.item, n + 1);
     out.push(placeItem(h, itemSpec(h.item), n));
@@ -99,8 +99,9 @@ export function lateRooms(): string[] {
 export function loadLateItems(): Promise<Placement[]> {
   late ??= (async () => {
     const before = new Set(placements().map((p) => p.id));
-    for (const room of lateRooms()) {
-      const g = await LATE_ROOMS[room]();
+    const loads = [...lateRooms().map((room) => LATE_ROOMS[room]), ...Object.keys(LATE_ITEMS).filter((k) => house.items.some((i) => i.item === k)).map((k) => LATE_ITEMS[k])];
+    for (const load of loads) {
+      const g = await load();
       Object.assign(ITEM_MODELS, g.ITEMS);
       Object.assign(DECOR_MODELS, g.DECOR);
     }

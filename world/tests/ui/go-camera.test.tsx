@@ -18,7 +18,7 @@ function midGame(): GameView {
     return { by: i % 2 ? ("engram" as const) : ("owner" as const), text: m, at: at(m), taken: [] };
   });
   const go: GoView = { size: N, cells, last: at(MOVES[MOVES.length - 1]), ko: null, legal: cells.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0), captures: [0, 0], passes: 0, komi: 7.5, moves: MOVES, scoring: null, count: null, history };
-  return { game_id: 1, kind: "go", status: "playing", owner_color: "black", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go, darts: null, archery: null, bowling: null, pool: null, never: null, options: { size: N }, created_at: 1 };
+  return { game_id: 1, kind: "go", status: "playing", owner_color: "black", started_by: "owner", turn: "owner", thinking: false, stalled: false, draw: null, declined: null, can_offer_draw: false, level: null, level_from: null, pause: null, outcome: null, score: { owner: 0, engram: 0, draws: 0 }, chess: null, dama: null, tavla: null, go, darts: null, archery: null, bowling: null, pool: null, never: null, pong: null, options: { size: N }, created_at: 1 };
 }
 
 async function count(run: () => void | Promise<void>) {

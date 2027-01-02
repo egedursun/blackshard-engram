@@ -51,6 +51,7 @@ function chess(over: Partial<GameView> = {}): GameView {
     bowling: null,
     pool: null,
     never: null,
+    pong: null,
     created_at: 1,
     ...over,
   };

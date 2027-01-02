@@ -133,3 +133,16 @@ export const SPA_TONES = {
   candle: "#fff1d6",
   star: "#e6fbff",
 };
+
+// Beer pong on the terrace (items/pong/models.ts): the party cups, the beer in them, the balls and the table's paint.
+export const PONG_TONES = {
+  cup: "#c8262f",
+  cupInner: "#f4f1ea",
+  beer: "#d99a2e",
+  foam: "#f7eed6",
+  ball: "#f8f6f0",
+  paint: "#efe6d4",
+  rinse: "#2f6fb8",
+  water: "#cfe9f2",
+};
+

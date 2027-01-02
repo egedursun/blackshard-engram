@@ -35,6 +35,7 @@ function never(view: Partial<NeverView> = {}, over: Partial<GameView> = {}): Gam
     bowling: null,
     pool: null,
     never: { rounds: [], owner_shots: 0, engram_shots: 0, writer: "owner", can_say: true, can_answer: false, enough: null, ...view },
+    pong: null,
     created_at: 1,
     ...over,
   };

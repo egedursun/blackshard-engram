@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BowArrow, ChevronUp, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
+import { ArrowLeft, Beer, BowArrow, ChevronUp, CircleDot, Crown, Dices, Disc3, Flag, GlassWater, Grid3x3, Handshake, History, Pause, Play, RotateCw, Sparkles, Swords, Target, Trophy, X } from "lucide-react";
 
 import type { GameKind, GameView } from "../../protocol";
 import { MoreBelow } from "../../ui/board-controls";
@@ -27,7 +27,7 @@ import { useGame, useGameStore } from "./store";
 import { TavlaBoardView } from "./tavla";
 import { fillIn } from "./words";
 
-const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, go: Grid3x3, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow, never_have_i_ever: GlassWater };
+const KIND_ICON: Record<GameKind, typeof Crown> = { chess: Crown, dama: Swords, tavla: Dices, go: Grid3x3, darts: Target, pool: CircleDot, bowling: Disc3, archery: BowArrow, never_have_i_ever: GlassWater, beer_pong: Beer };
 const BOARD_KINDS = ["chess", "dama", "tavla", "go"] as const;
 const SKILL_KINDS = ["darts", "pool", "bowling", "archery"] as const;
 const BAR_KINDS = ["never_have_i_ever"] as const;
