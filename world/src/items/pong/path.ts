@@ -358,6 +358,21 @@ function flightAt(from: V3, v: V3, t: number): V3 {
 /// The ball's way for a throw by `shot.thrower` at the other side's cups, with the defender's cups standing as they
 /// were when it was thrown (`standing`, rack frame; the cups the shot names are added if missing).
 export function pathOf(shot: Shot, standing: RackCup[] = PONG.rack): Path {
+  // The same throw is asked for again and again (the World's table replans its last throws on every new one): the
+  // simulation runs once per throw and rack.
+  const key = [shot.thrower, shot.pitch, shot.yaw, shot.speed, shot.flight, shot.x, shot.y, shot.landing, shot.cup?.join(","), shot.rim?.join(","), shot.hop?.join(","), standing.map((c) => c.join(",")).join(";")].join("|");
+  const hit = paths.get(key);
+  if (hit) return hit;
+  const made = simulatePath(shot, standing);
+  paths.set(key, made);
+  if (paths.size > PATHS_KEPT) paths.delete(paths.keys().next().value!);
+  return made;
+}
+
+const PATHS_KEPT = 96;
+const paths = new Map<string, Path>();
+
+function simulatePath(shot: Shot, standing: RackCup[]): Path {
   const defender: Side = shot.thrower === "owner" ? "engram" : "owner";
   const from = releaseLocal(shot.thrower) as V3;
   const v0 = launchLocal(shot.thrower, shot.pitch, shot.yaw, shot.speed) as V3;
