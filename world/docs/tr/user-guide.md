@@ -17,6 +17,10 @@ Ev pencerenin solunu, panel sağını kaplar.
   <img src="../screenshots/about.jpg" alt="Engram World Hakkında: tanıtım, rehber ve SSS" width="100%" />
 </p>
 
+### Dünyaya kendin girmek
+
+Panelin başlığındaki ayak izi düğmesi (**Dünyaya gir**) seni kendi bedeninle, sade bir varsayılan görünüşle dünyaya sokar: yatak odasındaki kriyokapsülden çıkarsın ve kamera senin gözlerin olur. **W A S D** yürütür, **Shift** koşturur, **Q** ve **E** döndürür, fare tekerleği (ya da **R** yukarı, **C** aşağı) yukarı aşağı baktırır; bırakınca bakış yavaşça düze döner. Fare serbest kalır, sohbet ve paneller her zamanki gibi çalışır, yazarken tuşlar bir şey yapmaz. Duvarlar, eşyalar, engram ve robotlar seni durdurur; kapılar ve hava kilidi senin için açılır, evin her odasına ve istasyonun her mekânına gidebilirsin. Engram orada olduğunu bilir (nerede olduğunu, ona ne kadar uzak olduğunu ve ne zamandan beri orada olduğunu) ve odasına ilk girdiğinde ya da yanına geldiğinde başını sana çevirir; paspas robotları bulunduğun odaya girmez. **Çık** (aynı düğme) seni olduğun yerde dünyadan çıkarır.
+
 ## Ev
 
 Beş sıradan oluşan, kareye yakın, tek katlı, 25 odalı bir istasyon; her iki odanın arasında 2,84 metrelik bir koridor vardır. BlackShard'ın her aracının bir odada bir eşyası vardır; engram en yakın boş kopyaya yürür. Engram World Hakkında'daki rehber aynı evi bir kat planı olarak çizer: bir odanın üstüne gelince boyutunu, ihtiyaçlarını, oyalanmalarını ve eşyalarını görürsün, tıklayınca kartına inersin.

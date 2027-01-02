@@ -178,6 +178,9 @@ pub struct Stage {
     walked: HashMap<String, Vec<ActorMove>>,
     /// The engram's tablet outside the house.
     pub(crate) tablet: tablet::Tablet,
+    /// Where the person's own body stands in the world, while they are in (presence.rs): the mops keep out of its
+    /// room and step aside for it, and the drones keep away from it, as from the engram.
+    pub(crate) owner: Option<Point>,
     /// The e2e scenario's world keeps its engram at home: no outing starts (bin/e2e.rs `/indoors`). Only the e2e
     /// binary and the tests have it.
     #[cfg(any(test, feature = "e2e"))]
@@ -444,6 +447,7 @@ impl Stage {
             played: HashMap::new(),
             walked: HashMap::new(),
             tablet: tablet::Tablet::default(),
+            owner: None,
             #[cfg(any(test, feature = "e2e"))]
             indoors: false,
         }

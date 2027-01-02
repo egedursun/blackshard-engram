@@ -60,6 +60,7 @@ pub mod pictures;
 pub mod places;
 pub mod plaj;
 pub mod prefs;
+pub mod presence;
 pub mod profile;
 pub mod progress;
 pub mod protocol;

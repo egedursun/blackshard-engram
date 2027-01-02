@@ -58,7 +58,7 @@ import { honourMotion, storeOf } from "./live/motion";
 import { LiveState } from "./live/state";
 import { WorldViewModel } from "./live/view";
 import { watchFocus, watchVisibility } from "./live/visibility";
-import { liveMode } from "./live/mode";
+import { ENTER_WORLD_EVENT, LEAVE_WORLD_EVENT, liveMode, onFirstPerson, setFirstPerson } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
 import { ScreenLayer } from "./fx/screen";
@@ -113,6 +113,9 @@ const ITEM_VIEW_MIN_WIDTH = 2.6;
 const WARM = { under: -40 };
 const REST_LATE = 16;
 const DRONE_STILL_MS = 1000;
+// In first person: the view height the key light's shadows span around the body, and how wide the listener hears.
+const OWNER_LIGHT_SPAN = 16;
+const OWNER_HEARING = 8;
 
 const launch = recorder();
 launch.mark("script");
@@ -132,6 +135,8 @@ stage.scene.add(building.group);
 // (scene/first-person-view.ts). INTEGRATION POINT: the first-person mode calls `ceilings.set(isFirstPerson())` whenever
 // it changes, or `ceilings.bind(source)` once with a FirstPersonSource. `?ceilings` turns it on for a dev check.
 const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), station: () => outdoor !== null, changed: () => redraw() });
+// The person's own body in first person (owner/first-person.ts) drives it.
+onFirstPerson((on) => ceilings.set(on));
 // Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
 // records the draw calls of the next frame: the steady scene the perf gate holds to ROOM_DRAWS_STEADY, beside the first
 // frame's draw calls it holds to ROOM_DRAWS (e2e/perf.spec.ts).
@@ -592,8 +597,8 @@ function mirrorStep(): void {
   if (!mirror || !world) return;
   stage.camera.updateMatrixWorld();
   mirror.update(
-    [...world.bodies.values()].flatMap((b) => [b.rig.root, b.held.group]),
-    stage.camera,
+    [...world.bodies.values()].flatMap((b) => [b.rig.root, b.held.group]).concat(owner ? [owner.rig.root] : []),
+    ownerViewing() && owner ? owner.camera : stage.camera,
   );
 }
 let musicAt: Pick<CalendarView, "part" | "season"> = RESTING;
@@ -657,6 +662,56 @@ media.addEventListener?.("change", () => {
 
 const hud = document.getElementById("hud");
 if (hud) hud.hidden = !opts.hud;
+
+// The person's own body in the world, in first person (owner/first-person.ts, loaded on the first "Dünyaya gir"):
+// while `owner.viewing` the camera is their eyes, and the ceilings, full walls and no ghosting of first person follow
+// (`ceilings` above, through onFirstPerson); after "Çık" the camera is the map's again and the body fades out where
+// it stood.
+type Owner = import("./owner/first-person").FirstPerson;
+let owner: Owner | null = null;
+let entering = false;
+const ownerViewing = () => !!owner?.viewing;
+const ownerOthers = (): { x: number; y: number }[] => {
+  const out: { x: number; y: number }[] = [];
+  if (world) for (const b of world.bodies.values()) if (b.last && b.last.opacity > 0.5) out.push({ x: b.last.x, y: b.last.y });
+  for (const p of mops?.positions() ?? []) out.push(p);
+  return out;
+};
+function enterWorld(): void {
+  if (!live || !world || entering || owner?.viewing) return;
+  entering = true;
+  void import("./owner/first-person")
+    .then(({ FirstPerson }) => {
+      owner?.dispose();
+      owner = new FirstPerson({
+        scene: stage.scene,
+        canvas,
+        body: bodyNow(),
+        reduced: opts.reducedMotion,
+        send: (m) => bus.send(m),
+        others: ownerOthers,
+        step: (x, y, gain) => sfx?.director.ownerStep(x, y, gain),
+      });
+      setFirstPerson(true);
+      loop.wake();
+    })
+    .catch(() => {})
+    .finally(() => {
+      entering = false;
+    });
+}
+function leaveWorld(): void {
+  if (!owner?.viewing) return;
+  owner.leave();
+  controls.follow = true;
+  setFirstPerson(false);
+  loop.wake();
+}
+document.addEventListener(ENTER_WORLD_EVENT, enterWorld);
+document.addEventListener(LEAVE_WORLD_EVENT, leaveWorld);
+bus.onState((s) => {
+  if (s === "open") owner?.report(true);
+});
 
 const roomCenter = new THREE.Vector3(room.x + room.w / 2 - 0.6, 1.0, room.y + room.d / 2 - 0.6);
 const fwd = forwardOf(typewriter.pose_look);
@@ -919,9 +974,10 @@ function stepScreen(time: number): void {
 
 // Draws the frame.
 function draw(_dt: number): void {
-  if (frames === 0) launch.span("first_draw", () => stage.renderer.render(stage.scene, stage.camera));
-  else if (outdoor && launch.spans.station_draw === undefined) launch.span("station_draw", () => stage.renderer.render(stage.scene, stage.camera));
-  else stage.renderer.render(stage.scene, stage.camera);
+  const camera = ownerViewing() && owner ? owner.camera : stage.camera;
+  if (frames === 0) launch.span("first_draw", () => stage.renderer.render(stage.scene, camera));
+  else if (outdoor && launch.spans.station_draw === undefined) launch.span("station_draw", () => stage.renderer.render(stage.scene, camera));
+  else stage.renderer.render(stage.scene, camera);
 }
 
 // A frame for something that changed: the loop wakes, or a still (`?t=`) draws once.
@@ -945,6 +1001,13 @@ function render(): void {
   if (live && world) {
     const frames = live.frame(world);
     live.drew();
+    if (owner) {
+      owner.update(dt, time, inset.now);
+      const agent = world.bodies.get(FEED.agent);
+      owner.greet(agent && "joints" in agent.rig ? agent.rig : null, frames.get(FEED.agent) ?? null, time, dt);
+      if (owner.done) owner = null;
+    }
+    const viewing = ownerViewing();
     neglect?.working(choreWork(frames.values(), live.time(), bus.clock.smooth()), bus.clock.now());
     board?.update(live.lights());
     lamps.follow([...world.lives.values()].map((l) => anchorOf(l.root)));
@@ -978,7 +1041,10 @@ function render(): void {
     station?.update(animTime);
     spa?.update(animTime);
     if (lead) updateGhosts(lead.x, lead.y, time, lead);
-    if (focused) frameFocus(focused);
+    if (viewing && owner) {
+      // The map camera stays on the person's body: the key light and its shadows follow it (the eyes draw the frame).
+      stage.frame(new THREE.Vector3(owner.x, 0, owner.y), OWNER_LIGHT_SPAN);
+    } else if (focused) frameFocus(focused);
     else {
       const fresh = live.snapshots !== seenSnapshots;
       seenSnapshots = live.snapshots;
@@ -992,19 +1058,22 @@ function render(): void {
       followFrame(dt);
     }
     backdrop?.follow(stage.camera.position);
-    hearFrom(lead);
+    if (viewing && owner) {
+      audio.listen(owner.x, owner.y, OWNER_HEARING);
+      if (lead) audio.place(VOICE.anchor, lead.x, lead.y);
+    } else hearFrom(lead);
     sfx?.frame(frames, building.doorOpen(), nowMs / 1000);
     if (outdoor) sfx?.director.airlock(outdoor.doorOpen(), outdoor.doorCentres());
     sfx?.mops(mops?.heard ?? [], mops?.quiet ?? false);
-    world.frameMarks({ quaternion: stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
+    world.frameMarks({ quaternion: viewing && owner ? owner.camera.quaternion : stage.camera.quaternion, perPx: (stage.camera.right - stage.camera.left) / stage.camera.zoom / (canvas.clientWidth || window.innerWidth) });
     show(hud, `${demoLabel(lead?.move ?? "idle", lead?.phase ?? "idle")}\n${hint()}`);
-    items.setDetail(stage.camera.right - stage.camera.left < DETAIL.width);
+    items.setDetail(viewing || stage.camera.right - stage.camera.left < DETAIL.width);
     screen.set(director.show(lead?.items ?? null, time, tvLang, null) ?? tvStill);
     gameScreen.set(games.show(lead?.items ?? null, time, tvLang, null) ?? gameStill);
     cinema?.set(lead?.items ?? null, time, tvLang, null, cinemaStill);
     stepScreen(time);
     const ghostKey = [...ghosts.keys()].join(",");
-    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(outdoor ? [outdoor] : []), ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer?.loaded ?? false) || lit || daylight.busy || fading;
+    const moved = stillness.step(stage.camera, [...world.watched(), ...boardWatch], [building, items, screen, ...(outdoor ? [outdoor] : []), ...(cinema ? [cinema] : []), ...(station ? [station] : []), ...(spa ? [spa] : []), ...(drones ? [drones] : []), ...(mops ? [mops] : [])]) || ghostKey !== seenGhosts || !warmed || (warm?.primer?.loaded ?? false) || lit || daylight.busy || fading || !!owner;
     seenGhosts = ghostKey;
     const fresh = views?.due(stage.camera) ?? false;
     if (!moved && !fresh && loop.idling) {

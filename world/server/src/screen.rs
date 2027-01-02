@@ -110,6 +110,7 @@ enum Claim {
 impl App {
     pub fn screen_left(self: &Arc<Self>, screen: u64) {
         if let Some(world) = self.detach(screen) {
+            self.presence_gone(world, Some(screen));
             self.body_visibility(world);
             self.life_tick_world(world);
         }
@@ -123,6 +124,16 @@ impl App {
                 }
             }
             ScreenMessage::Snapshot => self.resend_snapshot(screen),
+            ScreenMessage::Presence { x, y, yaw, item, activity } => {
+                if let Some(session) = self.session(token) {
+                    self.presence_in(session.world_id, screen, crate::protocol::Point { x, y }, yaw, item, activity);
+                }
+            }
+            ScreenMessage::PresenceGone => {
+                if let Some(session) = self.session(token) {
+                    self.presence_gone(session.world_id, Some(screen));
+                }
+            }
             ScreenMessage::Send {
                 text,
                 conversation_id,

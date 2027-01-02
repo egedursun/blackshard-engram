@@ -17,6 +17,10 @@ The house fills the left of the window and the panel the right.
   <img src="../screenshots/about.jpg" alt="About Engram World, with the introduction, the guide, the FAQ and the shortcuts" width="100%" />
 </p>
 
+### Entering the world yourself
+
+The footprints button (**Enter the world**) in the panel's header brings you into the world as your own body, in a plain default look: you step out of the cryo capsule in the bedroom and the camera becomes your eyes. **W A S D** walk, **Shift** runs, **Q** and **E** turn, and the mouse wheel (or **R** up, **C** down) looks up and down; let go and the view eases back to level. The mouse stays free, so the chat and the panels work as always, and the keys do nothing while you type. Walls, furniture, the engram and the robots stop you; doors and the airlock open for you, and you can go to every room and every station venue. The engram knows you are there (where you are, how far from it and since when) and turns its head to you when you first come into its room or near it; the mop robots keep out of the room you are in. **Leave** (the same button) takes you out where you stand.
+
 ## The house
 
 A single-storey station of 25 rooms in five rows, close to square, with a 2.84 m corridor between every two rooms. Each of BlackShard's tools has an item in a room, and the engram walks to the nearest free copy. The guide in About Engram World draws the same house as a floor plan: point at a room to see its size, needs, pastimes and items, and click it to jump to its card.
