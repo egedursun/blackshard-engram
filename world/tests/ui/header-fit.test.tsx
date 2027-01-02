@@ -43,7 +43,7 @@ describe("the world header at the desktop minimum", () => {
     });
     await settle();
     const menu = document.querySelector("[data-header-more]") as HTMLElement;
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.getAttribute("data-action"))).toEqual(["games", "activity", "settings", "shortcuts", "info"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((x) => x.getAttribute("data-action"))).toEqual(["games", "activity", "settings", "shortcuts", "info", "switch-key", "sign-out"]);
     act(() => fireEvent.click(menu.querySelector('[data-action="activity"]')!));
     expect(r.c.ui.activityOpen).toBe(true);
     expect(head.querySelector('[data-action="games"]')).toBeNull();
