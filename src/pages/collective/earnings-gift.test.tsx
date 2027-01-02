@@ -41,6 +41,14 @@ describe.each(["tr", "en"] as const)("gift credit on the Collective page (%s)", 
     expect(markup).not.toContain(E.giftSub);
   });
 
+  test("a gift never hides a debt: withdrawing stays closed while purchased credit and earnings are below zero", () => {
+    const E = t.collective.earnings;
+    const markup = shown(balance({ purchasedMicro: -100 * C, withdrawableMicro: 5 * C, giftMicro: 300 * C, balanceMicro: 200 * C, availableMicro: 200 * C }));
+    expect(markup).toContain(E.inDebt);
+    const clear = shown(balance({ purchasedMicro: 10 * C, withdrawableMicro: 5 * C, giftMicro: 300 * C, balanceMicro: 315 * C, availableMicro: 315 * C }));
+    expect(clear).not.toContain(E.inDebt);
+  });
+
   test("without a gift there is no gift figure and nothing new to read", () => {
     const E = t.collective.earnings;
     const markup = shown(balance({ purchasedMicro: 12 * C, availableMicro: 12 * C, balanceMicro: 12 * C }));

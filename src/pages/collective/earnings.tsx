@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { Section } from "@/components/ui/section";
 import { formatUsd } from "./credit-chip";
+import { paidMicro } from "./use-collective";
 import { LoadError } from "@/components/ui/load-error";
 import { InlineError } from "@/components/ui/inline-error";
 
@@ -284,7 +285,7 @@ export function EarningsSection({
           ),
         )
       : "—";
-  const inDebt = balance.balanceMicro < 0;
+  const inDebt = paidMicro(balance) < 0;
   const giftHeld = Math.max(balance.giftReservedMicro ?? 0, 0);
   const giftTotal = Math.max(balance.giftMicro, 0) + giftHeld;
   const gifted = giftTotal > 0;

@@ -8,6 +8,10 @@ import { useCheckoutOnOpen } from "./use-server";
 const GB = 1024 ** 3;
 const PPM = 1_000_000;
 
+export function paidMicro(balance: CollectiveBalance): number {
+  return balance.balanceMicro - Math.max(balance.giftMicro, 0) - Math.max(balance.giftReservedMicro ?? 0, 0);
+}
+
 export function reservationMicro(prices: CollectivePrices, bytes: number): number {
   return Math.ceil((bytes / GB) * prices.reservationMicroPerGb);
 }
