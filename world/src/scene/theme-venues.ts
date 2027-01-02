@@ -1,5 +1,6 @@
 // The colours of the venues that load after the screen starts: the cooking studio's produce, appliances and pantry,
-// and the spa. They live here, outside the startup theme (theme.ts), so they load with the models that draw them
+// the spa, and the corridors' late decor (the hall stands, bookcases, étagères and bench niches, and first person's
+// wall dress). They live here, outside the startup theme (theme.ts), so they load with the models that draw them
 // (vite.config.ts LAZY); tests/theme.test.ts scans the scene and item code for colours kept anywhere else.
 
 // The cooking studio's fruit and vegetables (items/mutfak/produce.ts).
@@ -149,3 +150,40 @@ export const PONG_TONES = {
   water: "#cfe9f2",
 };
 
+// The corridors' late decor (items/hallway.ts) and first person's corridor wall dress (scene/corridor-walls.ts).
+export const HALL_TONES = {
+  // Coats, a scarf and a hat on the hall stands.
+  coats: ["#3d4a63", "#a8743f", "#6f7f5b", "#8a3b4a", "#c9bfae"],
+  scarf: ["#e6b84f", "#d65a6e", "#5aa7b8"],
+  hat: "#2f3442",
+  band: "#b98a4a",
+  shoe: "#4a3a30",
+  sole: "#e9e4da",
+  // The bench niches' cushions and pillows.
+  cushion: ["#c6b6d8", "#a9c6c0", "#d8c0a8"],
+  pillow: ["#f0d7b8", "#b9cde6", "#e6c3cf", "#c8dbb8"],
+  // Record sleeves in the music corridor's bookcase.
+  sleeves: ["#1c1c22", "#e2463d", "#f2c230", "#3a7bd5", "#f1ece2", "#7b4bb8", "#2f9a6a"],
+  // Keepsakes on the étagères: trophies, a basket, models.
+  gold: "#d8aa45",
+  silver: "#c9d0d8",
+  bronze: "#b27a4a",
+  ribbon: "#3a66c4",
+  basket: "#c9a06a",
+  basketDeep: "#a57c4c",
+  rocket: "#e9edf2",
+  rocketNose: "#e0565b",
+  robot: "#dfe5ec",
+  visor: "#2a3142",
+  // First person's wall dress: the wainscot, the dado rail and the skirting's cap, the picture frames and their mats, the
+  // mirror, and the sconces' housings (the lens is the ceiling coffer's own lamp tone, ceilings.ts CEILING_TONES).
+  wainscot: "#e7ebf1",
+  rail: "#c5ccd6",
+  frames: ["#2c3546", "#a8794c", "#f5f7fa", "#c9a15a"],
+  mat: "#fbfaf6",
+  mirror: "#b9c9d6",
+  glint: "#e9f3fa",
+  shelf: "#c9a27e",
+  hook: "#9aa6b7",
+  photo: { sky: "#9cc9e8", sea: "#4f8fb8", sand: "#e9d6b0", hill: "#6fa07a", sun: "#f6c46a", skin: "#e8bfa0", hair: "#3b2f2a", shirt: ["#5b7fc4", "#d06a6a", "#6aa884", "#8c6cc4"], sepia: "#b99570", wall: "#efe6d8" },
+};

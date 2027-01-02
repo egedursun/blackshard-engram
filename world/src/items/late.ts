@@ -28,3 +28,7 @@ export const LATE_ITEMS: Record<string, () => Promise<LateGroup>> = {
 export function isLateItem(kind: string): boolean {
   return kind in LATE_ITEMS;
 }
+
+// Corridor decor whose model loads late (items/hallway.ts): the hall stands, bookcases and record cases, étagères of
+// keepsakes, trophies and models, and bench niches.
+export const LATE_DECOR: Record<string, () => Promise<LateGroup>> = Object.fromEntries(["askiligi", "kitapligi", "plakligi", "etajeri", "kupaligi", "maketligi", "nisi"].map((k) => [`koridor ${k}`, () => import("./hallway")]));
