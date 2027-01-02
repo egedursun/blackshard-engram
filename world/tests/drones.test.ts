@@ -12,6 +12,7 @@ import { dronesIn } from "../src/live/drones";
 import { house } from "../src/house";
 import { corridorRects, FIRST_PERSON_DOOR_HEAD, FULL_WALL_HEIGHT, GREENHOUSE_ROOM, TERRACE } from "../src/scene/building";
 import { SHELL } from "../src/scene/greenhouse";
+import { CEILING, Collector, DRONE_CLEAR, ceilingMaterials, dockRecesses, houseCeilings } from "../src/scene/ceilings";
 import { BODIES, BUILDS, lookFor } from "../src/character/outfit";
 import { buildRig } from "../src/character/rig";
 import { buildRobotRig } from "../src/character/robot";
@@ -66,6 +67,57 @@ describe("the maintenance drones' docks", () => {
     for (const h of DRONES.door_heads) expect(h.head, `the ${h.room} door (${h.side})`).toBeCloseTo(drawn(h.room), 9);
     expect(FIRST_PERSON_DOOR_HEAD).toBe(house.door_head);
     for (const h of DRONES.door_heads) expect(h.head - DRONES.half_h, h.room).toBeGreaterThan(DRONES.min_z);
+  });
+});
+
+describe("the first-person ceilings over the drones", () => {
+  it("hang nothing into the drones' flight band except over the furniture and walls the drones keep clear of", () => {
+    const top = Math.max(...DRONES.lanes) + DRONES.half_h + DRONES.radius * Math.sin(DRONES.tilt_max);
+    expect(DRONE_CLEAR).toBeCloseTo(top + DRONES.head_margin, 9);
+    // A drone's body keeps (clear - radius) from every wall and piece of furniture, so a piece over one is out of its way.
+    const keep = DRONES.clear - DRONES.radius - 1e-6;
+    const blockers = [...house.walls.map((w) => w.box), ...house.items.map((i) => i.box), ...house.obstacles.map((o) => o.box)];
+    const c = new Collector();
+    houseCeilings(c);
+    const low: string[] = [];
+    const lowest = new Map<string, number>();
+    const roomAt = (b: THREE.Box3) => Object.entries(house.rooms).find(([, r]) => b.min.x >= r.x - 1e-6 && b.max.x <= r.x + r.w + 1e-6 && b.min.z >= r.y - 1e-6 && b.max.z <= r.y + r.h + 1e-6)?.[0];
+    let below = 0;
+    for (const mesh of c.meshes("ceilings.house", ceilingMaterials())) {
+      const pos = mesh.geometry.getAttribute("position");
+      const index = mesh.geometry.index;
+      const count = index ? index.count : pos.count;
+      const v = new THREE.Vector3();
+      for (let t = 0; t + 2 < count; t += 3) {
+        const box = new THREE.Box3();
+        for (let k = 0; k < 3; k++) box.expandByPoint(v.fromBufferAttribute(pos, index ? index.getX(t + k) : t + k));
+        if (box.min.y >= DRONE_CLEAR) continue;
+        below++;
+        const over = blockers.some((b) => box.min.x >= b[0] - keep && box.max.x <= b[2] + keep && box.min.z >= b[1] - keep && box.max.z <= b[3] + keep);
+        const room = over ? undefined : roomAt(box);
+        // A room the server knows hangs low: the drones fly under its lowest piece there (body/drones.rs cap_at).
+        if (room && DRONES.room_ceilings.some((c) => c.room === room)) {
+          lowest.set(room, Math.min(lowest.get(room) ?? Infinity, box.min.y));
+          continue;
+        }
+        if (!over && low.length < 10) low.push(`${mesh.name} at y ${box.min.y.toFixed(3)} over (${box.min.x.toFixed(2)}, ${box.min.z.toFixed(2)})–(${box.max.x.toFixed(2)}, ${box.max.z.toFixed(2)})`);
+      }
+    }
+    expect(below, "the pendants over the tables and beds hang into the band").toBeGreaterThan(0);
+    expect(low).toEqual([]);
+    for (const c of DRONES.room_ceilings) expect(lowest.get(c.room), `the lowest of the ${c.room} ceiling`).toBeCloseTo(c.low, 6);
+    const A = CEILING.baffle;
+    expect(FULL_WALL_HEIGHT - CEILING.skin - CEILING.hang - A.carrierH - Math.max(...A.depths), "the deepest baffle").toBeGreaterThanOrEqual(DRONE_CLEAR);
+  });
+
+  it("stop the corridor coffer round every drone dock, its plate inside the recess", () => {
+    const recesses = dockRecesses();
+    expect(recesses).toHaveLength(DRONES.count);
+    for (const [k, [x, y]] of DRONES.docks.entries()) {
+      const r = recesses[k];
+      expect(r[0] + CEILING.coffer.dock).toBeCloseTo(x - DRONES.dock_plate / 2, 9);
+      expect(r[3] - CEILING.coffer.dock).toBeCloseTo(y + DRONES.dock_plate / 2, 9);
+    }
   });
 });
 

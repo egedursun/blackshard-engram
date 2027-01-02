@@ -1,6 +1,7 @@
 {
   "ceiling": 3.0,
   "charge_ms": 90000,
+  "clear": 0.34,
   "count": 3,
   "dock_drop": 0.3,
   "dock_plate": 0.64,
@@ -278,6 +279,7 @@
   ],
   "greet_z": 2.08,
   "half_h": 0.06,
+  "head_margin": 0.062,
   "hover_z": 2.1,
   "lanes": [
     2.24,
@@ -286,6 +288,12 @@
   ],
   "min_z": 2.03,
   "radius": 0.26,
+  "room_ceilings": [
+    {
+      "low": 2.237,
+      "room": "teras"
+    }
+  ],
   "stops": [
     {
       "aim": [
