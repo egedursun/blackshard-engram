@@ -15,6 +15,7 @@ pub mod history;
 pub mod level;
 pub mod never;
 pub mod play;
+pub mod pong;
 pub mod pool;
 pub mod routes;
 pub mod skill;
@@ -40,10 +41,11 @@ pub enum GameKind {
     Bowling,
     Archery,
     NeverHaveIEver,
+    BeerPong,
 }
 
 impl GameKind {
-    pub const ALL: [GameKind; 9] = [
+    pub const ALL: [GameKind; 10] = [
         GameKind::Chess,
         GameKind::Dama,
         GameKind::Tavla,
@@ -53,10 +55,11 @@ impl GameKind {
         GameKind::Bowling,
         GameKind::Archery,
         GameKind::NeverHaveIEver,
+        GameKind::BeerPong,
     ];
 
     pub fn skill(self) -> bool {
-        matches!(self, GameKind::Darts | GameKind::Pool | GameKind::Bowling | GameKind::Archery)
+        matches!(self, GameKind::Darts | GameKind::Pool | GameKind::Bowling | GameKind::Archery | GameKind::BeerPong)
     }
 
     pub fn as_str(self) -> &'static str {
@@ -70,6 +73,7 @@ impl GameKind {
             GameKind::Bowling => "bowling",
             GameKind::Archery => "archery",
             GameKind::NeverHaveIEver => "never_have_i_ever",
+            GameKind::BeerPong => "beer_pong",
         }
     }
 
@@ -88,6 +92,7 @@ impl GameKind {
             GameKind::Bowling => GameWords::Bowling,
             GameKind::Archery => GameWords::Archery,
             GameKind::NeverHaveIEver => GameWords::NeverHaveIEver,
+            GameKind::BeerPong => GameWords::BeerPong,
         }
     }
 }
@@ -184,6 +189,7 @@ pub enum Board {
     Bowling(bowling::Bowling),
     Archery(archery::Archery),
     Never(never::Never),
+    Pong(pong::Pong),
 }
 
 impl Board {
@@ -191,6 +197,7 @@ impl Board {
         match self {
             Board::Bowling(b) => Some(b.busy_until),
             Board::Archery(a) => a.last_at().map(|t| t + crate::rules::archery::PLAYOUT_MS),
+            Board::Pong(p) => p.last_at().map(|t| t + crate::rules::pong::PLAYOUT_MS),
             _ => None,
         }
     }
@@ -277,6 +284,7 @@ impl Game {
             GameKind::Bowling => Board::Bowling(bowling::Bowling::new(0)),
             GameKind::Archery => Board::Archery(archery::Archery::new(0)),
             GameKind::NeverHaveIEver => Board::Never(never::Never::new()),
+            GameKind::BeerPong => Board::Pong(pong::Pong::new(0)),
         };
         Game {
             id: 0,
@@ -344,6 +352,7 @@ impl Game {
             Board::Bowling(b) => seat(b.turn),
             Board::Archery(a) => seat(a.turn),
             Board::Never(n) => n.to_move(self.owner_color.other()),
+            Board::Pong(p) => seat(p.turn),
         }
     }
 
@@ -373,6 +382,12 @@ impl Game {
     }
 
     pub fn shoot(&mut self, aim: skill::Aim, more: skill::More, target: Option<&str>) -> Result<skill::Landed, GameWords> {
+        let by = self.turn().unwrap_or(Player::Owner);
+        if let Board::Pong(p) = &mut self.board {
+            let aim = skill::clean_pong(aim, target, p.target())?;
+            let thrown = p.throw(aim, by, more.drunk, &mut skill::Fair { pull: &skill::FAIR }, crate::db::now_ms());
+            return Ok(skill::Landed::Pong(Box::new(thrown)));
+        }
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
         let engram = self.turn() == Some(Player::Engram);
         let mut spread = skill::Fair { pull: &skill::FAIR };
@@ -424,6 +439,7 @@ impl Game {
             Board::Bowling(b) => b.cards.iter().flat_map(|c| c.frames.iter()).map(Vec::len).sum(),
             Board::Archery(a) => a.arrows(),
             Board::Never(n) => n.events(),
+            Board::Pong(p) => p.throws.len(),
         }
     }
 
@@ -506,6 +522,11 @@ impl Game {
             }),
             // Never have I ever ends only when a side says enough (resign).
             Board::Never(_) => None,
+            Board::Pong(p) => p.winner.map(|w| Outcome {
+                winner: Some(self.player_of(seat(w))),
+                end: "cups".into(),
+                points: 1,
+            }),
         };
         let Some(outcome) = found else { return false };
         self.finish(outcome, now);
@@ -860,6 +881,7 @@ pub struct GameView {
     pub bowling: Option<bowling::BowlingView>,
     pub pool: Option<pool::PoolView>,
     pub never: Option<NeverView>,
+    pub pong: Option<pong::view::PongView>,
     pub created_at: i64,
 }
 
@@ -1008,6 +1030,7 @@ impl AimIn {
                     keys: s.keys,
                 }),
                 left: self.left,
+                drunk: 0,
             },
         )
     }

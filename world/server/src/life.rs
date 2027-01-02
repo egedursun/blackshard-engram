@@ -175,8 +175,10 @@ pub const GO_GAME: &str = "go_game";
 pub const NEVER_GAME: &str = "never_game";
 pub const NEVER_ITEM: &str = "bar_counter";
 pub const NEVER_ROOM: &str = "bar";
+pub const PONG_GAME: &str = "pong_game";
+pub const PONG_ITEM: &str = "beer_pong_table";
 
-pub const STAGED: [(&str, &str); 7] = [
+pub const STAGED: [(&str, &str); 8] = [
     (BOARD_GAME, "chess_table"),
     (GO_GAME, "go_table"),
     (DARTS_GAME, "dartboard"),
@@ -184,9 +186,16 @@ pub const STAGED: [(&str, &str); 7] = [
     (BOWLING_GAME, "bowling_lane"),
     (ARCHERY_GAME, "bow_rack"),
     (NEVER_GAME, NEVER_ITEM),
+    (PONG_GAME, PONG_ITEM),
 ];
 
-pub const STAGED_GAMES: [(&str, &str); 4] = [("darts", DARTS_GAME), ("pool", POOL_GAME), ("bowling", BOWLING_GAME), ("archery", ARCHERY_GAME)];
+pub const STAGED_GAMES: [(&str, &str); 5] = [
+    ("darts", DARTS_GAME),
+    ("pool", POOL_GAME),
+    ("bowling", BOWLING_GAME),
+    ("archery", ARCHERY_GAME),
+    ("beer_pong", PONG_GAME),
+];
 
 pub const STAGED_BOARDS: [(&str, &str); 2] = [("go", GO_GAME), ("never_have_i_ever", NEVER_GAME)];
 

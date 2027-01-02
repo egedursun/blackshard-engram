@@ -241,6 +241,7 @@ impl App {
                     pocket: field("pocket").and_then(Value::as_u64).and_then(|p| u8::try_from(p).ok()),
                     stroke: None,
                     left: None,
+                    drunk: 0,
                 };
                 match self.game_engram_shoot(world, aim, more, target) {
                     Ok(Moved::Played(shot)) => {
@@ -347,7 +348,7 @@ impl App {
         }
     }
 
-    fn game_after_move(&self, world: i64, lang: Lang) -> Option<String> {
+    fn game_after_move(self: &Arc<Self>, world: i64, lang: Lang) -> Option<String> {
         if let Some(text) = self.game_facts(world, false) {
             return Some(text);
         }

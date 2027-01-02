@@ -22,6 +22,7 @@ pub mod minigames;
 pub mod mops;
 pub mod park;
 pub mod plaj;
+pub mod pong;
 pub mod pool;
 pub mod snacks;
 pub mod spa;
@@ -529,7 +530,7 @@ const fn phrase(kind: &'static str, past: (&'static str, &'static str), noun: (&
     Phrase { kind, past, noun }
 }
 
-pub const PHRASES: [Phrase; 125] = [
+pub const PHRASES: [Phrase; 126] = [
     phrase("eat", ("yemek yedim", "ate a meal"), ("yemek", "my meal")),
     phrase("drink", ("su içtim", "drank some water"), ("su içme", "my drink of water")),
     phrase("sleep", ("uyudum", "slept"), ("uyku", "my sleep")),
@@ -635,6 +636,11 @@ pub const PHRASES: [Phrase; 125] = [
         "archery_game",
         ("seninle ok attım", "shot arrows with you"),
         ("seninle okçuluk maçı", "my archery match with you"),
+    ),
+    phrase(
+        "pong_game",
+        ("terasta seninle beer pong oynadım", "played beer pong with you on the terrace"),
+        ("seninle beer pong oyunu", "my game of beer pong with you"),
     ),
     phrase(
         "board_game",

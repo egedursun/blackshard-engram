@@ -19,6 +19,7 @@ pub mod minigames;
 pub mod mops;
 pub mod music;
 pub mod plaj;
+pub mod pong;
 pub mod pool;
 pub mod snacks;
 pub mod spa;

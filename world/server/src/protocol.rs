@@ -453,6 +453,49 @@ pub struct SkillStage {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub archery: Option<Box<ArcheryStage>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub pong: Option<Box<PongStage>>,
+}
+
+/// Beer pong at the terrace table (minigames/pong/view.rs `stage`): the last throws as the engine played them, with both
+/// racks before the first of them and as they are now. A cup is `[label, x_mm, y_mm]` in the frame of the side that
+/// throws at it (x toward its right, y in from the far end); `owner`/`engram` are the cups each side defends.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PongStage {
+    pub game: i64,
+    pub from: i64,
+    pub over: bool,
+    pub next_engram: bool,
+    /// The game's index of the first throw sent.
+    pub first: u32,
+    pub owner_before: Vec<[i32; 3]>,
+    pub engram_before: Vec<[i32; 3]>,
+    pub owner: Vec<[i32; 3]>,
+    pub engram: Vec<[i32; 3]>,
+    pub throws: Vec<PongShotStage>,
+}
+
+/// One beer pong throw: its launch (mrad, mm/s) and flight to the rim plane, where it came down, the cup it went into
+/// or whose rim it touched, where it hopped to off a rim, and the defender's cups after it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PongShotStage {
+    pub engram: bool,
+    pub index: u32,
+    pub at: i64,
+    pub flight_ms: u32,
+    pub pitch_mrad: i32,
+    pub yaw_mrad: i32,
+    pub speed_mms: i32,
+    pub x_mm: i32,
+    pub y_mm: i32,
+    pub landing: String,
+    pub cup: Option<[i32; 3]>,
+    pub rim: Option<[i32; 3]>,
+    pub hop: Option<[i32; 2]>,
+    pub rerack: bool,
+    pub then: String,
+    pub left: Vec<[i32; 3]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -1829,6 +1872,7 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
     crate::rules::bar::export(dir)?;
     crate::rules::meals::export(dir)?;
     crate::rules::cooking::export(dir)?;
+    crate::rules::pong::export(dir)?;
     crate::rules::beverages::export(dir)?;
     crate::minigames::export(&config)?;
     crate::rules::greenhouse::export(dir)?;

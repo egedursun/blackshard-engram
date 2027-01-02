@@ -6550,6 +6550,34 @@
    "id": "ice_cream_counter_1"
   },
   {
+   "item": "beer_pong_table",
+   "room": "teras",
+   "box": [
+    63.58,
+    28.245,
+    66.02,
+    28.855
+   ],
+   "stand": [
+    66.5,
+    28.55
+   ],
+   "look": [
+    64.8,
+    28.55
+   ],
+   "name": "beer pong masası",
+   "pose": [
+    66.5,
+    28.55
+   ],
+   "pose_look": [
+    63.76,
+    28.55
+   ],
+   "id": "beer_pong_table_1"
+  },
+  {
    "item": "garden_bench",
    "room": "koridor",
    "box": [
