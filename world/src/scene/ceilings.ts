@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { house, type Box } from "../house";
 import { PARTITIONS } from "../items/catalog";
+import drones from "../protocol/drones.json";
 import { WINDOW_HEAD, WINDOW_SILL } from "../layout";
 import { COLORS as STRUCTURE_COLORS, COURT, DOOR_LEAF_T, FIRST_PERSON_DOOR_HEAD, CUT_WALL_HEIGHT, FULL_WALL_HEIGHT, GLASS_DOORS, GREENHOUSE_ROOM, INNER, TERRACE, WALL_T, corridorRects, courtRects, doorInfos, minusBoxes, onTerraceGlass, terraceRect, uniqueWalls, type DoorDress, type DoorLeaf } from "./building";
 import { mergeSafe } from "./geometry";
@@ -37,12 +38,26 @@ export const CEILING = {
   pendant: { canopy: 0.1, canopyH: 0.03, cord: 0.012, cap: 0.05, drum: 0.14, min: 0.26, max: 0.5, spacing: 1.2, low: 1.95, soft: 2.1 },
   linear: { w: 0.12, h: 0.06, lit: 0.07, min: 0.8, max: 2.4 },
   panel: { cell: 1.2, reveal: 0.025, tile: 0.018, bezel: 0.07, recess: 0.01, band: 0.1, strip: 0.04 },
-  baffle: { w: 0.05, depths: [0.26, 0.38, 0.31], pitch: 0.5, inset: 0.6, carrier: 0.05, carrierH: 0.03, carrierAt: 0.35, can: 0.16, canH: 0.014, lamp: 0.1, spots: 1.8 },
+  // The baffles' depths stop short of the drones' highest lane (DRONE_CLEAR): a drone flies under them in every room.
+  baffle: { w: 0.05, depths: [0.18, 0.26, 0.22], pitch: 0.5, inset: 0.6, carrier: 0.05, carrierH: 0.03, carrierAt: 0.35, can: 0.16, canH: 0.014, lamp: 0.1, spots: 1.8 },
   well: { trim: 0.06, trimH: 0.025, liner: 0.025, up: 0.35 },
-  coffer: { channel: 0.4, drop: 0.07, lamp: 0.08, soffit: "#eef1f5" },
+  // `dock`: the coffer stops this far round each drone dock's plate, so the dock hangs from the slab in a clean recess.
+  coffer: { channel: 0.4, drop: 0.07, lamp: 0.08, soffit: "#eef1f5", dock: 0.06 },
   pergola: { main: 0.16, mainW: 0.12, slat: 0.08, slatW: 0.05, slatPitch: 0.45, bay: 1.9 },
   glass: { opacity: 0.16 },
 };
+
+// The lowest a ceiling piece may hang where a drone can fly (the server's flight planner, body/drones.rs, through
+// protocol/drones.json): above the top of a drone on its highest lane, tilted as far as it tilts, by the head margin it
+// keeps under a door head. Pendants and linear lights hang lower only over the furniture they light, which the drones
+// keep clear of.
+export const DRONE_CLEAR = Math.max(...drones.lanes) + drones.half_h + drones.radius * Math.sin(drones.tilt_max) + drones.head_margin;
+
+// Where the drones' docks hang from the corridor ceilings, each its plate grown by the coffer's reveal.
+export function dockRecesses(): Box[] {
+  const half = drones.dock_plate / 2 + CEILING.coffer.dock;
+  return (drones.docks as number[][]).map(([x, z]) => [x - half, z - half, x + half, z + half]);
+}
 
 export type CeilingStyle = "wood" | "panel" | "acoustic" | "pergola" | "open";
 
@@ -291,7 +306,8 @@ export function dress(c: Collector, b: Box, ceil: number, style: CeilingStyle, a
     for (const u of carriers) put("solid", rect(u - A.carrier / 2, u + A.carrier / 2, A.inset - 0.05, S - A.inset + 0.05), top - A.carrierH, top, T.deep);
     for (let j = 0; j <= n; j++) {
       const v = A.inset + (span * j) / n;
-      put("solid", rect(A.inset, L - A.inset, v - A.w / 2, v + A.w / 2), top - A.carrierH - A.depths[j % A.depths.length], top - A.carrierH, T.part);
+      const depth = Math.min(A.depths[j % A.depths.length], top - A.carrierH - DRONE_CLEAR);
+      put("solid", rect(A.inset, L - A.inset, v - A.w / 2, v + A.w / 2), top - A.carrierH - depth, top - A.carrierH, T.part);
     }
     const nu = Math.max(1, Math.round((L - 2 * A.inset) / A.spots));
     for (let i = 0; i < nu; i++)
@@ -358,11 +374,13 @@ export function dress(c: Collector, b: Box, ceil: number, style: CeilingStyle, a
       pendant(hz ? ax0 + long * t : (ax0 + ax1) / 2, hz ? (az0 + az1) / 2 : az0 + long * t, size, a.low);
     }
   }
+  // Over open floor, where a drone may fly, a pendant hangs no lower than the drones' clearance (its lamp 6 mm under
+  // its drum): a short drop.
   if (style === "wood" && !anchors.length) {
     const n = Math.max(2, Math.round(L / CEILING.beam.pitch));
     for (let i = 0; i < n; i += 2) {
       const r = rect((L * (i + 0.5)) / n, (L * (i + 0.5)) / n, S / 2, S / 2);
-      pendant(r[0], r[1], P.min + 0.06, P.low);
+      pendant(r[0], r[1], P.min + 0.06, Math.max(P.low, DRONE_CLEAR + 0.006));
     }
   }
 }
@@ -560,8 +578,12 @@ export function houseCeilings(c: Collector): void {
     }
   }
   // Corridors: a coffer down the middle of every run, the ceiling dropped in soffits either side of it and a lit line
-  // set up in the channel between them.
+  // set up in the channel between them, all stopping round the drone docks, which hang from the slab.
   const K = CEILING.coffer;
+  const docks = dockRecesses();
+  const coffer = (kind: "solid" | "lamp", b: Box, y0: number, y1: number, hex: string) => {
+    for (const p of clip(b, docks)) c.box(kind, p, y0, y1, hex);
+  };
   for (const b of corridorRects()) {
     if (overlapsAny(b, own)) continue;
     const wide = b[2] - b[0] >= b[3] - b[1];
@@ -570,15 +592,15 @@ export function houseCeilings(c: Collector): void {
     const span = (v0: number, v1: number, a0 = 0, a1 = 0): Box => (wide ? [b[0] + a0, v0, b[2] - a1, v1] : [v0, b[1] + a0, v1, b[3] - a1]);
     if (across < K.channel + 0.6) {
       const run = span(mid - K.lamp / 2, mid + K.lamp / 2, 0.4, 0.4);
-      if (run[2] - run[0] > 0.2 && run[3] - run[1] > 0.02) c.box("lamp", run, y0 - 0.006, y0 - 0.001, CEILING_TONES.corridor.lamp);
+      if (run[2] - run[0] > 0.2 && run[3] - run[1] > 0.02) coffer("lamp", run, y0 - 0.006, y0 - 0.001, CEILING_TONES.corridor.lamp);
       continue;
     }
     const lo = wide ? b[1] : b[0];
     const hi = wide ? b[3] : b[2];
-    c.box("solid", span(lo, mid - K.channel / 2), y0 - K.drop, y0, K.soffit);
-    c.box("solid", span(mid + K.channel / 2, hi), y0 - K.drop, y0, K.soffit);
+    coffer("solid", span(lo, mid - K.channel / 2), y0 - K.drop, y0, K.soffit);
+    coffer("solid", span(mid + K.channel / 2, hi), y0 - K.drop, y0, K.soffit);
     const run = span(mid - K.lamp / 2, mid + K.lamp / 2, 0.4, 0.4);
-    if (run[2] - run[0] > 0.2) c.box("lamp", run, y0 - 0.012, y0 - 0.002, CEILING_TONES.corridor.lamp);
+    if (run[2] - run[0] > 0.2) coffer("lamp", run, y0 - 0.012, y0 - 0.002, CEILING_TONES.corridor.lamp);
   }
 }
 

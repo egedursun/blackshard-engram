@@ -154,6 +154,14 @@ fn check_flight(k: usize, f: &Flight) {
                 );
             }
         }
+        for (room, r, low) in low_ceilings() {
+            if to_rect(here, *r) <= R::RADIUS_M + 0.05 {
+                assert!(
+                    p[2] + R::HALF_H <= low - R::HEAD_MARGIN_M + 1e-6,
+                    "drone {k} at {p:?} hits the {room} ceiling hanging to {low} m"
+                );
+            }
+        }
         t += 50;
     }
     for w in f.points.windows(2).zip(f.times.windows(2)) {
@@ -269,6 +277,18 @@ fn every_mission_flight_keeps_clear_of_walls_and_furniture_above_heads_and_under
         }
     }
     assert!(greeted > 40, "{greeted}");
+    let mut under_low = 0;
+    for (room, _, _) in low_ceilings() {
+        for (n, i) in house().raw.items.iter().filter(|i| i.room == *room).enumerate() {
+            let e = point(i.stand);
+            let Some(m) = greeting(e) else { continue };
+            if let Some(f) = plan(n % R::COUNT, &m, None, T0, Some(e)) {
+                check_flight(n % R::COUNT, &f);
+                under_low += 1;
+            }
+        }
+    }
+    assert!(under_low > 0, "a drone greets the engram under a low ceiling");
     let house_heads = crossed.iter().filter(|n| door_heads()[**n].head == house().raw.door_head).count();
     assert!(
         crossed.iter().any(|n| door_heads()[*n].room == R::GREENHOUSE_ROOM) && house_heads >= 12,
@@ -659,6 +679,23 @@ fn drawn_flights() -> serde_json::Value {
             let k = n % R::COUNT;
             if let Some(f) = plan(k, &m, None, 0, Some(*e)) {
                 push("greet", k, &f);
+            }
+        }
+    }
+    // A greeting under each low ceiling (the terrace's pergola), by every drone, so the screen checks it too.
+    for (room, _, _) in low_ceilings() {
+        let e = house()
+            .raw
+            .items
+            .iter()
+            .filter(|i| i.room == *room)
+            .map(|i| point(i.stand))
+            .find(|e| greeting(*e).is_some());
+        if let Some((e, m)) = e.and_then(|e| greeting(e).map(|m| (e, m))) {
+            for k in 0..R::COUNT {
+                if let Some(f) = plan(k, &m, None, 0, Some(e)) {
+                    push(&format!("greet {room}"), k, &f);
+                }
             }
         }
     }
