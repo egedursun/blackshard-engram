@@ -9,6 +9,9 @@ import type { Extra, ModelSpec, Placement, Size } from "./spec";
 
 const T = TONES.go;
 
+// The Go table is a late item (items/late.ts LATE_ITEMS): its model loads after the screen starts, so the startup
+// bundle stays within its budget; it is placed exactly as the game room's startup items are.
+
 // The board is a kaya slab on the table top; its grid is inlaid: every line is a strip sunk `inlay.sink` into the kaya
 // with its top just proud of it (`across`, the lines running along the board `along`, the hoshi dots `hoshi`, each clear
 // of the one below by more than the coplanar gap), so no line fights the kaya or another line for depth. A stone rests
