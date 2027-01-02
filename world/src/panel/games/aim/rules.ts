@@ -181,8 +181,8 @@ export const PONG_BEATS = {
   routine: { settle: [0.25, 0.4], aim: [0.45, 0.75], pause: [0.1, 0.25], draw: [0.2, 0.26], push: [0.12, 0.14] } as Record<string, [number, number]>,
   follow: 0.45,
   pull: 0.12,
-  // The owner's ball down: the view pulls back to the engram this long after the ball reaches the rim plane.
-  settle: 0.25,
+  // The owner's ball away: the close aiming view pulls back this long after the release.
+  settle: 0.12,
   // The engram's reactions to its own throw: a cheer for a cup, a shrug for a miss.
   cheer: 1.5,
   shrug: 1.1,

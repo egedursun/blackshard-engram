@@ -64,6 +64,8 @@ export type PongScene = {
 const T = PONG.table;
 const W = TONES.terrace;
 
+const smooth = (k: number) => k * k * (3 - 2 * k);
+
 function terrace(): THREE.Group {
   const g = new THREE.Group();
   const floor = mat(FLOORS.teras, { rough: 0.8 });
@@ -196,10 +198,19 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
       else if (s.step === "draw") wrist = lerp(at(R.aim), at(R.back), k);
       else if (s.step === "push") wrist = lerp(at(R.back), [release.x, release.y, release.z], k);
       else wrist = lerp([release.x, release.y, release.z], at(R.follow), k);
-      p.joints.chest = [0.16 + (s.step === "push" ? 0.08 * k : s.step === "follow" ? 0.08 : 0), 0, 0];
-      p.joints.head = [0.18, 0, 0];
-      point = world(0, s.step === "follow" ? -0.3 : 0.35, -1);
-      pole = world(0.6, 0.85, S.rig.z + 0.15);
+      // The lob: the elbow lifts and the wrist cocks back on the draw, the forearm drives forward and the wrist flicks
+      // the ball off the fingertips at the release, then the hand follows through, fingers down toward the cups. The
+      // right shoulder turns back a little on the draw and the knees give.
+      const cock = s.step === "draw" ? smooth(k) : s.step === "push" ? 1 - smooth(k) : 0;
+      const flick = s.step === "push" ? smooth(k) : s.step === "follow" ? 1 : 0;
+      p.joints.chest = [0.16 + 0.08 * flick, -0.18 * cock, 0];
+      p.joints.spine = [0.04 * flick, -0.08 * cock, 0];
+      p.joints.head = [0.18, 0.12 * cock, 0];
+      p.joints["shin.R"] = [0.14 + 0.16 * cock, 0, 0];
+      p.joints["shin.L"] = [0.12 * cock, 0, 0];
+      p.joints["thigh.R"] = [-0.12 - 0.1 * cock, 0, -0.04];
+      point = world(0, 0.35 + 0.75 * cock - 0.95 * (s.step === "follow" ? smooth(k) : 0), -1 + 1.2 * cock);
+      pole = world(0.5, 0.85 + 0.6 * cock + 0.25 * flick, S.rig.z + 0.15 - 0.2 * cock);
     } else {
       const D = S.rig.drink;
       const u = s.u;

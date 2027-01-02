@@ -557,7 +557,10 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       // The engram's lob is watched close, from the owner's end; once the ball is off, the view pulls back over the
       // table to see it come down on the owner's cups.
       const tau = (now - p.t0) / 1000;
-      f.look = p.t.by === "engram" ? (tau >= p.release + B.pull ? "watch" : "owner") : tau >= p.release + p.path.down + B.settle ? "react" : "owner";
+      // The engram's lob is watched from the owner's end, its whole body in view; once the ball is off, the view pulls
+      // back over the table to see it come down on the owner's cups. The owner's own ball: the close aiming view pulls
+      // back as it leaves the hand, to follow it down and see the engram take it.
+      f.look = p.t.by === "engram" ? (tau >= p.release + B.pull ? "watch" : "react") : tau >= p.release + B.settle ? "react" : "owner";
       if ((now - p.t0) / 1000 >= p.end) {
         playing.current = null;
         finish(p, false);
@@ -613,9 +616,11 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       return true;
     }
     f.rig = { do: "idle", holding: live && game.turn === "engram", t: now / 1000, look: [0, 1.5, -1.6], react: null };
+    f.look = "react";
     s.draw(f);
-    // Keep drawing until the camera has eased into place.
-    return dt !== null && s.settling();
+    // While the game is on the engram stays alive (breathing, shifting its weight) as it thinks; after it, drawing
+    // stops once the camera has eased into place.
+    return dt !== null && (live || s.settling());
   };
 
   const canThrow = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
