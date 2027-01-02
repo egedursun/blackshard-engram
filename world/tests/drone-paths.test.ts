@@ -6,6 +6,7 @@ import { DRONES, poseAt } from "../src/items/drones/flight";
 import type { DroneFlight } from "../src/protocol/DroneFlight";
 import { house } from "../src/house";
 import { buildBuilding, DOOR_RATE, doorInfos, doorOpenTarget } from "../src/scene/building";
+import { Collector, ceilingMaterials, doorCasings, raisedWalls } from "../src/scene/ceilings";
 import { greenhouseShell } from "../src/scene/greenhouse";
 import { gardenLayer } from "../src/garden/layer";
 import { PLANTS, STAGES } from "../src/garden/catalog";
@@ -126,6 +127,14 @@ beforeAll(async () => {
   const building = buildBuilding();
   building.group.updateMatrixWorld(true);
   add("building", building.group);
+  // First person's raised walls with the lintel over every door, and the doors' casings: flights are shared by every
+  // view, so a drone passes under each door head there too.
+  const raised = new Collector();
+  raisedWalls(raised);
+  doorCasings(raised);
+  const walls = new THREE.Group();
+  for (const m of raised.meshes("first-person.walls", ceilingMaterials())) walls.add(m);
+  add("first person", walls);
   if (house.rooms.sera) {
     const shell = greenhouseShell(house.rooms.sera);
     shell.updateMatrixWorld(true);
@@ -143,7 +152,7 @@ describe("every drone flight the server plans, against the house as it is drawn"
     expect(new Set(FLIGHTS.map((f) => f.drone)).size).toBe(DRONES.count);
   });
 
-  it("never touches a wall, a door, a lamp, a piece of furniture, a plant or the greenhouse along the whole path", () => {
+  it("never touches a wall, a door, a lintel, a lamp, a piece of furniture, a plant or the greenhouse along the whole path", () => {
     const found: string[] = [];
     for (const f of FLIGHTS) {
       const view = { dock: f.drone, docked_at: 0, flight: flightOf(f) };

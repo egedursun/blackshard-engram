@@ -106,6 +106,22 @@ impl Sim {
     }
 }
 
+/// The doors a flight passes through: those whose lintel the drone's body comes under.
+fn doors_crossed(f: &Flight) -> std::collections::BTreeSet<usize> {
+    let mut out = std::collections::BTreeSet::new();
+    let mut t = f.start();
+    while t <= f.end() {
+        let here = xy(f.at(t));
+        for (n, h) in door_heads().iter().enumerate() {
+            if to_lintel(here, h) < R::RADIUS_M {
+                out.insert(n);
+            }
+        }
+        t += 50;
+    }
+    out
+}
+
 fn check_flight(k: usize, f: &Flight) {
     assert_eq!(f.points.len(), f.times.len());
     assert!(f.times.windows(2).all(|w| w[0] < w[1]), "times rise");
@@ -128,11 +144,13 @@ fn check_flight(k: usize, f: &Flight) {
             assert!(in_corridor(here) || room_of(here) != crate::text::here::CORRIDOR || clearance(here) >= R::RADIUS_M);
         }
         for h in door_heads() {
-            if to_segment(here, h.a, h.b) <= R::RADIUS_M + 0.05 {
+            if to_lintel(here, h) <= R::RADIUS_M + 0.05 {
                 assert!(
                     p[2] + R::HALF_H <= h.head - R::HEAD_MARGIN_M + 1e-6,
-                    "drone {k} at {p:?} hits the head of a door at {}",
-                    h.head
+                    "drone {k} at {p:?} hits the {} m head of the {} door ({})",
+                    h.head,
+                    h.room,
+                    h.side
                 );
             }
         }
@@ -220,10 +238,12 @@ fn every_mission_flight_keeps_clear_of_walls_and_furniture_above_heads_and_under
     assert!(missions().iter().any(|m| m.kind == DroneMission::Inspect));
     let beds: usize = missions().iter().filter(|m| m.room == R::GREENHOUSE_ROOM).map(|m| m.stops.len()).sum();
     assert_eq!(beds, house().copies_of(R::GREENHOUSE_BED).count(), "every greenhouse bed is on a misting round");
+    let mut crossed = std::collections::BTreeSet::new();
     for (i, m) in missions().iter().enumerate() {
         for k in 0..R::COUNT {
             let f = plan(k, m, Some(i), T0, None).unwrap_or_else(|| panic!("drone {k} finds no way to {}", m.target));
             check_flight(k, &f);
+            crossed.extend(doors_crossed(&f));
             assert_eq!(f.works.len(), m.stops.len());
             for (w, s) in f.works.iter().zip(&m.stops) {
                 assert_eq!(w.kind, s.work);
@@ -244,10 +264,38 @@ fn every_mission_flight_keeps_clear_of_walls_and_furniture_above_heads_and_under
         let k = n % R::COUNT;
         if let Some(f) = plan(k, &m, None, T0, Some(*e)) {
             check_flight(k, &f);
+            crossed.extend(doors_crossed(&f));
             greeted += 1;
         }
     }
     assert!(greeted > 40, "{greeted}");
+    let house_heads = crossed.iter().filter(|n| door_heads()[**n].head == house().raw.door_head).count();
+    assert!(
+        crossed.iter().any(|n| door_heads()[*n].room == R::GREENHOUSE_ROOM) && house_heads >= 12,
+        "the flights pass through only {} doors, {house_heads} of them under the house's door head",
+        crossed.len()
+    );
+}
+
+#[test]
+fn every_door_of_the_house_has_a_head_the_drones_fly_under() {
+    let raw = &house().raw;
+    assert_eq!(door_heads().len(), raw.doors.len(), "every door has a head");
+    for (d, h) in raw.doors.iter().zip(door_heads()) {
+        assert_eq!((h.room, h.side), (d.room.as_str(), d.side.as_str()));
+        let own = R::DOOR_HEADS.iter().find(|(r, _)| *r == d.room).map(|h| h.1);
+        assert_eq!(h.head, own.unwrap_or(raw.door_head), "the {} door ({})", d.room, d.side);
+        assert!(
+            h.head - R::HALF_H - R::HEAD_MARGIN_M >= R::MIN_Z,
+            "a drone fits under the {} door above heads",
+            d.room
+        );
+        let mid = Point {
+            x: (h.a.x + h.b.x) / 2.0,
+            y: (h.a.y + h.b.y) / 2.0,
+        };
+        assert!(cap_at(mid, R::LANES_Z[R::COUNT - 1]) + R::HALF_H <= h.head - R::HEAD_MARGIN_M + 1e-9);
+    }
 }
 
 #[test]
@@ -556,8 +604,15 @@ fn the_screen_reads_the_docks_and_heights_from_the_exported_file() {
     let d: Vec<P3> = serde_json::from_value(v["docks"].clone()).unwrap();
     assert_eq!(d, docks());
     assert_eq!(v["min_z"], R::MIN_Z);
-    assert_eq!(v["door_heads"][0]["room"], "sera");
-    assert_eq!(v["door_heads"][0]["head"], 2.25);
+    let heads = v["door_heads"].as_array().unwrap();
+    assert_eq!(heads.len(), house().raw.doors.len(), "a head for every door");
+    for (e, (d, h)) in heads.iter().zip(house().raw.doors.iter().zip(door_heads())) {
+        assert_eq!((e["room"].as_str(), e["side"].as_str()), (Some(d.room.as_str()), Some(d.side.as_str())));
+        assert_eq!((e["a"].as_f64(), e["b"].as_f64(), e["head"].as_f64()), (Some(d.a), Some(d.b), Some(h.head)));
+    }
+    let head = |room: &str| heads.iter().find(|e| e["room"] == room).and_then(|e| e["head"].as_f64());
+    assert_eq!(head("sera"), Some(2.25));
+    assert_eq!(head("salon"), Some(house().raw.door_head));
 }
 
 #[test]
