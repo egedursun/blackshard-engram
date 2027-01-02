@@ -207,6 +207,8 @@ pub struct Balance {
     pub next_release_at: Option<i64>,
     #[serde(default)]
     pub next_release_micro: i64,
+    #[serde(default)]
+    pub gift_micro: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

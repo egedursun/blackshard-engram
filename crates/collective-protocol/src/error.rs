@@ -60,6 +60,8 @@ pub struct ErrorBody {
     pub retry_after_secs: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maintenance: Option<Maintenance>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gift_only: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
@@ -89,7 +91,11 @@ pub struct Maintenance {
 
 impl ErrorBody {
     pub fn new(code: ErrorCode) -> Self {
-        Self { code, retry_after_secs: None, maintenance: None }
+        Self { code, retry_after_secs: None, maintenance: None, gift_only: false }
+    }
+
+    pub fn gift_only() -> Self {
+        Self { gift_only: true, ..Self::new(ErrorCode::InsufficientBalance) }
     }
 }
 
@@ -149,9 +155,22 @@ mod tests {
         }
         let later: ErrorBody = serde_json::from_str(r#"{"code":"balance_exhausted","detail":1}"#).unwrap();
         assert_eq!(later.code, ErrorCode::Unknown);
-        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None };
+        let locked = ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(30), maintenance: None, gift_only: false };
         assert_eq!(serde_json::to_string(&locked).unwrap(), r#"{"code":"locked","retry_after_secs":30}"#);
         assert_eq!(serde_json::from_str::<ErrorBody>(r#"{"code":"locked","retry_after_secs":30}"#).unwrap(), locked);
+    }
+
+    #[test]
+    fn a_refusal_only_gift_credit_could_pay_names_itself_and_older_apps_still_read_insufficient_balance() {
+        let wire = serde_json::to_string(&ErrorBody::gift_only()).unwrap();
+        assert_eq!(wire, r#"{"code":"insufficient_balance","gift_only":true}"#);
+        assert_eq!(serde_json::from_str::<ErrorBody>(&wire).unwrap(), ErrorBody::gift_only());
+        assert!(!serde_json::to_string(&ErrorBody::new(ErrorCode::InsufficientBalance)).unwrap().contains("gift_only"), "a plain refusal stays as it was");
+        #[derive(Deserialize)]
+        struct OlderBody {
+            code: ErrorCode,
+        }
+        assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, ErrorCode::InsufficientBalance);
     }
 
     #[test]

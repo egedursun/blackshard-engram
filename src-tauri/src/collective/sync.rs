@@ -257,8 +257,12 @@ fn reservation_micro(bytes: u64, micro_per_gb: i64) -> i64 {
     ((i128::from(bytes) * i128::from(micro_per_gb) + GB - 1) / GB) as i64
 }
 
-fn reservation_fits(needed_micro: i64, available_micro: i64, held_micro: i64) -> bool {
-    let can_hold = available_micro + held_micro;
+fn holdable(balance: &collective_protocol::api::Balance) -> i64 {
+    balance.available_micro - balance.gift_micro.max(0)
+}
+
+fn reservation_fits(needed_micro: i64, holdable_micro: i64, held_micro: i64) -> bool {
+    let can_hold = holdable_micro + held_micro;
     can_hold > 0 && can_hold >= needed_micro
 }
 
@@ -386,7 +390,7 @@ pub async fn run(state: &AppState, data: Arc<UserData>, report: Report) -> Resul
     if let Some(balance) = remote.balance {
         let prices: collective_protocol::api::Prices = super::setup::prices_with(&client).await?;
         let needed = reservation_micro(after, prices.reservation_micro_per_gb) + reservation_micro(index_disk(index_bytes, prices.index_disk_ppm), prices.index_reservation_micro_per_gb);
-        if !reservation_fits(needed, balance.available_micro, remote.reservation_micro) {
+        if !reservation_fits(needed, holdable(&balance), remote.reservation_micro) {
             local.note = Some(if balance.available_micro > 0 { Note::ReservationShort } else { Note::BalanceOut });
             super::save(state, &profile, &local)?;
             return Ok(idle);
@@ -495,6 +499,9 @@ mod tests {
         assert!(reservation_fits(reservation_micro(2 << 30, per_gb), 4_000_000, 2_000_000), "what the copy already holds counts toward the new size");
         assert!(!reservation_fits(reservation_micro(2 << 30, per_gb), 3_000_000, 2_000_000));
         assert!(!reservation_fits(0, 0, 0), "an empty balance never syncs");
+        let gifted: collective_protocol::api::Balance = serde_json::from_value(serde_json::json!({ "balance_micro": 9_000_000, "reserved_micro": 0, "available_micro": 9_000_000, "copies": 1, "bytes": 0, "index_bytes": 0, "purchased_micro": 4_000_000, "gift_micro": 5_000_000 })).unwrap();
+        assert_eq!(holdable(&gifted), 4_000_000, "a reservation never holds gift credit");
+        assert!(reservation_fits(reservation_micro(2 << 30, per_gb), gifted.available_micro, 0) && !reservation_fits(reservation_micro(2 << 30, per_gb), holdable(&gifted), 0), "the gift would have covered it, but a hold can't use it");
         assert_eq!(index_disk(1_000_000, 1_500_000), 1_500_000, "the index reserves for its share of the disk, not just its record bytes");
         assert_eq!(index_disk(10, 0), 10);
     }

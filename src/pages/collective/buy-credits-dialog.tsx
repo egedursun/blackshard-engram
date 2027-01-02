@@ -25,6 +25,8 @@ export interface BuyTarget {
   redeem: (code: string) => Promise<CollectiveGift>;
 }
 
+export const OWN_KEY: BuyTarget = { start: api.collectivePurchase, custom: api.collectiveTopUp, redeem: api.collectiveGiftRedeem };
+
 const SELECTED_BORDER = {
   background: "linear-gradient(color-mix(in oklab, var(--card) 88%, var(--brand-violet)), var(--card)) padding-box, linear-gradient(135deg, var(--brand-violet), var(--brand-cyan) 55%, var(--brand-pink)) border-box",
 };

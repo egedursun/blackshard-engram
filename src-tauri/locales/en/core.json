@@ -1279,6 +1279,7 @@
       "copy_deleted": "This copy was deleted from Collective.",
       "copy_removed": "This copy was removed from Collective.",
       "insufficient_balance": "The balance isn't enough for this.",
+      "gift_only": "Gift credit can't be spent on paid replies; you can buy credits.",
       "credit_key_unknown": "This credit key wasn't found.",
       "credit_key_unverified": "This credit key's email isn't verified yet.",
       "wrong_code": "The code is wrong or has expired.",

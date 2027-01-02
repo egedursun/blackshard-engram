@@ -18,6 +18,8 @@ pub enum AppError {
     Internal(String),
     #[error("{0}")]
     Cancelled(String),
+    #[error("{0}")]
+    GiftOnly(String),
 }
 
 impl AppError {
@@ -31,6 +33,7 @@ impl AppError {
             AppError::Network(_) => "network",
             AppError::Internal(_) => "internal",
             AppError::Cancelled(_) => "cancelled",
+            AppError::GiftOnly(_) => "gift_only",
         }
     }
 }
@@ -68,6 +71,7 @@ mod tests {
             (AppError::Transcription("t".into()), "transcription"),
             (AppError::Internal("i".into()), "internal"),
             (AppError::Cancelled("c".into()), "cancelled"),
+            (AppError::GiftOnly("g".into()), "gift_only"),
         ];
         for (error, code) in cases {
             let wire = serde_json::to_value(&error).unwrap();

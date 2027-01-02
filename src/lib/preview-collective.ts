@@ -24,6 +24,7 @@ let openedPassword = "";
 let waitingMicro = 0;
 
 const params = new URLSearchParams(window.location.search);
+let giftMicro = Number(params.get("giftcredit") ?? 0) * MICRO;
 const PAYOUT_PAGE = 20;
 const OFFICIAL_URL = "https://collective.blackshard.app";
 const previewCheckout = (params.get("checkout") as CollectiveCheckout | null) ?? "simulated";
@@ -79,12 +80,12 @@ function earningsSplit() {
   return { purchasedMicro: purchased, withdrawableMicro: withdrawable, blockedMicro, nextReleaseAt: next, nextReleaseMicro: next === null ? 0 : blocked.filter((b) => b.opens === next).reduce((sum, b) => sum + b.micro, 0) };
 }
 
-const bare = (micro: number): CollectiveBalance => ({ balanceMicro: micro, reservedMicro: 0, availableMicro: micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 });
+const bare = (micro: number): CollectiveBalance => ({ balanceMicro: micro, reservedMicro: 0, availableMicro: micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: 0 });
 
 const balance = (): CollectiveBalance => {
   const others = ledger.some((e) => e.copy === OTHER_COPY) ? 1 : 0;
   const own = status.started ? 1 : 0;
-  return { balanceMicro, reservedMicro, availableMicro: balanceMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000, ...earningsSplit() };
+  return { balanceMicro: balanceMicro + giftMicro, reservedMicro, availableMicro: balanceMicro + giftMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000, ...earningsSplit(), giftMicro };
 };
 
 async function payoutMessage(key: string): Promise<{ code: string; message: string }> {
@@ -175,7 +176,7 @@ async function redeemGift(code: string, key: string | null) {
     waitingMicro += GIFT_MICRO;
     return { creditsMicro: GIFT_MICRO, balance: balance() };
   }
-  balanceMicro += GIFT_MICRO;
+  giftMicro += GIFT_MICRO;
   ledger.unshift({ at: Date.now(), kind: "gift", amountMicro: GIFT_MICRO, copy: null });
   return { creditsMicro: GIFT_MICRO, balance: balance() };
 }

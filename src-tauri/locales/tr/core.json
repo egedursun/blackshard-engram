@@ -1279,6 +1279,7 @@
       "copy_deleted": "Bu kopya Collective'den silinmiş.",
       "copy_removed": "Bu kopya Collective'den kaldırılmış.",
       "insufficient_balance": "Bakiye bu işlem için yetmiyor.",
+      "gift_only": "Hediye kredi ücretli cevaplara harcanamaz; kredi satın alabilirsin.",
       "credit_key_unknown": "Bu kredi anahtarı bulunamadı.",
       "credit_key_unverified": "Bu kredi anahtarının e-postası henüz doğrulanmamış.",
       "wrong_code": "Kod yanlış ya da süresi dolmuş.",

@@ -332,9 +332,9 @@ mod tests {
                 fake.fail("POST", gift_paths::REDEEM, status, refused);
                 assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::i18n::t(key), "{refused:?}");
             }
-            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::RateLimited, retry_after_secs: Some(42), maintenance: None }).unwrap()));
+            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::RateLimited, retry_after_secs: Some(42), maintenance: None, gift_only: false }).unwrap()));
             assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::t!("core.collective.errors.rate_limited", seconds = 42));
-            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(600), maintenance: None }).unwrap()));
+            fake.on("POST", gift_paths::REDEEM, |_| (429, serde_json::to_vec(&collective_protocol::ErrorBody { code: ErrorCode::Locked, retry_after_secs: Some(600), maintenance: None, gift_only: false }).unwrap()));
             assert_eq!(redeem_gift(&p.state, &p.data.vault, &code, None).await.unwrap_err().to_string(), crate::t!("core.collective.errors.locked_minutes", minutes = 10));
         }
 

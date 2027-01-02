@@ -263,7 +263,9 @@ mod tests {
         assert_eq!(serde_json::to_string(&GiftRedeem { code: "BSG-X".into() }).unwrap(), r#"{"code":"BSG-X"}"#);
         assert_eq!(paths::copy_redeem("ab"), "/v1/copies/ab/gift-codes/redeem");
         let redeemed: GiftRedeemed = serde_json::from_str(r#"{"credits_micro":5000000,"balance":{"balance_micro":5000000,"reserved_micro":0,"available_micro":5000000}}"#).unwrap();
-        assert_eq!((redeemed.credits_micro, redeemed.balance.available_micro), (5_000_000, 5_000_000));
+        assert_eq!((redeemed.credits_micro, redeemed.balance.available_micro, redeemed.balance.gift_micro), (5_000_000, 5_000_000, 0), "a server that doesn't split out gift credit reads as none");
+        let split: Balance = serde_json::from_str(r#"{"balance_micro":9000000,"reserved_micro":0,"available_micro":9000000,"purchased_micro":4000000,"gift_micro":5000000}"#).unwrap();
+        assert_eq!((split.purchased_micro, split.gift_micro), (4_000_000, 5_000_000));
     }
 
     #[cfg(feature = "vectors")]

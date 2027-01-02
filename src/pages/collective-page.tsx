@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { CloudUpload, Coins, Ghost } from "lucide-react";
 
-import { api } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatCredits, formatDateTime } from "@/lib/format";
 import { prefs } from "@/lib/utils";
@@ -10,7 +9,7 @@ import { Page } from "@/components/layout/page";
 import { TabTile, useTabKeys } from "@/components/ui/tab-tile";
 import { Segmented } from "@/components/ui/segmented";
 import { useIsPhone } from "@/lib/use-phone";
-import { BuyCreditsDialog } from "./collective/buy-credits-dialog";
+import { BuyCreditsDialog, OWN_KEY } from "./collective/buy-credits-dialog";
 import { CollectiveStates } from "./collective/collective-states";
 import { CreditsPanel } from "./collective/credits-panel";
 import { SpectersPanel } from "./collective/specters-panel";
@@ -25,7 +24,6 @@ export type Tab = "sync" | "credits" | "specters";
 const TABS: Tab[] = ["sync", "credits", "specters"];
 const STORE = "blackshard.collective.tab";
 
-const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp, redeem: api.collectiveGiftRedeem };
 
 const keepTogether = (text: string) => text.replace(/ /g, " ");
 
@@ -97,7 +95,7 @@ export function CollectiveView({ profileId, onNavigate, state, specters, notices
         {tab === "credits" && <CreditsPanel profileId={profileId} state={state} onBuy={buy} />}
         {tab === "specters" && <SpectersPanel state={state} specters={specters} onBuy={buy} onNavigate={onNavigate} />}
       </div>
-      {!state.internal && <BuyCreditsDialog open={buying} target={BUY_TARGET} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />}
+      {!state.internal && <BuyCreditsDialog open={buying} target={OWN_KEY} balance={balance ?? null} joining={!started} onClose={() => setBuying(false)} onPaid={() => void refresh()} />}
       <SupportLine notices={notices} />
     </Page>
   );

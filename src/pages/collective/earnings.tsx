@@ -4,6 +4,7 @@ import {
   Banknote,
   CircleX,
   ExternalLink,
+  Gift,
   HandCoins,
   Hourglass,
   Landmark,
@@ -91,7 +92,7 @@ function Figure({
   label: string;
   micro: number;
   sub: string;
-  tone: "gain" | "held" | "plain";
+  tone: "gain" | "held" | "plain" | "gift";
 }) {
   return (
     <div className="flex min-w-0 items-start gap-3 rounded-xl bg-background/40 px-4 py-3 ring-1 ring-inset ring-border/60">
@@ -102,7 +103,9 @@ function Figure({
             ? "bg-success/12 text-success ring-success/25"
             : tone === "held"
               ? "bg-warning/10 text-warning ring-warning/25"
-              : "bg-accent/60 text-muted-foreground ring-border/60",
+              : tone === "gift"
+                ? "bg-brand-pink/12 text-brand-pink ring-brand-pink/25"
+                : "bg-accent/60 text-muted-foreground ring-border/60",
         )}
       >
         <Icon className="size-4" aria-hidden="true" />
@@ -282,6 +285,7 @@ export function EarningsSection({
         )
       : "—";
   const inDebt = balance.balanceMicro < 0;
+  const gifted = balance.giftMicro > 0;
   const reason = inDebt
     ? E.inDebt
     : balance.withdrawableMicro <= 0
@@ -310,7 +314,7 @@ export function EarningsSection({
       }
     >
       <div className="space-y-3">
-        <div className="grid gap-2.5 sm:grid-cols-3">
+        <div data-balance-figures className={cn("grid gap-2.5", gifted ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3")}>
           <Figure
             icon={HandCoins}
             label={E.withdrawable}
@@ -338,8 +342,9 @@ export function EarningsSection({
             sub={E.purchasedSub}
             tone="plain"
           />
+          {gifted && <Figure icon={Gift} label={E.gift} micro={balance.giftMicro} sub={E.giftSub} tone="gift" />}
         </div>
-        <p className="text-[12px] leading-5 text-muted-foreground">{E.order}</p>
+        <p className="text-[12px] leading-5 text-muted-foreground">{gifted ? `${E.order} ${E.orderGift}` : E.order}</p>
         {inDebt && <p className="text-[12.5px] text-warning">{E.inDebt}</p>}
         {payouts?.provider === "simulated" && balance.blockedMicro > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border/80 px-4 py-2.5">

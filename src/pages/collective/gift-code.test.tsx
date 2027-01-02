@@ -13,7 +13,7 @@ const CODE = vectors[4].code;
 const BARE = CODE.replace(/^BSG/, "").replace(/-/g, "");
 
 function gift(credits: number): CollectiveGift {
-  return { creditsMicro: credits * micro, balance: { balanceMicro: 0, reservedMicro: 0, availableMicro: credits * micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: credits * micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0 } };
+  return { creditsMicro: credits * micro, balance: { balanceMicro: 0, reservedMicro: 0, availableMicro: credits * micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: 0, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: credits * micro } };
 }
 
 function show(redeem = vi.fn(async () => gift(25))) {

@@ -42,6 +42,7 @@ export interface CollectiveBalance {
   blockedMicro: number;
   nextReleaseAt: number | null;
   nextReleaseMicro: number;
+  giftMicro: number;
 }
 
 export type CollectiveLedgerKind =

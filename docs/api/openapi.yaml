@@ -15825,6 +15825,8 @@ components:
             - "null"
         nextReleaseMicro:
           type: number
+        giftMicro:
+          type: number
       required:
         - balanceMicro
         - reservedMicro
@@ -15837,6 +15839,7 @@ components:
         - blockedMicro
         - nextReleaseAt
         - nextReleaseMicro
+        - giftMicro
     CollectiveCard:
       type: object
       properties:
@@ -19507,6 +19510,7 @@ components:
           type: string
           enum:
             - balance
+            - gift_only
             - price_changed
             - unreachable
             - queue_full
