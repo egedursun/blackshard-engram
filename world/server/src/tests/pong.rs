@@ -135,6 +135,13 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
         throws.iter().any(|t| t["by"] == "engram" && t["drunk"].as_u64().unwrap() > 0),
         "the engram throws with what it has drunk in its hand"
     );
+    let wait = sc.w.app.rules.pong_engram_wait_ms;
+    for pair in throws.windows(2) {
+        if pair[0]["by"] == "owner" && pair[1]["by"] == "engram" {
+            let gap = pair[1]["at"].as_i64().unwrap() - pair[0]["at"].as_i64().unwrap();
+            assert!(gap >= wait, "the engram throws only once the owner's ball has had its {wait} ms: {gap} ms");
+        }
+    }
     let engram_drank = g["pong"]["lost"][1].as_u64().unwrap();
     assert_eq!(engram_drank, owner_hits, "every cup the owner sank came off the engram's side");
     let row =
@@ -188,6 +195,8 @@ async fn the_engram_throws_two_a_turn_from_facts_only_a_named_cup_must_be_on_the
             "adlı oyuncunun bardakları (sen bunlara atarsın): 10 tane: 1 (0, 299)",
             " 7   8   9  10",
             "Atış sırası sende: turun 1. atışı (2 atıştan).",
+            "Beer pong seviyen acemi (bundan önce bitirdiğin 0 oyun)",
+            "bir sonraki seviye 3 oyunda",
         ],
     );
     for advice in ["öneri", "should", "strateji", "dene "] {
@@ -215,7 +224,7 @@ async fn the_engram_throws_two_a_turn_from_facts_only_a_named_cup_must_be_on_the
     has_all(
         state,
         &[
-            "Sarhoşluk düzeyin 2/3: elinin değişkenliği %14 daha geniş.",
+            "Sarhoşluk düzeyin 2/3: elinin değişkenliği %20 daha geniş.",
             "Son atışın: (0, 140) noktasına 0,50 güçle attın",
         ],
     );

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ActivityPage, ActivityRecord } from "../../src/protocol";
 import { shownInput } from "../../src/panel/activity";
 import { ApiError, rig, settle, snapshot, text } from "./rig";
+import { pick } from "./pick";
 
 const rec = (id: number, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
   id,
@@ -61,10 +62,10 @@ describe("the activity log window", () => {
   it("filters, sorts, searches, shows pastimes and pages like BlackShard's lists", async () => {
     const { r, win } = await opened();
     fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
-    fireEvent.change(within(win).getByRole("combobox", { name: "Tür" }), { target: { value: "life" } });
+    await pick(within(win).getByRole("combobox", { name: "Tür" }), "life");
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "life" });
-    fireEvent.change(within(win).getByRole("combobox", { name: "Sıra" }), { target: { value: "longest" } });
+    await pick(within(win).getByRole("combobox", { name: "Sıra" }), "longest");
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith({ offset: 0, limit: 20, kind: "life", sort: "longest" });
     fireEvent.change(within(win).getByRole("searchbox"), { target: { value: "uyku" } });
@@ -197,7 +198,7 @@ describe("the activity log window", () => {
     const { r, win } = await opened();
     r.api.activity.mockResolvedValue(pageOf([]));
     fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
-    fireEvent.change(within(win).getByRole("combobox", { name: "Tür" }), { target: { value: "life" } });
+    await pick(within(win).getByRole("combobox", { name: "Tür" }), "life");
     await settle();
     const empty = win.querySelector("[data-list-empty]") as HTMLElement;
     expect(empty.textContent).toContain("Bu filtrelerle kayıt yok");

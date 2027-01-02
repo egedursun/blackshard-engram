@@ -26,8 +26,15 @@ export const PONG = {
   gravity: data.gravity,
   speed: data.speed,
   clean: mm(data.clean),
-  // How much of a release's speed away from the natural one the owner's throw is worked out at (the rest lands short or long).
+  // How much of a release's speed away from the depth's natural one the owner's throw is worked out at (none: the rest
+  // lands short or long), the natural lob's launch angle, and the power meter (rules/pong.rs METER).
   ownerFeel: data.owner_feel,
+  naturalPitch: data.natural_pitch,
+  meter: { cycle: data.meter.cycle, band: data.meter.band_mm },
+  // The owner's aim sway at the rack (mm): aim/rules.ts PONG_SWAY.
+  swayMm: data.sway_mm,
+  // A ball on a rim goes in with this chance at the rim's inner edge, falling off to none at its outer edge (its power).
+  rimIn: data.rim_in,
   rack: data.rack as RackCup[],
   small: data.small as RackCup[],
   playout: data.playout_ms / 1000,

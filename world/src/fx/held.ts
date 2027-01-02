@@ -139,13 +139,34 @@ function ride(o: THREE.Object3D, top: number): void {
   for (const r of v.rides) r.mesh.position.y = r.y + top - v.drinks[0].top;
 }
 
-export type HeldLayer = { group: THREE.Group; update(s: Solved | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
+// ---- a move's props built ahead -------------------------------------------------------------------------------------
+// The layer builds a prop the first time a frame holds more of its kind than it has, and keeps it. A move whose props
+// grow as it goes on (Never have I ever's row of the owner's glasses: one more empty glass for every shot, a new row
+// of full ones every sixth) built props all game long, each with its own materials, a frame's work in the middle of
+// play. Such a move names the most of each kind it ever holds at once (`heldPool`), and the layer builds them as the
+// move starts, a few a frame (HELD_POOL_PER_FRAME), so the rest of the play builds nothing.
+
+export const HELD_POOL_PER_FRAME = 6;
+
+const POOLS = new Map<string, () => Record<string, number>>();
+
+export function heldPool(move: string, most: () => Record<string, number>): void {
+  POOLS.set(move, most);
+}
+
+// Worked out once each time a layer meets the move (the layer keeps what it built), so nothing is cached here.
+export const poolOf = (move: string): Record<string, number> | null => POOLS.get(move)?.() ?? null;
+
+export type HeldLayer = { group: THREE.Group; update(s: (Solved & { move?: string | null }) | null): void; shown(): { kind: string; opacity: number; position: THREE.Vector3 }[] };
 
 export function heldLayer(): HeldLayer {
   const group = new THREE.Group();
   group.name = "held";
   const pool = new Map<string, THREE.Object3D[]>();
   let current: { kind: string; opacity: number; position: THREE.Vector3 }[] = [];
+  // The pooled move last seen, and what of its pool is still to build.
+  let pooled: string | null = null;
+  let due: [string, number][] = [];
   const get = (kind: string, n: number): THREE.Object3D => {
     const list = pool.get(kind) ?? [];
     while (list.length <= n) {
@@ -164,9 +185,26 @@ export function heldLayer(): HeldLayer {
     pool.set(kind, list);
     return list[n];
   };
+  const reserve = (move: string | null | undefined) => {
+    if (move && move !== pooled) {
+      pooled = move;
+      due = Object.entries(POOLS.get(move)?.() ?? {});
+    }
+    for (let built = 0; due.length && built < HELD_POOL_PER_FRAME; ) {
+      const [kind, n] = due[0];
+      const have = pool.get(kind)?.length ?? 0;
+      if (have >= n) due.shift();
+      else {
+        get(kind, have);
+        built++;
+      }
+    }
+  };
   return {
     group,
     update(s) {
+      // Built before everything is hidden below, so a prop built ahead stays hidden until a frame holds it.
+      reserve(s?.move);
       for (const list of pool.values()) for (const o of list) o.visible = false;
       current = [];
       if (!s) return;

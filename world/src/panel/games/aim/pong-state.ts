@@ -127,15 +127,51 @@ export function speedOf(power: number): number {
   return PONG.speed.min + Math.max(0, Math.min(1, power)) * (PONG.speed.max - PONG.speed.min);
 }
 
+export function powerOf(speed: number): number {
+  return Math.max(0, Math.min(1, (speed - PONG.speed.min) / (PONG.speed.max - PONG.speed.min)));
+}
+
+/// The speed whose lob at the natural launch angle comes down on rack point (x, y) mm: the engine's `natural_speed`.
+export function naturalSpeed(x: number, y: number): number {
+  const d = Math.hypot(PONG.table.length + PONG.release.back - y / 1000, x / 1000);
+  const c = Math.cos(PONG.naturalPitch);
+  const t = Math.tan(PONG.naturalPitch);
+  return Math.sqrt((PONG.gravity * d * d) / (2 * c * c * (d * t + drop())));
+}
+
+/// The rack depth (mm) a launch comes down at through the rim plane: the engine's `fly`.
+function reachY(pitch: number, yaw: number, speed: number): number {
+  const vh = speed * Math.cos(pitch);
+  const vz = speed * Math.sin(pitch);
+  const t = (vz + Math.sqrt(vz * vz + 2 * PONG.gravity * drop())) / PONG.gravity;
+  return (PONG.table.length + PONG.release.back - vh * Math.cos(yaw) * t) * 1000;
+}
+
+/// The meter's sweet band for an aim at (x, y) mm, as the engine's `sweet`: the powers whose lob (worked out at the
+/// depth's natural speed, thrown at the power's) comes down within the meter's band of the aimed depth, and its middle.
+/// The far cups' band sits higher and is narrower.
+export function sweetOf(x: number, y: number): { lo: number; mid: number; hi: number } {
+  const nat = naturalSpeed(x, y);
+  const { pitch, yaw } = lobTo(x, y, nat);
+  const reach = (power: number) => reachY(pitch, yaw, speedOf(power));
+  const mid = powerOf(nat);
+  const h = 1e-4;
+  const per = Math.max(1e-6, Math.abs((reach(mid - h) - reach(mid + h)) / (2 * h)));
+  const half = PONG.meter.band / per;
+  return { lo: mid - half, mid, hi: mid + half };
+}
+
 // ---- what the pane has shown: the pinned scoreboard follows the throws as they land in the scene ---------------
 
-type Shown = { game: number; shown: number } | null;
+/// `shown`: the throws whose landing the pane has shown (the racks and tallies follow these); `done`: the throws it has
+/// played out to their end (the turn follows these, as the owner's controls do).
+type Shown = { game: number; shown: number; done?: number } | null;
 
 let shownNow: Shown = null;
 const listeners = new Set<() => void>();
 
 export function publishShown(next: Shown): void {
-  if (next?.game === shownNow?.game && next?.shown === shownNow?.shown) return;
+  if (next?.game === shownNow?.game && next?.shown === shownNow?.shown && next?.done === shownNow?.done) return;
   shownNow = next;
   for (const l of listeners) l();
 }
@@ -149,4 +185,11 @@ function subscribe(l: () => void): () => void {
 export function useShown(game: number, total: number): number {
   const s = useSyncExternalStore(subscribe, () => shownNow, () => shownNow);
   return s && s.game === game ? Math.min(total, s.shown) : total;
+}
+
+/// How many of game `game`'s throws the pane has played out to their end, drinks and follows and all (all of them when
+/// the pane is not showing it): the turn the scoreboard lights goes by these.
+export function useDone(game: number, total: number): number {
+  const s = useSyncExternalStore(subscribe, () => shownNow, () => shownNow);
+  return s && s.game === game ? Math.min(total, s.done ?? s.shown) : total;
 }

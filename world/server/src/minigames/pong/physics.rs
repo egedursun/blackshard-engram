@@ -4,7 +4,9 @@
 //! hand's variation moves the launch, as in darts (minigames/darts/physics.rs).
 
 use crate::minigames::skill::Spread;
-use crate::rules::pong::{rim_h_m, Noise, GRAVITY, RELEASE_BACK_M, RELEASE_H_M, SPEED_MAX, SPEED_MIN, SPEED_NATURAL, SPEED_STRAIN, TABLE_M};
+use crate::rules::pong::{
+    rim_h_m, Noise, GRAVITY, METER, NATURAL_PITCH, RELEASE_BACK_M, RELEASE_H_M, SPEED_MAX, SPEED_MIN, SPEED_NATURAL, SPEED_STRAIN, TABLE_M,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Launch {
@@ -23,6 +25,11 @@ pub struct Flight {
 
 pub fn speed_of(power: f64) -> f64 {
     SPEED_MIN + power.clamp(0.0, 1.0) * (SPEED_MAX - SPEED_MIN)
+}
+
+/// The power that throws `speed`.
+pub fn power_of(speed: f64) -> f64 {
+    ((speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN)).clamp(0.0, 1.0)
 }
 
 /// How far along the table (metres, from the release) a point of the rack frame is.
@@ -67,6 +74,32 @@ pub fn fly(l: Launch) -> Flight {
     }
 }
 
+/// The speed whose lob at the natural launch angle (NATURAL_PITCH) comes down on (x, y): a far cup needs more of it.
+pub fn natural_speed(x_mm: f64, y_mm: f64) -> f64 {
+    let d = along_of(y_mm).hypot(x_mm / 1000.0);
+    let (c, t) = (NATURAL_PITCH.cos(), NATURAL_PITCH.tan());
+    (GRAVITY * d * d / (2.0 * c * c * (d * t + drop_m()))).sqrt()
+}
+
+/// The pane's sweet band for an aim at (x, y): the powers whose lob, worked out at the depth's natural speed and thrown
+/// at the power's, comes down within METER.band_mm of the aimed depth (the hand still), and its middle.
+pub fn sweet(x_mm: f64, y_mm: f64) -> (f64, f64, f64) {
+    let nat = natural_speed(x_mm, y_mm);
+    let aimed = solve(x_mm, y_mm, nat);
+    let reach = |power: f64| {
+        fly(Launch {
+            speed: speed_of(power),
+            ..aimed
+        })
+        .y
+    };
+    let mid = power_of(nat);
+    let h = 1e-4;
+    let per = ((reach(mid - h) - reach(mid + h)) / (2.0 * h)).abs().max(1e-6);
+    let half = METER.band_mm / per;
+    (mid - half, mid, mid + half)
+}
+
 /// The highest point of a launch above the hand (metres).
 pub fn apex(l: Launch) -> f64 {
     let vz = l.speed * l.pitch.sin();
@@ -78,17 +111,18 @@ pub fn strain(speed: f64) -> f64 {
     1.0 + SPEED_STRAIN * off * off
 }
 
-/// A throw at (x, y) with `power`: the launch worked out at the speed the hand means (the natural speed moved toward
-/// the thrown one by `feel`), thrown at the power's speed, with the hand's variation widened by the strain and by
-/// `spread` (1 sober; more when drunk).
+/// A throw at (x, y) with `power`: the launch worked out at the speed the hand means (the depth's natural speed moved
+/// toward the thrown one by `feel`), thrown at the power's speed, with the hand's variation widened by the strain and by
+/// `spread` (1 sober; more when drunk or unpractised).
 pub fn release(x_mm: f64, y_mm: f64, power: f64, feel: f64, noise: &Noise, spread_by: f64, spread: &mut dyn Spread) -> (Launch, Flight) {
     let speed = speed_of(power);
-    let meant = SPEED_NATURAL + (speed - SPEED_NATURAL) * feel.clamp(0.0, 1.0);
+    let nat = natural_speed(x_mm, y_mm);
+    let meant = nat + (speed - nat) * feel.clamp(0.0, 1.0);
     let aimed = Launch {
         speed,
         ..solve(x_mm, y_mm, meant)
     };
-    let k = strain(speed) * spread_by.max(1.0);
+    let k = strain(speed) * spread_by.max(0.0);
     let thrown = Launch {
         pitch: aimed.pitch + spread.normal() * noise.pitch * k,
         yaw: aimed.yaw + spread.normal() * noise.yaw * k,
@@ -100,7 +134,7 @@ pub fn release(x_mm: f64, y_mm: f64, power: f64, feel: f64, noise: &Noise, sprea
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rules::pong::{triangle, CUPS};
+    use crate::rules::pong::{triangle, CUPS, METER, NATURAL_PITCH};
 
     #[test]
     fn a_solved_launch_comes_down_on_its_aim_as_a_lob() {
@@ -127,7 +161,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_tuned_to_the_natural_throw_lands_a_weak_release_short_and_a_strong_one_long() {
+    fn the_owners_release_lands_on_the_aim_only_in_the_depths_sweet_band_and_the_far_cups_band_is_higher_and_narrower() {
         struct Still;
         impl Spread for Still {
             fn normal(&mut self) -> f64 {
@@ -142,15 +176,37 @@ mod tests {
             pitch: 0.0,
             speed: 0.0,
         };
-        let at = |power: f64, feel: f64| release(0.0, 180.0, power, feel, &still, 1.0, &mut Still).1.y;
-        assert!((at(0.5, 0.5) - 180.0).abs() < 0.01, "a natural release lands on the aim");
-        assert!((at(0.62, 1.0) - 180.0).abs() < 0.01, "the engram's throw is worked out at its own speed");
-        let (weak, strong) = (at(0.46, 0.5), at(0.54, 0.5));
+        let at = |y: f64, power: f64, feel: f64| release(0.0, y, power, feel, &still, 1.0, &mut Still).1.y;
+        for (_, x, y) in triangle(CUPS) {
+            let l = solve(x, y, natural_speed(x, y));
+            assert!(
+                (l.pitch - NATURAL_PITCH).abs() < 1e-6,
+                "every depth's natural lob leaves at the natural angle: {l:?}"
+            );
+        }
+        let (lo, mid, hi) = sweet(0.0, 180.0);
         assert!(
-            weak > 180.0 + 25.0 && weak < 180.0 + 140.0,
-            "a release a little early lands about a cup short: {weak}"
+            (at(180.0, mid, 0.0) - 180.0).abs() < 0.01,
+            "a release in the middle of the band lands on the aim"
         );
-        assert!(strong < 180.0 - 25.0 && strong > 180.0 - 140.0, "and a little late about a cup long: {strong}");
+        for edge in [lo, hi] {
+            assert!(
+                ((at(180.0, edge, 0.0) - 180.0).abs() - METER.band_mm).abs() < 1.0,
+                "the band's edges are band_mm off"
+            );
+        }
+        assert!((at(180.0, 0.62, 1.0) - 180.0).abs() < 0.01, "the engram's throw is worked out at its own speed");
+        let (weak, strong) = (at(180.0, mid - 0.03, 0.0), at(180.0, mid + 0.03, 0.0));
+        assert!(
+            weak > 180.0 + 46.0 && weak < 180.0 + 200.0,
+            "a release a little early lands a cup or so short: {weak}"
+        );
+        assert!(strong < 180.0 - 46.0 && strong > 180.0 - 200.0, "and a little late a cup or so long: {strong}");
+        let (flo, fmid, fhi) = sweet(0.0, 299.0);
+        let (blo, bmid, bhi) = sweet(0.0, 60.0);
+        assert!(bmid > mid && mid > fmid + 0.03, "the far cups need more power: {fmid} {mid} {bmid}");
+        assert!(bhi - blo < fhi - flo, "and a tighter release: {} vs {}", bhi - blo, fhi - flo);
+        assert!((0.3..0.7).contains(&fmid) && (0.3..0.7).contains(&bmid), "the rack's bands sit mid-meter");
         assert!(strain(6.4) > strain(4.9) && strain(3.6) > strain(4.9));
     }
 }

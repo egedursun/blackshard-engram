@@ -40,7 +40,7 @@ export interface HeaderMenuItem {
 
 const MENU_ITEM = "flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-foreground/90 outline-none select-none transition-colors data-[highlighted]:bg-accent data-[highlighted]:text-foreground";
 
-export function HeaderMenu({ items, onLang }: { items: HeaderMenuItem[]; onLang: (lang: Lang) => void }) {
+export function HeaderMenu({ items, account = [], onLang }: { items: HeaderMenuItem[]; account?: HeaderMenuItem[]; onLang: (lang: Lang) => void }) {
   const t = useUi();
   const lang = useLang();
   const container = useFloatingContainer();
@@ -67,7 +67,7 @@ export function HeaderMenu({ items, onLang }: { items: HeaderMenuItem[]; onLang:
               {item.label}
             </Menu.Item>
           ))}
-          <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+          {items.length > 0 && <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />}
           <Menu.Label className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-medium text-muted-foreground">{t.common.language}</Menu.Label>
           <Menu.RadioGroup value={lang} onValueChange={(next) => next !== lang && onLang(next as Lang)}>
             {LANGUAGES.map((l) => (
@@ -81,6 +81,17 @@ export function HeaderMenu({ items, onLang }: { items: HeaderMenuItem[]; onLang:
               </Menu.RadioItem>
             ))}
           </Menu.RadioGroup>
+          {account.length > 0 && (
+            <>
+              <Menu.Separator className="mx-1.5 my-1 h-px bg-border/70" />
+              {account.map((item) => (
+                <Menu.Item key={item.action} className={MENU_ITEM} onSelect={item.onSelect} data-action={item.action}>
+                  <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  {item.label}
+                </Menu.Item>
+              ))}
+            </>
+          )}
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>

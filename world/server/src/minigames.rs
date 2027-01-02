@@ -388,7 +388,7 @@ impl Game {
         let by = self.turn().unwrap_or(Player::Owner);
         if let Board::Pong(p) = &mut self.board {
             let aim = skill::clean_pong(aim, target, p.target())?;
-            let thrown = p.throw(aim, by, more.drunk, &mut skill::Fair { pull: &skill::FAIR }, crate::db::now_ms());
+            let thrown = p.throw(aim, by, more.drunk, more.practice, &mut skill::Fair { pull: &skill::FAIR }, crate::db::now_ms());
             return Ok(skill::Landed::Pong(Box::new(thrown)));
         }
         let aim = skill::clean(self.kind, aim, target).ok_or(GameWords::BadAim)?;
@@ -407,6 +407,14 @@ impl Game {
             _ => return Err(GameWords::BadAim),
         };
         Ok(landed)
+    }
+
+    /// Beer pong: when the engram's turn straight after the owner's throw may start (`wait` ms after that throw), or
+    /// None when the engram's turn does not follow an owner's throw.
+    pub fn wake_at(&self, wait: i64) -> Option<i64> {
+        let Board::Pong(p) = &self.board else { return None };
+        let last = p.throws.last()?;
+        (self.player_at(last.by) == Player::Owner && self.turn() == Some(Player::Engram)).then_some(last.at + wait)
     }
 
     pub fn turn(&self) -> Option<Player> {
@@ -1034,6 +1042,7 @@ impl AimIn {
                 }),
                 left: self.left,
                 drunk: 0,
+                practice: 0,
             },
         )
     }
@@ -1046,6 +1055,8 @@ pub struct Games {
     pub waking: Mutex<HashSet<i64>>,
     pub ending: Mutex<HashMap<i64, i64>>,
     pub staged: Mutex<HashSet<i64>>,
+    /// Worlds whose engram turn waits for the owner's ball to be seen (beer pong), with a wake already set.
+    pub held: Mutex<HashSet<i64>>,
 }
 
 pub fn export(config: &ts_rs::Config) -> Result<(), String> {

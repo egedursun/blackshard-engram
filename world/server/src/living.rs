@@ -1081,10 +1081,11 @@ impl App {
 
     pub fn here_note(&self, world: i64) -> NoteLines {
         let now = now_ms();
-        let (mut seen, loaded) = {
+        let (mut seen, loaded, engram_tv) = {
             let stages = self.body.guard();
             let loaded = stages.get(&world).is_some_and(|st| st.life.loaded);
-            (crate::body::here::seen_in(&stages, world, now), loaded)
+            let tv = stages.get(&world).and_then(|st| st.agent_tv());
+            (crate::body::here::seen_in(&stages, world, now), loaded, tv)
         };
         if !loaded {
             seen.drunk = self.stored_drunk(world, self.held_life_clock().unwrap_or(now) + self.clock_skew.load(Ordering::SeqCst));
@@ -1097,7 +1098,16 @@ impl App {
         seen.chores = crate::chores::due(&chores, self.chores_now());
         let told_from = now - crate::rules::chores::AUTO_TOLD_MS as i64;
         seen.taken = crate::chores::taken(&self.db(), world, told_from).unwrap_or_default();
-        crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules)
+        let mut lines = crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules);
+        // The person's own body in the world: one fact line after where the engram is (presence.rs).
+        if let Some(owner) = self.presence_of(world) {
+            for (all, lang) in [(&mut lines.tr, Lang::Tr), (&mut lines.en, Lang::En)] {
+                let name = self.person_label(world, lang).0;
+                let line = crate::here::owner_line(&owner, &name, Some(seen.at), engram_tv, now, lang, &self.rules);
+                all.insert(all.len().min(2), line);
+            }
+        }
+        lines
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {

@@ -712,7 +712,8 @@ impl Stage {
     fn may_visit(&self, spot: Point, item: Option<&Item>, now: i64) -> bool {
         let least = self.rules.wander_min_mm as f64 / 1000.0;
         let (spots, items) = (self.rest_ms(self.rules.spot_rest_ms), self.rest_ms(self.rules.visit_rest_ms));
-        self.life.left.is_none_or(|l| distance(l, spot) > least)
+        item.is_none_or(|i| !self.owner_holds(&i.id))
+            && self.life.left.is_none_or(|l| distance(l, spot) > least)
             && self.life.visits.iter().all(|v| {
                 let near = now - v.at < spots && distance(v.spot, spot) <= least;
                 let same = now - v.at < items && item.is_some_and(|i| v.item == Some(i.id.as_str()));

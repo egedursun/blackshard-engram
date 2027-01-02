@@ -533,6 +533,8 @@ impl App {
         let lang = self.lang_of_world(world);
         // The engram's own hand: at beer pong, what it has drunk widens its throw (pong.rs `drunk_spread`).
         more.drunk = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
+        // And what it has played before steadies it (pong.rs `practice`).
+        more.practice = self.game_pong_practice(world).unwrap_or(0);
         self.game_alter_as(world, Some(Player::Engram), |g, _| {
             if g.status == GameStatus::Paused {
                 return Err(Code::GamePaused);
@@ -555,6 +557,13 @@ impl App {
                 Err(reason) => Ok(Moved::Refused(reason)),
             }
         })
+    }
+
+    /// The engram's beer pong practice for the live game: the games of it finished before.
+    fn game_pong_practice(&self, world: i64) -> Option<u32> {
+        let db = self.db();
+        let game = store::current(&db, world).ok().flatten().filter(|g| matches!(g.board, Board::Pong(_)))?;
+        Some(super::pong::practice(&db, world, game.id))
     }
 
     pub fn game_level(self: &Arc<Self>, world: i64, level: Level, lang: Lang) -> Result<String, String> {
@@ -626,6 +635,8 @@ impl App {
         let mut text = facts::turn_text(&game, &score, &Named { person: &person, lang });
         if matches!(game.board, Board::Pong(_)) {
             let level = self.with_stage(world, |st, _| st.drunk_level(now_ms()));
+            let practice = self.game_pong_practice(world).unwrap_or(0);
+            text = format!("{text}\n{}", super::pong::view::hand_line(practice, lang));
             if let Some(line) = super::pong::view::drunk_line(level, lang) {
                 text = format!("{text}\n{line}");
             }
@@ -809,9 +820,35 @@ impl App {
         }
         let engram_turn = matches!(game.status, GameStatus::Playing | GameStatus::Ready) && game.turn() == Some(Player::Engram) && game.asks < TURN_ASKS;
         let waking = lock(&self.games.waking).contains(&world);
+        if engram_turn && !waking && self.game_held(world, &game) {
+            return;
+        }
         if engram_turn || waking {
             self.game_spawn(world);
         }
+    }
+
+    /// Whether the engram's turn waits a moment yet: a beer pong turn straight after the owner's throw starts once the
+    /// owner's ball has had time to land and be seen (`pong_engram_wait_ms`); this sets one wake for then.
+    fn game_held(self: &Arc<Self>, world: i64, game: &Game) -> bool {
+        let Some(at) = game.wake_at(self.rules.pong_engram_wait_ms) else {
+            return false;
+        };
+        let left = at - now_ms();
+        if left <= 0 {
+            return false;
+        }
+        if lock(&self.games.held).insert(world) {
+            let app = Arc::clone(self);
+            crate::app::spawn_off(async move {
+                let slept = app.rest_for(Duration::from_millis(left as u64)).await;
+                lock(&app.games.held).remove(&world);
+                if slept {
+                    app.game_next(world);
+                }
+            });
+        }
+        true
     }
 
     fn game_spawn(self: &Arc<Self>, world: i64) {

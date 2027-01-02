@@ -1,3 +1,5 @@
+import { PONG } from "../../../items/pong/dims";
+
 export { AIM_TONES, DRIFT_TONES } from "../../../scene/theme";
 
 export const AIM_BUDGET = { darts: 45, archery: 60, pong: 55 };
@@ -139,7 +141,11 @@ export const PONG_SCENE = {
       shrug: { wrist: [0.38, 1.02, -0.2], pole: [0.7, 1.0, 0.3] },
       wince: { wrist: [0.07, 1.5, -0.2], pole: [0.6, 1.1, -0.3] },
     } as Record<"cheer" | "shrug" | "wince", { wrist: [number, number, number]; pole: [number, number, number] }>,
-    drink: { marks: [0.2, 0.38, 0.8, 0.94], tip: 1.55, grip: 0.06, lips: [0, 0.06, 0.14] as [number, number, number], aside: [0.25, 0, -0.07], step: 0.22, side: 0.1, bend: [0.46, 0.2, 0.16] as [number, number, number] },
+    // The drink: the palm on the cup's outer wall (`wall` out from its axis), the elbow's pull with the hand down at
+    // the table and up at the face (metres across from the stand, up from the floor, along from it, negative toward the
+    // owner), the fingers' way round the upright cup (across, up, along; they turn with the cup as it tips), and, setting
+    // the empty down at the corner (`aside`), how far left of it the body comes to stand (`set`), so it is in reach.
+    drink: { marks: [0.2, 0.38, 0.8, 0.94], tip: 1.55, grip: 0.06, lips: [0, 0.06, 0.14] as [number, number, number], aside: [0.12, 0, -0.06], step: 0.22, side: 0.1, bend: [0.46, 0.2, 0.16] as [number, number, number], wall: 0.042, set: 0.12, pole: [[0.5, 0.85, 0.05], [0.3, 0.9, -0.35]] as [number, number, number][], fingers: [-0.5, 0, -0.85] as [number, number, number] },
   },
   // Aiming: close on the engram's rack, the cups large (as the darts and archery panes frame their targets).
   owner: { eye: [-0.16, 1.5, -1.45] as [number, number, number], at: [0.0, 0.97, 1.02] as [number, number, number], fov: 15 },
@@ -163,18 +169,19 @@ export const PONG_SCENE = {
   light: { hemi: 0.42, spot: 17, key: 0.45, warm: 4 },
 };
 
+// The owner's throw: the arrow keys' steps (mm at the rack), the hold past steady that reads as shaky, how long the ball
+// flies on the pane's guess before the engine answers, the aim's reach. The meter (its cycle and the sweet band for
+// each depth) is the engine's (items/pong/dims.ts PONG.meter, pong-state.ts `sweetOf`).
 export const PONG_INPUT = {
   keyStep: 4,
   keyCoarse: 18,
-  cycle: 1.1,
-  sweet: [0.45, 0.55] as [number, number],
   shaky: 0.5,
   wait: 2600,
   aim: { x: [-260, 260] as [number, number], y: [-40, 700] as [number, number], start: [0, 140] as [number, number] },
 };
 
-// The owner's hand: its sway at the rack about 30 mm (the engine's calibration, rules/pong.rs OWNER_SWAY_MM).
-export const PONG_SWAY = { mm: 30, cap: 100, settle: [0.3, 0.8] as [number, number], steady: 0.9, grow: 0.8, breath: 0.15, shake: 0.35 };
+// The owner's hand: its sway at the rack (the engine's rules/pong.rs OWNER_SWAY_MM, which its calibration plays with).
+export const PONG_SWAY = { mm: PONG.swayMm, cap: 100, settle: [0.3, 0.8] as [number, number], steady: 0.9, grow: 0.8, breath: 0.15, shake: 0.35 };
 
 // The beats of a thrown ball's play in the pane (seconds): the engram's routine, what follows a cup going in (the
 // engram drinks its own, the owner's comes off the table), a re-rack's slide and overtime's new racks.
@@ -194,6 +201,24 @@ export const PONG_BEATS = {
   rack: 0.55,
   after: 0.35,
   reduced: 0.25,
+  // A missed ball is followed from this long before it reaches the rim plane to where it comes to rest (items/pong/
+  // path.ts: past the rack, off the table's end or side, the floor and the roll), held there a moment, and the view is
+  // given this long to ease back before the play is over.
+  followLead: 0.12,
+  followHold: 0.35,
+  followBack: 0.75,
 };
+
+// Beer pong's presentation timeline (pong-timeline.ts): the throws play one after another in the server's order, and
+// the owner's controls unlock only once every earlier throw has played out. A backlog (after a reconnect or a tab
+// return) catches up: with `catchUpFrom` or more throws waiting behind the one playing it plays at `catchUpRate`, and
+// past `keep` waiting the oldest are settled at once. A quick engram's four balls of a balls-back turn (they can come
+// in within a few milliseconds of each other) all play, the first a little faster.
+export const PONG_TIMELINE = { catchUpFrom: 3, catchUpRate: 2, keep: 6 };
+
+// The follow camera on a missed ball (pong-scene.ts): the view stands back along the ball's way and to the side,
+// raised, and keeps the ball in the middle (its aim eases in `look` s, its place in `eye` s, as the archery pane's
+// chase does).
+export const PONG_FOLLOW = { side: -1.35, back: 1.05, up: 0.75, floor: 1.15, fov: 44, look: 0.07, eye: 0.3 };
 
 export const RESULT_MS = { darts: 500, archery: 1400, reduced: 300, card: 1100, impact: 1600, timing: 1800 };

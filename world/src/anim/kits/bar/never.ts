@@ -3,6 +3,7 @@ import type { Vec3 } from "../../../character/pose";
 import { DRINKS, type Drink } from "../../../items/drinks";
 import { BAR_LEVELS, GLASS, drinkKind, glassProp, vesselTop } from "../../../fx/props/bar";
 import { addProps } from "../../../fx/props/index";
+import { heldPool } from "../../../fx/held";
 import { toLocal } from "../../../items/place";
 import { blend, ELBOW_BACK, ELBOW_DOWN, ELBOW_OUT, type Frame, type Hand, type Held } from "../../frame";
 import { fk, palmPoint } from "../../ik";
@@ -188,7 +189,8 @@ function levelled(kind: (level: number) => string, level: number, put: (kind: st
 const drinkAt = (level: number) => drinkKind(NEVER_DRINK, level);
 
 // The owner's glasses are the same glasses under names of their own (registered below), so each is its own vessel to
-// the level gates (tests/anim/levels.ts tells vessels apart by name), never the engram's glass in another place.
+// the level gates (tests/anim/levels.ts tells vessels apart by name), never the engram's glass in another place. Each is
+// drawn as one glass mesh (glassProp `whole`): eighteen of them stand on the counter late in a game.
 export const ROW = "bar.row";
 const rowAt = (level: number) => drinkAt(level).replace(/^bar\.(drink|glass)\./, `${ROW}.$1.`);
 
@@ -197,7 +199,7 @@ addProps(
     Array.from({ length: BAR_LEVELS + 1 }, (_, n) => {
       const level = n / BAR_LEVELS;
       const kind = rowAt(level);
-      return [kind, () => glassProp("shot", level > 0 ? NEVER_DRINK : null, (GLASS.shot.fill * n) / BAR_LEVELS, kind)];
+      return [kind, () => glassProp("shot", level > 0 ? NEVER_DRINK : null, (GLASS.shot.fill * n) / BAR_LEVELS, kind, true)];
     }),
   ),
 );
@@ -209,24 +211,62 @@ function standing(kind: string, at: Vec3, heading: number, pitch = 0, yaw = 0): 
 const H_SHOT = vesselTop("shot");
 
 // An owner's glass standing at `base`, turned `turn` (0..1) over about its middle, lifted on the way.
+// Scratch for the row, drawn every frame for up to eighteen glasses.
+const ROW_Q = new THREE.Quaternion();
+const ROW_E = new THREE.Euler(0, 0, 0, "YXZ");
+const ROW_HALF = new THREE.Vector3();
+
 function rowGlass(x: Geo, base: Vec3, level: number, turn: number, heading: number): Held[] {
   const a = Math.PI * turn;
   const lift = NEVER.flipLift * Math.sin(Math.PI * turn);
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(a, x.along, 0, "YXZ"));
-  const half = new THREE.Vector3(0, -H_SHOT / 2, 0).applyQuaternion(q);
+  const q = ROW_Q.setFromEuler(ROW_E.set(a, x.along, 0));
+  const half = ROW_HALF.set(0, -H_SHOT / 2, 0).applyQuaternion(q);
   const at: Vec3 = [base[0] + half.x, base[1] + H_SHOT / 2 + lift + half.y, base[2] + half.z];
   return levelled(rowAt, level, (kind) => standing(kind, at, heading, a, x.along));
 }
 
-function ownerRow(x: Geo, shots: Shots, u: number, heading: number): Held[] {
+// How many of the owner's glasses stand on the counter at `u`: a row of six, and the next row once the last glass of
+// the rows out is the next to go.
+function rowCount(shots: Shots, u: number): number {
   const drunk = shots.owner.filter((t) => t <= u).length;
-  const rows = Math.min(NEVER.rows, Math.max(1, Math.ceil((drunk + 1) / NEVER.row)));
+  return Math.min(NEVER.rows, Math.max(1, Math.ceil((drunk + 1) / NEVER.row))) * NEVER.row;
+}
+
+function ownerRow(x: Geo, shots: Shots, u: number, heading: number): Held[] {
   const out: Held[] = [];
-  for (let i = 0; i < rows * NEVER.row; i++) {
+  for (let i = 0, n = rowCount(shots, u); i < n; i++) {
     const s = ownerGlass(shots, i, u);
     out.push(...rowGlass(x, x.row(i), s.level, s.turn, heading));
   }
   return out;
+}
+
+// The most props of each kind the move ever holds at once, for the held layer to build as the move starts
+// (fx/held.ts heldPool): the owner's row through a game of more shots than it has glasses, sampled through each
+// glass's drink going, and the engram's glass at every level, its bottle and its pour. The exit puts a glass and the
+// bottle back over the ones at rest, so those two count twice.
+export function neverPool(): Record<string, number> {
+  const most: Record<string, number> = {};
+  const keep = (counts: Map<string, number>) => {
+    for (const [k, n] of counts) most[k] = Math.max(most[k] ?? 0, n);
+  };
+  const glasses = NEVER.row * NEVER.rows;
+  const shots: Shots = { engram: [], owner: Array.from({ length: glasses + 2 }, (_, i) => i * 10) };
+  const over = NEVER.flip[2];
+  for (const at of shots.owner)
+    for (let t = -0.05; t <= over + 0.05; t += 0.025) {
+      const u = at + t;
+      const counts = new Map<string, number>();
+      for (let i = 0, n = rowCount(shots, u); i < n; i++)
+        for (const p of levelProps(ownerGlass(shots, i, u).level, BAR_LEVELS, rowAt)) counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
+      keep(counts);
+    }
+  for (let n = 0; n <= BAR_LEVELS; n++) most[drinkAt(n / BAR_LEVELS)] = 1;
+  most[drinkAt(0)] = 2;
+  most["bar.bottle"] = 2;
+  const top = H_SHOT + NEVER.pour.over;
+  for (let level = 0; level <= 1.0001; level += 0.01) most[streamKind(NEVER.pour.stream, top - 0.008 - (H_SHOT - 0.008) * 0.72 * level)] = 1;
+  return most;
 }
 
 const SIDE = glassGrip("shot");
@@ -543,6 +583,8 @@ export const NEVER_ALLOW = [
   ...BAR_ALLOW,
   { body: /^(hand|forearm)\.[LR]$/, part: /^bar\.(coaster|top|edge)$/ },
 ];
+
+heldPool(NEVER_MOVE, neverPool);
 
 export const neverGame: MoveDef = {
   id: NEVER_MOVE,

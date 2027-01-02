@@ -17,9 +17,10 @@ import { HudFrame } from "../skill3d/hud-frame";
 import { publishPlaying } from "../skill3d/playing";
 import { ease, hashOf, stepAt, type Routine } from "./routine";
 import { seeded, amplitude, makeSway } from "./sway";
-import { AIM_BUDGET, PONG_BEATS as B, PONG_INPUT as I, PONG_SCENE as S, PONG_SWAY, ROUTINE } from "./rules";
+import { AIM_BUDGET, PONG_BEATS as B, PONG_INPUT as I, PONG_SCENE as S, PONG_SWAY } from "./rules";
 import { createPongScene, type CupDraw, type PongFrame, type PongScene } from "./pong-scene";
-import { hit, lobTo, publishShown, racksAt, saidOf, speedOf, type Racks } from "./pong-state";
+import { hit, lobTo, naturalSpeed, publishShown, racksAt, saidOf, speedOf, sweetOf, type Racks } from "./pong-state";
+import { Timeline, followOf, tauOf, verdictOf } from "./pong-timeline";
 import { cue, preloadPong } from "./sounds";
 
 // Beer pong's pane: the owner aims at the engram's cups across the terrace table and throws with the shared skill
@@ -35,16 +36,26 @@ type Who = "owner" | "engram";
 /// the ball's place in the table's frame, and what the engine scored the throw.
 export type PongTrace = { now: number; i: number; tau: number; ball: [number, number, number] | null; landing: string | null; cup: number | null; look: string; splash: boolean };
 
+/// The timeline's beats, for the play-through checks (set `window.__pongBeats` to an array): each throw's play starting
+/// and ending, its callout, and the owner's controls unlocking, on the pane's clock (ms).
+export type PongBeat = { now: number; i: number; by: string; what: "start" | "verdict" | "end" | "unlock" | "lock" | "release"; rate?: number; follow?: number };
+
 declare global {
   interface Window {
     __pongTrace?: PongTrace[];
+    __pongBeats?: PongBeat[];
   }
 }
 
-function traced(f: PongFrame, now: number, p: { i: number; t0: number; t: PongThrowView } | null, i: number): void {
+function beat(b: PongBeat): void {
+  const out = typeof window !== "undefined" ? window.__pongBeats : undefined;
+  if (out) out.push(b);
+}
+
+function traced(f: PongFrame, now: number, p: Play | null, i: number): void {
   const out = typeof window !== "undefined" ? window.__pongTrace : undefined;
   if (!out) return;
-  out.push({ now, i: p ? p.i : i, tau: p ? (now - p.t0) / 1000 : 0, ball: f.ball ? [f.ball[0], f.ball[1], f.ball[2]] : null, landing: p ? p.t.landing : null, cup: p?.t.cup?.n ?? null, look: f.look, splash: !!f.splash });
+  out.push({ now, i: p ? p.i : i, tau: p ? tauOf(p, now) : 0, ball: f.ball ? [f.ball[0], f.ball[1], f.ball[2]] : null, landing: p ? p.t.landing : null, cup: p?.t.cup?.n ?? null, look: f.look, splash: !!f.splash });
   if (out.length > 200000) out.splice(0, out.length - 200000);
 }
 
@@ -53,14 +64,20 @@ type Play = {
   t: PongThrowView;
   path: Path;
   routine: Routine | null;
+  /// The play's clock (pong-timeline.ts): seconds into it are `base` plus the time since `t0` at `rate`.
   t0: number;
+  base: number;
+  rate: number;
   preset: number | null;
   replay: boolean;
   before: Racks;
   after: Racks;
   release: number;
+  /// When the throw's result is plain and its callout shows (the splash, the rim, the table or the floor it reached).
   land: number;
   post: number;
+  /// The stretch the camera follows a missed ball over, from its release, or null.
+  follow: { from: number; to: number } | null;
   end: number;
   cued: Set<string>;
   revealed: boolean;
@@ -78,6 +95,10 @@ type Shout = { text: string; sub?: string; tone: "mine" | "theirs" | "warn" | "p
 
 const RESULT_LAND_MS = 1400;
 
+// How far past the top of the arc the trajectory hint draws, as a share of the flight; the rest (the way down onto the
+// cups) it leaves out.
+const ARC_PAST = 0.12;
+
 // How long the pane's guess at the owner's throw takes to hand over to the engine's path (ms).
 const HANDOVER_MS = 140;
 
@@ -85,9 +106,16 @@ const CHIP = "inline-flex items-center gap-1.5 bg-black/65 px-2 py-1 text-[11px]
 
 const FRESH: Input = { phase: "idle", px: 0, py: 0, moved: false, aim: [...I.aim.start], pressedAt: 0, sentAt: 0, sentTo: [0, 0], sentPower: 0.5 };
 
+/// The power meter `held` seconds into the charge: up from 0 to 1 over the engine's cycle and back down, eased, so it is
+/// slow at the ends and quickest through the middle, where the sweet bands sit.
 export function meterAt(held: number): number {
-  const u = (held / I.cycle) % 2;
-  return u <= 1 ? u : 2 - u;
+  return (1 - Math.cos((Math.PI * held) / PONG.meter.cycle)) / 2;
+}
+
+/// The sweet band the meter marks for an aim: the engine's for that depth (higher and narrower for the far cups).
+export function bandOf(aim: [number, number]): [number, number] {
+  const b = sweetOf(aim[0], aim[1]);
+  return [b.lo, b.hi];
 }
 
 /// The engram's lob: settle, line up, a breath, the hand back and the lob forward to the release.
@@ -126,12 +154,13 @@ export function drinkingAt(p: Pick<Play, "t" | "land">, tau: number): number | n
   return post >= 0 && post < B.drink ? t.cup.n : null;
 }
 
-/// The launch the engine works a throw out at (rules/pong.rs OWNER_FEEL: the aim solved at a speed halfway between the
-/// natural one and the release's), thrown at the release's speed: the pane flies this at once on the release, and the
+/// The launch the engine works a throw out at (rules/pong.rs OWNER_FEEL: the aim solved at the depth's natural speed,
+/// physics.rs `natural_speed`), thrown at the release's speed: the pane flies this at once on the release, and the
 /// engine's answer differs from it only by the hand's tremor.
 export function guessOf(x: number, y: number, power: number): { from: [number, number, number]; v: [number, number, number]; flight: number } {
   const speed = speedOf(power);
-  const meant = PONG.speed.natural + (speed - PONG.speed.natural) * PONG.ownerFeel;
+  const nat = naturalSpeed(x, y);
+  const meant = nat + (speed - nat) * PONG.ownerFeel;
   const l = lobTo(x, y, meant);
   const v = launchLocal("owner", l.pitch, l.yaw, speed);
   const vz = speed * Math.sin(l.pitch);
@@ -146,10 +175,13 @@ export function playOf(view: PongView, i: number, now: number, preset: number | 
   const path = pathOf(shotOf(t), standing);
   const routine = t.by === "engram" ? pongRoutine(hashOf(gameId, i)) : null;
   const release = routine?.release ?? 0;
-  const land = release + (path.splash ?? Math.min(path.end, path.down + 0.6));
+  const land = release + verdictOf(t.landing, hit(t), path);
   const post = postOf(t);
-  const end = Math.max(release + path.end, land + post) + B.after;
-  return { i, t, path, routine, t0: preset ?? now, preset, replay, before, after: racksAt(view, i + 1), release, land, post, end, cued: new Set(), revealed: false, guess, came: now };
+  const follow = followOf(hit(t), path);
+  // A play is over once the ball is at rest, what follows its landing has played and the camera is back from the
+  // follow: only then does the next throw start, or the owner's controls unlock.
+  const end = Math.max(release + path.end, land + post, follow ? release + follow.to + B.followBack : 0) + B.after;
+  return { i, t, path, routine, t0: preset ?? now, base: 0, rate: 1, preset, replay, before, after: racksAt(view, i + 1), release, land, post, follow, end, cued: new Set(), revealed: false, guess, came: now };
 }
 
 /// The words a throw gets as it lands: what it came to and, under it, what follows.
@@ -174,10 +206,11 @@ export function afterOf(t: PongThrowView, w: PongWords, name: string, key: numbe
   return null;
 }
 
-/// The aimed lob at the natural power toward (x, y), in profile: metres along the throw from the hand and metres above
-/// the floor, from the release to the rim plane.
-export function arcOf(x: number, y: number): { pts: [number, number][]; land: number; apex: number } {
-  const speed = PONG.speed.natural;
+/// The aimed lob toward (x, y) at its depth's natural speed, in profile: metres along the throw from the hand and metres
+/// above the floor, from the release to the rim plane. `shown` is how many of its points the hint draws: the launch and
+/// the rise to just past the top of the arc, never the way down to the cups (where it lands is the throw's to find).
+export function arcOf(x: number, y: number): { pts: [number, number][]; land: number; apex: number; shown: number } {
+  const speed = naturalSpeed(x, y);
   const l = lobTo(x, y, speed);
   const vh = speed * Math.cos(l.pitch);
   const vz = speed * Math.sin(l.pitch);
@@ -186,18 +219,23 @@ export function arcOf(x: number, y: number): { pts: [number, number][]; land: nu
     const t = (k / S.arc.steps) * l.flight;
     pts.push([vh * t, PONG.release.height + vz * t - 0.5 * PONG.gravity * t * t]);
   }
-  return { pts, land: vh * l.flight, apex: PONG.release.height + (vz * vz) / (2 * PONG.gravity) };
+  const top = vz / PONG.gravity / l.flight;
+  const shown = Math.min(S.arc.steps, Math.ceil((top + ARC_PAST) * S.arc.steps)) + 1;
+  return { pts, land: vh * l.flight, apex: PONG.release.height + (vz * vz) / (2 * PONG.gravity), shown };
 }
 
-/// The trajectory hint: the table in profile, the rows of the engram's cups on it, and the lob the aim throws at the
-/// natural power, from the hand to the reticle's depth.
+/// The trajectory hint: the table in profile, the rows of the engram's cups on it, and the lob the aim throws, from the
+/// hand up over its top and fading out: the launch's direction and the arc's rough shape, not where it comes down.
 export function PongArc({ aim, cups }: { aim: [number, number]; cups: PongCup[] }) {
   const A = S.arc;
   const T = PONG.table;
   const span = T.length + PONG.release.back + 0.35;
   const px = (d: number) => ((d + 0.2) / span) * A.w;
   const py = (h: number) => A.h - ((h - A.floor) / (A.top - A.floor)) * A.h;
-  const { pts, land } = arcOf(aim[0], aim[1]);
+  const { pts, shown } = arcOf(aim[0], aim[1]);
+  const drawn = pts.slice(0, shown);
+  const fadeFrom = drawn[Math.max(0, drawn.length - Math.ceil(drawn.length / 3))];
+  const fadeTo = drawn[drawn.length - 1];
   const near = PONG.release.back;
   const far = near + T.length;
   const rows = [...new Set(cups.map((c) => Math.round(c.y)))];
@@ -213,9 +251,14 @@ export function PongArc({ aim, cups }: { aim: [number, number]; cups: PongCup[] 
         const d = far - y / 1000;
         return <rect key={y} x={px(d) - cupW / 2} y={py(T.height) - cupH} width={cupW} height={cupH} className="fill-pong-cup" />;
       })}
-      <polyline points={pts.map(([d, h]) => `${px(d).toFixed(1)},${py(h).toFixed(1)}`).join(" ")} className="fill-none stroke-dart-flight" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="pong-arc-fade" gradientUnits="userSpaceOnUse" x1={px(fadeFrom[0])} y1={py(fadeFrom[1])} x2={px(fadeTo[0])} y2={py(fadeTo[1])}>
+          <stop offset="0" stopColor="currentColor" stopOpacity="1" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polyline data-pong-arc-path points={drawn.map(([d, h]) => `${px(d).toFixed(1)},${py(h).toFixed(1)}`).join(" ")} className="fill-none text-dart-flight" stroke="url(#pong-arc-fade)" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
       <circle cx={px(0)} cy={py(PONG.release.height)} r="2.6" className="fill-white" />
-      <circle cx={px(land)} cy={py(T.height + PONG.cup.h)} r="3" className="fill-dart-flight" />
     </svg>
   );
 }
@@ -267,11 +310,17 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
   const lastFrame = useRef<number | null>(null);
   const hint = useFirstHint("pong");
   const shownRef = useRef(total);
-  const queue = useRef<Play[]>([]);
-  const playing = useRef<Play | null>(null);
+  // The presentation timeline: the throws waiting, the one playing, how many are taken in.
+  const line = useRef<Timeline<Play> | null>(null);
+  line.current ??= new Timeline<Play>(total);
+  const tl = line.current;
+  // Whether the owner's controls are open (every earlier throw played out, the owner's turn): the status chip follows it.
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
   const input = useRef<Input>({ ...FRESH, aim: [...FRESH.aim], sentTo: [0, 0] });
   const scene = useRef<PongScene | null>(null);
-  const meter = usePowerMeter(I.sweet);
+  const [band, setBand] = useState<[number, number]>(() => bandOf(I.aim.start));
+  const meter = usePowerMeter(band);
   const liveText = useRef<HTMLParagraphElement | null>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const rootEl = useRef<HTMLDivElement | null>(null);
@@ -334,50 +383,72 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
   };
 
   const skip = () => {
-    const all = [...(playing.current && !playing.current.replay ? [playing.current] : []), ...queue.current];
-    playing.current = null;
-    queue.current = [];
+    const all = tl.flush().filter((p) => !p.replay);
     for (const p of all) finish(p, p !== all[all.length - 1]);
     setWatching(false);
     setActive(false);
+    publishPlaying(null);
+    sync(performance.now());
     wake();
   };
 
+  // The throws played out to their end (the scoreboard's turn follows these, as the controls do), next to the throws
+  // whose landing has been shown (its cups follow those).
+  const [done, setDone] = useState(total);
   useEffect(() => {
-    publishShown({ game: game.game_id, shown });
-  }, [game.game_id, shown]);
+    publishShown({ game: game.game_id, shown, done });
+  }, [game.game_id, shown, done]);
+
+  // Whether the owner may throw now: the owner's turn, and every throw the game has made played out on the pane.
+  const unlocked = () => live && game.turn === "owner" && tl.settled(total) && !busy;
+
+  const sync = (now: number) => {
+    const d = tl.taken - tl.queue.filter((p) => !p.replay).length - (tl.playing && !tl.playing.replay ? 1 : 0);
+    setDone(d);
+    const open = unlocked();
+    if (open !== readyRef.current) {
+      readyRef.current = open;
+      setReady(open);
+      beat({ now, i: total, by: "owner", what: open ? "unlock" : "lock" });
+    }
+  };
 
   useEffect(() => {
-    if (total < shownRef.current) {
+    if (total < tl.taken) {
+      tl.reset(total);
       shownRef.current = total;
-      queue.current = [];
-      playing.current = null;
       setShown(total);
       setWatching(false);
+      setActive(false);
+      sync(performance.now());
       wake();
       return;
     }
-    const have = shownRef.current + queue.current.length + (playing.current && !playing.current.replay ? 1 : 0);
     const now = performance.now();
-    const fresh: Play[] = [];
-    for (let i = have; i < total; i++) {
+    const { fresh, dropped } = tl.arrive(total, (i, first) => {
       const t = view.throws[i];
-      const preset = t.by === "owner" && input.current.phase === "sent" ? input.current.sentAt : null;
+      // The owner's own throw plays on from its release (its ball already flying on the pane's guess), so long as
+      // nothing is ahead of it; behind anything it would start in the past, so it starts from the top instead.
+      const sent = t.by === "owner" && input.current.phase === "sent";
+      const preset = sent && first ? input.current.sentAt : null;
       const g = preset !== null ? guessOf(input.current.sentTo[0], input.current.sentTo[1], input.current.sentPower) : null;
-      if (preset !== null) input.current.phase = "idle";
-      fresh.push(playOf(view, i, now, preset, false, game.game_id, g ? { from: g.from, v: g.v } : null));
-    }
+      if (sent) input.current.phase = "idle";
+      return playOf(view, i, now, preset, false, game.game_id, g ? { from: g.from, v: g.v } : null);
+    });
     if (instant) {
-      for (const p of fresh) finish(p, p !== fresh[fresh.length - 1]);
+      const all = tl.flush().filter((p) => !p.replay);
+      for (const p of all) finish(p, p !== all[all.length - 1]);
+      sync(now);
       return;
     }
-    queue.current.push(...fresh);
-    while (queue.current.length > ROUTINE.behind) {
-      const q = queue.current.shift();
-      if (q) finish(q, true);
-    }
+    for (const q of dropped) finish(q, true);
+    if (fresh.length || dropped.length) sync(now);
     wake();
   }, [total, host]);
+
+  useEffect(() => {
+    sync(performance.now());
+  }, [game.turn, game.status, busy, total]);
 
   useEffect(() => {
     wake();
@@ -393,11 +464,8 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     };
   }, []);
 
-  const start = (now: number) => {
-    const next = queue.current.shift();
-    if (!next) return;
-    next.t0 = next.preset ?? now;
-    playing.current = next;
+  const start = (next: Play, now: number) => {
+    beat({ now, i: next.i, by: who(next.t), what: "start", rate: next.rate, follow: next.follow ? next.follow.to - next.follow.from : 0 });
     setActive(true);
     setWatching(next.t.by === "engram");
     publishPlaying({ kind: "beer_pong", by: who(next.t), totals: [next.before.owner.length, next.before.engram.length] });
@@ -421,7 +489,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
   // What the scene draws at `now` while a play runs: the cups as they stand at its moment, the ball on its path, the
   // engram's body through its lob or its drink, the splash.
   const playFrame = (p: Play, now: number, f: PongFrame) => {
-    const tau = (now - p.t0) / 1000;
+    const tau = tauOf(p, now);
     const flying = tau - p.release;
     const def = defender(p.t);
     const thrower = who(p.t);
@@ -532,7 +600,12 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       else if (hitCup && def === "engram" && landed && post < 0) f.rig.react = { kind: "wince", k: env(B.wobble) };
     }
     f.hand = thrower === "owner" && flying < 0.22 ? { pose: "pushed", k: 1, holding: false } : null;
-    if (tau >= p.land) reveal(p, false);
+    // A missed ball: the camera follows it to where it comes to rest, then eases back.
+    f.follow = p.follow && flying >= p.follow.from && flying < p.follow.to ? { at: ballAt(p.path, flying), dir: thrower === "owner" ? 1 : -1 } : null;
+    if (tau >= p.land) {
+      if (!p.revealed && !p.replay) beat({ now, i: p.i, by: thrower, what: "verdict" });
+      reveal(p, false);
+    }
   };
 
   stepRef.current = (now: number): boolean => {
@@ -542,35 +615,33 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     const dt = lastFrame.current === null || host?.reduced ? null : Math.min(0.1, (now - lastFrame.current) / 1000);
     lastFrame.current = now;
     const f: PongFrame = { cups: [], active: null, ball: null, reticle: null, splash: null, rig: { do: "idle", holding: false }, hand: null, look: "owner", dt };
-    let p = playing.current;
+    // The timeline at this frame: a play that has run to its end is over (its words, what followed), and the next
+    // waiting starts in its place.
+    const { ended, started } = tl.step(now);
+    if (ended) {
+      if (!ended.replay) beat({ now, i: ended.i, by: who(ended.t), what: "end" });
+      finish(ended, false);
+    }
+    if (started) start(started, now);
+    if (ended && !tl.playing) {
+      setWatching(false);
+      setActive(false);
+      publishPlaying(null);
+    }
+    if (ended || started) sync(now);
+    const p = tl.playing;
     // The play's moment, on the pane for whoever needs to find it (the stills, the tests): the throw, the seconds into
     // its play, and the engram's drink's progress.
-    const mark = () => rootEl.current?.setAttribute("data-pong-moment", p ? `${p.i}:${((now - p.t0) / 1000).toFixed(2)}:${f.rig.do === "drink" ? f.rig.u.toFixed(2) : "-"}` : "idle");
-    if (!p && queue.current.length) {
-      start(now);
-      p = playing.current;
-    }
+    const mark = () => rootEl.current?.setAttribute("data-pong-moment", p ? `${p.i}:${tauOf(p, now).toFixed(2)}:${f.rig.do === "drink" ? f.rig.u.toFixed(2) : "-"}` : "idle");
     if (p) {
       playFrame(p, now, f);
-      showDrink(p.replay ? null : drinkingAt(p, (now - p.t0) / 1000));
+      const tau = tauOf(p, now);
+      showDrink(p.replay ? null : drinkingAt(p, tau));
       mark();
-      // The engram's lob is watched close, from the owner's end; once the ball is off, the view pulls back over the
-      // table to see it come down on the owner's cups.
-      const tau = (now - p.t0) / 1000;
       // The engram's lob is watched from the owner's end, its whole body in view; once the ball is off, the view pulls
       // back over the table to see it come down on the owner's cups. The owner's own ball: the close aiming view pulls
       // back as it leaves the hand, to follow it down and see the engram take it.
       f.look = p.t.by === "engram" ? (tau >= p.release + B.pull ? "watch" : "react") : tau >= p.release + B.settle ? "react" : "owner";
-      if ((now - p.t0) / 1000 >= p.end) {
-        playing.current = null;
-        finish(p, false);
-        if (queue.current.length) start(now);
-        else {
-          setWatching(false);
-          setActive(false);
-          publishPlaying(null);
-        }
-      }
       traced(f, now, p, p.i);
       s.draw(f);
       return true;
@@ -591,7 +662,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       s.draw(f);
       return true;
     }
-    if (yourTurn && !busy) {
+    if (unlocked()) {
       pointAim(inp);
       const held = inp.phase === "charge" ? (now - inp.pressedAt) / 1000 : PONG_SWAY.steady;
       const [sx, sy] = sway(now / 1000, held);
@@ -602,6 +673,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       if (Math.hypot(arcRef.current[0] - inp.aim[0], arcRef.current[1] - inp.aim[1]) >= 4) {
         arcRef.current = [inp.aim[0], inp.aim[1]];
         setArcAim(arcRef.current);
+        setBand(bandOf(arcRef.current));
       }
       const near = racks.engram.find((c) => Math.hypot(c.x - inp.aim[0], c.y - inp.aim[1]) <= PONG.cup.rim * 1000 + 12)?.n ?? null;
       if (near !== aimRef.current) {
@@ -623,7 +695,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     return dt !== null && (live || s.settling());
   };
 
-  const canThrow = () => yourTurn && !playing.current && !queue.current.length && input.current.phase === "idle" && !busy;
+  const canThrow = () => unlocked() && input.current.phase === "idle";
 
   const startCharge = (now: number) => {
     input.current.phase = "charge";
@@ -638,8 +710,9 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     const power = meterAt(held);
     const [sx, sy] = sway(now / 1000, held);
     const shook = held > PONG_SWAY.steady + I.shaky;
-    const early = power < I.sweet[0];
-    const late = power > I.sweet[1];
+    const [lo, hi] = bandOf([inp.aim[0] + sx, inp.aim[1] + sy]);
+    const early = power < lo;
+    const late = power > hi;
     setTiming({ text: shook ? w.timingShaky : early ? w.timingEarly : late ? w.timingLate : w.timingSweet, good: !shook && !early && !late, key: now });
     later(1800, () => setTiming((t) => (t && t.key === now ? null : t)));
     const x = Math.round(THREE.MathUtils.clamp(inp.aim[0] + sx, I.aim.x[0], I.aim.x[1]));
@@ -648,6 +721,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     inp.sentAt = now;
     inp.sentTo = [x, y];
     inp.sentPower = power;
+    beat({ now, i: total, by: "owner", what: "release" });
     cue("throw");
     setCharging(false);
     meter.set(0);
@@ -672,7 +746,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     inp.px = e.clientX;
     inp.py = e.clientY;
     inp.moved = true;
-    if (yourTurn) wake();
+    if (readyRef.current) wake();
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -689,7 +763,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       skip();
       return;
     }
-    if (!yourTurn) return;
+    if (!unlocked()) return;
     const inp = input.current;
     const step = e.shiftKey ? I.keyStep : I.keyCoarse;
     const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -706,14 +780,17 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
 
   const replay = () => {
     const last = view.throws.length - 1;
-    if (last < 0 || playing.current || queue.current.length || instant) return;
-    queue.current.push(playOf(view, last, performance.now(), null, true, game.game_id));
+    if (last < 0 || !tl.settled(total) || instant) return;
+    tl.add(playOf(view, last, performance.now(), null, true, game.game_id));
     wake();
   };
 
-  const aiming = yourTurn && !watching && !active;
+  const aiming = ready && !active;
+  // The status chip, in the timeline's terms: the engram drinking or throwing while that plays (whoever's turn the
+  // server has moved on to), and the owner's turn only once the controls are open.
+  const status = drinking !== null ? "drinking" : watching ? "throwing" : aiming ? "yours" : null;
   return (
-    <div ref={rootEl} data-skill="pong" data-playing={watching ? "yes" : "no"} data-busy={active || shown < total ? "yes" : "no"} className="space-y-3">
+    <div ref={rootEl} data-skill="pong" data-playing={watching ? "yes" : "no"} data-busy={active || shown < total ? "yes" : "no"} data-pong-ready={ready ? "yes" : "no"} data-pong-status={status ?? "none"} className="space-y-3">
       <div className="relative overflow-hidden rounded-xl ring-1 ring-border">
         <canvas
           ref={(el) => {
@@ -735,17 +812,22 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
         <HudFrame
           topLeft={
             aiming && aimCup !== null ? (
-              <span data-aim-cup={aimCup} className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
+              <span data-aim-cup={aimCup} data-pong-status="yours" className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-dart-flight" />
                 <span className="min-w-0 truncate">{fillIn(w.aimAt, { n: aimCup })}</span>
               </span>
+            ) : status === "yours" ? (
+              <span data-pong-status="yours" className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
+                <span className="size-2.5 shrink-0 bg-dart-flight" />
+                <span className="min-w-0 truncate">{w.turnYou}</span>
+              </span>
             ) : drinking !== null ? (
-              <span data-pong-drinking={drinking} className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
+              <span data-pong-drinking={drinking} data-pong-status="drinking" className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-pong-cup" />
                 <span className="min-w-0 truncate" title={fillIn(w.drinks, { name, n: drinking })}>{fillIn(w.drinks, { name, n: drinking })}</span>
               </span>
             ) : watching ? (
-              <span data-pong-thrower className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
+              <span data-pong-thrower data-pong-status="throwing" className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-dart-flight-them" />
                 <span className="min-w-0 truncate" title={fillIn(w.throwing, { name })}>{fillIn(w.throwing, { name })}</span>
               </span>
@@ -754,7 +836,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
           sub={
             <>
               {shout?.at === "top" && <ShoutCard shout={shout} />}
-              {!yourTurn && live && game.thinking && !watching && drinking === null && (
+              {!yourTurn && live && game.thinking && !active && drinking === null && (
                 <span className={cn(CHIP, "max-w-full min-w-0 text-dart-flight-them")} data-thinking>
                   <span className="min-w-0 truncate" title={fillIn(w.thinking, { name })}>{fillIn(w.thinking, { name })}</span>
                 </span>
@@ -767,7 +849,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
             </>
           }
           center={aiming && !charging && !shout && hint.open && <HintCard kind="pong" onDone={hint.done} />}
-          side={aiming && <PowerMeter kind="pong" sweet={I.sweet} meter={meter} live />}
+          side={aiming && <PowerMeter kind="pong" sweet={band} meter={meter} live />}
           bottomLeft={shout?.at === "bottom" ? <ShoutCard shout={shout} /> : aiming && <PongArc aim={arcAim} cups={racksAt(view, shown).engram} />}
           bottomRight={watching && <SkipButton onSkip={skip} label={fillIn(w.skip, { name })} />}
         />

@@ -257,6 +257,10 @@ pub struct Rules {
     pub here_beside_mm: u64,
     pub here_near_mm: u64,
     pub here_items_max: usize,
+    /// Beer pong: the engram's turn that follows the owner's throw starts this long after that throw, so the owner's
+    /// ball has flown, landed and been seen on the pane (about its flight and what the engram does next) before the
+    /// engram is asked to throw, however quick its answer.
+    pub pong_engram_wait_ms: i64,
 }
 
 pub const RULES: Rules = Rules {
@@ -484,6 +488,7 @@ pub const RULES: Rules = Rules {
     here_beside_mm: 1_500,
     here_near_mm: 4_000,
     here_items_max: 10,
+    pong_engram_wait_ms: 2_500,
 };
 
 pub const TITLE_MORE: &str = "…";

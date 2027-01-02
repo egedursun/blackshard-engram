@@ -7,7 +7,7 @@ import { Button } from "../ui/button";
 import { CodeBlock } from "../ui/chat/code";
 import { Disclosure } from "../ui/disclosure";
 import { PasswordInput } from "../ui/password-input";
-import { Select } from "../ui/select";
+import { Picker } from "../ui/picker";
 import { WorldMark } from "../ui/icons";
 import type { EngramView } from "../protocol";
 import { EngramAvatar } from "../ui/engram-avatar";
@@ -16,7 +16,7 @@ import { canBringForward } from "./blackshard";
 import { KEEP_KEY_CODES, desktopBridge, lastConnection } from "./desktop";
 import { LOCKED_CODE } from "./rules";
 import { useController, usePanel, useTr } from "./hooks";
-import { aboutEngram } from "./engram";
+import { aboutEngram, avatarSeed } from "./engram";
 import { say, t, type Key, type Lang } from "./strings";
 
 export const NO_CONNECTIONS_POLL_MS = 5_000;
@@ -40,6 +40,9 @@ const FIX: Partial<Record<Code, Key>> = {
   rate_limited: "fixRateLimited",
   unknown_connection: "fixUnknownConnection",
 };
+
+// The server a connection reaches, as "host:port", from the address the local server's setup lists for it.
+export const hostOf = (address = "") => /\/\/([^/]+)/.exec(address)?.[1];
 
 export function splitReason(text: string): { head: string; rest: string } {
   const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text.trim());
@@ -117,6 +120,14 @@ export function Login() {
   const remembered = lastConnection(c.doc.defaultView);
   const chosen = connection || String((connections.find((x) => x.connection_id === remembered) ?? connections[0])?.connection_id ?? "");
   const only = connections.length === 1 ? connections[0] : null;
+  const hosts = usePanel((p) => p.ui.setup?.connections);
+  const choices = connections.map((x) => ({
+    value: String(x.connection_id),
+    label: x.name,
+    hint: hostOf(hosts?.find((h) => h.connection_id === x.connection_id)?.base_url),
+    keywords: x.engram?.name,
+    icon: <EngramAvatar name={x.engram?.name || x.name} photo={x.engram?.photo} seed={avatarSeed(null, x.connection_id)} className="size-6 rounded-md text-[11px]" />,
+  }));
   const engram = connections.find((x) => String(x.connection_id) === chosen)?.engram ?? null;
   const kept = error !== null && KEEP_KEY_CODES.includes(error.code);
   const [saved, setSaved] = useState(false);
@@ -235,16 +246,12 @@ export function Login() {
               </span>
             </div>
           ) : (
-            <label className="block space-y-1.5">
-              <span className="block text-[12.5px] font-medium text-foreground/90">{tr("connection")}</span>
-              <Select id="login-connection" value={chosen} onChange={(e) => setConnection(e.target.value)} required className="h-10 text-[13.5px]">
-                {connections.map((x) => (
-                  <option key={x.connection_id} value={x.connection_id}>
-                    {x.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <div className="space-y-1.5">
+              <label htmlFor="login-connection" className="block text-[12.5px] font-medium text-foreground/90">
+                {tr("connection")}
+              </label>
+              <Picker id="login-connection" value={chosen} options={choices} onChange={setConnection} search aria-required className="h-10 text-[13.5px]" />
+            </div>
           )}
           <div className="space-y-1.5">
             <label htmlFor="login-key" className="block text-[12.5px] font-medium text-foreground/90">

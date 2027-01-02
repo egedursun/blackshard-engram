@@ -10,7 +10,7 @@ import { Button } from "../ui/button";
 import { ValueRow } from "../ui/copy-value";
 import { Choice, Field, Group, Note, NumberControl, Row, Stepper, ToggleRow } from "../ui/fields";
 import { LanguageSelect } from "../ui/language-select";
-import { Select } from "../ui/select";
+import { Picker } from "../ui/picker";
 import { PanelError } from "../ui/load-error";
 import { Delayed, PanelSkeleton } from "../ui/skeleton";
 import { Segmented } from "../ui/segmented";
@@ -266,7 +266,7 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
       const setW = (patch: Partial<typeof w>) => setS({ wake: { ...w, ...patch } });
       const bad = problems(edits).life !== undefined;
       const [many, one] = EVERY[w.unit];
-      const hours = Array.from({ length: L.hour_max + 1 }, (_, h) => h);
+      const hourOptions = Array.from({ length: L.hour_max + 1 }, (_, h) => ({ value: String(h), label: hour(h) }));
       return (
         <div className="space-y-8">
           <Field title={tr("leisureTitle")} description={tr("leisureTitleHint")}>
@@ -290,34 +290,16 @@ function PersonTab({ tab, edits, setEdits }: { tab: Tab; edits: Edits; setEdits:
               <Row label={tr("wakeEvery")} hint={tr("wakeEveryHint")} disabled={!w.enabled}>
                 <div data-wake-every className="flex items-center gap-2">
                   <NumberControl label={tr("wakeEvery")} value={w.every} min={1} max={L.wake_every_max} disabled={!w.enabled} onChange={(v) => setW({ every: v })} />
-                  <Select aria-label={tr("wakeUnit")} className="w-32" value={w.unit} disabled={!w.enabled} onChange={(e) => setW({ unit: e.target.value as WakeUnit })}>
-                    {UNITS.map(([unit, label]) => (
-                      <option key={unit} value={unit}>
-                        {tr(label)}
-                      </option>
-                    ))}
-                  </Select>
+                  <Picker<WakeUnit> aria-label={tr("wakeUnit")} className="w-32" value={w.unit} disabled={!w.enabled} options={UNITS.map(([unit, label]) => ({ value: unit, label: tr(label) }))} onChange={(unit) => setW({ unit })} />
                 </div>
               </Row>
               <Row label={tr("quietHours")} hint={<span data-quiet="">{w.enabled ? tr("quietHoursHint") : tr("quietOff")}</span>} disabled={!w.enabled}>
                 <div data-quiet-hours className="flex items-center gap-2">
-                  <Select aria-label={tr("quietFrom")} className="w-24" value={w.quiet_from} disabled={!w.enabled} onChange={(e) => setW({ quiet_from: Number(e.target.value) })}>
-                    {hours.map((h) => (
-                      <option key={h} value={h}>
-                        {hour(h)}
-                      </option>
-                    ))}
-                  </Select>
+                  <Picker aria-label={tr("quietFrom")} className="w-24" value={String(w.quiet_from)} disabled={!w.enabled} options={hourOptions} onChange={(h) => setW({ quiet_from: Number(h) })} />
                   <span className="text-muted-foreground" aria-hidden="true">
                     –
                   </span>
-                  <Select aria-label={tr("quietTo")} className="w-24" value={w.quiet_to} disabled={!w.enabled} onChange={(e) => setW({ quiet_to: Number(e.target.value) })}>
-                    {hours.map((h) => (
-                      <option key={h} value={h}>
-                        {hour(h)}
-                      </option>
-                    ))}
-                  </Select>
+                  <Picker aria-label={tr("quietTo")} className="w-24" value={String(w.quiet_to)} disabled={!w.enabled} options={hourOptions} onChange={(h) => setW({ quiet_to: Number(h) })} />
                 </div>
               </Row>
               <Note icon={<AlarmClock />}>{w.enabled ? tr(w.every === 1 ? one : many, { n: w.every }) : tr("wakeOff")}</Note>

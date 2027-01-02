@@ -26,6 +26,8 @@ import { CHORE_CUES, CHORE_EDGES, CHORE_FLOWS, edgeHit, type Edge } from "./chor
 import { hitsFor, timedFor, type Hit } from "./games";
 import { AHEAD, BAR, BAR_TAGS, BEVERAGE, BEVERAGE_TAGS, CINEMA_CHANNEL, CINEMA_SCORE, DRESSING_SOUNDS, FLOWS, INSTRUMENTS, WATCH, DOORS, FOOD, GAME_SOUNDS, HOUSE_HUM, ITEM_BEDS, ITEM_CUES, MOVE_CUES, OUTDOOR, MOPS, ROBOT, ROOM_TONES, SFX, STEPS, SURFACE, VARIANTS, ZONE, type Beats, type Bed, type Cue, type Every, type Once, type When, AIRLOCK } from "./rules";
 
+
+export const OWNER_STEPS = { name: "owner", gain: 0.45 };
 export type Later = (run: () => void, ms: number) => void;
 
 export type Play = { item: string; phase: string; t: number; cycle: number; fx: ItemFx };
@@ -662,7 +664,17 @@ export class SfxDirector {
       if (this.player.random() < ROBOT.stepServo) this.player.once(this.pick(ROBOT.servos, t), at, ROBOT.servoGain * this.duck);
       return;
     }
-    this.player.once(this.pick(STEPS[surfaceAt(p.x, p.y)], t), at, STEPS.gain * this.duck);
+    // The person's own body (owner/bridge.ts OWNER_BODY), walked to an item by the engram's player: its footfalls are
+    // as soft as its steps by the keys (owner/first-person.ts `stepGain`).
+    const soft = a.name === OWNER_STEPS.name ? OWNER_STEPS.gain : 1;
+    this.player.once(this.pick(STEPS[surfaceAt(p.x, p.y)], t), at, STEPS.gain * soft * this.duck);
+  }
+
+  /// One footfall of the person's own body in first person (DUNYAYA-GIRIS.md): the house's step for the floor
+  /// underfoot, at `soft` of its gain.
+  ownerStep(x: number, y: number, soft: number): void {
+    const list = STEPS[surfaceAt(x, y)];
+    this.player.once(list[Math.floor(this.player.random() * list.length) % list.length], { x, z: y }, STEPS.gain * soft * this.duck);
   }
 
   private lockWas: number[] = [];

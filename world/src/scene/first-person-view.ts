@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { DoorDress, DoorLeaf } from "./building";
 
 // What first person changes in how the house and the station are drawn (human-scratchpad/DUNYAYA-GIRIS.md, "Bakış ve
 // kontroller", "Tavan"): every room and venue building gets a real ceiling with its skylights and lights, the walls the
@@ -19,6 +20,8 @@ export type FirstPersonSource = {
 export type CeilingHooks = {
   // Stands the house's door leaves at full height (true) or back at the cut height (false).
   solid(on: boolean): void;
+  // Hands the house its doors' first-person dress (scene/ceilings.ts doorDress), once the layer has loaded.
+  doors(make: (leaves: DoorLeaf[], panels: THREE.InstancedMesh, plain: THREE.Material) => DoorDress): void;
   // Whether the station is in the scene, so its part can be built.
   station(): boolean;
   // A frame is wanted.
@@ -54,6 +57,7 @@ export function ceilingView(scene: THREE.Object3D, hooks: CeilingHooks): Ceiling
     houseLoad ??= import("./ceilings").then((m) => {
       house = m.buildHouseCeilings();
       scene.add(house);
+      hooks.doors(m.doorDress);
       apply();
     });
     if (hooks.station())

@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Dices, History, Info, Keyboard, Settings2 } from "lucide-react";
+import { Dices, History, Info, KeyRound, Keyboard, LogOut, Settings2 } from "lucide-react";
 import { useGame, useGameStore } from "./games/store";
 
 import { WorldMark } from "../ui/icons";
-import { LanguageSelect } from "../ui/language-select";
 import { HeaderButton, HeaderMenu } from "../ui/header-button";
 import { TipLabel } from "../ui/kbd";
 import { HELP_EVENT, INFO_EVENT, keysOf } from "./shortcuts";
@@ -76,7 +75,7 @@ export function PanelHeader() {
   const [title, setTitle] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const open = phase === "open";
-  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`, 1);
+  const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`, 2);
   const narrow = fold > 0;
   const games = useGameStore();
   const gameOpen = useGame((s) => s.open);
@@ -87,6 +86,14 @@ export function PanelHeader() {
     ...(open ? [{ icon: Keyboard, label: tr("shortcutsButton"), action: "shortcuts", onSelect: () => c.doc.dispatchEvent(new Event(HELP_EVENT)) }] : []),
     { icon: Info, label: tr("infoButton"), action: "info", onSelect: () => c.doc.dispatchEvent(new CustomEvent(INFO_EVENT)) },
   ];
+  // The account actions also live here (the conversation list's account row keeps them too): signed in only.
+  const signedIn = usePanel((p) => !!p.state.connection);
+  const account = signedIn
+    ? [
+        { icon: KeyRound, label: tr("switchKey"), action: "switch-key", onSelect: () => void c.signOut(true) },
+        { icon: LogOut, label: tr("signOut"), action: "sign-out", onSelect: () => void c.signOut(false) },
+      ]
+    : [];
   return (
     <header ref={setHeader} data-panel-header data-narrow={narrow || undefined} data-fold={fold} className="relative flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-gradient-to-b from-foreground/[0.03] to-transparent px-4">
       <span className="relative grid size-10 shrink-0 place-items-center rounded-2xl bg-background/60 shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_8%,transparent)] ring-1 ring-inset ring-white/10">
@@ -105,12 +112,12 @@ export function PanelHeader() {
         {fold < 2 && phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={<TipLabel label={tr("activityHint")} keys={keysOf("activity")} />} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
         {fold < 2 && canSettings && <HeaderButton icon={Settings2} label={tr("settings")} hint={<TipLabel label={tr("settings")} keys={keysOf("settings")} />} onClick={() => c.openSettings()} data-action="settings" />}
         {narrow ? (
-          <HeaderMenu items={actions} onLang={(next) => c.setLang(next)} />
+          <HeaderMenu items={actions} account={account} onLang={(next) => c.setLang(next)} />
         ) : (
           <>
             {phase === "open" && <HeaderButton icon={Keyboard} label={tr("shortcutsButton")} hint={<TipLabel label={tr("shortcutsButton")} keys={["?"]} />} onClick={() => c.doc.dispatchEvent(new Event(HELP_EVENT))} data-action="shortcuts" />}
             <HeaderButton icon={Info} label={tr("infoButton")} onClick={() => c.doc.dispatchEvent(new CustomEvent(INFO_EVENT))} data-action="info" />
-            <LanguageSelect compact short onChange={(lang) => c.setLang(lang)} className="shrink-0" />
+            <HeaderMenu items={[]} account={account} onLang={(next) => c.setLang(next)} />
           </>
         )}
       </div>
