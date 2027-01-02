@@ -15,7 +15,9 @@ const tr = {
   didntLabel: "Yapmadım",
   answerAsk: "Sen yaptın mı?",
   you: "Sen",
+  shot: "shot",
   shots: "shot",
+  shotLabel: "{who}: {n} shot",
   shotsLabel: "{who}: {n} shot",
   verdictYouDid: "Yaptın",
   verdictYouDidnt: "Yapmadın",
@@ -63,6 +65,7 @@ const tr = {
   overMoreThem: "{name} daha çok içti",
   overNone: "Kimse içmedi",
   daring: "En cesur cümle",
+  daringShot: "{n} shot içirdi",
   daringShots: "{n} shot içirdi",
   seen: "Sonuç",
   first: "İlk cümle",
@@ -86,7 +89,9 @@ const en: typeof tr = {
   didntLabel: "I haven't",
   answerAsk: "Have you done it?",
   you: "You",
+  shot: "shot",
   shots: "shots",
+  shotLabel: "{who}: {n} shot",
   shotsLabel: "{who}: {n} shots",
   verdictYouDid: "Done it",
   verdictYouDidnt: "Never",
@@ -134,6 +139,7 @@ const en: typeof tr = {
   overMoreThem: "{name} drank more",
   overNone: "Nobody drank",
   daring: "Most daring statement",
+  daringShot: "{n} shot drunk",
   daringShots: "{n} shots drunk",
   seen: "Result",
   first: "First statement",
@@ -145,5 +151,10 @@ const en: typeof tr = {
 };
 
 export type NeverWords = typeof tr;
+
+// The unit, the "{who}: {n} shots" label and the daring line for a count, singular for one.
+export function shotsOf(w: NeverWords, n: number): { unit: string; label: string; daring: string } {
+  return n === 1 ? { unit: w.shot, label: w.shotLabel, daring: w.daringShot } : { unit: w.shots, label: w.shotsLabel, daring: w.daringShots };
+}
 
 export const NEVER_WORDS: Record<GameLang, NeverWords> = { tr, en };

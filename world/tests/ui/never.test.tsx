@@ -124,7 +124,9 @@ describe("Never have I ever's pane", () => {
     expect(spot.querySelector('[data-answer="owner"]')!.getAttribute("aria-label")).toBe("You: done it");
     expect(spot.querySelector('[data-answer="engram"]')!.getAttribute("aria-label")).toBe("Deniz: never");
     expect(spot.querySelector("[data-drinks]")).toBeNull();
-    expect(r.$('[data-side="owner"] [data-shots="owner"]')!.getAttribute("aria-label")).toBe("You: 1 shots");
+    expect(r.$('[data-side="owner"] [data-shots="owner"]')!.getAttribute("aria-label")).toBe("You: 1 shot");
+    expect(r.$('[data-side="owner"] [data-shots="owner"]')!.textContent).toBe("1shot");
+    expect(r.$('[data-side="engram"] [data-shots="engram"]')!.textContent).toBe("0shots");
     expect(r.$('[data-side="owner"]')!.querySelectorAll('[data-shot="full"]')).toHaveLength(1);
     expect(r.$('[data-side="owner"]')!.querySelectorAll('[data-shot="empty"]')).toHaveLength(4);
     expect(r.$("[data-never-history]")).toBeNull();

@@ -8,7 +8,7 @@ import { Input } from "../../ui/input";
 import { cn } from "../../ui/utils";
 import { usePanel } from "../hooks";
 import { Thinking, useLang, useName } from "./common";
-import { NEVER_WORDS, type NeverWords } from "./never-words";
+import { NEVER_WORDS, shotsOf, type NeverWords } from "./never-words";
 import { useGame, useGameStore } from "./store";
 import { fillIn } from "./words";
 
@@ -105,12 +105,12 @@ function Side({ who, game, view }: { who: Who; game: GameView; view: NeverView }
       <div className="flex min-w-0 items-center gap-2">
         <span className={cn("size-2.5 shrink-0", t.dot)} aria-hidden="true" />
         <span className="min-w-0 truncate text-sm font-semibold text-foreground">{label}</span>
-        <span data-shots={who} aria-label={fillIn(w.shotsLabel, { who: label, n })} className="ml-auto flex shrink-0 items-baseline gap-1">
+        <span data-shots={who} aria-label={fillIn(shotsOf(w, n).label, { who: label, n })} className="ml-auto flex shrink-0 items-baseline gap-1">
           <span key={tick} aria-hidden="true" className={cn("inline-block origin-bottom text-xl leading-none font-semibold text-foreground tabular-nums", tick > 0 && "animate-count-bump motion-reduce:animate-none")}>
             {n}
           </span>
           <span aria-hidden="true" className="text-[11px] text-muted-foreground">
-            {w.shots}
+            {shotsOf(w, n).unit}
           </span>
         </span>
       </div>
@@ -197,7 +197,7 @@ function Verdict({ who, round, fresh, game }: { who: Who; round: NeverRound; fre
         </span>
       )}
       {did === true && fresh && (
-        <span aria-hidden="true" data-drinks className={cn("pointer-events-none absolute top-1.5 right-2.5 text-xs font-bold tabular-nums animate-shot-plus motion-reduce:hidden", t.text)}>
+        <span aria-hidden="true" data-drinks className={cn("pointer-events-none absolute top-2.5 right-11 text-xs font-bold tabular-nums animate-shot-plus motion-reduce:hidden", t.text)}>
           {w.drinks}
         </span>
       )}
@@ -516,7 +516,7 @@ export function NeverResult({ game, view }: { game: GameView; view: NeverView })
         </span>
         <span className="flex items-baseline gap-1.5">
           <span className="text-4xl leading-none font-semibold text-foreground tabular-nums">{n}</span>
-          <span className="text-sm text-muted-foreground">{w.shots}</span>
+          <span className="text-sm text-muted-foreground">{shotsOf(w, n).unit}</span>
         </span>
         <span aria-hidden="true" className="flex min-h-[18px] flex-wrap gap-[3px]">
           {Array.from({ length: Math.min(n, 12) }, (_, i) => (
@@ -556,7 +556,7 @@ export function NeverResult({ game, view }: { game: GameView; view: NeverView })
           <figcaption className="text-[11px] font-medium tracking-wide text-brand-lavender">{w.daring}</figcaption>
           <blockquote className="mt-1 text-[15px] leading-snug font-semibold text-pretty break-words text-foreground">“{daring.round.text}”</blockquote>
           <p className="mt-1 text-xs text-muted-foreground">
-            {daring.round.by === "owner" ? w.youWrote : fillIn(w.theyWrote, { name })} · {fillIn(w.daringShots, { n: daring.shots })}
+            {daring.round.by === "owner" ? w.youWrote : fillIn(w.theyWrote, { name })} · {fillIn(shotsOf(w, daring.shots).daring, { n: daring.shots })}
           </p>
         </figure>
       )}

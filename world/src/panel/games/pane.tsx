@@ -19,6 +19,7 @@ import { GO_SIZES, GoBoardView, GoControls, GoSizeChoice, goNumber } from "./go"
 import { hasHistory, HistoryNav, MoveList, ReviewBanner } from "./history";
 import { chessLine, damaLine, goLine, tavlaLine } from "./line";
 import { NeverBoard, NeverComposer, NeverResult, NeverScores, neverStatus, useNeverWords } from "./never";
+import { shotsOf } from "./never-words";
 import { SkillPane } from "./skill";
 import { DART_STARTS, DartStartChoice } from "./aim/darts-setup";
 import { usePlaying } from "./skill3d/playing";
@@ -313,7 +314,7 @@ function LastGame({ game }: { game: GameView }) {
   const lang = useLang();
   if (!game.outcome) return null;
   const { head, end } = game.never
-    ? { head: game.never.enough === "owner" ? nw.endedYou : fillIn(nw.endedThem, { name }), end: `${fillIn(nw.shotsLabel, { who: nw.you, n: game.never.owner_shots })} · ${fillIn(nw.shotsLabel, { who: name, n: game.never.engram_shots })}` }
+    ? { head: game.never.enough === "owner" ? nw.endedYou : fillIn(nw.endedThem, { name }), end: `${fillIn(shotsOf(nw, game.never.owner_shots).label, { who: nw.you, n: game.never.owner_shots })} · ${fillIn(shotsOf(nw, game.never.engram_shots).label, { who: name, n: game.never.engram_shots })}` }
     : resultText(game, w, name, lang);
   const Icon = KIND_ICON[game.kind];
   return (
