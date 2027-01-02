@@ -1,6 +1,7 @@
-//! The person's own body in the world (DUNYAYA-GIRIS.md): where the screen says it stands, since when, and (later)
-//! which item it is at and what it does there. Kept in memory only, one per world: it is gone when the person
-//! leaves ("Çık"), when the screen that brought it in closes, or when no report came for a while.
+//! The person's own body in the world (DUNYAYA-GIRIS.md): where the screen says it stands, since when, which item
+//! it is at and what it does there (the engram never takes that item: body.rs `owner_holds`). Kept in memory only,
+//! one per world: it is gone when the person leaves ("Çık"), when the screen that brought it in closes, or when no
+//! report came for a while.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -43,6 +44,7 @@ impl App {
             return;
         }
         let now = now_ms();
+        let held = clip(item.clone());
         let fresh = {
             let mut all = lock(&self.presence.owners);
             let kept = all.get(&world).filter(|o| now - o.seen < STALE_MS).map(|o| o.since);
@@ -65,6 +67,7 @@ impl App {
         }
         if let Some(st) = self.body.guard().get_mut(&world) {
             st.owner = Some(at);
+            st.owner_item = held;
         }
     }
 
@@ -81,6 +84,7 @@ impl App {
             self.note("presence_gone", &[("world", Field::Num(world))]);
             if let Some(st) = self.body.guard().get_mut(&world) {
                 st.owner = None;
+                st.owner_item = None;
             }
         }
     }

@@ -53,6 +53,9 @@ impl Settings {
     }
 }
 
+/// Two items whose seats lie nearer than this (metres) are one seat: the person holding one holds both.
+pub const OWNER_SEAT_M: f64 = 0.45;
+
 struct Copy {
     id: &'static str,
     kind: &'static str,
@@ -181,6 +184,9 @@ pub struct Stage {
     /// Where the person's own body stands in the world, while they are in (presence.rs): the mops keep out of its
     /// room and step aside for it, and the drones keep away from it, as from the engram.
     pub(crate) owner: Option<Point>,
+    /// The item the person's own body is using in the world (presence.rs), while it uses one: the engram never takes
+    /// it, nor another seat on the same spot (`owner_holds`).
+    pub(crate) owner_item: Option<String>,
     /// The e2e scenario's world keeps its engram at home: no outing starts (bin/e2e.rs `/indoors`). Only the e2e
     /// binary and the tests have it.
     #[cfg(any(test, feature = "e2e"))]
@@ -448,6 +454,7 @@ impl Stage {
             walked: HashMap::new(),
             tablet: tablet::Tablet::default(),
             owner: None,
+            owner_item: None,
             #[cfg(any(test, feature = "e2e"))]
             indoors: false,
         }
@@ -960,8 +967,26 @@ impl Stage {
 
     fn free_copies(&self, kind: &str) -> Vec<usize> {
         (0..self.copies.len())
-            .filter(|c| self.copies[*c].kind == kind && self.copies[*c].owner.is_none() && self.active(*c))
+            .filter(|c| self.copies[*c].kind == kind && self.copies[*c].owner.is_none() && self.active(*c) && !self.owner_holds(self.copies[*c].id))
             .collect()
+    }
+
+    /// Whether the person's own body holds the item `id` (DUNYAYA-GIRIS.md "Alan ve eşyalar"): it uses that item, or
+    /// another whose seat is the same spot (the sofa and the TV share the sofa's seat). The engram never takes either.
+    pub(crate) fn owner_holds(&self, id: &str) -> bool {
+        let Some(held) = self.owner_item.as_deref() else { return false };
+        if held == id {
+            return true;
+        }
+        match (house().item(held), house().item(id)) {
+            (Some(a), Some(b)) => distance(point(a.pose), point(b.pose)) < OWNER_SEAT_M,
+            _ => false,
+        }
+    }
+
+    /// The channel the engram's TV shows, while it watches (the person's own channel is told against it: here.rs).
+    pub(crate) fn agent_tv(&self) -> Option<&'static str> {
+        self.actors.get(AGENT)?.playing.as_ref()?.tv.as_ref().map(|s| s.channel)
     }
 
     fn choose(&self, aid: &str, kind: &str, now: i64) -> Option<(usize, Vec<Point>)> {
@@ -2429,5 +2454,32 @@ mod quit_tests {
         assert!(joined.is_ok(), "the quit path never panics");
         let driving = w.app.with_stage(world, |st, _| st.actors.get(&idle).map(|a| a.driving));
         assert_eq!(driving, Some(false), "no driver is started with no runtime to run it");
+    }
+}
+
+#[cfg(test)]
+mod owner_tests {
+    use super::*;
+
+    #[test]
+    fn the_engram_never_takes_the_item_the_persons_body_uses_nor_a_seat_on_the_same_spot() {
+        let mut st = Stage::new(crate::rules::RULES, Settings::defaults(&crate::rules::RULES));
+        st.owner_item = Some("sofa_1".to_string());
+        assert!(st.owner_holds("sofa_1") && st.owner_holds("tv_1"), "the TV is watched from the sofa's seat");
+        assert!(!st.owner_holds("armchair_1"));
+        let kind = st
+            .copies
+            .iter()
+            .map(|c| c.kind)
+            .find(|k| st.copies.iter().filter(|c| c.kind == *k).count() > 1)
+            .expect("a kind of two copies");
+        let first = st.copies.iter().find(|c| c.kind == kind).map(|c| c.id).expect("a copy");
+        let before = st.free_copies(kind).len();
+        st.owner_item = Some(first.to_string());
+        let free = st.free_copies(kind);
+        assert_eq!(free.len(), before - 1);
+        assert!(free.iter().all(|c| st.copies[*c].id != first));
+        let (c, _) = st.choose(AGENT, kind, 0).expect("another copy");
+        assert_ne!(st.copies[c].id, first);
     }
 }

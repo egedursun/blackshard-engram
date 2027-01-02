@@ -867,7 +867,7 @@ pub const OWNER_BESIDE_M: f64 = 0.8;
 
 /// The one fact line about the person's own body in the world (DUNYAYA-GIRIS.md "Engram ne bilir"): where they are,
 /// how far from the engram, since when, and the item beside them when one is close. Facts only.
-pub fn owner_line(owner: &crate::presence::Owner, name: &str, engram: Option<Point>, now: i64, lang: Lang, rules: &Rules) -> String {
+pub fn owner_line(owner: &crate::presence::Owner, name: &str, engram: Option<Point>, engram_tv: Option<&str>, now: i64, lang: Lang, rules: &Rules) -> String {
     let mine = region(owner.at);
     let same = engram.is_some_and(|e| region(e) == mine) && mine != CORRIDOR;
     let out = outdoors(mine);
@@ -924,11 +924,18 @@ pub fn owner_line(owner: &crate::presence::Owner, name: &str, engram: Option<Poi
     });
     if let Some(kind) = beside {
         let item = name_of(kind, lang);
-        line.push_str(&if tr {
-            format!(" Yanındaki eşya: {item}.")
-        } else {
-            format!(" The item beside them: {item}.")
+        line.push_str(&match (held.is_some(), tr) {
+            (true, true) => format!(" Kullandığı eşya: {item}."),
+            (true, false) => format!(" The item they are using: {item}."),
+            (false, true) => format!(" Yanındaki eşya: {item}."),
+            (false, false) => format!(" The item beside them: {item}."),
         });
+    }
+    // What the body does there (the engram's own move for that item, played on the person's body).
+    if let Some(doing) = owner.activity.as_deref().and_then(|a| crate::text::owner::doing(a, lang, engram_tv)) {
+        line.push(' ');
+        line.push_str(&crate::text::owner::capital(&doing, lang));
+        line.push('.');
     }
     line
 }

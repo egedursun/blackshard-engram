@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import { house } from "../src/house";
+import { LEFT_OUT, offersFor } from "../src/owner/offers";
+import { CHANNELS } from "../src/tv/channels";
+
+// What F offers the person at an item in first person (owner/offers.ts): the engram's own moves there.
+describe("the person's item offers", () => {
+  it("offers the synthesizer's meals and drinks as choices, and the coffee machine's drinks", () => {
+    const synth = offersFor("synthesizer_food");
+    const eat = synth.offers.find((o) => o.id === "eat");
+    const drink = synth.offers.find((o) => o.id === "drink");
+    expect(eat?.choices.length).toBeGreaterThan(20);
+    expect(drink?.choices.every((c) => c.move.startsWith("drink."))).toBe(true);
+    expect(eat?.choices.some((c) => c.move === "eat")).toBe(false);
+    const coffee = offersFor("coffee_machine").offers;
+    expect(coffee).toHaveLength(1);
+    expect(coffee[0].choices.some((c) => c.move === "coffee.latte")).toBe(true);
+  });
+
+  it("offers the TV's channels, the seats' sitting and lying, and reading with a genre", () => {
+    const tv = offersFor("tv").offers;
+    expect(tv.map((o) => o.move)).toEqual(["tv"]);
+    expect(tv[0].choices.map((c) => c.detail)).toEqual(CHANNELS.map((c) => c.id));
+    expect(offersFor("sofa").offers.map((o) => o.move)).toContain("lounge");
+    const bed = offersFor("bed").offers.map((o) => o.move);
+    expect(bed).toEqual(expect.arrayContaining(["sleep", "read.bed"]));
+    expect(offersFor("bookshelf").offers[0].pick).toBe("book");
+    expect(offersFor("cinema_seat").offers.every((o) => o.pick === "cinema" && o.choices.length > 0)).toBe(true);
+  });
+
+  it("leaves the engram's work, chores, panel games and robot partners out", () => {
+    for (const kind of ["hacker_station", "drawing_table", "orb_cabinet", "robot_station", "synthesizer"]) expect(offersFor(kind)).toMatchObject({ work: true, offers: [] });
+    expect(offersFor("kitchen_sink").offers).toEqual([]);
+    for (const i of house.items) for (const o of offersFor(i.item).offers) for (const m of [o.move, ...o.choices.map((c) => c.move)]) if (m) expect(LEFT_OUT.test(m)).toBe(false);
+    expect(offersFor("pool_table").offers.map((o) => o.move)).toEqual(["pool"]);
+  });
+});
