@@ -100,6 +100,8 @@
   --shot-glass: rgb(220 236 248 / 0.1);
   --shot-rim: rgb(220 236 248 / 0.72);
   --shot-shine: rgb(255 255 255 / 0.5);
+  --pong-cup: #d23a3f;
+  --pong-cup-rim: #f4f1ea;
   --target-gold: #f5c84b;
   --target-red: #e5484d;
   --target-blue: #3b82f6;
@@ -200,6 +202,8 @@
   --color-shot-glass: var(--shot-glass);
   --color-shot-rim: var(--shot-rim);
   --color-shot-shine: var(--shot-shine);
+  --color-pong-cup: var(--pong-cup);
+  --color-pong-cup-rim: var(--pong-cup-rim);
   --color-target-gold: var(--target-gold);
   --color-target-red: var(--target-red);
   --color-target-blue: var(--target-blue);
@@ -255,6 +259,7 @@
   --animate-shot-pop: shot-pop 0.55s cubic-bezier(0.16, 0.9, 0.3, 1.35) 0.6s both;
   --animate-count-bump: count-bump 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both;
   --animate-verdict-in: verdict-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-cup-gone: cup-gone 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes bs-beam {
@@ -355,6 +360,12 @@
   0% { transform: translateY(-6px) scale(0.55); }
   65% { transform: translateY(1px) scale(1.3); }
   100% { transform: none; }
+}
+/* Beer pong's scoreboard (panel/games/aim/pong-board.tsx): a cup that goes swells and drops to its outline. */
+@keyframes cup-gone {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.45); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 @keyframes count-bump {
   0%, 100% { transform: none; }

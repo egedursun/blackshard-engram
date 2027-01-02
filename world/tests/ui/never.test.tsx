@@ -271,14 +271,15 @@ describe("Never have I ever's pane", () => {
     expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "never_have_i_ever" }));
   });
 
-  it("lists the game on its own in the picker, with who writes first", async () => {
+  it("lists the game beside beer pong under the bar games in the picker, with who writes first", async () => {
     const { r } = await open("en", { game: never(), offer: null });
     act(() => r.push({ type: "game", game: never({ enough: "owner" }, { status: "over", outcome: { winner: null, end: "enough", points: 0 }, turn: null }), offer: null }));
     fireEvent.click(await vi.waitFor(() => present(r.$('[data-action="new-game"]'), "new game"), LAZY));
     await settle();
     const card = present(r.$('[data-kind="never_have_i_ever"]'), "the card");
     expect(card.textContent).toContain("Never have I ever");
-    expect(card.className).toContain("col-span-2");
+    expect(card.parentElement!.querySelector('[data-kind="beer_pong"]')).not.toBeNull();
+    expect(card.className).not.toContain("col-span-2");
     fireEvent.click(card);
     await settle();
     expect(r.$("[data-picker-bar]")!.textContent).toContain("First statement");

@@ -10,11 +10,12 @@ const PANES: Record<SkillKind, string> = {
   bowling: "src/panel/games/bowling/BowlingPane.tsx",
   darts: "src/panel/games/aim/darts-pane.tsx",
   archery: "src/panel/games/aim/archery-pane.tsx",
+  pong: "src/panel/games/aim/pong-pane.tsx",
 };
 
 const source = (path: string) => readFileSync(join(__dirname, "../..", path), "utf8");
 
-describe("the four skill games speak one control language", () => {
+describe("the skill games speak one control language", () => {
   it("every pane uses the shared hint card, power meter, skip button, callout and charge input, and none keeps its own", () => {
     for (const [kind, path] of Object.entries(PANES)) {
       const src = source(path);

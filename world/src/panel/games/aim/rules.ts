@@ -1,6 +1,6 @@
 export { AIM_TONES, DRIFT_TONES } from "../../../scene/theme";
 
-export const AIM_BUDGET = { darts: 45, archery: 60 };
+export const AIM_BUDGET = { darts: 45, archery: 60, pong: 55 };
 
 export const DART_SCENE = {
   bull: 1.73,
@@ -115,6 +115,67 @@ export const ROUTINE = {
   archery: { nock: [0.25, 0.35], raise: [0.3, 0.4], draw: [0.45, 0.6], hold: [0.4, 0.8], loose: [0.05, 0.05], beat: [0.6, 0.7] } as Record<string, [number, number]>,
   pushIn: 0.3,
   behind: 3,
+};
+
+// Beer pong's pane (pong-scene.ts), in the table's frame (items/pong/dims.ts: the owner's end at z -1.22, the engram's
+// at +1.22, metres): the engram's place and its throw and drink, the owner's and the watching camera, the owner's hand.
+export const PONG_SCENE = {
+  back: 2.7,
+  rig: {
+    z: 1.66,
+    palm: [0, -0.085, 0.025] as [number, number, number],
+    throw: {
+      low: [0.2, 1.02, -0.22],
+      aim: [0.15, 1.42, -0.3],
+      back: [0.19, 1.56, -0.12],
+      follow: [0.05, 1.18, -0.62],
+    },
+    drink: { marks: [0.2, 0.38, 0.8, 0.94], tip: 1.55, grip: 0.06, lips: [0, 0.06, 0.14] as [number, number, number], aside: [0.25, 0, -0.07], step: 0.22, side: 0.1, bend: [0.46, 0.2, 0.16] as [number, number, number] },
+  },
+  owner: { eye: [-0.3, 1.58, -1.55] as [number, number, number], at: [0.03, 1.17, 1.0] as [number, number, number], fov: 29 },
+  watch: { eye: [-0.82, 1.78, -2.4] as [number, number, number], at: [0.06, 0.98, 0.25] as [number, number, number], fov: 50 },
+  blend: 0.28,
+  hand: {
+    fov: 52,
+    aim: { pos: [0.15, -0.15, -0.52] as [number, number, number], rot: [0.08, 0.1, 0] as [number, number, number] },
+    cocked: { pos: [0.16, -0.09, -0.42] as [number, number, number], rot: [0.45, 0.1, 0.05] as [number, number, number] },
+    pushed: { pos: [0.19, -0.13, -0.5] as [number, number, number], rot: [0.05, 0.12, 0] as [number, number, number] },
+    ball: [0.004, 0.012, -0.01] as [number, number, number],
+  },
+  reticle: { size: 0.075, bar: 0.034, line: 0.016, ring: 0.046, band: 0.012 },
+  arc: { w: 156, h: 58, steps: 28, top: 2.35, floor: 0.6 },
+  splash: { drops: 10, r: 0.0055, up: 0.95, out: 0.35, life: 0.45 },
+  cups: 24,
+  levels: 10,
+  light: { hemi: 0.42, spot: 17, key: 0.45, warm: 4 },
+};
+
+export const PONG_INPUT = {
+  keyStep: 4,
+  keyCoarse: 18,
+  cycle: 1.1,
+  sweet: [0.45, 0.55] as [number, number],
+  shaky: 0.5,
+  wait: 2600,
+  aim: { x: [-260, 260] as [number, number], y: [-40, 700] as [number, number], start: [0, 140] as [number, number] },
+};
+
+// The owner's hand: its sway at the rack about 30 mm (the engine's calibration, rules/pong.rs OWNER_SWAY_MM).
+export const PONG_SWAY = { mm: 30, cap: 100, settle: [0.3, 0.8] as [number, number], steady: 0.9, grow: 0.8, breath: 0.15, shake: 0.35 };
+
+// The beats of a thrown ball's play in the pane (seconds): the engram's routine, what follows a cup going in (the
+// engram drinks its own, the owner's comes off the table), a re-rack's slide and overtime's new racks.
+export const PONG_BEATS = {
+  routine: { settle: [0.25, 0.4], aim: [0.45, 0.75], pause: [0.1, 0.25], draw: [0.2, 0.26], push: [0.12, 0.14] } as Record<string, [number, number]>,
+  follow: 0.45,
+  pull: 0.12,
+  wobble: 0.5,
+  drink: 3.3,
+  remove: 1.1,
+  rerack: 0.7,
+  rack: 0.55,
+  after: 0.35,
+  reduced: 0.25,
 };
 
 export const RESULT_MS = { darts: 500, archery: 1400, reduced: 300, card: 1100, impact: 1600, timing: 1800 };
