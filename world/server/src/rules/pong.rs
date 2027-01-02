@@ -24,8 +24,9 @@ pub const CUP_RIM_MM: f64 = 46.0;
 pub const CUP_INNER_MM: f64 = 44.0;
 pub const CUP_BASE_MM: f64 = 30.0;
 pub const CUP_H_MM: f64 = 120.0;
-/// The beer in a full cup, measured up from the cup's floor: about 300 ml, so it shows from the World's camera.
-pub const BEER_MM: f64 = 72.0;
+/// The beer in a full cup, measured up from the cup's floor: to the party cup's top fill line (about 350 ml), so its
+/// surface sits 28 mm under the rim and shows from any camera more than about 17 degrees above the table.
+pub const BEER_MM: f64 = 90.0;
 /// The ball's radius: a 40 mm ball.
 pub const BALL_MM: f64 = 20.0;
 /// The back row's centres, in from the table's end (the rack touches the end with a finger's room).
