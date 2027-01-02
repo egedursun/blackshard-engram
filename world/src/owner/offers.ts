@@ -95,7 +95,7 @@ export function offersFor(kind: string): Offers {
     // (the bare family move, where there is one, is the same thing unnamed, so it is left out).
     const variants = ids.filter((id) => id !== f && nameOf(id).tr.includes(" · ") && id.startsWith(`${f}.`) && !/^(read|listen_music|nap|massage)\./.test(id));
     if (variants.length > 1) {
-      const name = ACTIVITIES[f] ?? head(nameOf(variants[0]));
+      const name = head(nameOf(variants[0]));
       offers.push({ id: f, name, move: null, pick: null, choices: variants.map((id) => ({ id, move: id, name: tail(nameOf(id)) })) });
       for (const id of ids) if (id !== f && !variants.includes(id)) offers.push(single(id));
       continue;
