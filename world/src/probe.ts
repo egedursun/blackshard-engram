@@ -2,6 +2,7 @@ import type { ServerEnvelope } from "./protocol";
 import type { Scene } from "./live/scene";
 import type { Gpu } from "./scene/prime";
 import type { ScreenStats } from "./fx/screen";
+import type { FirstPersonProbe } from "./owner/first-person";
 
 export type ActorProbe = { x: number; y: number; rootY: number; heading: number; phase: string; move: string | null; opacity: number };
 
@@ -40,6 +41,8 @@ export type WorldProbe = {
   cinema?: { level: number; beam: boolean; veil: number; screen: ScreenStats } | null;
   drones?: { flying: number; mist: number; scans: number; holograms: number; waves: number; shown: boolean } | null;
   memory?: { geometries: number; textures: number; programs: number };
+  // The person's own body in first person (owner/first-person.ts), or null when they are not in the world.
+  owner?: FirstPersonProbe | null;
   mops?: { shown: boolean; robots: number; trail: number; scans: number; at: { x: number; y: number; kind: string }[] };
 };
 

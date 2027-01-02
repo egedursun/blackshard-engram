@@ -675,6 +675,8 @@ const ownerOthers = (): { x: number; y: number }[] => {
   const out: { x: number; y: number }[] = [];
   if (world) for (const b of world.bodies.values()) if (b.last && b.last.opacity > 0.5) out.push({ x: b.last.x, y: b.last.y });
   for (const p of mops?.positions() ?? []) out.push(p);
+  // The station's venue robots (waiters, the bartender, the park's) are bodies too: walked around, never through.
+  for (const v of outdoor?.venues ?? []) for (const r of v.roots?.() ?? []) out.push({ x: r.x, y: r.y });
   return out;
 };
 function enterWorld(): void {
@@ -1229,6 +1231,7 @@ function frameCount(phase = "demo", cast: Map<string, ActorFrame> | null = null,
   memory.geometries = stage.renderer.info.memory.geometries;
   memory.textures = stage.renderer.info.memory.textures;
   memory.programs = stage.renderer.info.programs?.length ?? 0;
+  hook.owner = owner?.probe() ?? null;
   if (mops) hook.mops = { shown: mops.group.visible, robots: mops.heard.length, ...mops.fx(), at: mops.heard.map((h) => ({ x: h.x, y: h.y, kind: h.kind })) };
   if (live && cast && world) {
     if (gpu) hook.gpu = gpu.gpu(primed);

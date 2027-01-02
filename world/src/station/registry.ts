@@ -7,7 +7,9 @@ export type StationFloor = { box: Box; top: number; soft?: boolean };
 // `surfaces`: what a bare or shod foot steps on at floor level where it is not the station's stone paving (the beach's
 // sand, its water and its decks), first match wins; the footstep sounds read it before the raised floors.
 export type StationSurface = "sand" | "water" | "tile";
-export type StationBrief = { hull: Box; site: Box; items: HouseItem[]; placements: Placement[]; blockers: Box[]; floors?: StationFloor[]; surfaces?: { box: Box; kind: StationSurface }[] };
+// `obstacles`: the blockers that are dressing and venue furniture rather than hull, parapet or partition (a subset of
+// `blockers`): the person's own body in first person slips past the small ones (owner/solids.ts).
+export type StationBrief = { hull: Box; site: Box; items: HouseItem[]; placements: Placement[]; blockers: Box[]; obstacles?: Box[]; floors?: StationFloor[]; surfaces?: { box: Box; kind: StationSurface }[] };
 
 // How tall a whole-map view frames: the hull's glazed wall tops out at 7.2 m.
 export const STATION_VIEW_TOP = 7.2;
@@ -65,6 +67,10 @@ export function stationPlacements(): Placement[] {
 
 export function stationBlockers(): Box[] {
   return brief?.blockers ?? [];
+}
+
+export function stationObstacles(): Box[] {
+  return brief?.obstacles ?? [];
 }
 
 /// What the ground is underfoot at a station floor point, where it is not plain stone paving (null).
