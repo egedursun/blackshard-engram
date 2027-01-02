@@ -87,6 +87,8 @@ pub struct Raw {
     pub windows: Vec<Window>,
     pub actor_radius: f64,
     pub grid: f64,
+    /// The door head in first person, under the lintel over every door (the screen's `FIRST_PERSON_DOOR_HEAD`).
+    pub door_head: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]

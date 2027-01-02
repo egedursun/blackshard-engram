@@ -2927,7 +2927,7 @@
    "text": "Characters do not block each other.",
    "impl": [
     {
-     "at": "server/src/layout.rs:211",
+     "at": "server/src/layout.rs:213",
      "has": "pub fn build"
     }
    ],
@@ -14354,7 +14354,7 @@
    "text": "The grid is built once at startup.",
    "impl": [
     {
-     "at": "server/src/layout.rs:237",
+     "at": "server/src/layout.rs:239",
      "has": "pub fn house"
     },
     {
@@ -14397,7 +14397,7 @@
    "text": "Doors never block the path or hold anyone.",
    "impl": [
     {
-     "at": "server/src/layout.rs:211",
+     "at": "server/src/layout.rs:213",
      "has": "pub fn build"
     }
    ],

@@ -24,12 +24,256 @@
   ],
   "door_heads": [
     {
-      "head": 2.25,
-      "room": "sera"
+      "a": 3.7,
+      "b": 4.8,
+      "head": 2.2,
+      "room": "salon",
+      "side": "üst"
     },
     {
+      "a": 5.1,
+      "b": 6.2,
+      "head": 2.2,
+      "room": "salon",
+      "side": "alt"
+    },
+    {
+      "a": 5.1,
+      "b": 6.1,
+      "head": 2.2,
+      "room": "yatak",
+      "side": "üst"
+    },
+    {
+      "a": 26.67,
+      "b": 27.62,
+      "head": 2.2,
+      "room": "yatak",
+      "side": "sağ"
+    },
+    {
+      "a": 26.67,
+      "b": 27.62,
+      "head": 2.2,
+      "room": "banyo",
+      "side": "sol"
+    },
+    {
+      "a": 22.02,
+      "b": 23.02,
+      "head": 2.2,
+      "room": "spor",
+      "side": "üst"
+    },
+    {
+      "a": 5.3,
+      "b": 6.7,
+      "head": 2.2,
+      "room": "kutuphane",
+      "side": "alt"
+    },
+    {
+      "a": 1.0,
+      "b": 2.2,
+      "head": 2.2,
+      "room": "kutuphane",
+      "side": "sağ"
+    },
+    {
+      "a": 21.37,
+      "b": 22.77,
+      "head": 2.2,
+      "room": "komuta",
+      "side": "alt"
+    },
+    {
+      "a": 1.0,
+      "b": 2.2,
+      "head": 2.2,
+      "room": "komuta",
+      "side": "sol"
+    },
+    {
+      "a": 6.9,
+      "b": 8.1,
+      "head": 2.2,
+      "room": "komuta",
+      "side": "sağ"
+    },
+    {
+      "a": 40.14,
+      "b": 41.54,
+      "head": 2.2,
+      "room": "atolye",
+      "side": "alt"
+    },
+    {
+      "a": 6.9,
+      "b": 8.1,
+      "head": 2.2,
+      "room": "atolye",
+      "side": "sol"
+    },
+    {
+      "a": 16.12,
+      "b": 17.12,
+      "head": 2.2,
+      "room": "robot",
+      "side": "üst"
+    },
+    {
+      "a": 15.66,
+      "b": 17.66,
+      "head": 2.2,
+      "room": "robot",
+      "side": "sağ"
+    },
+    {
+      "a": 33.24,
+      "b": 34.44,
+      "head": 2.2,
+      "room": "inceleme",
+      "side": "üst"
+    },
+    {
+      "a": 33.24,
+      "b": 34.64,
+      "head": 2.2,
+      "room": "inceleme",
+      "side": "alt"
+    },
+    {
+      "a": 34.88,
+      "b": 36.28,
+      "head": 2.2,
+      "room": "gorusme",
+      "side": "üst"
+    },
+    {
+      "a": 51.54,
+      "b": 52.94,
+      "head": 2.2,
+      "room": "lab",
+      "side": "üst"
+    },
+    {
+      "a": 53.2,
+      "b": 54.6,
+      "head": 2.2,
+      "room": "muzik",
+      "side": "üst"
+    },
+    {
+      "a": 63.9,
+      "b": 65.4,
       "head": 2.6,
-      "room": "teras"
+      "room": "teras",
+      "side": "üst"
+    },
+    {
+      "a": 18.38,
+      "b": 19.78,
+      "head": 2.2,
+      "room": "hobi",
+      "side": "üst"
+    },
+    {
+      "a": 18.38,
+      "b": 19.78,
+      "head": 2.2,
+      "room": "hobi",
+      "side": "alt"
+    },
+    {
+      "a": 33.54,
+      "b": 34.94,
+      "head": 2.2,
+      "room": "sinema",
+      "side": "üst"
+    },
+    {
+      "a": 33.54,
+      "b": 34.94,
+      "head": 2.2,
+      "room": "sinema",
+      "side": "alt"
+    },
+    {
+      "a": 46.9,
+      "b": 48.3,
+      "head": 2.2,
+      "room": "oyun",
+      "side": "üst"
+    },
+    {
+      "a": 47.5,
+      "b": 48.7,
+      "head": 2.2,
+      "room": "oyun",
+      "side": "alt"
+    },
+    {
+      "a": 52.55,
+      "b": 53.95,
+      "head": 2.2,
+      "room": "bar",
+      "side": "alt"
+    },
+    {
+      "a": 5.3,
+      "b": 6.7,
+      "head": 2.2,
+      "room": "bowling",
+      "side": "üst"
+    },
+    {
+      "a": 20.46,
+      "b": 21.86,
+      "head": 2.2,
+      "room": "okculuk",
+      "side": "üst"
+    },
+    {
+      "a": 35.62,
+      "b": 37.02,
+      "head": 2.25,
+      "room": "sera",
+      "side": "üst"
+    },
+    {
+      "a": 50.78,
+      "b": 52.18,
+      "head": 2.2,
+      "room": "spa",
+      "side": "üst"
+    },
+    {
+      "a": 59.76,
+      "b": 61.16,
+      "head": 2.2,
+      "room": "makine",
+      "side": "üst"
+    },
+    {
+      "a": 61.16,
+      "b": 62.56,
+      "head": 2.2,
+      "room": "dans",
+      "side": "alt"
+    },
+    {
+      "a": 51.6,
+      "b": 52.8,
+      "head": 2.2,
+      "room": "karaoke",
+      "side": "sol"
+    },
+    {
+      "a": 59.56,
+      "b": 60.96,
+      "head": 2.2,
+      "room": "mutfak",
+      "side": "alt"
     }
   ],
   "greet_z": 2.08,

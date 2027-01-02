@@ -41,6 +41,8 @@ export type House = {
   actor_radius: number;
   grid: number;
   wall_cut_height: number;
+  // The door head in first person, under the lintels over every door; the drones fly under it (server body/drones.rs).
+  door_head: number;
 };
 
 // The shipped layout leaves out an item's pose and pose look where they are its stand and look (vite.config.ts
