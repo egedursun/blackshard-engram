@@ -98,6 +98,21 @@ describe("the offer card", () => {
     expect(commandCalls("collective_offer_accept")).toHaveLength(1);
   });
 
+  test("an acceptance only gift credit could pay says so in one line and offers to buy credits", async () => {
+    const GIFT = "Hediye kredi ücretli cevaplara harcanamaz; kredi satın alabilirsin.";
+    onCommand("collective_offer_accept", () => Promise.reject({ code: "gift_only", message: GIFT }));
+    onCommand("collective_packages", () => ({ packages: [], checkout: "simulated", customAmounts: false }));
+    render(<OfferCard offer={offer()} />);
+    await user.click(screen.getByRole("button", { name: O().accept(credits(120_000_000)) }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: O().confirm.action(credits(120_000_000)) }));
+    expect(await within(dialog).findByText(GIFT)).toBeInTheDocument();
+    expect(dialog.querySelectorAll("[data-gift-only]")).toHaveLength(1);
+    await user.click(within(dialog).getByRole("button", { name: t.collective.buy.title }));
+    expect(await screen.findByRole("dialog", { name: t.collective.buy.title })).toBeInTheDocument();
+    expect(commandCalls("collective_offer_accept")).toHaveLength(1);
+  });
+
   test("the confirmed deadline is twice the delivery time from now", () => {
     expect(deadlineFor(10, 0)).toBe(10 * RULES.offerDeadlineFactor * HOUR_MS);
   });

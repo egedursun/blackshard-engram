@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { shortId } from "@/components/chat/collective/shared";
 import { PeerBubble, ReceivedFiles } from "@/pages/chat/talk/talk-parts";
 import { clock } from "@/pages/chat/helpers";
+import { BuyCreditsLink, GIFT_ONLY } from "@/pages/collective/gift-only";
 
 export type RoomFace = { name: string; photo: string | null };
 
@@ -77,6 +78,7 @@ export function RoomRefused({ refused, onDismiss }: { refused: RoomRefusal[]; on
         ))}
       </ul>
       <p className="mt-2 text-[11.5px] text-muted-foreground">{R.wentToNobody}</p>
+      {refused.some((r) => r.reason === GIFT_ONLY) && <BuyCreditsLink className="mt-1.5 text-[12.5px]" onPaid={onDismiss} />}
     </Alert>
   );
 }

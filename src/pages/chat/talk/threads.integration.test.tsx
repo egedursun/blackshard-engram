@@ -128,6 +128,26 @@ describe("conversations with other people", () => {
     await waitFor(() => expect(commandCalls("collective_send")[0]?.args).toMatchObject({ text: "Merhaba Deniz" }));
   });
 
+  test("a message only gift credit could pay for gets one short line in the chat's notice and a way to buy credits", async () => {
+    const GIFT = "Hediye kredi ücretli cevaplara harcanamaz; kredi satın alabilirsin.";
+    onCommands({ collective_send: () => Promise.reject({ code: "gift_only", message: GIFT }), collective_packages: { packages: [], checkout: "simulated", customAmounts: false } });
+    open("out", outgoing.id);
+    const box = await screen.findByRole("textbox", { name: T().placeholder(outgoing.title) });
+    if (box.hasAttribute("disabled")) {
+      const choose = screen.queryAllByRole("button", { name: new RegExp(T().pickButton(0).split("(")[0].trim()) });
+      if (choose[0]) await user.click(choose[0]);
+      const option = screen.queryAllByRole("checkbox")[0] ?? screen.queryAllByRole("option")[0];
+      if (option) await user.click(option);
+    }
+    await waitFor(() => expect(box).toBeEnabled());
+    await user.type(box, "Merhaba Deniz{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(GIFT)).toBeInTheDocument();
+    expect(within(alert).queryByText(t.chat.page.actionFailed)).toBeNull();
+    await user.click(within(alert).getByRole("button", { name: t.collective.buy.title }));
+    expect(await screen.findByRole("dialog", { name: t.collective.buy.title })).toBeInTheDocument();
+  });
+
   test(
     "an offer in an outgoing reply shows as a card under it, the header tells it is live and accepting asks first",
     inLanguages(async () => {

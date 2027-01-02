@@ -4,6 +4,7 @@ use serde::Deserialize;
 use crate::{ErrorCode, Request};
 
 pub const SIGNING: &str = include_str!("../vectors/signing.json");
+pub const GIFT_CODES: &str = include_str!("../vectors/gift-codes.json");
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct SigningVector {
@@ -36,4 +37,17 @@ impl SigningVector {
 
 pub fn signing() -> Result<Vec<SigningVector>, serde_json::Error> {
     serde_json::from_str(SIGNING)
+}
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct GiftCodeVector {
+    pub bytes: String,
+    pub code: String,
+    pub hint: String,
+    pub typed: Vec<String>,
+    pub wrong: Vec<String>,
+}
+
+pub fn gift_codes() -> Result<Vec<GiftCodeVector>, serde_json::Error> {
+    serde_json::from_str(GIFT_CODES)
 }

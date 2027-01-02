@@ -11,6 +11,7 @@ import { Markdown } from "@/components/chat/markdown";
 import { shortId } from "./shared";
 import { Button } from "@/components/ui/button";
 import { InlineError } from "@/components/ui/inline-error";
+import { GIFT_ONLY, GiftOnlyNotice } from "@/pages/collective/gift-only";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export const LIVE: readonly OfferState[] = ["open", "accepted"];
@@ -311,7 +312,7 @@ export function AcceptDialog({ offer, open, onOpenChange, onAccepted }: { offer:
         <p role="note" className="rounded-xl bg-warning/[0.08] px-3.5 py-2.5 text-[12.5px] leading-5 font-medium text-foreground ring-1 ring-inset ring-warning/25">
           {C.rule}
         </p>
-        <InlineError message={action.error} />
+        {action.error && action.code === GIFT_ONLY ? <GiftOnlyNotice inline message={action.error} /> : <InlineError message={action.error} />}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={action.busy}>{t.common.cancel}</AlertDialogCancel>
           <Button onClick={accept} disabled={action.busy}>

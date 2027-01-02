@@ -69,6 +69,7 @@ import { RetryDialog, RewindDialog } from "./chat/rewind-dialogs";
 import { takeSettingsRequest } from "@/lib/settings-request";
 import { useAction } from "@/lib/use-action";
 import { LoadNotice } from "@/components/ui/load-error";
+import { GIFT_ONLY, GiftOnlyNotice } from "@/pages/collective/gift-only";
 import { initialOf } from "@/lib/people";
 import { Delayed, ListSkeleton } from "@/components/ui/skeleton";
 
@@ -95,6 +96,7 @@ export function ChatPage({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
   const [canRecord, setCanRecord] = useState(false);
+  const [giftOnly, setGiftOnly] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<ChatSession | null>(null);
@@ -365,6 +367,11 @@ export function ChatPage({
   const showConnect = connections.ready && !connections.anyConnected && threadKind !== "h2a";
   const fallback = connections.firstConnected;
   const notice = chat.error ?? voice.error;
+  const failed = (err: unknown) => {
+    const e = toBackendError(err);
+    chat.setError(e.message);
+    setGiftOnly(e.code === GIFT_ONLY);
+  };
 
   const aside = (
     <>
@@ -723,16 +730,25 @@ export function ChatPage({
                   <span className="min-w-0 flex-1">{restoredNote}</span>
                 </div>
               )}
-              {notice && (
-                <LoadNotice
-                  title={P.actionFailed}
-                  detail={notice}
-                  onDismiss={() => {
-                    chat.setError(null);
-                    voice.clearError();
-                  }}
-                />
-              )}
+              {notice &&
+                (giftOnly && chat.error ? (
+                  <GiftOnlyNotice
+                    message={chat.error}
+                    onDismiss={() => {
+                      chat.setError(null);
+                      setGiftOnly(false);
+                    }}
+                  />
+                ) : (
+                  <LoadNotice
+                    title={P.actionFailed}
+                    detail={notice}
+                    onDismiss={() => {
+                      chat.setError(null);
+                      voice.clearError();
+                    }}
+                  />
+                ))}
                 {roomOut && room ? (
                   <div className="space-y-2">
                     <RecipientPicker room={room} faces={roomFaces} />
@@ -751,7 +767,7 @@ export function ChatPage({
                           await api.collectiveRoomSend(room.view.room.id, room.to, text, attachments, settings?.autoSpeak ?? false, settings?.talkingFace ?? false);
                           return true;
                         } catch (err) {
-                          chat.setError(toBackendError(err).message);
+                          failed(err);
                           return false;
                         } finally {
                           room.reload();
@@ -780,7 +796,7 @@ export function ChatPage({
                         await api.collectiveSend(activeSession?.id as string, text, attachments, thread.price, settings?.autoSpeak ?? false, settings?.talkingFace ?? false);
                         return true;
                       } catch (err) {
-                        chat.setError(toBackendError(err).message);
+                        failed(err);
                         return false;
                       } finally {
                         thread.reload();

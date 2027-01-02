@@ -394,6 +394,9 @@ pub async fn flush_deliveries<R: tauri::Runtime>(app: &AppHandle<R>, state: &App
 }
 
 pub fn failure(fail: Fail) -> AppError {
+    if let Some(gift) = super::talk::gift_only(&fail) {
+        return gift;
+    }
     let key = match &fail {
         Fail::Api(body) => match body.code {
             collective_protocol::ErrorCode::InsufficientBalance | collective_protocol::ErrorCode::CreditKeyRotated => "core.collective.offers.errors.balance",

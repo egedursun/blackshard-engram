@@ -207,6 +207,10 @@ pub struct Balance {
     pub next_release_at: Option<i64>,
     #[serde(default)]
     pub next_release_micro: i64,
+    #[serde(default)]
+    pub gift_micro: i64,
+    #[serde(default)]
+    pub gift_reserved_micro: i64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -362,6 +366,7 @@ pub enum LedgerKind {
     MobileTraffic,
     Correction,
     Offer,
+    Gift,
     #[serde(other)]
     Unknown,
 }
@@ -696,7 +701,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<DeletionReason>("\"lost_at_sea\"").unwrap(), DeletionReason::Unknown);
         let older = r#"{"status":"expired","generation":3,"bytes":0,"last_sync_at":null,"balance":null}"#;
         assert_eq!(serde_json::from_str::<CopyState>(older).unwrap().deletion, None, "a server that never names a reason reads as none");
-        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered"), (LedgerKind::Correction, "correction")] {
+        for (kind, name) in [(LedgerKind::Purchase, "purchase"), (LedgerKind::Storage, "storage"), (LedgerKind::ServerShare, "server_share"), (LedgerKind::Download, "download"), (LedgerKind::Refund, "refund"), (LedgerKind::Reservation, "reservation"), (LedgerKind::Transfer, "transfer"), (LedgerKind::Withdrawal, "withdrawal"), (LedgerKind::WithdrawalReturned, "withdrawal_returned"), (LedgerKind::Chargeback, "chargeback"), (LedgerKind::Clawback, "clawback"), (LedgerKind::ChargebackRecovered, "chargeback_recovered"), (LedgerKind::Correction, "correction"), (LedgerKind::Gift, "gift")] {
             assert_eq!(serde_json::to_string(&kind).unwrap(), format!("\"{name}\""));
         }
         assert_eq!(serde_json::from_str::<LedgerKind>("\"bonus\"").unwrap(), LedgerKind::Unknown);
@@ -733,7 +738,9 @@ mod tests {
             #[serde(other)]
             Unknown,
         }
-        assert_eq!(serde_json::from_str::<OlderLedgerKind>(&serde_json::to_string(&LedgerKind::Correction).unwrap()).unwrap(), OlderLedgerKind::Unknown);
+        for kind in [LedgerKind::Correction, LedgerKind::Gift] {
+            assert_eq!(serde_json::from_str::<OlderLedgerKind>(&serde_json::to_string(&kind).unwrap()).unwrap(), OlderLedgerKind::Unknown, "an older app reads {kind:?} as another kind");
+        }
     }
 
     #[test]

@@ -1,0 +1,101 @@
+[
+  {
+    "bytes": "00000000000000000000000000",
+    "code": "BSG-00000-00000-00000-00000-0",
+    "hint": "0000",
+    "typed": [
+      "bsg-00000-00000-00000-00000-0",
+      "BSG 00000 00000 00000 00000 0",
+      "000000000000000000000",
+      "bsg 000000000000000000000",
+      "OOOOOOOOOOOOOOOOOOOOO",
+      "BSG–00000–00000–00000–00000–0",
+      "BSG 00000 00000 00000 00000 0 ",
+      "\tBSG-00000-00000-00000-00000-0\n"
+    ],
+    "wrong": [
+      "BSG100000000000000000000",
+      "BSG000000000000000000001"
+    ]
+  },
+  {
+    "bytes": "ffffffffffffffffffffffffff",
+    "code": "BSG-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-A",
+    "hint": "ZZZZ",
+    "typed": [
+      "bsg-zzzzz-zzzzz-zzzzz-zzzzz-a",
+      "BSG ZZZZZ ZZZZZ ZZZZZ ZZZZZ A",
+      "ZZZZZZZZZZZZZZZZZZZZA",
+      "bsg zzzzzzzzzzzzzzzzzzzza",
+      "ZZZZZZZZZZZZZZZZZZZZA",
+      "BSG–ZZZZZ–ZZZZZ–ZZZZZ–ZZZZZ–A",
+      "BSG ZZZZZ ZZZZZ ZZZZZ ZZZZZ A ",
+      "\tBSG-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-A\n"
+    ],
+    "wrong": [
+      "BSG0ZZZZZZZZZZZZZZZZZZZA",
+      "BSGAZZZZZZZZZZZZZZZZZZZZ",
+      "BSGZZZZZZZZZZZZZZZZZZZZ0"
+    ]
+  },
+  {
+    "bytes": "a5a5a5a5a5a5a5a5a5a5a5a5a5",
+    "code": "BSG-MPJTB-9D5MP-JTB9D-5MPJT-R",
+    "hint": "MPJT",
+    "typed": [
+      "bsg-mpjtb-9d5mp-jtb9d-5mpjt-r",
+      "BSG MPJTB 9D5MP JTB9D 5MPJT R",
+      "MPJTB9D5MPJTB9D5MPJTR",
+      "bsg mpjtb9d5mpjtb9d5mpjtr",
+      "MPJTB9D5MPJTB9D5MPJTR",
+      "BSG–MPJTB–9D5MP–JTB9D–5MPJT–R",
+      "BSG MPJTB 9D5MP JTB9D 5MPJT R ",
+      "\tBSG-MPJTB-9D5MP-JTB9D-5MPJT-R\n"
+    ],
+    "wrong": [
+      "BSG0PJTB9D5MPJTB9D5MPJTR",
+      "BSGPMJTB9D5MPJTB9D5MPJTR",
+      "BSGMPJTB9D5MPJTB9D5MPJT0"
+    ]
+  },
+  {
+    "bytes": "0102030405060708090a0b0c0d",
+    "code": "BSG-04106-1050R-3GG28-A1C60-A",
+    "hint": "1C60",
+    "typed": [
+      "bsg-04106-1050r-3gg28-a1c60-a",
+      "BSG 04106 1050R 3GG28 A1C60 A",
+      "041061050R3GG28A1C60A",
+      "bsg 041061050r3gg28a1c60a",
+      "O4lO6lO5OR3GG28AlC6OA",
+      "BSG–04106–1050R–3GG28–A1C60–A",
+      "BSG 04106 1050R 3GG28 A1C60 A ",
+      "\tBSG-04106-1050R-3GG28-A1C60-A\n"
+    ],
+    "wrong": [
+      "BSG141061050R3GG28A1C60A",
+      "BSG401061050R3GG28A1C60A",
+      "BSG041061050R3GG28A1C600"
+    ]
+  },
+  {
+    "bytes": "5c19e27a03b48861f02d9e47c8",
+    "code": "BSG-BGCY4-YG3PJ-463W1-DKS3W-X",
+    "hint": "KS3W",
+    "typed": [
+      "bsg-bgcy4-yg3pj-463w1-dks3w-x",
+      "BSG BGCY4 YG3PJ 463W1 DKS3W X",
+      "BGCY4YG3PJ463W1DKS3WX",
+      "bsg bgcy4yg3pj463w1dks3wx",
+      "BGCY4YG3PJ463WlDKS3WX",
+      "BSG–BGCY4–YG3PJ–463W1–DKS3W–X",
+      "BSG BGCY4 YG3PJ 463W1 DKS3W X ",
+      "\tBSG-BGCY4-YG3PJ-463W1-DKS3W-X\n"
+    ],
+    "wrong": [
+      "BSG0GCY4YG3PJ463W1DKS3WX",
+      "BSGGBCY4YG3PJ463W1DKS3WX",
+      "BSGBGCY4YG3PJ463W1DKS3W0"
+    ]
+  }
+]

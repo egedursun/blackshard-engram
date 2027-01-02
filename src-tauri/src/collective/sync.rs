@@ -495,6 +495,8 @@ mod tests {
         assert!(reservation_fits(reservation_micro(2 << 30, per_gb), 4_000_000, 2_000_000), "what the copy already holds counts toward the new size");
         assert!(!reservation_fits(reservation_micro(2 << 30, per_gb), 3_000_000, 2_000_000));
         assert!(!reservation_fits(0, 0, 0), "an empty balance never syncs");
+        let gifted: collective_protocol::api::Balance = serde_json::from_value(serde_json::json!({ "balance_micro": 9_000_000, "reserved_micro": 0, "available_micro": 9_000_000, "copies": 1, "bytes": 0, "index_bytes": 0, "purchased_micro": 4_000_000, "gift_micro": 5_000_000 })).unwrap();
+        assert!(reservation_fits(reservation_micro(2 << 30, per_gb), gifted.available_micro, 0), "the storage guarantee is Collective's own cost, so gift credit counts toward it");
         assert_eq!(index_disk(1_000_000, 1_500_000), 1_500_000, "the index reserves for its share of the disk, not just its record bytes");
         assert_eq!(index_disk(10, 0), 10);
     }

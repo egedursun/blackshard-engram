@@ -242,7 +242,7 @@ pub struct Sim {
 }
 
 pub fn balance(available: i64) -> Balance {
-    Balance { balance_micro: available, reserved_micro: 0, available_micro: available, copies: 1, bytes: 0, index_bytes: 0, purchased_micro: available, withdrawable_micro: 0, blocked_micro: 0, next_release_at: None, next_release_micro: 0 }
+    Balance { balance_micro: available, reserved_micro: 0, available_micro: available, copies: 1, bytes: 0, index_bytes: 0, purchased_micro: available, withdrawable_micro: 0, blocked_micro: 0, next_release_at: None, next_release_micro: 0, gift_micro: 0, gift_reserved_micro: 0 }
 }
 
 pub fn prices() -> api::Prices {

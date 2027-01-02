@@ -163,6 +163,21 @@ pub struct BalanceView {
     pub blocked_micro: i64,
     pub next_release_at: Option<i64>,
     pub next_release_micro: i64,
+    pub gift_micro: i64,
+    pub gift_reserved_micro: i64,
+}
+
+#[derive(Serialize, Clone, Copy, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct GiftView {
+    pub credits_micro: i64,
+    pub balance: BalanceView,
+}
+
+impl From<collective_protocol::gifts::GiftRedeemed> for GiftView {
+    fn from(g: collective_protocol::gifts::GiftRedeemed) -> Self {
+        Self { credits_micro: g.credits_micro, balance: g.balance.into() }
+    }
 }
 
 impl From<collective_protocol::api::Balance> for BalanceView {
@@ -179,6 +194,8 @@ impl From<collective_protocol::api::Balance> for BalanceView {
             blocked_micro: b.blocked_micro,
             next_release_at: b.next_release_at,
             next_release_micro: b.next_release_micro,
+            gift_micro: b.gift_micro,
+            gift_reserved_micro: b.gift_reserved_micro,
         }
     }
 }
