@@ -12,7 +12,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import { cn } from "./utils";
 import { useFloatingContainer } from "./floating-layer";
-import { Select } from "./select";
+import { Picker } from "./picker";
 import { useLang, useUi } from "./i18n";
 
 let current = "en-GB";
@@ -207,9 +207,11 @@ export function DateField({
     if (!open) return;
     function onPointer(e: MouseEvent) {
       const target = e.target as Node;
+      // The month and year pickers open their lists beside the panel, in the same floating layer.
       if (
         triggerRef.current?.contains(target) ||
-        panelRef.current?.contains(target)
+        panelRef.current?.contains(target) ||
+        (target instanceof Element && target.closest("[data-picker-list]"))
       )
         return;
       setOpen(false);
@@ -321,7 +323,7 @@ export function DateField({
     if (e.key !== "Tab") return;
     const items = Array.from(
       panelRef.current?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), select:not([disabled]), [tabindex="0"]',
+        'button:not([disabled]), [tabindex="0"]',
       ) ?? [],
     ).filter((el) => el.tabIndex >= 0);
     if (items.length === 0) return;
@@ -376,36 +378,32 @@ export function DateField({
               <ChevronLeft className="size-4" />
             </button>
             <div className="grid min-w-0 flex-1 grid-cols-[1fr_88px] gap-1.5">
-              <Select
+              <Picker
                 aria-label={t.ui.dateField.month}
-                value={cursor.getMonth()}
-                onChange={(e) =>
+                value={String(cursor.getMonth())}
+                options={names.months.map((name, i) => ({ value: String(i), label: name }))}
+                onChange={(month) =>
                   setCursor(
                     clamp(
                       new Date(
                         cursor.getFullYear(),
-                        Number(e.target.value),
+                        Number(month),
                         Math.min(cursor.getDate(), 28),
                       ),
                     ),
                   )
                 }
                 className="h-8 rounded-lg py-0 pl-2.5 text-[13px]"
-              >
-                {names.months.map((name, i) => (
-                  <option key={name} value={i}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-              <Select
+              />
+              <Picker
                 aria-label={t.ui.dateField.year}
-                value={cursor.getFullYear()}
-                onChange={(e) =>
+                value={String(cursor.getFullYear())}
+                options={years.map((y) => ({ value: String(y), label: String(y) }))}
+                onChange={(year) =>
                   setCursor(
                     clamp(
                       new Date(
-                        Number(e.target.value),
+                        Number(year),
                         cursor.getMonth(),
                         Math.min(cursor.getDate(), 28),
                       ),
@@ -413,13 +411,8 @@ export function DateField({
                   )
                 }
                 className="h-8 rounded-lg py-0 pl-2.5 text-[13px] tabular-nums"
-              >
-                {years.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </Select>
+                listClassName="tabular-nums"
+              />
             </div>
             <button
               type="button"

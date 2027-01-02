@@ -7,7 +7,7 @@ import { InlineError } from "../../inline-error";
 import { Alert } from "../../alert";
 import { Button } from "../../button";
 import { Input } from "../../input";
-import { Select } from "../../select";
+import { Picker } from "../../picker";
 import { Delayed, ListSkeleton } from "../../skeleton";
 import { formatBytes } from "../media";
 import { ConfirmAction } from "../../confirm-action";
@@ -147,13 +147,7 @@ export function ReportButton({ chat, name, peer }: { chat: string; name: string;
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Labelled id="report-category" label={R.category} hint={R.categoryHint}>
-                    <Select id="report-category" value={category} onChange={(e) => setCategory(e.target.value as ComplaintCategory)}>
-                      {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>
-                          {R.categories[c]}
-                        </option>
-                      ))}
-                    </Select>
+                    <Picker<ComplaintCategory> id="report-category" value={category} options={CATEGORIES.map((c) => ({ value: c, label: R.categories[c] }))} onChange={setCategory} />
                   </Labelled>
                   <Labelled id="report-email" label={R.email} hint={R.emailHint}>
                     <Input id="report-email" type="email" autoComplete="email" placeholder={R.emailPlaceholder} value={email} onChange={(e) => setEmail(e.target.value)} />

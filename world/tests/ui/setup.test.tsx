@@ -6,6 +6,7 @@ import { blackShardConfig, formNoteKey, SERVICE_NAME } from "../../src/panel/set
 import { character } from "../../src/settings/character";
 import { t } from "../../src/panel/strings";
 import { ApiError, rig, SETUP, settle, snapshot, text } from "./rig";
+import { pick } from "./pick";
 
 const SECRET = {
   connection: { connection_id: 7, name: "Ev profili", base_url: "http://127.0.0.1:7731", created_at: 1, worlds: 0 },
@@ -163,7 +164,7 @@ describe("settings", () => {
     expect(within(dialog).queryByRole("radiogroup", { name: "Karakter" })).toBeNull();
     expect(within(dialog).queryByRole("radio", { name: /Kadın|Erkek|Profilden/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }), { target: { value: "8" } });
+    await pick(within(dialog).getByRole("combobox", { name: "Sessiz saatlerin bitişi" }), "8");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaydet" }));
     await settle();
     expect(r.api.changeSettings).toHaveBeenCalledWith({ walk_mode: "teleport", walk_speed: 2.1, wake: { quiet_to: 8 } });
@@ -182,7 +183,7 @@ describe("settings", () => {
     await settle();
     const dialog = screen.getByRole("dialog");
     fireEvent.click(within(dialog).getByRole("tab", { name: "Oyalanma ve uyanma" }));
-    fireEvent.change(within(dialog).getByRole("combobox", { name: "Birim" }), { target: { value: "hour" } });
+    await pick(within(dialog).getByRole("combobox", { name: "Birim" }), "hour");
     fireEvent.click(within(dialog).getByRole("button", { name: "Uyanma aralığı artır" }));
     fireEvent.click(within(dialog).getByRole("tab", { name: "Sohbet ve hafıza" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Sohbet özeti artır" }));

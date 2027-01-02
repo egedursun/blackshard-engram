@@ -11457,7 +11457,7 @@
      "has": "let database_bytes = crate::db::size"
     },
     {
-     "at": "src/panel/settings.tsx:380",
+     "at": "src/panel/settings.tsx:362",
      "has": "data-database-bytes"
     }
    ],
@@ -11559,7 +11559,7 @@
    "text": "On opening the screen the person picks a connection and enters the key.",
    "impl": [
     {
-     "at": "src/panel/login.tsx:106",
+     "at": "src/panel/login.tsx:109",
      "has": "export function Login"
     }
    ],
@@ -11865,7 +11865,7 @@
    "text": "The BlackShard profile password is never asked for in the world.",
    "impl": [
     {
-     "at": "src/panel/login.tsx:253",
+     "at": "src/panel/login.tsx:260",
      "has": "<PasswordInput id=\"login-key\""
     }
    ],
@@ -13636,7 +13636,7 @@
    "text": "Sound can be turned off.",
    "impl": [
     {
-     "at": "src/panel/settings.tsx:398",
+     "at": "src/panel/settings.tsx:380",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -15425,7 +15425,7 @@
      "has": "pub const DEFAULTS"
     },
     {
-     "at": "src/panel/settings.tsx:398",
+     "at": "src/panel/settings.tsx:380",
      "has": "<ToggleRow checked={p.sound}"
     },
     {
@@ -16292,7 +16292,7 @@
    "text": "The person opens the screen, picks the connection and enters the key.",
    "impl": [
     {
-     "at": "src/panel/login.tsx:106",
+     "at": "src/panel/login.tsx:109",
      "has": "export function Login"
     }
    ],
