@@ -45,7 +45,7 @@ function traced(f: PongFrame, now: number, p: { i: number; t0: number; t: PongTh
   const out = typeof window !== "undefined" ? window.__pongTrace : undefined;
   if (!out) return;
   out.push({ now, i: p ? p.i : i, tau: p ? (now - p.t0) / 1000 : 0, ball: f.ball ? [f.ball[0], f.ball[1], f.ball[2]] : null, landing: p ? p.t.landing : null, cup: p?.t.cup?.n ?? null, look: f.look, splash: !!f.splash });
-  if (out.length > 20000) out.splice(0, out.length - 20000);
+  if (out.length > 200000) out.splice(0, out.length - 200000);
 }
 
 type Play = {
@@ -204,7 +204,7 @@ export function PongArc({ aim, cups }: { aim: [number, number]; cups: PongCup[] 
   const cupW = (PONG.cup.rim * 2 * A.w) / span;
   const cupH = ((PONG.cup.h / (A.top - A.floor)) * A.h);
   return (
-    <svg data-pong-arc viewBox={`0 0 ${A.w} ${A.h}`} aria-hidden="true" className="h-[46px] w-[124px] shrink-0 bg-black/55 ring-1 ring-white/15 @sm:h-[58px] @sm:w-[156px]">
+    <svg data-pong-arc viewBox={`0 0 ${A.w} ${A.h}`} aria-hidden="true" className="h-[46px] w-[124px] shrink-0 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.9)] @sm:h-[58px] @sm:w-[156px]">
       <line x1={px(near)} x2={px(far)} y1={py(T.height)} y2={py(T.height)} className="stroke-white/55" strokeWidth="2" />
       {[near + 0.06, far - 0.06].map((d) => (
         <line key={d} x1={px(d)} x2={px(d)} y1={py(T.height)} y2={A.h} className="stroke-white/30" strokeWidth="1.5" />
@@ -718,7 +718,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
           tabIndex={0}
           aria-label={w.canvas}
           data-skill-canvas="pong"
-          className={cn("block h-[360px] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring", aiming && "cursor-none")}
+          className={cn("block h-[clamp(360px,60vh,620px)] w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring", aiming && "cursor-none")}
           onPointerMove={onMove}
           onPointerDown={onDown}
           onPointerUp={() => charge.release()}
