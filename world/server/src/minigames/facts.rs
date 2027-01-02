@@ -600,6 +600,11 @@ pub fn board_view(game: &Game) -> crate::protocol::BoardView {
         }
         Board::Go(g) => {
             out.cells = g.cells().into_iter().map(go_cell).collect();
+            // The stones each side has captured, for the lids beside the bowls at the Go table (capped at 255; the lid
+            // shows a lidful).
+            let taken = |c: Color| u8::try_from(g.captured_by(c)).unwrap_or(u8::MAX);
+            out.mine = vec![taken(engram)];
+            out.theirs = vec![taken(engram.other())];
             out.moved = g
                 .moves
                 .iter()
@@ -949,6 +954,12 @@ mod tests {
         assert!(!tr.contains("Ko:"), "the ko line is for the side that cannot retake");
         let en = turn_text(&g, &Score::default(), &named(Lang::En));
         assert!(en.contains("7.5 komi to white") && en.contains("Stones captured: 1 by you, 0 by Ege."), "{en}");
+        let table = board_view(&g);
+        assert_eq!(
+            (table.mine, table.theirs),
+            (vec![1], vec![0]),
+            "the table's lids: the engram's captures, then the owner's"
+        );
         let mut mine = g.clone();
         mine.owner_color = Color::White;
         let ko = turn_text(&mine, &Score::default(), &named(Lang::Tr));

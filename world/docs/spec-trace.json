@@ -1503,7 +1503,7 @@
    "text": "Protocol types are generated from Rust (ts-rs), never written twice by hand.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1862",
+     "at": "server/src/protocol.rs:1864",
      "has": "pub fn export"
     }
    ],
@@ -3123,7 +3123,7 @@
      "has": "<div role=\"alert\" aria-labelledby=\"approval-heading\" data-approval"
     },
     {
-     "at": "server/src/protocol.rs:1404",
+     "at": "server/src/protocol.rs:1406",
      "has": "pub enum ScreenMessage"
     },
     {
@@ -11536,7 +11536,7 @@
    "text": "Sign-in is the BlackShard API key only; there is no username or password.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1468",
+     "at": "server/src/protocol.rs:1470",
      "has": "pub struct LoginRequest"
     },
     {
@@ -12172,7 +12172,7 @@
    "text": "Server event snapshot carries world, connection, jobs, actors, items, approvals, docks, needs, activity, chat and limits.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:949",
+     "at": "server/src/protocol.rs:951",
      "has": "pub struct Snapshot"
     },
     {
@@ -12280,7 +12280,7 @@
    "text": "Server event animation_stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:658",
+     "at": "server/src/protocol.rs:660",
      "has": "pub struct AnimationStop"
     },
     {
@@ -12308,7 +12308,7 @@
    "text": "Server event item_state (copies, owners, lock).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:675",
+     "at": "server/src/protocol.rs:677",
      "has": "pub struct ItemState"
     },
     {
@@ -12341,7 +12341,7 @@
    "text": "Server event needs.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:878",
+     "at": "server/src/protocol.rs:880",
      "has": "pub struct NeedsView"
     },
     {
@@ -12362,7 +12362,7 @@
    "text": "Server event activity_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:924",
+     "at": "server/src/protocol.rs:926",
      "has": "pub struct ActivityView"
     },
     {
@@ -12389,7 +12389,7 @@
    "text": "Server event robot_state.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:808",
+     "at": "server/src/protocol.rs:810",
      "has": "pub struct RobotState"
     },
     {
@@ -12423,7 +12423,7 @@
    "text": "Server event capsule with blue and green colours.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:855",
+     "at": "server/src/protocol.rs:857",
      "has": "pub enum CapsuleColor"
     },
     {
@@ -12451,7 +12451,7 @@
    "text": "Server event approval, shown by the screen as a waiting-approval warning.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:682",
+     "at": "server/src/protocol.rs:684",
      "has": "pub struct ApprovalView"
     },
     {
@@ -12478,7 +12478,7 @@
    "text": "Server event chat_delta, appended to the streaming message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1348",
+     "at": "server/src/protocol.rs:1350",
      "has": "pub struct ChatDelta"
     },
     {
@@ -12505,7 +12505,7 @@
    "text": "Server event message.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1275",
+     "at": "server/src/protocol.rs:1277",
      "has": "pub struct MessageView"
     },
     {
@@ -12528,7 +12528,7 @@
    "text": "Server event conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1163",
+     "at": "server/src/protocol.rs:1165",
      "has": "pub struct ConversationView"
     },
     {
@@ -12612,7 +12612,7 @@
    "text": "Screen message visibility: the server stops holding for hidden screens.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1405",
+     "at": "server/src/protocol.rs:1407",
      "has": "Visibility {"
     },
     {
@@ -12640,7 +12640,7 @@
    "text": "Screen message send (text, conversation, attachments).",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1408",
+     "at": "server/src/protocol.rs:1410",
      "has": "Send {"
     },
     {
@@ -12667,7 +12667,7 @@
    "text": "Screen message send_now: stops the running job and sends at once.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1420",
+     "at": "server/src/protocol.rs:1422",
      "has": "SendNow {"
     },
     {
@@ -12694,7 +12694,7 @@
    "text": "Screen message stop.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1432",
+     "at": "server/src/protocol.rs:1434",
      "has": "Stop {"
     },
     {
@@ -12721,7 +12721,7 @@
    "text": "Screen message conversation_open: the server sends the streaming answer of that conversation.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1437",
+     "at": "server/src/protocol.rs:1439",
      "has": "ConversationOpen {"
     },
     {
@@ -12748,7 +12748,7 @@
    "text": "The snapshot and every event carry the server time.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1396",
+     "at": "server/src/protocol.rs:1398",
      "has": "pub struct ServerEnvelope"
     },
     {
@@ -13478,11 +13478,11 @@
    "text": "There is a model for every item kind and every decor name in the layout file.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:30",
+     "at": "src/items/catalog.ts:29",
      "has": "export const ITEM_MODELS"
     },
     {
-     "at": "src/items/catalog.ts:31",
+     "at": "src/items/catalog.ts:30",
      "has": "export const DECOR_MODELS"
     }
    ],
@@ -13499,7 +13499,7 @@
    "text": "Item and decor models are built in code under src/items; there is no assets/models/ folder of model files.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:30",
+     "at": "src/items/catalog.ts:29",
      "has": "export const ITEM_MODELS"
     }
    ],
@@ -13519,7 +13519,7 @@
    "text": "Each model's footprint is within 5 cm of its layout box.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:64",
+     "at": "src/items/catalog.ts:63",
      "has": "export function itemPlacements"
     }
    ],
@@ -13536,7 +13536,7 @@
    "text": "A missing model fails the build.",
    "impl": [
     {
-     "at": "src/items/catalog.ts:41",
+     "at": "src/items/catalog.ts:40",
      "has": "export function itemSpec"
     },
     {
@@ -14611,7 +14611,7 @@
      "has": "fn active"
     },
     {
-     "at": "src/items/catalog.ts:64",
+     "at": "src/items/catalog.ts:63",
      "has": "export function itemPlacements"
     }
    ],
@@ -17169,7 +17169,7 @@
    "text": "On a computer whose clock is 10 minutes ahead the character appears where the server has it.",
    "impl": [
     {
-     "at": "server/src/protocol.rs:1398",
+     "at": "server/src/protocol.rs:1400",
      "has": "pub server_time: i64,"
     },
     {
@@ -18406,7 +18406,7 @@
      "has": "pub const COOKIE"
     },
     {
-     "at": "server/src/protocol.rs:1398",
+     "at": "server/src/protocol.rs:1400",
      "has": "pub server_time: i64,"
     }
    ],
