@@ -20,7 +20,7 @@ import { solids } from "./solids";
 import { standing, stepFeet, type Feet } from "./stride";
 import { ACTION_CODES, MODAL_SELECTOR, actionOf, approach, clear, ease, isShift, near, slide, wheelPixels, type Action, type Solid } from "./motion";
 import { Interact, type InteractWorld, type Lang } from "./interact";
-import { OwnerPlay, goalOf, placed, type Place, type Shift, type Use } from "./play";
+import { OwnerPlay, goalOf, type Place, type Shift, type Use } from "./play";
 import { findPath } from "../anim/planner";
 import type { Point } from "../layout";
 import { Bridge } from "./bridge";
@@ -78,7 +78,8 @@ export const FIRST_PERSON = {
   // head and how much of the head's own pitch it takes (the rest stays level: no lurch as the body sits or lies),
   // how far Q / E turn the look from the body's way (radians, at `turn`), how long the view eases back to the keys'
   // body afterwards (seconds), how fast a look let go levels again, and how far back from the face the eyes ride
-  // (metres: a body leaning over a counter never puts them in it).
+  // (metres: a body leaning over a counter never puts them in it); the view takes `share` of the head's own turn
+  // from the body's way.
   // The walk to an item (`approach`): a route point counts as passed this near (metres), the end as reached this
   // near; the turn to a point is steered at `steer` per radian of it, walked straight under `straight` radians off,
   // at `slow` of the pace up to `wide`, not at all beyond; the last `ease` metres slow down to at least `creep` of
@@ -87,7 +88,7 @@ export const FIRST_PERSON = {
   // `close` it starts after `wait` (a stand just inside a piece of furniture's clearance: the move's own bridge walks
   // the rest).
   way: { close: 0.45, wait: 0.6, pass: 0.3, there: 0.14, steer: 2.2, straight: 0.5, wide: 1.2, slow: 0.35, ease: 0.5, creep: 0.3, faced: 0.2, turnMax: 1.2, progress: 0.04, stuck: 2.5, near: 0.7 },
-  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06 },
+  ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06, share: 0.5 },
 };
 
 // In first person the head joint (and with it the head, face and hair skinned to it) is shrunk to nothing, so the
@@ -514,7 +515,8 @@ export class FirstPerson {
       if (look !== 0) {
         this.lookGoal = Math.max(-F.pitchMax, Math.min(F.pitchMax, this.lookGoal + look * F.pitchKey * dt));
         this.lookAt = this.clock;
-      } else if (this.clock - this.lookAt > F.wheelHold) this.lookGoal = approach(this.lookGoal, 0, F.level, dt).v;
+      } else if (this.clock - this.lookAt > F.wheelHold && !(this.interact?.aimed() && this.lookGoal !== 0)) this.lookGoal = approach(this.lookGoal, 0, F.level, dt).v;
+      // (A look held on an item, down at a bench or up at a shelf, stays on it until it leaves the item.)
       if (Math.abs(this.lookGoal) < 1e-3) this.lookGoal = 0;
       this.pitch = approach(this.pitch, this.lookGoal, F.look, dt).v;
       if (Math.abs(this.pitch) < 1e-4 && this.lookGoal === 0) this.pitch = 0;
@@ -565,7 +567,8 @@ export class FirstPerson {
       this.rig.joints.head.matrixWorld.decompose(hd.p, hd.q, hd.s);
       hd.f.set(0, 0, 1).applyQuaternion(hd.q);
       // The way the head looks, across; lying on the back (the head looking up) the body's own way.
-      const across = Math.abs(hd.f.y) < 0.8 ? Math.atan2(hd.f.x, hd.f.z) : this.yaw;
+      // (Half of the head's own turn from the body's way: the view follows a glance without swinging with it.)
+      const across = Math.abs(hd.f.y) < 0.8 ? wrap(this.yaw + wrap(Math.atan2(hd.f.x, hd.f.z) - this.yaw) * R.share) : this.yaw;
       // Over the head joint, a little back from the face: a body leaning over a counter never puts the eyes in it.
       goal.set(hd.p.x - Math.sin(across) * R.behind, hd.p.y + eyeOverHead(this.host.body, this.look), hd.p.z - Math.cos(across) * R.behind);
       yaw = across + this.lookYaw;
@@ -652,7 +655,7 @@ export class FirstPerson {
 
   /// Joins the engram's game `move` at `item`, the engram at `e` (also the scripted drivers').
   joinGame(item: string, move: string, e: { x: number; y: number; heading: number }): void {
-    const seat = gameSeat(item, move, e);
+    const seat = gameSeat(item, move, e, { x: this.x, y: this.y });
     if (!seat) return;
     if (seat.place) this.start({ move, item, activity: move, game: true }, seat.place);
     else this.start({ move: "", item, activity: "", to: seat.to, face: seat.face }, { x: 0, y: 0 });
@@ -902,7 +905,7 @@ function round(v: number): number {
 // engram; at the pool and beer pong tables standing across from it. A standing spot is a free one of the nav grid.
 export const GAME_SIDE = { turns: [Math.PI, Math.PI / 2, -Math.PI / 2], reach: 0.35, seated: new Set(["chess_table", "go_table"]), along: new Set(["bar_counter"]), lanes: new Set(["bowling_lane", "bow_rack", "archery_target", "dartboard"]), stool: 0.75, beside: 1.1, free: 0.8, ahead: 3 };
 
-export function gameSeat(item: string, _move: string, e: { x: number; y: number; heading: number }): { place?: Place; to?: Point; face?: Point } | null {
+export function gameSeat(item: string, move: string, e: { x: number; y: number; heading: number }, body: Point = { x: e.x, y: e.y }): { place?: Place; to?: Point; face?: Point } | null {
   let s;
   try {
     s = spot(item);
@@ -911,14 +914,27 @@ export function gameSeat(item: string, _move: string, e: { x: number; y: number;
   }
   const c = { x: (s.box[0] + s.box[2]) / 2, y: (s.box[1] + s.box[3]) / 2 };
   if (GAME_SIDE.seated.has(s.kind)) {
-    // Across the table; where that side is walled in (the corridor's chess table stands in a nook), the side beside.
+    // Across the table; where that side cannot be walked to from where the body is (the corridor's chess table
+    // stands in a nook), the side beside, or the nearest side with room.
     const g = houseGrid();
-    const from = snapToFree(g, s.stand, ROUTE.snap);
+    const from = snapToFree(g, body, ROUTE.snap);
+    let near: { place: Place; d: number } | null = null;
     for (const turn of GAME_SIDE.turns) {
       const place = { x: 0, y: 0, turn, pivot: c };
-      const to = snapToFree(g, placed(s.stand, place), GAME_SIDE.reach);
-      if (from && to && findPath(g, from, to)) return { place };
+      let goal: Point | null = null;
+      try {
+        goal = goalOf({ move, item, activity: move }, place)?.at ?? null;
+      } catch {
+        goal = null;
+      }
+      const to = goal ? snapToFree(g, goal, GAME_SIDE.reach) : null;
+      if (!goal || !to) continue;
+      if (from && findPath(g, from, to)) return { place };
+      const d = Math.hypot(goal.x - body.x, goal.y - body.y);
+      if (!near || d < near.d) near = { place, d };
     }
+    // No side on the map's way from here (the body off the map, a nook): the nearest side with room to sit.
+    if (near) return { place: near.place };
   }
   if (GAME_SIDE.along.has(s.kind)) {
     const g = houseGrid();
@@ -929,7 +945,7 @@ export function gameSeat(item: string, _move: string, e: { x: number; y: number;
       if (free && Math.hypot(free.x - at.x, free.y - at.y) < 0.2) return { place: { x: r.x * GAME_SIDE.stool * k, y: r.y * GAME_SIDE.stool * k } };
     }
   }
-  const lane = GAME_SIDE.lanes.has(s.kind);
+  const lane = GAME_SIDE.lanes.has(s.kind) || GAME_SIDE.seated.has(s.kind);
   const want = lane ? { x: e.x - Math.cos(e.heading) * GAME_SIDE.beside, y: e.y + Math.sin(e.heading) * GAME_SIDE.beside } : { x: 2 * c.x - e.x, y: 2 * c.y - e.y };
   const to = snapToFree(houseGrid(), want, GAME_SIDE.free) ?? want;
   const face = lane ? { x: to.x + Math.sin(e.heading) * GAME_SIDE.ahead, y: to.y + Math.cos(e.heading) * GAME_SIDE.ahead } : c;
@@ -942,10 +958,10 @@ export function gameSeat(item: string, _move: string, e: { x: number; y: number;
 export const LOOK_DOWN: Record<string, number> = {
   read: 0.5, eat: 0.5, drink: 0.38, coffee: 0.38, tea: 0.38, turkish_coffee: 0.38, wine: 0.34, snack: 0.42, fruit: 0.42, ice_cream: 0.38, popcorn: 0.38,
   handheld: 0.55, video_game: 0.32, guitar: 0.45, violin: 0.3, flute: 0.28, piano: 0.45, harp: 0.3, listen_music: 0.25,
-  knitting: 0.55, sewing: 0.55, jewellery: 0.55, calligraphy: 0.55, origami: 0.55, pottery: 0.5, scale_model: 0.55, wood_carving: 0.55, painting: 0.2, run_model_train: 0.45, jigsaw: 0.6, block_building: 0.6, puzzle: 0.55,
+  knitting: 0.55, sewing: 0.55, jewellery: 0.55, calligraphy: 0.55, origami: 0.55, pottery: 0.5, scale_model: 0.55, wood_carving: 0.55, painting: 0.35, run_model_train: 0.45, jigsaw: 0.6, block_building: 0.6, puzzle: 0.55,
   board_game: 0.6, go_game: 0.6, chess: 0.55, go: 0.55, never_game: 0.35, water_plants: 0.45, prune: 0.45, sow: 0.5, repot: 0.5, harvest: 0.5, pick_flowers: 0.45, plants: 0.2, planter: 0.4,
-  tv: 0.28, film: 0.08, series: 0.08, documentary: 0.08, lounge: 0.25, nap: 0.1, sleep: 0, shower: 0.15, brush: 0.12, toilet: 0.3,
-  exercise: 0.12, yoga: 0.2, meditation: 0.3, swim: 0, dance: 0.05, karaoke: 0.1, darts: 0.05, pool: 0.3, table_tennis: 0.2, foosball: 0.4, arcade: 0.15, pinball: 0.35, cigarette: 0.2, cigar: 0.2,
+  tv: 0.5, film: 0.08, series: 0.08, documentary: 0.08, lounge: 0.25, nap: 0.1, sleep: 0, shower: 0.15, brush: 0.12, toilet: 0.3,
+  exercise: 0.3, yoga: 0.2, meditation: 0.3, swim: 0, dance: 0.05, karaoke: 0.1, darts: 0.05, pool: 0.45, table_tennis: 0.2, foosball: 0.4, arcade: 0.15, pinball: 0.35, cigarette: 0.2, cigar: 0.2,
 };
 export const LOOK_DOWN_REST = 0.2;
 

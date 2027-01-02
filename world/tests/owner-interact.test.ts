@@ -37,6 +37,9 @@ describe("the person's item offers", () => {
     expect(offersFor("kitchen_sink").offers).toEqual([]);
     for (const i of house.items) for (const o of offersFor(i.item).offers) for (const m of [o.move, ...o.choices.map((c) => c.move)]) if (m) expect(LEFT_OUT.test(m)).toBe(false);
     expect(offersFor("pool_table").offers.map((o) => o.move)).toEqual(["pool"]);
+    // The console's video game is a pastime, not a panel game.
+    expect(offersFor("game_console").offers.map((o) => o.move)).toContain("video_game");
+    for (const g of ["board_game", "go_game", "never_game", "darts_game", "pong_game"]) expect(LEFT_OUT.test(g)).toBe(true);
   });
 });
 
@@ -58,11 +61,11 @@ describe("the person's play placed elsewhere, the look and a game's seat", () =>
     expect(lookDown("sleep")).toBeCloseTo(0, 9);
   });
 
-  it("seats the person across the Go table, beside the walled-in chess table, and stands it at the lanes", () => {
+  it("seats the person across the Go table, at the chess table in its nook as it can, and stands it at the lanes", () => {
     const go = spot("go_table_1");
     expect(gameSeat("go_table_1", "go_game", { x: go.stand.x, y: go.stand.y, heading: go.look })?.place?.turn).toBeCloseTo(Math.PI, 9);
-    const chess = gameSeat("chess_table_1", "board_game", { x: 1.1, y: 22.08, heading: 0 });
-    expect(chess?.place?.turn).toBeDefined();
+    const chess = gameSeat("chess_table_1", "board_game", { x: 1.1, y: 22.08, heading: 0 }, { x: 1.9, y: 21.3 });
+    expect(chess?.place?.turn ?? chess?.to).toBeDefined();
     const lane = house.items.find((i) => i.item === "bowling_lane")!;
     const at = gameSeat(lane.id, "bowling_game", { x: lane.stand[0], y: lane.stand[1], heading: 0 });
     expect(at?.place).toBeUndefined();

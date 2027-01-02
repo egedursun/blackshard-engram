@@ -146,10 +146,13 @@ export class Interact {
       // A walk-in item (a shower, the sauna) the eyes stand in is met where they are.
       const d = box.containsPoint(o) ? 0 : ray.intersectBox(box, hit) ? hit.distanceTo(o) : Infinity;
       if (d <= reach && (!best || d < best.at)) best = { item: i, offers: offersFor(i.item), at: d };
-      if (best || !down || across < 1e-6) continue;
+      if ((d <= reach && !offersFor(i.item).work) || !down || across < 1e-6) continue;
       const f = slab(o.x, o.z, ux, uz, x0 - INTERACT.side, y0 - INTERACT.side, x1 + INTERACT.side, y1 + INTERACT.side);
       if (f <= INTERACT.reach && (!flat || f < flat.at)) flat = { item: i, offers: offersFor(i.item), at: f };
     }
+    // A look that meets one of the engram's work stations over a low item the person can use (a bench, a planter in
+    // front of a desk) rests on the low item.
+    if (best?.offers.work && flat && !flat.offers.work) return flat;
     return best ?? flat;
   }
 
