@@ -3,6 +3,7 @@ pub mod conversations;
 pub mod discovery;
 pub mod earnings;
 pub mod expr;
+pub mod gifts;
 pub mod letters;
 pub mod mobile;
 pub mod offers;

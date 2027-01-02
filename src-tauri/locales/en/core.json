@@ -1300,7 +1300,13 @@
       "license_expired": "Your organization's Collective license has expired. Contact your organization's Collective administrator.",
       "engram_limit_reached": "Your organization's Collective license has reached its engram limit. Contact your organization's Collective administrator.",
       "offers_unsupported": "The caller's app doesn't support offers yet.",
-      "offer_closed": "This offer isn't open anymore: it expired, its deadline passed or it was closed."
+      "offer_closed": "This offer isn't open anymore: it expired, its deadline passed or it was closed.",
+      "gift_code_invalid": "This gift code isn't valid. Check it and try again.",
+      "gift_code_redeemed": "You've already added this gift code to your credits.",
+      "gift_code_used_up": "This gift code has been used up.",
+      "gift_code_expired": "This gift code has expired.",
+      "gift_code_not_yet_valid": "This gift code can't be used yet.",
+      "rate_limited": "Too many tries. Try again in {seconds} seconds."
     },
     "insecure_url": "The Collective address must start with https://; unencrypted connections aren't allowed.",
     "recovery_expired": "Your recovery session expired. Enter your email again and ask for a new code.",

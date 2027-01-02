@@ -596,7 +596,7 @@ export function CollectiveOpenDialog({ open, onClose, onImported }: { open: bool
               open={buying}
               balance={step.card.balance}
               joining={false}
-              target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n) }}
+              target={{ start: (pkg, waive) => api.collectiveOpenPurchase(step.card.id, pkg, waive), custom: (n) => api.collectiveOpenTopUp(step.card.id, n), redeem: (code) => api.collectiveOpenGiftRedeem(step.card.id, code) }}
               onClose={() => setBuying(false)}
               onPaid={() => void refreshCard(step.card.id)}
             />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, FileSignature, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, Banknote, CircleAlert, CircleDot, CloudDownload, Coins, Eye, EyeOff, FileSignature, Gift, HandCoins, HardDrive, LifeBuoy, Loader2, Lock, MessagesSquare, Percent, Plus, ReceiptText, RotateCw, Scale, Server, ShieldAlert, ShieldCheck, Smartphone, Undo2, Users, type LucideIcon } from "lucide-react";
 
 import { api, type CollectiveBalance, type CollectiveLedgerItem, type CollectiveLedgerKind } from "@/lib/api";
 import { t } from "@/i18n";
@@ -42,6 +42,7 @@ const KIND_STYLE: Record<CollectiveLedgerKind, { icon: LucideIcon; tone: string 
   mobile_traffic: { icon: Smartphone, tone: "bg-brand-cyan/12 text-brand-cyan ring-brand-cyan/25" },
   correction: { icon: Scale, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
   offer: { icon: FileSignature, tone: "bg-brand-violet/14 text-brand-lavender ring-brand-violet/25" },
+  gift: { icon: Gift, tone: "bg-brand-pink/12 text-brand-pink ring-brand-pink/25" },
   unknown: { icon: CircleDot, tone: "bg-accent/70 text-muted-foreground ring-border/60" },
 };
 
@@ -237,7 +238,7 @@ function WaitingKey({ state, creditKey, created, onMoved }: { state: CollectiveS
       {!internal && (
         <BuyCreditsDialog
           open={buying}
-          target={{ start: (pkg, waive) => api.collectivePurchase(pkg, waive, creditKey), custom: (n) => api.collectiveTopUp(n, creditKey) }}
+          target={{ start: (pkg, waive) => api.collectivePurchase(pkg, waive, creditKey), custom: (n) => api.collectiveTopUp(n, creditKey), redeem: (code) => api.collectiveGiftRedeem(code, creditKey) }}
           balance={null}
           joining={false}
           onClose={() => setBuying(false)}

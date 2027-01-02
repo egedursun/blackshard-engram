@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BadgeCheck, Check, CircleX, Coins, CreditCard, ExternalLink, Landmark, Loader2, LockKeyhole, Plus, ShieldCheck, Wrench } from "lucide-react";
 
-import { api, MICRO_PER_CREDIT, type CollectiveBalance, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
+import { api, MICRO_PER_CREDIT, type CollectiveBalance, type CollectiveGift, type CollectivePackage, type CollectivePackages, type CollectivePrices, type CollectivePurchase } from "@/lib/api";
 import { t } from "@/i18n";
 import { formatInteger } from "@/lib/format";
 import { errorText, useAction } from "@/lib/use-action";
@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { CreditChip, Price, formatUsd } from "./credit-chip";
 import { dailyMicro } from "./use-collective";
+import { GiftCodeRedeem } from "./gift-code";
 import { RULES } from "@/lib/rules.generated";
 import { LoadError } from "@/components/ui/load-error";
 import { Delayed, TileSkeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,7 @@ type Step = { kind: "choose" } | { kind: "checkout"; purchase: CollectivePurchas
 export interface BuyTarget {
   start: (pkg: string, waive: boolean) => Promise<CollectivePurchase>;
   custom: (credits: number) => Promise<unknown>;
+  redeem: (code: string) => Promise<CollectiveGift>;
 }
 
 const SELECTED_BORDER = {
@@ -331,6 +333,12 @@ export function BuyCreditsDialog({ open, target, balance, joining, onClose, onPa
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {step.kind === "choose" && offer && (
+            <div className="mt-5 border-t border-border/50 pt-4" data-gift-code="">
+              <GiftCodeRedeem key={attempt} redeem={target.redeem} onRedeemed={() => onPaid()} disabled={action.busy} />
             </div>
           )}
 

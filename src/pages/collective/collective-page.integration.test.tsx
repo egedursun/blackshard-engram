@@ -7,6 +7,7 @@ import { DELETE_COUNTDOWN_SECONDS } from "@/lib/constants";
 import { setDeviceLanguage, t } from "@/i18n";
 import { CollectivePage } from "@/pages/collective-page";
 import { collectiveBackend, PROFILE_ID } from "@/test/collective-backend";
+import giftVectors from "../../../crates/collective-protocol/vectors/gift-codes.json";
 
 const C = () => t.collective;
 const testPassword = "kopya-şifresi";
@@ -113,6 +114,30 @@ describe("the Collective page", () => {
     await waitFor(() => expect(backend.called("collective_email_change_confirm")).toHaveLength(1));
     expect(await within(email).findByText(C().emailChange.done)).toBeInTheDocument();
     expect(backend.called("collective_email_change")[0]).toMatchObject({ email: "yeni@example.test" });
+  });
+
+  test("a gift code is redeemed from the top-up window, the balance grows and the ledger names it", { timeout: 30_000 }, async () => {
+    const { backend, user } = await page({}, "sync=on");
+    const code = giftVectors[4].code;
+    await user.click(screen.getByRole("tab", { name: /Credits/ }));
+    const available = async () => (await screen.findAllByText(C().credit.available))[0].parentElement?.textContent ?? "";
+    const before = await available();
+    await user.click(screen.getAllByRole("button", { name: C().credit.topUp })[0]);
+    const buy = await screen.findByRole("dialog");
+    await user.click(await within(buy).findByRole("button", { name: C().buy.gift.link }));
+    await user.type(within(buy).getByLabelText(C().buy.gift.label), code.toLowerCase().replace(/-/g, ""));
+    await user.click(within(buy).getByRole("button", { name: C().buy.gift.redeem }));
+    expect(await within(buy).findByRole("status")).toHaveTextContent(C().buy.gift.added("25"));
+    expect(backend.called("collective_gift_redeem")).toEqual([{ code, key: null }]);
+    expect(backend.called("collective_purchase")).toHaveLength(0);
+    await user.click(within(buy).getByRole("button", { name: C().buy.gift.link }));
+    await user.type(within(buy).getByLabelText(C().buy.gift.label), code);
+    await user.click(within(buy).getByRole("button", { name: C().buy.gift.redeem }));
+    expect(await within(buy).findByRole("alert")).toHaveTextContent("You've already added this gift code to your credits.");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(async () => expect(await available()).not.toBe(before));
+    expect(await screen.findByText(C().credit.kinds.gift)).toBeInTheDocument();
   });
 
   test("specters pause, turn on and change their settings one by one", { timeout: 30_000 }, async () => {

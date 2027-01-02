@@ -65,7 +65,7 @@ tags:
   - name: Style
     description: "The style profile Engrave builds from the person's own paragraphs: paragraph counts per relationship and channel, the recipients of message and letter writings, and the owner's correction of where an Other writing counts."
   - name: Obsidian Collective
-    description: "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."
+    description: "Cloud Sync to Obsidian Collective: creating, entering, moving and recovering credit keys, renewing a lost or leaked key, changing its recovery email, credit packages, purchases, gift codes and the balance, reservations and ledger, starting and running sync, syncing before locking or quitting, and opening a copy from Collective by its ID and password, or finding it by recovery email, to download it as a new profile, add credits to it or delete it with its lineage."
   - name: Specters
     description: "The profile's Specters: the four ready-made ones and the Customs, turning them on and off, pausing them all, price, access table and workspace settings, making and deleting Customs from the Engrave schema, what turning one on still needs, looking up a profile's public name and photo by ID, and records kept out of every Specter except Legacy."
   - name: Terms
@@ -9961,6 +9961,42 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/AppError"
+  "/collective_gift_redeem":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_gift_redeem
+      summary: Collective gift redeem
+      x-client-method: api.collectiveGiftRedeem
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                key:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - code
+                - key
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveGift"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
   "/collective_leave_sync":
     post:
       tags:
@@ -10165,6 +10201,40 @@ paths:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Profile"
+        default:
+          description: The command failed.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AppError"
+  "/collective_open_gift_redeem":
+    post:
+      tags:
+        - Obsidian Collective
+      operationId: collective_open_gift_redeem
+      summary: Collective open gift redeem
+      x-client-method: api.collectiveOpenGiftRedeem
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                code:
+                  type: string
+              required:
+                - id
+                - code
+      responses:
+        "200":
+          description: Success.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CollectiveGift"
         default:
           description: The command failed.
           content:
@@ -15852,6 +15922,16 @@ components:
         - resetKnown
         - engine
         - since
+    CollectiveGift:
+      type: object
+      properties:
+        creditsMicro:
+          type: number
+        balance:
+          $ref: "#/components/schemas/CollectiveBalance"
+      required:
+        - creditsMicro
+        - balance
     CollectiveKeyOutcome:
       type: object
       properties:
@@ -15890,6 +15970,7 @@ components:
             - mobile_traffic
             - correction
             - offer
+            - gift
         amountMicro:
           type: number
         copy:

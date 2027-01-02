@@ -1,6 +1,7 @@
 import type { CollectiveBalance, CollectiveCheckout, CollectiveLedgerItem, CollectiveServer, CollectiveServerTest, CollectivePayout, CollectivePayoutAccountStatus, CollectivePayoutProvider, CollectiveStatus, Profile, Specter, SpecterBook, SpecterSchema } from "@/lib/api";
 import { language, t } from "@/i18n";
 import { RULES } from "@/lib/rules.generated";
+import { normalizeGiftCode } from "@/lib/gift-code";
 import guideTr from "../../src-tauri/prompts/pricing.tr.md?raw";
 import guideEn from "../../src-tauri/prompts/pricing.en.md?raw";
 
@@ -157,6 +158,26 @@ function purchase(pkg: string, key: string | null) {
   const id = Math.random().toString(16).slice(2).padEnd(32, "0").slice(0, 32);
   purchases.set(id, { package: found, status: "pending", key, declined: null });
   return { id, status: "pending", package: found, checkoutUrl: null, declined: null };
+}
+
+const GIFT_MICRO = 25 * MICRO;
+const redeemedGifts = new Set<string>();
+
+async function redeemGift(code: string, key: string | null) {
+  await sleep(params.has("slow") ? 60_000 : 450);
+  const canonical = normalizeGiftCode(code);
+  const refusal = params.get("gift");
+  if (!canonical || refusal === "invalid") throw { code: "validation", message: await coreError("gift_code_invalid") };
+  if (refusal) throw { code: "validation", message: await coreError(`gift_code_${refusal}`) };
+  if (redeemedGifts.has(canonical)) throw { code: "validation", message: await coreError("gift_code_redeemed") };
+  redeemedGifts.add(canonical);
+  if (key && key === status.waitingKey) {
+    waitingMicro += GIFT_MICRO;
+    return { creditsMicro: GIFT_MICRO, balance: balance() };
+  }
+  balanceMicro += GIFT_MICRO;
+  ledger.unshift({ at: Date.now(), kind: "gift", amountMicro: GIFT_MICRO, copy: null });
+  return { creditsMicro: GIFT_MICRO, balance: balance() };
 }
 
 function credit(micro: number) {
@@ -348,6 +369,9 @@ export async function collectivePreview(cmd: string, args: Record<string, unknow
       }
       credit(Number(args?.credits ?? 0) * MICRO);
       return balance();
+    case "collective_gift_redeem":
+    case "collective_open_gift_redeem":
+      return redeemGift(String(args?.code ?? ""), args?.key ? String(args.key) : null);
     case "collective_packages":
       return { packages: previewCheckout === "internal" ? [] : PACKAGES, checkout: previewCheckout, customAmounts: previewCheckout !== "internal" };
     case "collective_server_get":

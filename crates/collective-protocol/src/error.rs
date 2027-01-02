@@ -44,6 +44,11 @@ pub enum ErrorCode {
     OffersUnsupported,
     OfferClosed,
     WorkspaceOff,
+    GiftCodeInvalid,
+    GiftCodeRedeemed,
+    GiftCodeUsedUp,
+    GiftCodeExpired,
+    GiftCodeNotYetValid,
     #[serde(other)]
     Unknown,
 }
@@ -131,6 +136,11 @@ mod tests {
             (ErrorCode::OffersUnsupported, "offers_unsupported"),
             (ErrorCode::OfferClosed, "offer_closed"),
             (ErrorCode::WorkspaceOff, "workspace_off"),
+            (ErrorCode::GiftCodeInvalid, "gift_code_invalid"),
+            (ErrorCode::GiftCodeRedeemed, "gift_code_redeemed"),
+            (ErrorCode::GiftCodeUsedUp, "gift_code_used_up"),
+            (ErrorCode::GiftCodeExpired, "gift_code_expired"),
+            (ErrorCode::GiftCodeNotYetValid, "gift_code_not_yet_valid"),
         ];
         for (code, name) in wire {
             let json = format!(r#"{{"code":"{name}"}}"#);
@@ -145,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn an_older_app_reads_the_license_and_offer_codes_as_unknown() {
+    fn an_older_app_reads_the_license_offer_and_gift_code_codes_as_unknown() {
         #[derive(Deserialize, Debug, PartialEq)]
         #[serde(rename_all = "snake_case")]
         enum OlderCode {
@@ -157,7 +167,7 @@ mod tests {
         struct OlderBody {
             code: OlderCode,
         }
-        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed, ErrorCode::WorkspaceOff] {
+        for code in [ErrorCode::LicenseExpired, ErrorCode::EngramLimitReached, ErrorCode::OffersUnsupported, ErrorCode::OfferClosed, ErrorCode::WorkspaceOff, ErrorCode::GiftCodeInvalid, ErrorCode::GiftCodeRedeemed, ErrorCode::GiftCodeUsedUp, ErrorCode::GiftCodeExpired, ErrorCode::GiftCodeNotYetValid] {
             let wire = serde_json::to_string(&ErrorBody::new(code)).unwrap();
             assert_eq!(serde_json::from_str::<OlderBody>(&wire).unwrap().code, OlderCode::Unknown);
         }

@@ -25,7 +25,7 @@ export type Tab = "sync" | "credits" | "specters";
 const TABS: Tab[] = ["sync", "credits", "specters"];
 const STORE = "blackshard.collective.tab";
 
-const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp };
+const BUY_TARGET = { start: api.collectivePurchase, custom: api.collectiveTopUp, redeem: api.collectiveGiftRedeem };
 
 const keepTogether = (text: string) => text.replace(/ /g, " ");
 

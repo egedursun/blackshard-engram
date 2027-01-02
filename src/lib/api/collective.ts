@@ -64,6 +64,7 @@ export type CollectiveLedgerKind =
   | "mobile_traffic"
   | "correction"
   | "offer"
+  | "gift"
   | "unknown";
 
 export type CollectivePayoutProvider = "simulated" | "hosted" | "unavailable" | "internal" | "unknown";
@@ -114,6 +115,11 @@ export interface CollectiveLedgerItem {
   copy: string | null;
   offer?: string | null;
   person?: string | null;
+}
+
+export interface CollectiveGift {
+  creditsMicro: number;
+  balance: CollectiveBalance;
 }
 
 export interface CollectivePackage {
@@ -267,6 +273,7 @@ export const collectiveApi = {
   collectiveCreditKeyDrop: () => call<void>("collective_credit_key_drop"),
   collectiveCredits: (offset = 0) => call<CollectiveCredits | null>("collective_credits", { offset }),
   collectiveTopUp: (credits: number, key?: string) => call<CollectiveBalance>("collective_top_up", { credits, key: key ?? null }),
+  collectiveGiftRedeem: (code: string, key?: string) => call<CollectiveGift>("collective_gift_redeem", { code, key: key ?? null }),
   collectiveStart: (password: string) => call<CollectiveStatus>("collective_start", { password }),
   collectiveSyncNow: () => call<CollectiveStatus>("collective_sync_now"),
   collectiveCancelSync: () => call<void>("collective_cancel_sync"),
@@ -306,6 +313,7 @@ export const collectiveApi = {
   collectiveSimulateMature: () => call<void>("collective_simulate_mature"),
   collectiveSearch: (request: SearchQuery) => call<SearchView>("collective_search", { request }),
   collectiveOpenTopUp: (id: string, credits: number) => call<CollectiveBalance>("collective_open_top_up", { id, credits }),
+  collectiveOpenGiftRedeem: (id: string, code: string) => call<CollectiveGift>("collective_open_gift_redeem", { id, code }),
   collectiveOpenDownload: (id: string) => call<Profile>("collective_open_download", { id }),
   collectiveLeaveSync: (all: boolean) => call<string[]>("collective_leave_sync", { all }),
   collectiveRunning: (profiles: string[]) => call<string[]>("collective_running", { profiles }),

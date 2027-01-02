@@ -144,6 +144,12 @@ pub fn message(body: ErrorBody) -> String {
         ErrorCode::CreditKeyRotated => crate::t!("core.collective.errors.credit_key_rotated"),
         ErrorCode::LineageDeleted => crate::t!("core.collective.errors.lineage_deleted"),
         ErrorCode::Maintenance => maintenance(body.maintenance.as_ref()),
+        ErrorCode::GiftCodeInvalid => crate::t!("core.collective.errors.gift_code_invalid"),
+        ErrorCode::GiftCodeRedeemed => crate::t!("core.collective.errors.gift_code_redeemed"),
+        ErrorCode::GiftCodeUsedUp => crate::t!("core.collective.errors.gift_code_used_up"),
+        ErrorCode::GiftCodeExpired => crate::t!("core.collective.errors.gift_code_expired"),
+        ErrorCode::GiftCodeNotYetValid => crate::t!("core.collective.errors.gift_code_not_yet_valid"),
+        ErrorCode::RateLimited => crate::t!("core.collective.errors.rate_limited", seconds = wait.max(1)),
         _ => crate::t!("core.collective.errors.unexpected"),
     }
 }

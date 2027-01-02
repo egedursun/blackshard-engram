@@ -235,7 +235,7 @@ export const collective = {
     ledgerEmpty: "Henüz hareket yok.",
     range: (first: string, last: string, total: string) => `${total} hareketten ${first}–${last}`,
     offerWith: (name: string) => `Teklif · ${name}`,
-    kinds: { purchase: "Kredi yükleme", storage: "Depolama", server_share: "Sunucu payı", download: "İndirme", refund: "İade", reservation: "Rezervasyon", transfer: "Anahtar yenileme aktarımı", message: "Specter cevabı", traffic: "Konuşma trafiği", earning: "Kazanç", commission: "Collective komisyonu", withdrawal: "Çekim", withdrawal_returned: "Çekim kazanca döndü", chargeback: "Ters ibraz", clawback: "Kazanç geri alındı (ters ibraz)", chargeback_recovered: "Kazançlardan geri alındı (ters ibraz)", mobile_traffic: "Telefon bağlantısı trafiği", correction: "Yönetici tarafından eklendi", offer: "Teklif ödemesi", unknown: "Diğer" },
+    kinds: { purchase: "Kredi yükleme", storage: "Depolama", server_share: "Sunucu payı", download: "İndirme", refund: "İade", reservation: "Rezervasyon", transfer: "Anahtar yenileme aktarımı", message: "Specter cevabı", traffic: "Konuşma trafiği", earning: "Kazanç", commission: "Collective komisyonu", withdrawal: "Çekim", withdrawal_returned: "Çekim kazanca döndü", chargeback: "Ters ibraz", clawback: "Kazanç geri alındı (ters ibraz)", chargeback_recovered: "Kazançlardan geri alındı (ters ibraz)", mobile_traffic: "Telefon bağlantısı trafiği", correction: "Yönetici tarafından eklendi", offer: "Teklif ödemesi", gift: "Hediye kodu", unknown: "Diğer" },
     reservationHeld: "Rezervasyon ayrıldı",
     reservationReleased: "Rezervasyon bakiyeye döndü",
     debt: {
@@ -739,6 +739,18 @@ export const collective = {
     unverified: { title: "Ödeme 3D Secure'dan geçmedi", body: "Bankan bu ödemeyi doğrulamadı, bu yüzden kredi yüklenmedi ve karttan para çekilmedi. Collective yalnızca 3D Secure ile doğrulanmış kart ödemelerini kabul eder." },
     tryAgain: "Yeniden dene",
     done: "Tamam",
+    gift: {
+      link: "Hediye kodun var mı?",
+      label: "Hediye kodu",
+      placeholder: "BSG-XXXXX-XXXXX-XXXXX-XXXXX-X",
+      redeem: "Kullan",
+      ready: "Kod doğru görünüyor",
+      checkFailed: "Kodda bir yazım hatası var; karakterleri kontrol et.",
+      badCharacter: "Hediye kodlarında bu karakter yok.",
+      tooLong: "Kod fazla uzun.",
+      hint: "Hediye kredileri her kredi gibi harcanır; çekilemez, paraya çevrilemez.",
+      added: (credits: string) => `+${credits} kredi hesabına eklendi`,
+    },
     custom: { title: "Geliştirici: özel miktar", hint: "Yalnızca geliştirme sunucusunda. Paket dışı kredi ödeme olmadan eklenir." },
   },
   leave: {

@@ -237,7 +237,7 @@ export const collective: Messages["collective"] = {
     ledgerEmpty: "No activity yet.",
     range: (first: string, last: string, total: string) => `${first}–${last} of ${total}`,
     offerWith: (name: string) => `Offer · ${name}`,
-    kinds: { purchase: "Top-up", storage: "Storage", server_share: "Server share", download: "Download", refund: "Refund", reservation: "Reservation", transfer: "Key renewal transfer", message: "Specter reply", traffic: "Conversation traffic", earning: "Earning", commission: "Collective commission", withdrawal: "Withdrawal", withdrawal_returned: "Withdrawal returned to earnings", chargeback: "Chargeback", clawback: "Earning taken back (chargeback)", chargeback_recovered: "Recovered from earnings (chargeback)", mobile_traffic: "Phone connection traffic", correction: "Added by an administrator", offer: "Offer payment", unknown: "Other" },
+    kinds: { purchase: "Top-up", storage: "Storage", server_share: "Server share", download: "Download", refund: "Refund", reservation: "Reservation", transfer: "Key renewal transfer", message: "Specter reply", traffic: "Conversation traffic", earning: "Earning", commission: "Collective commission", withdrawal: "Withdrawal", withdrawal_returned: "Withdrawal returned to earnings", chargeback: "Chargeback", clawback: "Earning taken back (chargeback)", chargeback_recovered: "Recovered from earnings (chargeback)", mobile_traffic: "Phone connection traffic", correction: "Added by an administrator", offer: "Offer payment", gift: "Gift code", unknown: "Other" },
     reservationHeld: "Reservation held",
     reservationReleased: "Reservation returned to balance",
     debt: {
@@ -741,6 +741,18 @@ export const collective: Messages["collective"] = {
     unverified: { title: "The payment didn't pass 3D Secure", body: "Your bank didn't authenticate this payment, so no credits were added and nothing was charged to the card. Collective only accepts card payments authenticated with 3D Secure." },
     tryAgain: "Try again",
     done: "Done",
+    gift: {
+      link: "Have a gift code?",
+      label: "Gift code",
+      placeholder: "BSG-XXXXX-XXXXX-XXXXX-XXXXX-X",
+      redeem: "Redeem",
+      ready: "The code looks right",
+      checkFailed: "There's a typo in this code; check the characters.",
+      badCharacter: "Gift codes don't use this character.",
+      tooLong: "This code is too long.",
+      hint: "Gift credits are spent like any credit; they can't be withdrawn or turned into money.",
+      added: (credits: string) => `+${credits} ${credits === "1" ? "credit" : "credits"} added to your account`,
+    },
     custom: { title: "Developer: custom amount", hint: "Development server only. Credits outside the packages are added without payment." },
   },
   leave: {
