@@ -150,8 +150,8 @@ export const PONG_SCENE = {
   hand: {
     fov: 52,
     // The held ball in the aiming view's lower right corner, clear of the rack; back a little as the throw is cocked.
-    aim: { pos: [0.2, -0.17, -0.5] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
-    cocked: { pos: [0.21, -0.145, -0.43] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
+    aim: { pos: [0.17, -0.155, -0.5] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
+    cocked: { pos: [0.18, -0.135, -0.43] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
     pushed: { pos: [0.15, -0.08, -0.65] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
     ball: [0.004, 0.012, -0.01] as [number, number, number],
   },
