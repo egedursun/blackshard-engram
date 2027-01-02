@@ -6,15 +6,18 @@
 //! counts.
 
 pub mod physics;
+#[cfg(test)]
+mod sim;
 pub mod view;
 
 use serde::{Deserialize, Serialize};
 
+use super::level::Level;
 use super::skill::{Aim, Spread};
 use super::Player;
 use crate::rules::pong::{
-    triangle, AIM_X_MM, AIM_Y_MM, BALL_MM, CLEAN_MM, CUPS, CUP_RIM_MM, DRUNK_SPREAD, ENGRAM_FEEL, ENGRAM_NOISE, HOP_DRIFT_MM, HOP_MM, HOP_TURN, OVERTIME_CUPS,
-    OWNER_FEEL, RERACK_AT, RIM_CURVE, RIM_IN, TABLE_W_M, THROWS, TREMOR,
+    triangle, AIM_X_MM, AIM_Y_MM, BALL_MM, CLEAN_MM, CUPS, CUP_RIM_MM, DRUNK_SPREAD, ENGRAM_FEEL, ENGRAM_NOISE, HAND, HOP_DRIFT_MM, HOP_MM, HOP_TURN,
+    OVERTIME_CUPS, OWNER_FEEL, PRACTICE, RERACK_AT, RIM_CURVE, RIM_IN, TABLE_W_M, THROWS, TREMOR,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -217,6 +220,28 @@ pub fn drunk_spread(level: u64) -> f64 {
     1.0 + DRUNK_SPREAD * level.min(crate::rules::DRUNK_TOP) as f64
 }
 
+/// The engram's beer pong level from its practice (the games of beer pong it finished before this one).
+pub fn hand_of(practice: u32) -> Level {
+    let k = PRACTICE.iter().rposition(|&n| practice >= n).unwrap_or(0);
+    Level::ALL[k]
+}
+
+/// How wide the engram's hand is at a level, as a share of ENGRAM_NOISE.
+pub fn hand_spread(level: Level) -> f64 {
+    HAND[Level::ALL.iter().position(|&l| l == level).unwrap_or(0)]
+}
+
+/// The games of beer pong the engram has finished in `world` before the game `before` (its practice).
+pub fn practice(conn: &rusqlite::Connection, world: i64, before: i64) -> u32 {
+    conn.query_row(
+        "SELECT count(*) FROM games WHERE world_id = ?1 AND kind = 'beer_pong' AND status = 'over' AND id < ?2",
+        rusqlite::params![world, before],
+        |r| r.get::<_, i64>(0),
+    )
+    .map(|n| u32::try_from(n.max(0)).unwrap_or(u32::MAX))
+    .unwrap_or(0)
+}
+
 impl Pong {
     pub fn new(first: usize) -> Pong {
         Pong {
@@ -254,11 +279,11 @@ impl Pong {
         self.throws.iter().filter(|t| t.by == seat).count()
     }
 
-    /// A throw by the side to throw: the launch from the aim and the hand (the engram's widened by `drunk`), where it
-    /// came down, then the turn moves on.
-    pub fn throw(&mut self, aim: Aim, by: Player, drunk: u64, spread: &mut dyn Spread, now: i64) -> Throw {
+    /// A throw by the side to throw: the launch from the aim and the hand (the engram's as steady as its `practice` makes
+    /// it, widened by `drunk`), where it came down, then the turn moves on.
+    pub fn throw(&mut self, aim: Aim, by: Player, drunk: u64, practice: u32, spread: &mut dyn Spread, now: i64) -> Throw {
         let (noise, feel, wide) = if by == Player::Engram {
-            (&ENGRAM_NOISE, ENGRAM_FEEL, drunk_spread(drunk))
+            (&ENGRAM_NOISE, ENGRAM_FEEL, hand_spread(hand_of(practice)) * drunk_spread(drunk))
         } else {
             (&TREMOR, OWNER_FEEL, 1.0)
         };
@@ -360,7 +385,6 @@ impl Pong {
 mod tests {
     use super::*;
     use crate::minigames::skill::box_muller;
-    use crate::rules::pong::{CALIBRATION_FULL, CALIBRATION_GAME, CALIBRATION_LONE, OWNER_SWAY_MM, OWNER_TIMING};
 
     pub struct Seeded(pub u64);
 
@@ -600,117 +624,28 @@ mod tests {
         .is_none());
     }
 
-    fn rate_at(rack: &Rack, n: u8, by: Player, drunk: u64, rng: &mut Seeded, runs: usize) -> f64 {
-        let c = *rack.cup(n).unwrap();
-        let mut hits = 0;
-        for _ in 0..runs {
-            let mut p = Pong::new(0);
-            p.racks[1] = rack.clone();
-            let a = Aim {
-                x: c.x,
-                y: c.y,
-                power: 0.5,
-                spin: 0.0,
-            };
-            if p.throw(a, by, drunk, rng, 0).landing.hit() {
-                hits += 1;
-            }
-        }
-        hits as f64 / runs as f64
-    }
-
-    #[test]
-    fn the_engram_plays_like_an_amateur_at_a_full_rack_and_a_lone_cup_and_drinking_costs_it_a_little() {
-        let mut rng = Seeded(0x9e37_79b9_7f4a_7c15);
-        let full = rate_at(&Rack::full(), 5, Player::Engram, 0, &mut rng, 20_000);
-        assert!(
-            (CALIBRATION_FULL.0..=CALIBRATION_FULL.1).contains(&full),
-            "full rack, aimed at its middle: {full}"
-        );
-        let c1 = *Rack::full().cup(1).unwrap();
-        let lone = Rack {
-            cups: vec![c1],
-            reracked: true,
-        };
-        let one = rate_at(&lone, 1, Player::Engram, 0, &mut rng, 20_000);
-        assert!((CALIBRATION_LONE.0..=CALIBRATION_LONE.1).contains(&one), "a lone cup: {one}");
-        let drunk = rate_at(&lone, 1, Player::Engram, 3, &mut rng, 20_000);
-        assert!(
-            drunk < one * 0.9 && drunk > one * 0.6,
-            "three drinks down, a little worse, still in the game: {drunk} vs {one}"
-        );
-    }
-
-    fn owner_aim(rng: &mut Seeded, c: &Cup) -> Aim {
-        Aim {
-            x: c.x + rng.normal() * OWNER_SWAY_MM.0,
-            y: c.y + rng.normal() * OWNER_SWAY_MM.1,
-            power: (0.5 + rng.normal() * OWNER_TIMING).clamp(0.0, 1.0),
-            spin: 0.0,
-        }
-    }
-
-    #[test]
-    fn the_owner_at_natural_inputs_plays_like_the_engram_and_a_late_release_costs_cups() {
-        let mut rng = Seeded(0x51ed_270b_1d3a_9f47);
-        let c1 = *Rack::full().cup(1).unwrap();
-        let lone = Rack {
-            cups: vec![c1],
-            reracked: true,
-        };
-        let shoot = |rng: &mut Seeded, power: Option<f64>| {
-            let mut hits = 0;
-            let n = 20_000;
-            for _ in 0..n {
-                let mut p = Pong::new(0);
-                p.racks[1] = lone.clone();
-                let mut a = owner_aim(rng, &c1);
-                if let Some(pw) = power {
-                    a.power = pw;
-                }
-                if p.throw(a, Player::Owner, 0, rng, 0).landing.hit() {
-                    hits += 1;
-                }
-            }
-            hits as f64 / n as f64
-        };
-        let natural = shoot(&mut rng, None);
-        assert!(
-            (CALIBRATION_LONE.0..=CALIBRATION_LONE.1 + 0.04).contains(&natural),
-            "the owner at a lone cup: {natural}"
-        );
-        let late = shoot(&mut rng, Some(0.6));
-        assert!(late < natural * 0.6, "a release well past the sweet band sails long: {late} vs {natural}");
-    }
-
-    /// One whole game, both sides aiming at a cup left on the other side (the middle of what is left), from `seed`.
+    /// One whole game from `seed`: the owner (seat 0) playing the pane as an average player, the engram (seat 1) a
+    /// beginner drinking each cup it loses; both aim at the cup nearest the middle of what is left.
     fn game(seed: u64, first: usize) -> Pong {
         let mut rng = Seeded(seed);
         let mut p = Pong::new(first);
         let mut n = 0;
         while !p.over() {
-            let rack = p.target();
-            let cx = rack.cups.iter().map(|c| c.x).sum::<f64>() / rack.cups.len() as f64;
-            let cy = rack.cups.iter().map(|c| c.y).sum::<f64>() / rack.cups.len() as f64;
-            let c = *rack
-                .cups
-                .iter()
-                .min_by(|a, b| (a.x - cx).hypot(a.y - cy).total_cmp(&(b.x - cx).hypot(b.y - cy)))
-                .unwrap();
-            let by = if p.turn == 0 { Player::Owner } else { Player::Engram };
-            let a = if by == Player::Owner {
-                owner_aim(&mut rng, &c)
+            let c = super::sim::pick(p.target());
+            if p.turn == 0 {
+                let a = super::sim::owner_aim(&mut rng, super::sim::AVERAGE, &super::sim::Pane, &c);
+                p.throw(a, Player::Owner, 0, 0, &mut rng, n);
             } else {
-                Aim {
+                let a = Aim {
                     x: c.x,
                     y: c.y,
                     power: 0.5,
                     spin: 0.0,
-                }
-            };
-            p.throw(a, by, (p.hits_by(0) as u64).min(3), &mut rng, n);
+                };
+                p.throw(a, Player::Engram, (p.hits_by(0) as u64).min(3), 0, &mut rng, n);
+            }
             n += 1;
-            assert!(n < 2000, "a game always ends");
+            assert!(n < 4000, "a game always ends");
         }
         p
     }
@@ -775,18 +710,12 @@ mod tests {
             backs > 100 && reracks >= 3000 && rebuttals >= 3000 && overtimes > 30,
             "{backs} {reracks} {rebuttals} {overtimes}"
         );
-        // The engram drinks each cup it loses and its hand widens (level 3 at most), so the owner, who has no body, wins a
-        // little more often at equal hands.
-        assert!(
-            wins[0] > 1500 && wins[1] > 900,
-            "both sides win their share, the sober owner somewhat more: {wins:?}"
-        );
+        // The engram drinks each cup it loses and its hand widens (level 3 at most), so the owner, who has no body, wins
+        // more often against a beginner's hand.
+        assert!(wins[0] > 1500 && wins[1] > 900, "both sides win their share, the sober owner more: {wins:?}");
         let rate = hits as f64 / throws as f64;
-        assert!(
-            (CALIBRATION_GAME.0..=CALIBRATION_GAME.1).contains(&rate),
-            "the share of throws that hit over whole games: {rate}"
-        );
+        assert!((0.15..=0.25).contains(&rate), "the share of throws that hit over whole games: {rate}");
         let per = throws as f64 / 3000.0;
-        assert!((45.0..110.0).contains(&per), "a game is some forty to a hundred throws: {per}");
+        assert!((60.0..130.0).contains(&per), "a game is some sixty to a hundred and thirty throws: {per}");
     }
 }

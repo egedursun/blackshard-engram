@@ -45,12 +45,14 @@ pub const SPEED_NATURAL: f64 = 4.6;
 /// How much a throw away from the natural speed widens the hand's variation (as in darts).
 pub const SPEED_STRAIN: f64 = 1.2;
 
-/// A ball coming down this close to a cup's centre drops in clean (millimetres).
-pub const CLEAN_MM: f64 = 34.0;
+/// A ball coming down this close to a cup's centre drops in clean: the inner mouth less the ball, so the ball clears the
+/// rim (millimetres).
+pub const CLEAN_MM: f64 = CUP_INNER_MM - BALL_MM;
 /// A ball coming down on the rim (from CLEAN_MM out to the rim plus the ball) goes in with this chance at the rim's inner
-/// edge, falling off to none at its outer edge (its power `RIM_CURVE`).
-pub const RIM_IN: f64 = 0.62;
-pub const RIM_CURVE: f64 = 1.4;
+/// edge, falling off to none at its outer edge (its power `RIM_CURVE`): about a quarter go in with the ball's centre over
+/// the mouth's edge, few once it is further out. Most rims are rim-outs.
+pub const RIM_IN: f64 = 0.8;
+pub const RIM_CURVE: f64 = 1.6;
 /// A ball off a rim hops this far (millimetres), straight out from the cup's centre give or take `HOP_TURN` radians,
 /// and drifts on with the throw's way by `HOP_DRIFT_MM`; it drops into another cup only when it comes down within
 /// CLEAN_MM of its centre.
@@ -68,34 +70,53 @@ pub struct Noise {
     pub speed: f64,
 }
 
-/// The engram's hand, at the natural speed: about 60 mm sideways and 105 mm along the table at the far rack (one
-/// standard deviation), an amateur's: some six throws in ten find a cup of a full rack and about one in seven a lone cup
-/// (minigames/pong.rs calibration tests). A natural owner's release in the pane lands the same.
+/// The engram's hand at the natural speed, a beginner's: one standard deviation about 65 mm sideways and 105 mm along the
+/// table at the far rack (view.rs `spread_mm`), a casual player's lob. It steadies with practice (`HAND`).
 pub const ENGRAM_NOISE: Noise = Noise {
-    yaw: 0.0245,
-    pitch: 0.033,
+    yaw: 0.026,
+    pitch: 0.032,
     speed: 0.018,
 };
 
-/// The owner's hand tremor; the pane adds the sway of holding the aim (OWNER_SWAY_MM, its amplitude at the rack) and the
-/// timing of the release.
+/// The engram's beer pong level (minigames/level.rs) comes from its practice: the games of beer pong it has finished in
+/// this World before the one it plays. `PRACTICE[k]` earlier games make it `Level::ALL[k]`, and its hand's variation is
+/// `HAND[k]` of ENGRAM_NOISE: sober, about a quarter of its throws go in over a game as a beginner and some four in ten
+/// as a master (minigames/pong/sim.rs).
+pub const PRACTICE: [u32; 5] = [0, 3, 8, 15, 25];
+pub const HAND: [f64; 5] = [1.0, 0.9, 0.8, 0.69, 0.58];
+
+/// The owner's hand tremor at the release: the pane adds the pointer, the sway of holding the aim (OWNER_SWAY_MM at
+/// natural inputs) and the power meter's timing (METER).
 pub const TREMOR: Noise = Noise {
-    yaw: 0.022,
-    pitch: 0.016,
-    speed: 0.0095,
+    yaw: 0.018,
+    pitch: 0.012,
+    speed: 0.008,
 };
 
-/// How much of a speed away from the meant one the hand makes up for: the engram's throw is worked out at its own
-/// speed, the owner's at a speed halfway between the natural one and the one their release gave, so a release off the
-/// pane's sweet band lands short or long (a lob's reach moves with its speed squared).
+/// How much of a speed away from the meant one the hand makes up for. The engram's throw is worked out at its own speed
+/// (it has no meter); the owner's at the natural speed for the depth it aims at (physics.rs `natural_speed`), none of
+/// the release's error made up: a release off the meter's sweet spot lands short or long by all of it.
 pub const ENGRAM_FEEL: f64 = 1.0;
-pub const OWNER_FEEL: f64 = 0.5;
-/// The pane's aim sway (millimetres, at the rack) and release timing spread at natural inputs, for the calibration.
-pub const OWNER_SWAY_MM: (f64, f64) = (30.0, 30.0);
-pub const OWNER_TIMING: f64 = 0.071;
+pub const OWNER_FEEL: f64 = 0.0;
+/// The natural lob's launch angle (radians above level): the arc every depth's natural speed throws.
+pub const NATURAL_PITCH: f64 = 0.96;
+
+/// The pane's power meter: it rises from 0 to 1 over `cycle` seconds and falls back, eased (slow at the ends, quickest
+/// through the middle, where the sweet spots are); the sweet band it marks for an aim is the powers whose lob comes down
+/// within `band_mm` of the aimed depth, inside the cup's mouth (narrower for the far cups, a faster throw's reach moving
+/// more with its speed).
+pub struct MeterRule {
+    pub cycle: f64,
+    pub band_mm: f64,
+}
+
+pub const METER: MeterRule = MeterRule { cycle: 1.25, band_mm: 40.0 };
+
+/// The pane's aim sway: its size at the rack (millimetres; aim/rules.ts PONG_SWAY takes it from pong.json).
+pub const OWNER_SWAY_MM: f64 = 30.0;
 
 /// Each drunk level (drunk.rs, 0..3) widens the engram's variation by this share.
-pub const DRUNK_SPREAD: f64 = 0.07;
+pub const DRUNK_SPREAD: f64 = 0.1;
 
 /// After the last throw, how long the World's table keeps playing (the flight, the splash and the drink) before the
 /// engram leaves it.
@@ -103,12 +124,6 @@ pub const PLAYOUT_MS: i64 = 9000;
 /// The throws the World's table is sent (with both racks before the first of them): enough to play out a run of drinks
 /// behind the game.
 pub const STAGE_THROWS: usize = 12;
-
-/// The engram's calibration (tests): the chance to hit some cup aiming at the full rack's middle, at a lone cup, and the
-/// share of all throws that hit over whole games.
-pub const CALIBRATION_FULL: (f64, f64) = (0.5, 0.66);
-pub const CALIBRATION_LONE: (f64, f64) = (0.1, 0.18);
-pub const CALIBRATION_GAME: (f64, f64) = (0.2, 0.34);
 
 /// The gap between two cup centres in a row (touching rims) and between two rows.
 pub fn pitch_mm() -> f64 {
@@ -157,6 +172,15 @@ pub fn export(dir: &std::path::Path) -> Result<(), String> {
         "speed": { "min": SPEED_MIN, "max": SPEED_MAX, "natural": SPEED_NATURAL },
         "clean": CLEAN_MM,
         "owner_feel": OWNER_FEEL,
+        "natural_pitch": NATURAL_PITCH,
+        "meter": { "cycle": METER.cycle, "band_mm": METER.band_mm },
+        "sway_mm": OWNER_SWAY_MM,
+        "rim_in": { "at": RIM_IN, "curve": RIM_CURVE },
+        // The engine's sweet band at each cup of the full rack (label, low, middle, high), for the pane's check.
+        "sweet": triangle(CUPS).into_iter().map(|(n, x, y)| {
+            let (lo, mid, hi) = crate::minigames::pong::physics::sweet(x, y);
+            json!([n, (lo * 1e6).round() / 1e6, (mid * 1e6).round() / 1e6, (hi * 1e6).round() / 1e6])
+        }).collect::<Vec<_>>(),
         "rack": cups(CUPS),
         "small": cups(RERACK_AT),
         "throws": THROWS,

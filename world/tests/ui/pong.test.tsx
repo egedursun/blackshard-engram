@@ -11,9 +11,10 @@ import { lookFor } from "../../src/character/outfit";
 import { PONG, flightAt, launchLocal, rackLocal, releaseLocal, rimY } from "../../src/items/pong/dims";
 import { ballAt } from "../../src/items/pong/path";
 import { partyCup } from "../../src/items/pong/models";
-import { afterOf, arcOf, drinkingAt, meterAt, playOf, postOf, pongRoutine, shoutOf } from "../../src/panel/games/aim/pong-pane";
+import { afterOf, arcOf, bandOf, drinkingAt, guessOf, meterAt, playOf, postOf, pongRoutine, shoutOf } from "../../src/panel/games/aim/pong-pane";
 import { createPongScene, makePongRig, type PongFrame } from "../../src/panel/games/aim/pong-scene";
-import { FULL, SMALL, lobTo, racksAt, saidOf, smallAt, talliesAt, turnAt } from "../../src/panel/games/aim/pong-state";
+import { FULL, SMALL, lobTo, racksAt, saidOf, smallAt, sweetOf, talliesAt, turnAt } from "../../src/panel/games/aim/pong-state";
+import engine from "../../src/protocol/pong.json";
 import { AIM_BUDGET, PONG_SCENE } from "../../src/panel/games/aim/rules";
 import { PONG_WORDS } from "../../src/panel/games/pong-words";
 import type { SkillHost } from "../../src/panel/games/skill3d/host";
@@ -182,7 +183,8 @@ describe("beer pong's pane state", () => {
       expect(Math.abs(end[1] - rimY())).toBeLessThan(0.002);
       expect(l.pitch).toBeGreaterThan(0.75);
     }
-    // The hint's profile: from the hand, up over the table and down onto the rim plane at the aimed depth.
+    // The hint's profile: the lob at the depth's natural speed from the hand, up over the table and down onto the rim
+    // plane at the aimed depth; the hint draws only the launch and the rise to just past the top, well short of the cups.
     const arc = arcOf(0, 140);
     expect(arc.pts[0]).toEqual([0, PONG.release.height]);
     const end = arc.pts[arc.pts.length - 1];
@@ -190,12 +192,42 @@ describe("beer pong's pane state", () => {
     expect(Math.abs(end[0] - (PONG.table.length + PONG.release.back - 0.14))).toBeLessThan(0.002);
     expect(arc.apex).toBeGreaterThan(PONG.release.height + 0.3);
     expect(arcOf(0, 60).land).toBeGreaterThan(arcOf(0, 300).land);
+    const last = arc.pts[arc.shown - 1];
+    expect(arc.shown).toBeLessThan(arc.pts.length * 0.75);
+    expect(last[1]).toBeGreaterThan(rimY() + 0.4);
+    expect(last[0]).toBeLessThan(PONG.table.length * 0.75);
+    const topAt = arc.pts.reduce((k, p, i) => (p[1] > arc.pts[k][1] ? i : k), 0);
+    expect(arc.shown - 1).toBeGreaterThan(topAt);
+  });
+
+  it("marks the engine's sweet band for each cup, higher and narrower at the back, and a release in it lands on the aim", () => {
+    for (const [n, lo, mid, hi] of engine.sweet as [number, number, number, number][]) {
+      const c = FULL().find((k) => k.n === n)!;
+      const b = sweetOf(c.x, c.y);
+      expect(Math.abs(b.lo - lo) + Math.abs(b.mid - mid) + Math.abs(b.hi - hi)).toBeLessThan(1e-5);
+      expect(bandOf([c.x, c.y])).toEqual([b.lo, b.hi]);
+      // The pane's own flight at the band's middle comes down on the cup, as the engine's does with a still hand.
+      const g = guessOf(c.x, c.y, b.mid);
+      const end = flightAt(g.from, g.v, g.flight);
+      const [lx, lz] = rackLocal("engram", c.x, c.y);
+      expect(Math.hypot(end[0] - lx, end[2] - lz)).toBeLessThan(0.002);
+      const off = flightAt(guessOf(c.x, c.y, b.hi + 0.03).from, guessOf(c.x, c.y, b.hi + 0.03).v, g.flight);
+      expect(Math.abs(off[2] - lz)).toBeGreaterThan(0.02);
+    }
+    const front = sweetOf(0, 299);
+    const back = sweetOf(0, 60);
+    expect(back.mid).toBeGreaterThan(front.mid + 0.03);
+    expect(back.hi - back.lo).toBeLessThan(front.hi - front.lo);
   });
 
   it("times each play: the engram's routine, the landing, then the drink, the cup going, the re-rack or overtime", () => {
+    const cycle = PONG.meter.cycle;
     expect(meterAt(0)).toBe(0);
-    expect(meterAt(1.1)).toBeCloseTo(1);
-    expect(meterAt(1.65)).toBeCloseTo(0.5);
+    expect(meterAt(cycle)).toBeCloseTo(1);
+    expect(meterAt(cycle * 1.5)).toBeCloseTo(0.5);
+    expect(meterAt(cycle * 2)).toBeCloseTo(0);
+    // Eased: quickest through the middle, where the sweet bands are.
+    expect(meterAt(cycle * 0.55) - meterAt(cycle * 0.45)).toBeGreaterThan(meterAt(cycle * 0.1) - meterAt(0) + 0.1);
     const drink = postOf(shot("owner", { landing: "cup", cup: c5 }));
     const gone = postOf(shot("engram", { landing: "cup", cup: c5 }));
     expect(drink).toBeGreaterThan(gone);
@@ -328,7 +360,8 @@ describe("beer pong's pane scene", () => {
     const D = PONG_SCENE.rig.drink;
     r.set({ do: "drink", u: D.marks[0], cup: [c5.x, c5.y] });
     const [cx, cz] = rackLocal("engram", c5.x, c5.y);
-    expect(r.palm().distanceTo(new THREE.Vector3(cx, PONG.table.height + D.grip, cz))).toBeLessThan(0.03);
+    // The palm takes the cup by its outer wall, the side toward the right hand.
+    expect(r.palm().distanceTo(new THREE.Vector3(cx + D.wall, PONG.table.height + D.grip, cz))).toBeLessThan(0.03);
     r.set({ do: "drink", u: (D.marks[1] + D.marks[2]) / 2, cup: [c5.x, c5.y] });
     const held = r.drinking()!;
     expect(held.at.y).toBeGreaterThan(1.3);
@@ -389,7 +422,9 @@ describe("beer pong's pane", () => {
     const arc = present(r.$("[data-pong-arc]"), "the trajectory hint");
     const rows = arc.querySelectorAll("rect");
     expect(rows).toHaveLength(4);
-    const landBefore = arc.querySelectorAll("circle")[1].getAttribute("cx");
+    // The hint shows the launch and the rise, never a landing point.
+    expect(arc.querySelectorAll("circle")).toHaveLength(1);
+    const pathBefore = arc.querySelector("[data-pong-arc-path]")!.getAttribute("points");
     fireEvent.keyDown(canvas, { key: " " });
     fireEvent.keyDown(canvas, { key: "Escape" });
     fireEvent.keyUp(canvas, { key: " " });
@@ -397,9 +432,9 @@ describe("beer pong's pane", () => {
     expect(games.move).not.toHaveBeenCalled();
     fireEvent.keyDown(canvas, { key: "ArrowRight" });
     fireEvent.keyDown(canvas, { key: "ArrowUp", shiftKey: true });
-    expect(r.$("[data-pong-arc]")!.querySelectorAll("circle")[1].getAttribute("cx")).toBe(landBefore);
+    expect(r.$("[data-pong-arc] [data-pong-arc-path]")!.getAttribute("points")).toBe(pathBefore);
     fireEvent.keyDown(canvas, { key: " " });
-    await new Promise((res) => setTimeout(res, 320));
+    await new Promise((res) => setTimeout(res, 400));
     fireEvent.keyUp(canvas, { key: " " });
     await settle();
     expect(games.move).toHaveBeenCalledTimes(1);

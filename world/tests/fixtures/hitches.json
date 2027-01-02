@@ -941,9 +941,9 @@
   "anim/snaps.1.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > pong_game moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.1.test.ts",
    "test": "no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > pong_game moves without snaps, prop pops or sliding feet",
-   "count": 2,
+   "count": 1,
    "cause": "pose pop: the move's own keyed reach, grip or gaze",
-   "reason": "pop (forearm.R); stop (root)"
+   "reason": "pop (forearm.R)"
   },
   "anim/snaps.1.test.ts › no snaps, pops or foot slips at 60 fps through enter, loop, exit and cut > restoran_drink.ayran moves without snaps, prop pops or sliding feet": {
    "file": "anim/snaps.1.test.ts",

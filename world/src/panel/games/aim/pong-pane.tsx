@@ -19,7 +19,7 @@ import { ease, hashOf, stepAt, type Routine } from "./routine";
 import { seeded, amplitude, makeSway } from "./sway";
 import { AIM_BUDGET, PONG_BEATS as B, PONG_INPUT as I, PONG_SCENE as S, PONG_SWAY, ROUTINE } from "./rules";
 import { createPongScene, type CupDraw, type PongFrame, type PongScene } from "./pong-scene";
-import { hit, lobTo, publishShown, racksAt, saidOf, speedOf, type Racks } from "./pong-state";
+import { hit, lobTo, naturalSpeed, publishShown, racksAt, saidOf, speedOf, sweetOf, type Racks } from "./pong-state";
 import { cue, preloadPong } from "./sounds";
 
 // Beer pong's pane: the owner aims at the engram's cups across the terrace table and throws with the shared skill
@@ -78,6 +78,10 @@ type Shout = { text: string; sub?: string; tone: "mine" | "theirs" | "warn" | "p
 
 const RESULT_LAND_MS = 1400;
 
+// How far past the top of the arc the trajectory hint draws, as a share of the flight; the rest (the way down onto the
+// cups) it leaves out.
+const ARC_PAST = 0.12;
+
 // How long the pane's guess at the owner's throw takes to hand over to the engine's path (ms).
 const HANDOVER_MS = 140;
 
@@ -85,9 +89,16 @@ const CHIP = "inline-flex items-center gap-1.5 bg-black/65 px-2 py-1 text-[11px]
 
 const FRESH: Input = { phase: "idle", px: 0, py: 0, moved: false, aim: [...I.aim.start], pressedAt: 0, sentAt: 0, sentTo: [0, 0], sentPower: 0.5 };
 
+/// The power meter `held` seconds into the charge: up from 0 to 1 over the engine's cycle and back down, eased, so it is
+/// slow at the ends and quickest through the middle, where the sweet bands sit.
 export function meterAt(held: number): number {
-  const u = (held / I.cycle) % 2;
-  return u <= 1 ? u : 2 - u;
+  return (1 - Math.cos((Math.PI * held) / PONG.meter.cycle)) / 2;
+}
+
+/// The sweet band the meter marks for an aim: the engine's for that depth (higher and narrower for the far cups).
+export function bandOf(aim: [number, number]): [number, number] {
+  const b = sweetOf(aim[0], aim[1]);
+  return [b.lo, b.hi];
 }
 
 /// The engram's lob: settle, line up, a breath, the hand back and the lob forward to the release.
@@ -126,12 +137,13 @@ export function drinkingAt(p: Pick<Play, "t" | "land">, tau: number): number | n
   return post >= 0 && post < B.drink ? t.cup.n : null;
 }
 
-/// The launch the engine works a throw out at (rules/pong.rs OWNER_FEEL: the aim solved at a speed halfway between the
-/// natural one and the release's), thrown at the release's speed: the pane flies this at once on the release, and the
+/// The launch the engine works a throw out at (rules/pong.rs OWNER_FEEL: the aim solved at the depth's natural speed,
+/// physics.rs `natural_speed`), thrown at the release's speed: the pane flies this at once on the release, and the
 /// engine's answer differs from it only by the hand's tremor.
 export function guessOf(x: number, y: number, power: number): { from: [number, number, number]; v: [number, number, number]; flight: number } {
   const speed = speedOf(power);
-  const meant = PONG.speed.natural + (speed - PONG.speed.natural) * PONG.ownerFeel;
+  const nat = naturalSpeed(x, y);
+  const meant = nat + (speed - nat) * PONG.ownerFeel;
   const l = lobTo(x, y, meant);
   const v = launchLocal("owner", l.pitch, l.yaw, speed);
   const vz = speed * Math.sin(l.pitch);
@@ -174,10 +186,11 @@ export function afterOf(t: PongThrowView, w: PongWords, name: string, key: numbe
   return null;
 }
 
-/// The aimed lob at the natural power toward (x, y), in profile: metres along the throw from the hand and metres above
-/// the floor, from the release to the rim plane.
-export function arcOf(x: number, y: number): { pts: [number, number][]; land: number; apex: number } {
-  const speed = PONG.speed.natural;
+/// The aimed lob toward (x, y) at its depth's natural speed, in profile: metres along the throw from the hand and metres
+/// above the floor, from the release to the rim plane. `shown` is how many of its points the hint draws: the launch and
+/// the rise to just past the top of the arc, never the way down to the cups (where it lands is the throw's to find).
+export function arcOf(x: number, y: number): { pts: [number, number][]; land: number; apex: number; shown: number } {
+  const speed = naturalSpeed(x, y);
   const l = lobTo(x, y, speed);
   const vh = speed * Math.cos(l.pitch);
   const vz = speed * Math.sin(l.pitch);
@@ -186,18 +199,23 @@ export function arcOf(x: number, y: number): { pts: [number, number][]; land: nu
     const t = (k / S.arc.steps) * l.flight;
     pts.push([vh * t, PONG.release.height + vz * t - 0.5 * PONG.gravity * t * t]);
   }
-  return { pts, land: vh * l.flight, apex: PONG.release.height + (vz * vz) / (2 * PONG.gravity) };
+  const top = vz / PONG.gravity / l.flight;
+  const shown = Math.min(S.arc.steps, Math.ceil((top + ARC_PAST) * S.arc.steps)) + 1;
+  return { pts, land: vh * l.flight, apex: PONG.release.height + (vz * vz) / (2 * PONG.gravity), shown };
 }
 
-/// The trajectory hint: the table in profile, the rows of the engram's cups on it, and the lob the aim throws at the
-/// natural power, from the hand to the reticle's depth.
+/// The trajectory hint: the table in profile, the rows of the engram's cups on it, and the lob the aim throws, from the
+/// hand up over its top and fading out: the launch's direction and the arc's rough shape, not where it comes down.
 export function PongArc({ aim, cups }: { aim: [number, number]; cups: PongCup[] }) {
   const A = S.arc;
   const T = PONG.table;
   const span = T.length + PONG.release.back + 0.35;
   const px = (d: number) => ((d + 0.2) / span) * A.w;
   const py = (h: number) => A.h - ((h - A.floor) / (A.top - A.floor)) * A.h;
-  const { pts, land } = arcOf(aim[0], aim[1]);
+  const { pts, shown } = arcOf(aim[0], aim[1]);
+  const drawn = pts.slice(0, shown);
+  const fadeFrom = drawn[Math.max(0, drawn.length - Math.ceil(drawn.length / 3))];
+  const fadeTo = drawn[drawn.length - 1];
   const near = PONG.release.back;
   const far = near + T.length;
   const rows = [...new Set(cups.map((c) => Math.round(c.y)))];
@@ -213,9 +231,14 @@ export function PongArc({ aim, cups }: { aim: [number, number]; cups: PongCup[] 
         const d = far - y / 1000;
         return <rect key={y} x={px(d) - cupW / 2} y={py(T.height) - cupH} width={cupW} height={cupH} className="fill-pong-cup" />;
       })}
-      <polyline points={pts.map(([d, h]) => `${px(d).toFixed(1)},${py(h).toFixed(1)}`).join(" ")} className="fill-none stroke-dart-flight" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
+      <defs>
+        <linearGradient id="pong-arc-fade" gradientUnits="userSpaceOnUse" x1={px(fadeFrom[0])} y1={py(fadeFrom[1])} x2={px(fadeTo[0])} y2={py(fadeTo[1])}>
+          <stop offset="0" stopColor="currentColor" stopOpacity="1" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polyline data-pong-arc-path points={drawn.map(([d, h]) => `${px(d).toFixed(1)},${py(h).toFixed(1)}`).join(" ")} className="fill-none text-dart-flight" stroke="url(#pong-arc-fade)" strokeWidth="1.6" strokeDasharray="3 3" strokeLinecap="round" />
       <circle cx={px(0)} cy={py(PONG.release.height)} r="2.6" className="fill-white" />
-      <circle cx={px(land)} cy={py(T.height + PONG.cup.h)} r="3" className="fill-dart-flight" />
     </svg>
   );
 }
@@ -271,7 +294,8 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
   const playing = useRef<Play | null>(null);
   const input = useRef<Input>({ ...FRESH, aim: [...FRESH.aim], sentTo: [0, 0] });
   const scene = useRef<PongScene | null>(null);
-  const meter = usePowerMeter(I.sweet);
+  const [band, setBand] = useState<[number, number]>(() => bandOf(I.aim.start));
+  const meter = usePowerMeter(band);
   const liveText = useRef<HTMLParagraphElement | null>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const rootEl = useRef<HTMLDivElement | null>(null);
@@ -602,6 +626,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       if (Math.hypot(arcRef.current[0] - inp.aim[0], arcRef.current[1] - inp.aim[1]) >= 4) {
         arcRef.current = [inp.aim[0], inp.aim[1]];
         setArcAim(arcRef.current);
+        setBand(bandOf(arcRef.current));
       }
       const near = racks.engram.find((c) => Math.hypot(c.x - inp.aim[0], c.y - inp.aim[1]) <= PONG.cup.rim * 1000 + 12)?.n ?? null;
       if (near !== aimRef.current) {
@@ -638,8 +663,9 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     const power = meterAt(held);
     const [sx, sy] = sway(now / 1000, held);
     const shook = held > PONG_SWAY.steady + I.shaky;
-    const early = power < I.sweet[0];
-    const late = power > I.sweet[1];
+    const [lo, hi] = bandOf([inp.aim[0] + sx, inp.aim[1] + sy]);
+    const early = power < lo;
+    const late = power > hi;
     setTiming({ text: shook ? w.timingShaky : early ? w.timingEarly : late ? w.timingLate : w.timingSweet, good: !shook && !early && !late, key: now });
     later(1800, () => setTiming((t) => (t && t.key === now ? null : t)));
     const x = Math.round(THREE.MathUtils.clamp(inp.aim[0] + sx, I.aim.x[0], I.aim.x[1]));
@@ -767,7 +793,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
             </>
           }
           center={aiming && !charging && !shout && hint.open && <HintCard kind="pong" onDone={hint.done} />}
-          side={aiming && <PowerMeter kind="pong" sweet={I.sweet} meter={meter} live />}
+          side={aiming && <PowerMeter kind="pong" sweet={band} meter={meter} live />}
           bottomLeft={shout?.at === "bottom" ? <ShoutCard shout={shout} /> : aiming && <PongArc aim={arcAim} cups={racksAt(view, shown).engram} />}
           bottomRight={watching && <SkipButton onSkip={skip} label={fillIn(w.skip, { name })} />}
         />

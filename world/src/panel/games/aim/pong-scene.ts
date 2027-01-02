@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { G, M, mat, put } from "../../../items/kit";
-import { buildRig, type Rig } from "../../../character/rig";
+import { DIM, buildRig, type Rig } from "../../../character/rig";
 import { applyPose, emptyPose } from "../../../character/pose";
 import type { Look } from "../../../character/outfit";
 import { PONG, rackLocal, rimY, type Side } from "../../../items/pong/dims";
@@ -9,7 +9,7 @@ import { AIM_LIGHT, AIM_TONES, FLOORS, TONES } from "../../../scene/theme";
 import { PONG_TONES } from "../../../scene/theme-venues";
 import type { SkillHost } from "../skill3d/host";
 import { flatten, instanced, type Pool } from "./common";
-import { pointHand, reach } from "./props/reach";
+import { elbowFor, pointHand, reach } from "./props/reach";
 import { PONG_SCENE as S } from "./rules";
 
 // Beer pong's pane scene, in the table's own frame (items/pong/dims.ts: the owner's end -z, the engram's +z): the
@@ -124,6 +124,40 @@ function reticleMesh(tone: string): THREE.Mesh {
   return mesh;
 }
 
+// The most of its length the drinking arm reaches: short of straight, where the elbow's bend turns fastest.
+const REACH_MOST = 0.97;
+
+/// The right arm to a wrist target with the elbow a true hinge: the upper arm aimed at the elbow (DIM's bones, the pole
+/// setting the bend's plane) and rolled so the forearm bends only about the elbow's axis, as the World's arms are solved
+/// (anim/ik.ts solveArm). The shared aiming (props/reach.ts) turns each bone the shortest way, which leaves the upper
+/// arm's roll free: with the hand up at the face that roll flips between frames and the forearm bends sideways.
+function hinged(rig: Rig, side: "L" | "R", wrist: THREE.Vector3, pole: THREE.Vector3): void {
+  rig.root.updateMatrixWorld(true);
+  const upper = rig.joints[`upperArm.${side}`];
+  const fore = rig.joints[`forearm.${side}`];
+  const shoulder = upper.getWorldPosition(new THREE.Vector3());
+  // Never quite straight: a target past the reach is met with the elbow a little bent, so it never snaps through.
+  const span = wrist.clone().sub(shoulder);
+  const most = (DIM.upperArm + DIM.forearm) * REACH_MOST;
+  if (span.length() > most) wrist = shoulder.clone().add(span.setLength(most));
+  const elbow = elbowFor(shoulder, wrist, pole);
+  const down = elbow.clone().sub(shoulder).normalize();
+  const y = down.clone().negate();
+  const reachDir = wrist.clone().sub(elbow).normalize();
+  // The way the forearm bends, off the upper arm: toward the wrist, and (as the arm straightens and that way fades)
+  // away from the pole's side, which is where a bent elbow points, so the roll never flips through a straight arm.
+  const toPole = pole.clone().sub(shoulder);
+  const w = toPole.addScaledVector(down, -toPole.dot(down)).normalize();
+  const z = reachDir.clone().addScaledVector(down, -reachDir.dot(down)).addScaledVector(w, -0.05).normalize();
+  const x = new THREE.Vector3().crossVectors(y, z).normalize();
+  const want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  upper.parent!.updateMatrixWorld(true);
+  upper.quaternion.copy(upper.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want));
+  const bend = Math.acos(THREE.MathUtils.clamp(down.dot(reachDir), -1, 1));
+  fore.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend);
+  rig.root.updateMatrixWorld(true);
+}
+
 /// The engram at its end of the table: stands behind its rack facing the owner, lobs the ball from the release point
 /// the engine throws from, and drinks a cup from its rack.
 export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; palm(): THREE.Vector3; drinking(): { at: THREE.Vector3; tip: number } | null } {
@@ -153,6 +187,8 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
     let wrist: THREE.Vector3 | null = null;
     // A target that needs the posed head (the cup's rim at the lips): worked out once the pose is on.
     let late: ((lips: THREE.Vector3) => THREE.Vector3) | null = null;
+    // The held cup's offset from the palm to its axis (the drink holds it by its wall).
+    let wall: THREE.Vector3 | null = null;
     let pole = world(0.55, 0.9, S.rig.z + 0.1);
     let point = world(0, -0.2, -1);
     rig.root.position.set(0, 0, S.rig.z);
@@ -219,10 +255,14 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
       const [reachEnd, liftEnd, tipEnd, downEnd] = D.marks;
       // It steps in to the table and leans over for the cup, straightens to drink, leans to set it down and steps back.
       const stepIn = u < tipEnd ? ease(seg(0, reachEnd)) : 1 - ease(seg(downEnd, 1));
-      const bend = u < liftEnd ? Math.sin((Math.PI / 2) * Math.min(1, seg(0, reachEnd) * 1.2)) * (1 - ease(seg(reachEnd, liftEnd))) : u >= tipEnd ? Math.sin(Math.PI * seg(tipEnd, 1)) * 0.7 : 0;
+      const bend = u < liftEnd ? Math.sin((Math.PI / 2) * Math.min(1, seg(0, reachEnd) * 1.2)) * (1 - ease(seg(reachEnd, liftEnd))) : u >= tipEnd ? Math.sin((Math.PI / 2) * seg(tipEnd, downEnd)) * (1 - ease(seg(downEnd, 1))) : 0;
       const [cx, cz] = rackLocal("engram", s.cup[0], s.cup[1]);
       // It steps to the cup's side of the table, so its right hand takes it.
-      rig.root.position.set((cx - D.side) * stepIn, 0, S.rig.z - D.step * stepIn);
+      // Setting the empty down at the table's corner it bows to it and shifts across behind it (its right shoulder over
+      // the corner), so the corner is in reach whichever cup it drank.
+      const setting = u >= tipEnd ? bend : 0;
+      const across = cx - D.side + (D.aside[0] - D.set - (cx - D.side)) * setting;
+      rig.root.position.set(across * stepIn, 0, S.rig.z - D.step * stepIn);
       // The bend is from the hips (the legs kept upright under it), the spine and the chest.
       const [hips, spine, chest] = D.bend;
       p.joints.hips = [hips * bend, 0, 0];
@@ -230,24 +270,34 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
       p.joints["thigh.L"] = [0.1 - hips * bend, 0, 0.05];
       p.joints.spine = [spine * bend, 0, 0];
       const z0 = rig.root.position.z;
-      const table = world(cx, T.height + D.grip, cz);
-      const aside = world(D.aside[0], T.height + D.grip, T.length / 2 + D.aside[2]);
+      // The palm holds the cup by its outer wall (the side toward its right hand, world +x as it faces the owner), so the
+      // hand never reaches round the cup or across the face: each target is the cup's axis at the grip, moved out to it.
+      wall = world(D.wall, 0, 0);
+      const table = world(cx, T.height + D.grip, cz).add(wall);
+      const aside = world(D.aside[0], T.height + D.grip, T.length / 2 + D.aside[2]).add(wall);
       const tip = u < liftEnd || u >= downEnd ? 0 : u < tipEnd ? D.tip * ease(Math.min(1, seg(liftEnd, tipEnd) * 3)) : D.tip * (1 - Math.min(1, ease(seg(tipEnd, downEnd)) * 2.5));
       // The grip that puts the cup's rim on the lips at this tip (the cup turns toward the face about its grip).
       const rim = PONG.cup.h - D.grip;
-      const at = (lips: THREE.Vector3) => lips.clone().sub(world(0, Math.cos(tip) * rim, Math.sin(tip) * rim));
+      const at = (lips: THREE.Vector3) => lips.clone().sub(world(0, Math.cos(tip) * rim, Math.sin(tip) * rim)).add(wall!);
       if (u < reachEnd) wrist = world(0.2, 1.05, z0 - 0.2).lerp(table, ease(seg(0, reachEnd)));
       else if (u < liftEnd) late = (lips) => table.clone().lerp(at(lips), ease(seg(reachEnd, liftEnd)));
       else if (u < tipEnd) late = (lips) => at(lips);
       else if (u < downEnd) late = (lips) => at(lips).lerp(aside, ease(seg(tipEnd, downEnd)));
-      else wrist = aside.clone();
+      // The cup set down, the hand lets go of it and comes back to where it started as the body steps back.
+      else wrist = aside.clone().lerp(world(0.2, 1.05, z0 - 0.2), ease(seg(downEnd, 1)));
       const back = u >= liftEnd && u < tipEnd ? ease(Math.min(1, seg(liftEnd, tipEnd) * 3)) * (1 - ease(Math.max(0, seg(liftEnd, tipEnd) * 3 - 2))) : 0;
       // Bent over the table the head keeps looking ahead at the cup, not down at its feet.
       p.joints.neck = [0.08 - back * 0.32 - 0.38 * bend, 0, 0];
       p.joints.head = [0.12 - back * 0.42 - 0.22 * bend, 0, 0];
       p.joints.chest = [0.12 - back * 0.12 + chest * bend, 0, 0];
-      pole = world(0.55, 0.85, S.rig.z + 0.05);
-      point = world(0, 0.2 + tip * 0.3, -1);
+      // The elbow: out at the side and a little back while the hand is down at the table (taking the cup, setting it
+      // down), down and forward of the shoulder under the hand once it is up at the face, as the house's drinks hold it
+      // (anim/kits/bar/never.ts elbowDrink); the fingers round the cup's front, turning with it as it tips to the face.
+      const up = u < reachEnd ? 0 : u < liftEnd ? ease(seg(reachEnd, liftEnd)) : u < tipEnd ? 1 : 1 - ease(seg(tipEnd, downEnd));
+      const [low, high] = D.pole;
+      pole = world(rig.root.position.x + low[0] + (high[0] - low[0]) * up, low[1] + (high[1] - low[1]) * up, rig.root.position.z + low[2] + (high[2] - low[2]) * up);
+      const [fx, fy, fz] = D.fingers;
+      point = world(fx, fy * Math.cos(tip) - fz * Math.sin(tip), fy * Math.sin(tip) + fz * Math.cos(tip));
       held = { at: new THREE.Vector3(), tip };
     }
     applyPose(rig, p);
@@ -263,7 +313,7 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
       const target = wrist.clone();
       const w = wrist.clone();
       for (let i = 0; i < 3; i++) {
-        reach(rig, "R", w, pole);
+        (s.do === "drink" ? hinged : reach)(rig, "R", w, pole);
         pointHand(rig, "R", dir);
         measure();
         w.add(target.clone().sub(palm));
@@ -284,7 +334,7 @@ export function makePongRig(look: Look): { rig: Rig; set(s: RigState): void; pal
       }
       measure();
     }
-    if (held) held.at.copy(palm);
+    if (held) held.at.copy(palm).sub(wall ?? tmpA.set(0, 0, 0));
   };
   set({ do: "idle", holding: false });
   return {

@@ -24,6 +24,9 @@ pub struct More {
     /// The thrower's drunk level (drunk.rs), which the World sets for the engram's own beer pong throw.
     #[serde(default)]
     pub drunk: u64,
+    /// The engram's beer pong practice (pong.rs `practice`), which the World sets for its own throw.
+    #[serde(default)]
+    pub practice: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
