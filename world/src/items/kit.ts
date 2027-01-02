@@ -18,6 +18,13 @@ export type MatOpts = {
 };
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
+const kitMats = new WeakSet<THREE.Material>();
+
+/// Whether `m` is one of the kit's shared materials (the one instance `mat` hands every part of that colour and finish,
+/// house-wide). Nothing may change such a material in place: fx/glow.ts `fade` swaps in an own copy first.
+export function isKitMaterial(m: THREE.Material): boolean {
+  return kitMats.has(m);
+}
 
 export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial {
   const key = JSON.stringify([color, o.rough ?? 0.5, o.metal ?? 0, o.emissive ?? null, o.glow ?? 0, o.opacity ?? 1, o.side ?? 0, o.depthWrite ?? true, ...(o.single ? [true] : [])]);
@@ -38,6 +45,7 @@ export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial 
     });
     m.name = key;
     mats.set(key, m);
+    kitMats.add(m);
   }
   return m;
 }
@@ -432,6 +440,20 @@ export function brandMark(parent: THREE.Object3D, height: number, at: V3, o: { r
   }
   parent.add(g);
   return g;
+}
+
+/// A Go stone's lens in profile (radius `r`, thickness `h`, from the bottom point up), for a faceted turn: a flattened
+/// ellipsoid, its underside a little flatter than its dome, widest just under half its height.
+export function lensProfile(r: number, h: number): [number, number][] {
+  return [
+    [0, 0],
+    [r * 0.5, h * 0.06],
+    [r * 0.84, h * 0.2],
+    [r, h * 0.42],
+    [r * 0.9, h * 0.64],
+    [r * 0.6, h * 0.86],
+    [0, h],
+  ];
 }
 
 export function fitRotated(boxW: number, boxD: number, angle: number): { w: number; d: number } {
