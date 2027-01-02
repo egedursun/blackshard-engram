@@ -46,12 +46,13 @@ describe.each(["tr", "en"] as const)("gift credit on the Collective page (%s)", 
 describe("starting sync with gift credit", () => {
   beforeEach(() => setDeviceLanguage("tr"));
 
-  test("the storage guarantee is held from purchased credit, so the shortfall leaves gift out", async () => {
-    const prices = { storageMonthMicroPerGb: C, serverShareMonthMicro: 30 * C, trafficMicroPerGb: 4 * C, reservationMicroPerGb: 3 * C, indexMonthMicroPerGb: 4 * C, indexReservationMicroPerGb: 12 * C, indexDiskPpm: 1_400_000 };
+  const prices = { storageMonthMicroPerGb: C, serverShareMonthMicro: 30 * C, trafficMicroPerGb: 4 * C, reservationMicroPerGb: 3 * C, indexMonthMicroPerGb: 4 * C, indexReservationMicroPerGb: 12 * C, indexDiskPpm: 1_400_000 };
+
+  function start(purchased: number, gift: number) {
     onCommand("engram_estimate", { bytes: 2 * 1024 ** 3 });
     const state = {
       status: { configured: true, started: false, running: false, lastSyncAt: null, bytes: 0, note: null, lastError: null, creditKey: "BSC-7K2M-Q9XD-4HTR-WB6N-3PZA-8FJC", passwordWaiting: false, waitingKey: null, engineLimit: null },
-      credits: { balance: balance({ availableMicro: 10 * C, balanceMicro: 10 * C, purchasedMicro: 2 * C, giftMicro: 8 * C }), ledger: { items: [], nextOffset: null, total: 0, pageSize: 50 } },
+      credits: { balance: balance({ availableMicro: purchased + gift, balanceMicro: purchased + gift, purchasedMicro: purchased, giftMicro: gift }), ledger: { items: [], nextOffset: null, total: 0, pageSize: 50 } },
       prices,
       checkout: "simulated",
       internal: false,
@@ -59,9 +60,21 @@ describe("starting sync with gift credit", () => {
       error: null,
       refresh: async () => undefined,
     } as unknown as Parameters<typeof SyncSteps>[0]["state"];
-    render(<SyncSteps state={state} onBuy={() => undefined} onStarted={() => undefined} />);
-    const lead = String((t.collective.setup.short("·") as unknown[])[0]);
-    const short = await screen.findByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith(lead));
-    expect(short.textContent).toContain(formatCredits(4 * C));
+    return render(<SyncSteps state={state} onBuy={() => undefined} onStarted={() => undefined} />);
+  }
+
+  const lead = () => String((t.collective.setup.short("·") as unknown[])[0]);
+  const shortfall = () => screen.queryByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith(lead()));
+
+  test("a gift alone can hold the storage guarantee, so a new user with a gift code starts without buying", async () => {
+    start(0, 8 * C);
+    expect(await screen.findByText((_, el) => el?.tagName === "BUTTON" && el.getAttribute("type") === "submit")).toBeEnabled();
+    expect(shortfall()).toBeNull();
+  });
+
+  test("when gift and purchased credit together fall short, the shortfall counts both", async () => {
+    start(2 * C, 3 * C);
+    const short = await screen.findByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith(lead()));
+    expect(short.textContent).toContain(formatCredits(1 * C));
   });
 });

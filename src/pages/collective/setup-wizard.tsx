@@ -104,10 +104,9 @@ export function SyncSteps({ state, onBuy, onStarted, children }: { state: Collec
 
   const hasKey = Boolean(status?.creditKey);
   const available = credits?.balance.availableMicro ?? 0;
-  const holdable = available - Math.max(credits?.balance.giftMicro ?? 0, 0);
   const funded = hasKey && credits !== null && available > 0;
   const needed = prices && size !== null ? reservationMicro(prices, size) : null;
-  const missing = needed !== null ? Math.max(needed - holdable, 0) : null;
+  const missing = needed !== null ? Math.max(needed - available, 0) : null;
 
   async function start(e: FormEvent) {
     e.preventDefault();
