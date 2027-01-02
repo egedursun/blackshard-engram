@@ -10,7 +10,7 @@ import type { GamePane, GameView, PongCup, PongThrowView, PongView } from "../..
 import { lookFor } from "../../src/character/outfit";
 import { PONG, flightAt, launchLocal, rackLocal, releaseLocal, rimY } from "../../src/items/pong/dims";
 import { partyCup } from "../../src/items/pong/models";
-import { afterOf, arcOf, meterAt, playOf, postOf, pongRoutine, shoutOf } from "../../src/panel/games/aim/pong-pane";
+import { afterOf, arcOf, drinkingAt, meterAt, playOf, postOf, pongRoutine, shoutOf } from "../../src/panel/games/aim/pong-pane";
 import { createPongScene, makePongRig, type PongFrame } from "../../src/panel/games/aim/pong-scene";
 import { FULL, SMALL, lobTo, racksAt, saidOf, smallAt, talliesAt, turnAt } from "../../src/panel/games/aim/pong-state";
 import { AIM_BUDGET, PONG_SCENE } from "../../src/panel/games/aim/rules";
@@ -208,6 +208,19 @@ describe("beer pong's pane state", () => {
     expect(p.end).toBeGreaterThan(p.land + gone);
   });
 
+  it("knows when the engram is drinking a cup the owner sank, so the pane says so over whoever's turn it is", () => {
+    const view = pongView([shot("owner", { landing: "cup", cup: c5, left: cupsOf(FULL(), [5]) }), shot("engram", { landing: "cup", cup: c5 })]);
+    const p = playOf(view, 0, 0, null, false, 12);
+    const over = Array.from({ length: Math.ceil(p.end * 20) + 20 }, (_, k) => k / 20).map((tau) => drinkingAt(p, tau));
+    expect(drinkingAt(p, p.land - 0.01)).toBeNull();
+    expect(over.filter((n) => n === 5).length / 20).toBeGreaterThan(1);
+    expect(over.every((n) => n === null || n === 5)).toBe(true);
+    expect(drinkingAt(p, p.end + 0.01)).toBeNull();
+    // The engram's own hit on the owner's cup is taken off the table, never drunk.
+    expect(drinkingAt(playOf(view, 1, 0, null, false, 12), 30)).toBeNull();
+    expect(Array.from({ length: 400 }, (_, k) => drinkingAt(playOf(view, 1, 0, null, false, 12), k / 20)).every((n) => n === null)).toBe(true);
+  });
+
   it("says each landing and what follows in both languages", () => {
     for (const lang of ["tr", "en"] as const) {
       const w = PONG_WORDS[lang];
@@ -357,6 +370,19 @@ describe("beer pong's pane", () => {
     expect(shout.textContent).toContain("Deniz drinks cup 1");
     await vi.waitFor(() => expect(r.$("[data-shout]")!.textContent).toContain("Balls back!"), { timeout: 4000 });
     expect(r.$('[data-side="engram"] [data-drank]')!.textContent).toBe("drank 2 cups");
+  });
+
+  it("never calls a rebuttal over the game's end: a later throw revealed first drops the earlier throw's late words", async () => {
+    const clear = shot("owner", { landing: "cup", cup: c5, left: [], then: "rebuttal" });
+    const miss = shot("engram", { landing: "long", rebuttal: true, then: "over", left: FULL() });
+    const { r } = await open("en", { game: pongGame(pongView([])), offer: null });
+    await vi.waitFor(() => present(r.$('[data-skill="pong"]'), "the pane"), LAZY);
+    act(() => r.push({ type: "game", game: pongGame(pongView([clear])), offer: null }));
+    await settle();
+    act(() => r.push({ type: "game", game: pongGame(pongView([clear, miss]), { status: "over", turn: null, outcome: { winner: "owner", end: "cups", points: 1 } }), offer: null }));
+    await new Promise((ok) => setTimeout(ok, 2200));
+    const words = [...document.querySelectorAll("[data-shout]")].map((e) => e.textContent ?? "").join(" | ");
+    expect(words).not.toContain(PONG_WORDS.en.rebuttalThem);
   });
 
   it("sums the game up with the winner, the last cup in overtime, each side's cups, throws and hit rate, and Rematch", async () => {

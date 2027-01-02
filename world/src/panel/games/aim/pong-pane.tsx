@@ -91,6 +91,14 @@ export function postOf(t: PongThrowView): number {
   return d;
 }
 
+/// The cup the engram is drinking `tau` seconds into a play (after the owner sank it and it stopped wobbling), or null.
+export function drinkingAt(p: Pick<Play, "t" | "land">, tau: number): number | null {
+  const t = p.t;
+  if (!hit(t) || t.cup === null || defender(t) !== "engram") return null;
+  const post = tau - p.land - B.wobble;
+  return post >= 0 && post < B.drink ? t.cup.n : null;
+}
+
 export function playOf(view: PongView, i: number, now: number, preset: number | null, replay = false, gameId = 0): Play {
   const t = view.throws[i];
   const path = pathOf(shotOf(t));
@@ -202,6 +210,15 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
   const [active, setActive] = useState(false);
   const [charging, setCharging] = useState(false);
   const [aimCup, setAimCup] = useState<number | null>(null);
+  // The cup the engram is drinking while its drink plays (the server may already have passed the turn on), so the pane
+  // says so instead of "lining up".
+  const [drinking, setDrinking] = useState<number | null>(null);
+  const drinkingRef = useRef<number | null>(null);
+  const showDrink = (n: number | null) => {
+    if (drinkingRef.current === n) return;
+    drinkingRef.current = n;
+    setDrinking(n);
+  };
   const [arcAim, setArcAim] = useState<[number, number]>([...I.aim.start]);
   const arcRef = useRef<[number, number]>([...I.aim.start]);
   const aimRef = useRef<number | null>(null);
@@ -265,8 +282,11 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     if (p.replay || quiet) return;
     const next = afterOf(p.t, w, name, ++keyRef.current);
     // Shown at once after a play that ran; after one revealed all at once, once the landing's words have been read.
+    // A later throw revealed before it is due (a quick answer, or the game's last throw) has its own words; this one's
+    // would be stale over it (a rebuttal called over the game's end), so it is dropped.
     if (next) {
-      if (landedNow) later(RESULT_LAND_MS, () => say(next, 1900));
+      const upTo = shownRef.current;
+      if (landedNow) later(RESULT_LAND_MS, () => shownRef.current === upTo && say(next, 1900));
       else say(next, 1900);
     }
   };
@@ -470,6 +490,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
     }
     if (p) {
       playFrame(p, now, f);
+      showDrink(p.replay ? null : drinkingAt(p, (now - p.t0) / 1000));
       mark();
       // The engram's lob is watched close, from the owner's end; once the ball is off, the view pulls back over the
       // table to see it come down on the owner's cups.
@@ -487,6 +508,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
       s.draw(f);
       return true;
     }
+    showDrink(null);
     mark();
     const racks = idleRacks();
     f.cups = [...cupsOf("owner", racks.owner), ...cupsOf("engram", racks.engram)];
@@ -644,6 +666,11 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
                 <span className="size-2.5 shrink-0 bg-dart-flight" />
                 <span className="min-w-0 truncate">{fillIn(w.aimAt, { n: aimCup })}</span>
               </span>
+            ) : drinking !== null ? (
+              <span data-pong-drinking={drinking} className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
+                <span className="size-2.5 shrink-0 bg-pong-cup" />
+                <span className="min-w-0 truncate">{fillIn(w.drinks, { name, n: drinking })}</span>
+              </span>
             ) : watching ? (
               <span data-pong-thrower className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-dart-flight-them" />
@@ -654,7 +681,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
           sub={
             <>
               {shout?.at === "top" && <ShoutCard shout={shout} />}
-              {!yourTurn && live && game.thinking && !watching && (
+              {!yourTurn && live && game.thinking && !watching && drinking === null && (
                 <span className={cn(CHIP, "max-w-full min-w-0 text-dart-flight-them")} data-thinking>
                   <span className="min-w-0 truncate">{fillIn(w.thinking, { name })}</span>
                 </span>
