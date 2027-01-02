@@ -10,6 +10,7 @@
     "rim": 46.0
   },
   "gravity": 9.81,
+  "owner_feel": 0.5,
   "playout_ms": 9000,
   "rack": [
     [

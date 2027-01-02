@@ -18,6 +18,7 @@ export function useSkillHost(options: Omit<HostOptions, "canvas">, setup: (host:
       return;
     }
     const undo = build.current(made);
+    void made.warm?.();
     const parent = el.parentElement;
     if (parent) made.resize(parent.clientWidth, el.clientHeight || parent.clientHeight);
     setHost(made);

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { FACET, ROUND_SMALL, ROUND_SMALL_MAX } from "../src/items/blocky-rules";
+import { FACET, ROUND_SMALL, ROUND_SMALL_MAX, TURNED } from "../src/items/blocky-rules";
 import { BLOB, BLOB_TYPES, MIN_BEVELLED } from "./blocky";
 import { builtAll } from "./models";
 import { KITS as CHORE_KITS } from "../src/anim/kits/chores";
@@ -70,7 +70,7 @@ function census(): Census[] {
         if (blob && !ROUND_PARTS.test(m.name)) c.blobs.push(where);
         if (blob && !LARGE_PARTS.test(m.name) && span(m) > ROUND_SMALL_MAX) c.large.push(`${where} ${span(m).toFixed(2)} m`);
         const turn = facetsPerTurn(g);
-        if (turn > FACET.sides) c.smooth.push(`${where} ${turn} facets a turn`);
+        if (turn > FACET.sides && !TURNED.some((x) => g.name.startsWith(x.prefix))) c.smooth.push(`${where} ${turn} facets a turn`);
         if (arched(m) && !ROUND_PARTS.test(m.name)) c.arches.push(where);
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         for (const mt of mats) if (!(mt as THREE.ShaderMaterial).isShaderMaterial && !mt.name.startsWith("[")) c.foreign.push(`${b.p.id}/${m.name || "mesh"}`);

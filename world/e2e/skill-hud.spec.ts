@@ -5,7 +5,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { info, softwareGl } from "./world";
 
 const LONG = "Venera Hekate Blackwell";
-const KINDS = ["pool", "bowling", "darts", "archery"] as const;
+const KINDS = ["pool", "bowling", "darts", "archery", "pong"] as const;
+// The picker's kind for a pane's `data-skill` (beer pong's pane is "pong", its game "beer_pong").
+const PICK: Record<string, string> = { pong: "beer_pong" };
 const WIDTHS = [300, 500];
 const STATES = ["owner", "engram"] as const;
 const TOUCH = 0.5;
@@ -77,7 +79,7 @@ async function openGame(page: Page, kind: Kind, slow: number): Promise<void> {
     }
   }
   await page.locator("[data-game-picker]").waitFor({ timeout: 60_000 * slow });
-  await page.locator(`[data-kind="${kind}"]`).click();
+  await page.locator(`[data-kind="${PICK[kind] ?? kind}"]`).click();
   await page.locator('[data-action="start-game"]').click();
   await page.locator(`[data-skill="${kind}"] [data-hud]`).waitFor({ timeout: 60_000 * slow });
   await page.waitForTimeout(1500);

@@ -9,6 +9,7 @@ import "../../src/panel/games/pane";
 import type { GamePane, GameView, PongCup, PongThrowView, PongView } from "../../src/protocol";
 import { lookFor } from "../../src/character/outfit";
 import { PONG, flightAt, launchLocal, rackLocal, releaseLocal, rimY } from "../../src/items/pong/dims";
+import { ballAt } from "../../src/items/pong/path";
 import { partyCup } from "../../src/items/pong/models";
 import { afterOf, arcOf, drinkingAt, meterAt, playOf, postOf, pongRoutine, shoutOf } from "../../src/panel/games/aim/pong-pane";
 import { createPongScene, makePongRig, type PongFrame } from "../../src/panel/games/aim/pong-scene";
@@ -268,6 +269,57 @@ describe("beer pong's pane scene", () => {
     s.dispose();
   });
 
+  it("keeps its geometries, materials, textures and objects flat over many throws of every kind (no per-frame or per-throw allocation)", () => {
+    const host = fakeHost();
+    const s = createPongScene(host, lookFor("male"), { mine: "#22d3ee", theirs: "#f472b6" });
+    const count = () => {
+      const geo = new Set<string>();
+      const mats = new Set<string>();
+      const tex = new Set<string>();
+      let objects = 0;
+      host.scene.traverse((o) => {
+        objects++;
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        geo.add(m.geometry.uuid);
+        for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+          mats.add(x.uuid);
+          for (const v of Object.values(x)) if (v instanceof THREE.Texture) tex.add(v.uuid);
+        }
+      });
+      return { geometries: geo.size, materials: mats.size, textures: tex.size, objects };
+    };
+    const landings = ["cup", "rim", "out", "table", "long", "next"] as const;
+    const cupsAll = [...FULL().map((c) => ({ side: "owner" as const, x: c.x, y: c.y })), ...FULL().map((c) => ({ side: "engram" as const, x: c.x, y: c.y }))];
+    const play = (k: number) => {
+      const by = k % 2 ? "engram" : "owner";
+      const target = FULL()[k % 10];
+      const landing = landings[k % landings.length];
+      const l = lobTo(target.x, target.y, PONG.speed.natural);
+      const t = shot(by, { pitch: l.pitch, yaw: l.yaw, speed: PONG.speed.natural, flight: l.flight, x: target.x, y: target.y, landing, cup: landing === "cup" || landing === "rim" ? target : landing === "next" ? FULL()[(k + 1) % 10] : null, rim: landing === "out" || landing === "next" ? target : null, hop: landing === "out" || landing === "next" ? [target.x + 80, target.y - 90] : null });
+      const p = playOf(pongView([t]), 0, 0, null, false, 11);
+      for (let tau = 0; tau < p.end; tau += 1 / 30) {
+        const u = Math.min(1, tau / p.end);
+        s.draw({
+          cups: cupsAll,
+          active: { side: "engram", x: target.x, y: target.y, level: 1 - u, lift: u * 0.2, tip: u, fade: 1 - u },
+          ball: tau >= p.release ? ballAt(p.path, tau - p.release) : null,
+          reticle: by === "owner" ? { x: target.x, y: target.y, scale: 1 } : null,
+          splash: p.path.splash !== null && tau - p.release >= p.path.splash ? { at: ballAt(p.path, p.path.splash), t: tau - p.release - p.path.splash } : null,
+          rig: k % 3 === 0 ? { do: "drink", u, cup: [target.x, target.y] } : k % 3 === 1 ? { do: "throw", step: "push", k: u } : { do: "idle", holding: false, t: tau, look: [0, 1, 0], react: { kind: (["cheer", "shrug", "wince"] as const)[k % 3], k: Math.sin(Math.PI * u) } },
+          hand: by === "owner" ? { pose: u < 0.5 ? "cocked" : "pushed", k: u, holding: u < 0.5 } : null,
+          look: (["owner", "react", "watch"] as const)[k % 3],
+          dt: 1 / 30,
+        });
+      }
+    };
+    for (let k = 0; k < 6; k++) play(k);
+    const first = count();
+    for (let k = 6; k < 60; k++) play(k);
+    expect(count()).toEqual(first);
+    s.dispose();
+  });
+
   it("puts the engram's palm on the ball at the engine's release and on the cup it drinks, then at its mouth", () => {
     const r = makePongRig(lookFor("male"));
     r.set({ do: "throw", step: "push", k: 1 });
@@ -441,13 +493,13 @@ describe("beer pong's pane", () => {
     expect(games.start).toHaveBeenCalledWith(expect.objectContaining({ kind: "beer_pong" }));
   });
 
-  it("keeps every animation of the pane still under reduced motion and its canvas the darts pane's height", () => {
+  it("keeps every animation of the pane still under reduced motion and its canvas at least the darts pane's height, filling the panel below the pinned scoreboard", () => {
     for (const f of ["src/panel/games/aim/pong-pane.tsx", "src/panel/games/aim/pong-board.tsx"]) {
       const src = readFileSync(join(ROOT, f), "utf8");
       for (const m of src.matchAll(/className=(?:"[^"]*"|\{cn\([^)]*\)\})/g)) if (/\banimate-/.test(m[0])) expect(m[0], f).toMatch(/motion-reduce:animate-none/);
     }
     const pane = readFileSync(join(ROOT, "src/panel/games/aim/pong-pane.tsx"), "utf8");
-    expect(pane).toContain("block h-[360px] w-full");
+    expect(pane).toContain("block h-[clamp(360px,60vh,620px)] w-full");
     expect(pane).toMatch(/instant = !host \|\| host\.reduced/);
   });
 });
