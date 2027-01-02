@@ -18,11 +18,16 @@ export function useInside(): boolean {
   return inside;
 }
 
-// The same glass as the date chip beside it (ui/season-chip.tsx), so the two read as one group at the scene's top
-// right: a square icon button, no text (its name stays the accessible name, and the tooltip gives the name and the
-// keys). The icon sits in a small cyan-to-violet tile that lifts and glows on hover; inside the world it turns violet.
+// Exactly the date chip's card beside it (ui/season-chip.tsx): the same dark glass, radius, ring, shadow and padding,
+// and the same 32 px toned icon tile, so the two read as one group at the scene's top right. A square icon button, no
+// text (its name stays the accessible name; the tooltip gives the name and the keys). The card never changes colour;
+// only the tile's tone does: violet to enter, pink to leave.
 export const ENTER_CHIP =
-  "group pointer-events-auto relative grid aspect-square cursor-pointer place-items-center self-stretch rounded-2xl bg-card/85 p-2 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl outline-none transition-[background-color,box-shadow] duration-200 [background-image:linear-gradient(180deg,rgb(255_255_255/0.05),transparent_60%)] hover:shadow-[0_0_0_1px_rgb(34_211_238/0.25),0_10px_28px_-10px_rgb(34_211_238/0.45)] focus-visible:ring-2 focus-visible:ring-ring animate-result-in motion-reduce:animate-none";
+  "group pointer-events-auto grid aspect-square cursor-pointer place-items-center self-stretch rounded-2xl bg-card/85 p-2 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.9)] ring-1 ring-inset ring-border/80 backdrop-blur-xl outline-none transition-colors duration-200 [background-image:linear-gradient(180deg,rgb(255_255_255/0.05),transparent_60%)] hover:bg-accent/80 focus-visible:ring-2 focus-visible:ring-ring animate-result-in motion-reduce:animate-none";
+
+const TILE = "grid size-8 place-items-center rounded-xl ring-1 ring-inset transition-transform duration-200 group-hover:scale-105 group-active:scale-95 motion-reduce:transform-none";
+const ENTER_TONE = "bg-brand-violet/12 text-brand-lavender ring-brand-violet/25";
+const LEAVE_TONE = "bg-brand-pink/12 text-brand-pink ring-brand-pink/25";
 
 export function EnterWorldButton() {
   const c = useController();
@@ -44,17 +49,10 @@ export function EnterWorldButton() {
         aria-pressed={inside}
         aria-label={label}
         onClick={() => c.doc.dispatchEvent(new Event(inside ? LEAVE_WORLD_EVENT : ENTER_WORLD_EVENT))}
-        className={cn(ENTER_CHIP, inside && "bg-brand-violet/15 ring-brand-violet/40 hover:shadow-[0_0_0_1px_rgb(139_108_255/0.35),0_10px_28px_-10px_rgb(139_108_255/0.55)]")}
+        className={ENTER_CHIP}
       >
-        <span
-          className={cn(
-            "grid size-9 place-items-center rounded-xl ring-1 ring-inset transition-transform duration-200 group-hover:-translate-y-px group-hover:scale-105 group-active:scale-95 motion-reduce:transform-none",
-            inside
-              ? "bg-[linear-gradient(145deg,rgb(139_108_255/0.35),rgb(112_76_221/0.18))] text-brand-lavender ring-brand-violet/45"
-              : "bg-[linear-gradient(145deg,rgb(34_211_238/0.22),rgb(139_108_255/0.22))] text-foreground ring-brand-cyan/30",
-          )}
-        >
-          <Icon className="size-[18px] drop-shadow-[0_1px_6px_rgb(34_211_238/0.35)]" aria-hidden="true" />
+        <span className={cn(TILE, inside ? LEAVE_TONE : ENTER_TONE)}>
+          <Icon className="size-4" aria-hidden="true" />
         </span>
       </button>
     </Tip>
