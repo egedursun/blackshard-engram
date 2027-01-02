@@ -26,6 +26,8 @@ export const DOOR_LEAF_T = 0.05;
 export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
+// The door head in first person, under the lintels the ceilings layer puts over every door (scene/ceilings.ts).
+export const FIRST_PERSON_DOOR_HEAD = 2.2;
 export const NO_CONTACT = new Set(["glass_wall", "bowling_lane", "bowling pisti"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const WALKABLE = new Set(["robot_bay", "jump_rope", "yoga_mat"]);
@@ -389,6 +391,8 @@ export type Building = {
   fill: THREE.Material;
   // Resolves once the parts built after the house is on screen (the greenhouse shell) are in the group.
   ready: Promise<void>;
+  // First person (scene/first-person-view.ts): the door leaves stand at door height instead of the cut height.
+  setSolid(on: boolean): void;
 };
 
 export function roomLines(): { room: string; box: Box }[] {
@@ -996,7 +1000,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
   const rot = new THREE.Quaternion();
   const pos = new THREE.Vector3();
   const scl = new THREE.Vector3();
-  const H = CUT_WALL_HEIGHT - 0.03;
+  // The leaves' height: the cut height in the top-down view, door height in first person (setSolid).
+  let H = CUT_WALL_HEIGHT - 0.03;
 
   const place = () => {
     leaves.forEach((l, k) => {
@@ -1018,8 +1023,8 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
       }
       panels.setMatrixAt(k, mtx.compose(pos.set(x, H / 2, z), rot, scl.set(w, H, d)));
       panels.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.004, z), rot, scl.set(along ? w - 0.012 : d + 0.012, 0.008, along ? d + 0.012 : w - 0.012).set(along ? w - 0.012 : w + 0.012, 0.008, along ? d + 0.012 : d - 0.012)));
-      lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
-      lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, CUT_WALL_HEIGHT - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
+      lines.setMatrixAt(k * 2, mtx.compose(pos.set(x, H + 0.03 - 0.09, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.012, along ? d + 0.004 : d - 0.06)));
+      lines.setMatrixAt(k * 2 + 1, mtx.compose(pos.set(x, H + 0.03 - 0.2, z), rot, scl.set(along ? w - 0.06 : w + 0.004, 0.004, along ? d + 0.004 : d - 0.06)));
     });
     panels.instanceMatrix.needsUpdate = true;
     panes.instanceMatrix.needsUpdate = true;
@@ -1037,6 +1042,10 @@ export function buildBuilding(options: { reducedMotion?: boolean; quality?: Qual
     lamps,
     fill: keepClass(materialClass(sideWallMat) ?? sideWallMat),
     ready,
+    setSolid(on) {
+      H = (on ? FIRST_PERSON_DOOR_HEAD : CUT_WALL_HEIGHT) - 0.03;
+      place();
+    },
     update(time, dt, actors) {
       ticked = time !== clock;
       clock = time;
