@@ -19,11 +19,13 @@ import type { ScreenMessage } from "../protocol";
 // other bodies stop it.
 export const FIRST_PERSON = {
   spawn: "cryo_pod_1",
-  walk: 1.35,
-  run: 3.1,
+  // Walking is the engram's own walk speed (STRIDE is one walk cycle at 2 m/s), so the legs keep the walk's own
+  // cadence; running is about 2.3 times that.
+  walk: 2.0,
+  run: 4.6,
   // How fast the speed eases to what the keys ask (per second).
   accel: 7,
-  turn: 1.9,
+  turn: 2.3,
   pitchKey: 1.0,
   pitchMax: 1.05,
   wheel: 0.0022,
@@ -38,8 +40,9 @@ export const FIRST_PERSON = {
   // Nearest another body's centre may come (metres).
   reach: 0.55,
   substep: 0.08,
-  // The run's stride is this much longer than the walk's, so the legs do not spin.
-  runStride: 1.45,
+  // The run's stride is this much longer than the walk's, so the legs do not spin: a run steps about 1.45 times
+  // as often as a walk.
+  runStride: 1.6,
   reportMs: 1000,
   beatMs: 5000,
   moved: 0.2,

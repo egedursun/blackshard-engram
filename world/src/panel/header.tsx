@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import { Dices, Footprints, History, Info, Keyboard, LogOut, Settings2 } from "lucide-react";
-import { ENTER_WORLD_EVENT, FIRST_PERSON_EVENT, LEAVE_WORLD_EVENT, isFirstPerson } from "../live/mode";
+import { useState } from "react";
+import { Dices, History, Info, Keyboard, Settings2 } from "lucide-react";
 import { useGame, useGameStore } from "./games/store";
 
 import { WorldMark } from "../ui/icons";
@@ -62,18 +61,6 @@ function Status({ textRef }: { textRef?: (el: HTMLElement | null) => void }) {
   );
 }
 
-// "Dünyaya gir" / "Çık" (DUNYAYA-GIRIS.md): asks the scene to bring the person's own body in or take it out, and
-// shows which one the scene is in.
-function useInside(): boolean {
-  const [inside, setInside] = useState(isFirstPerson);
-  useEffect(() => {
-    const on = (e: Event) => setInside(!!(e as CustomEvent<{ on?: boolean }>).detail?.on);
-    window.addEventListener(FIRST_PERSON_EVENT, on);
-    return () => window.removeEventListener(FIRST_PERSON_EVENT, on);
-  }, []);
-  return inside;
-}
-
 export function PanelHeader() {
   const c = useController();
   const tr = useTr();
@@ -90,7 +77,6 @@ export function PanelHeader() {
   const [status, setStatus] = useState<HTMLElement | null>(null);
   const open = phase === "open";
   const fold = useHeaderFold(header, [title, status], open, canSettings, `${world}|${lang}|${socket}|${connection}`, 2);
-  const inside = useInside();
   const narrow = fold > 0;
   const games = useGameStore();
   const gameOpen = useGame((s) => s.open);
@@ -115,7 +101,6 @@ export function PanelHeader() {
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        {open && <HeaderButton icon={inside ? LogOut : Footprints} label={tr(inside ? "leaveWorld" : "enterWorld")} hint={tr(inside ? "leaveWorldHint" : "enterWorldHint")} onClick={() => c.doc.dispatchEvent(new Event(inside ? LEAVE_WORLD_EVENT : ENTER_WORLD_EVENT))} pressed={inside} data-action="enter-world" />}
         {fold < 2 && phase === "open" && <HeaderButton icon={Dices} label={tr("gamesTitle")} hint={tr("gamesHint")} onClick={() => games.toggle()} pressed={gameOpen} data-action="games" />}
         {fold < 2 && phase === "open" && <HeaderButton icon={History} label={tr("activityTitle")} hint={<TipLabel label={tr("activityHint")} keys={keysOf("activity")} />} onClick={() => c.toggleActivity()} pressed={activity} data-action="activity" />}
         {fold < 2 && canSettings && <HeaderButton icon={Settings2} label={tr("settings")} hint={<TipLabel label={tr("settings")} keys={keysOf("settings")} />} onClick={() => c.openSettings()} data-action="settings" />}

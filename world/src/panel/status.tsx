@@ -10,6 +10,7 @@ import { useController, usePanel, useTr } from "./hooks";
 import type { Lang } from "./strings";
 import { aboutEngram, useEngram } from "./engram";
 import { SeasonChip, dayOf } from "../ui/season-chip";
+import { EnterWorldButton } from "./enter-world";
 import type { CalendarView } from "../protocol";
 
 export const COACH_KEY = "engram-world-coach-seen";
@@ -129,11 +130,10 @@ export function StatusLayer() {
           }
         />
       </div>
-      {presence.calendar && (
-        <div data-season-slot className={SEASON_SLOT}>
-          <Calendar calendar={presence.calendar} lang={lang} />
-        </div>
-      )}
+      <div data-season-slot className={SEASON_SLOT}>
+        <EnterWorldButton />
+        {presence.calendar && <Calendar calendar={presence.calendar} lang={lang} />}
+      </div>
       {coach.show && (
         <div className="pointer-events-none fixed bottom-4 left-4 z-[5]">
           <Coachmark
@@ -153,7 +153,7 @@ export function StatusLayer() {
   );
 }
 
-export const SEASON_SLOT = "pointer-events-none fixed top-4 right-[calc(var(--panel-w)+16px)] z-[5] flex max-w-[calc(100%-var(--panel-w)-376px)] justify-end max-[1039px]:top-auto max-[1039px]:bottom-4 max-[1039px]:max-w-[calc(100%-var(--panel-w)-32px)]";
+export const SEASON_SLOT = "pointer-events-none fixed top-4 right-[calc(var(--panel-w)+16px)] z-[5] flex max-w-[calc(100%-var(--panel-w)-376px)] justify-end gap-2 max-[1039px]:top-auto max-[1039px]:bottom-4 max-[1039px]:max-w-[calc(100%-var(--panel-w)-32px)]";
 
 export const SEASON_KEY = { winter: "seasonWinter", spring: "seasonSpring", summer: "seasonSummer", autumn: "seasonAutumn" } as const;
 export const PART_KEY = { morning: "partMorning", noon: "partNoon", evening: "partEvening", night: "partNight" } as const;
