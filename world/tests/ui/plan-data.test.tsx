@@ -369,6 +369,7 @@ const HOUSE_FIELDS = {
     actor_radius: "walking rule, nothing drawn",
     grid: "walking grid, nothing drawn",
     wall_cut_height: "wall height; a floor plan has none",
+    door_head: "door height in first person; a floor plan has none",
     views: "view panels high on inner walls; the plan shows the outer windows only",
     skylights: "overhead; a floor plan shows the floor",
   },

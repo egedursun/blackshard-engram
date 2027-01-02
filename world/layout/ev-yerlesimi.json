@@ -10278,26 +10278,26 @@
    "room": "koridor",
    "box": [
     47.58,
-    19.2,
+    16.7,
     48.04,
-    19.76
+    17.26
    ],
    "stand": [
     47.2,
-    19.48
+    16.98
    ],
    "look": [
     47.81,
-    19.48
+    16.98
    ],
    "name": "paspas robotu yuvası",
    "pose": [
     47.81,
-    19.48
+    16.98
    ],
    "pose_look": [
     47.2,
-    19.48
+    16.98
    ],
    "id": "mop_dock_2"
   },
@@ -16077,10 +16077,11 @@
    ]
   }
  ],
- "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları. views: pencere düşmeyen odaların üst ya da sol iç duvarındaki manzara panelleri; a-b duvarın tam boy yükselen parçası, wa-wb uzayı gösteren camı, sill-head camın alt ve üst yüksekliği. skylights: tavan pencereleri, box ışığın yere düştüğü alan.",
+ "note": "box: x0,y0,x1,y1. stand: yürüyüşün bittiği nokta. pose: hareketin yapıldığı nokta (oturma, yatma), stand ile aynı olabilir. look: durduğu yerde baktığı nokta. pose_look: hareketi yaparken baktığı nokta. alt: aynı eşyanın ikinci durağı. obstacles: dekor, yalnızca engel. windows: cam olan dış duvar aralıkları. views: pencere düşmeyen odaların üst ya da sol iç duvarındaki manzara panelleri; a-b duvarın tam boy yükselen parçası, wa-wb uzayı gösteren camı, sill-head camın alt ve üst yüksekliği. skylights: tavan pencereleri, box ışığın yere düştüğü alan. door_head: birinci şahısta kapıların lento altı yüksekliği; dronlar her kapıdan bunun altından geçer.",
  "actor_radius": 0.3,
  "grid": 0.1,
  "wall_cut_height": 0.35,
+ "door_head": 2.2,
  "windows": [
   {
    "side": "top",

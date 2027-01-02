@@ -23,7 +23,15 @@ pub const HEAD_MARGIN_M: f64 = 0.062;
 pub const DIP_M: f64 = 0.45;
 pub const DIP_SLOPE: f64 = 1.0;
 
+/// The doors whose head is not the house's (the layout's `door_head`, under the first-person lintels): the greenhouse's
+/// glass door and the terrace's. Every other door has the house's head.
 pub const DOOR_HEADS: [(&str, f64); 2] = [("sera", 2.25), ("teras", 2.6)];
+
+/// The rooms whose first-person ceiling hangs lower than the drones' lanes over their open floor, with the lowest it
+/// hangs there (the screen's scene/ceilings.ts, which tests/drones.test.ts holds to these): the terrace's pergola, whose
+/// bulbs hang under its beams. A drone flies under it there as under a door head. Every other room's ceiling stays
+/// above the lanes, or hangs lower only over furniture the drones keep clear of.
+pub const ROOM_CEILINGS: [(&str, f64); 1] = [("teras", 2.237)];
 
 pub const SEP_H_M: f64 = 0.9;
 pub const SEP_V_M: f64 = 0.25;
@@ -86,5 +94,6 @@ const _: () = {
     assert!(CLEAR_M > RADIUS_M && CLEAR_M < GRID_M && 2.0 * GRID_M < 0.95);
     assert!(HEAD_MARGIN_M > RADIUS_M * TILT_MAX);
     assert!(DOOR_HEADS[0].1 - HALF_H - HEAD_MARGIN_M >= MIN_Z);
+    assert!(ROOM_CEILINGS[0].1 - HALF_H - HEAD_MARGIN_M - KEEP_M >= GREET_Z);
     assert!(FIRST_MS < ROUND_MS && CHARGE_MS < ROUND_MS && ROUND_MIN_MS < ROUND_MS / 2 && FIRST_MS + 2 * STAGGER_MS <= 60_000);
 };

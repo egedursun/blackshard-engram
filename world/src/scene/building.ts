@@ -26,8 +26,8 @@ export const DOOR_LEAF_T = 0.05;
 export const DOOR_GAP = 0.02;
 export const DOUBLE_DOOR = 1.2;
 export const CUT_STRIP_W = 0.03;
-// The door head in first person, under the lintels the ceilings layer puts over every door (scene/ceilings.ts).
-export const FIRST_PERSON_DOOR_HEAD = 2.2;
+// The first-person door head under the lintels over every door (scene/ceilings.ts): the layout's, which the drone planner reads too.
+export const FIRST_PERSON_DOOR_HEAD = house.door_head;
 export const NO_CONTACT = new Set(["glass_wall", "bowling_lane", "bowling pisti"]);
 export const HULL_DECK = { corner: 0.5, panel: 1.2, seam: 0.018, proud: 0.006, light: [-0.165, -0.145] as [number, number], base: [-0.99, -0.975] as [number, number], mid: -0.56, lip: 0.012 };
 export const WALKABLE = new Set(["robot_bay", "jump_rope", "yoga_mat"]);

@@ -617,41 +617,75 @@ pub fn missions() -> &'static [Mission] {
     })
 }
 
+/// A door's head: the lintel over the doorway, on the wall's centre line from `a` to `b` and `WALL_T` deep.
 pub struct Head {
+    pub room: &'static str,
+    pub side: &'static str,
     pub a: Point,
     pub b: Point,
     pub head: f64,
 }
 
+/// The head of every door in the house: the house's (the layout's `door_head`, under the first-person lintels) unless
+/// its room has its own (the greenhouse's and the terrace's, `R::DOOR_HEADS`). A drone passes every doorway under it.
 pub fn door_heads() -> &'static [Head] {
     static ALL: OnceLock<Vec<Head>> = OnceLock::new();
     ALL.get_or_init(|| {
         let raw = &house().raw;
         raw.doors
             .iter()
-            .filter_map(|d| {
-                let head = R::DOOR_HEADS.iter().find(|(r, _)| *r == d.room)?.1;
-                let r = raw.rooms.get(&d.room)?;
+            .map(|d| {
+                let head = R::DOOR_HEADS.iter().find(|(r, _)| *r == d.room).map_or(raw.door_head, |h| h.1);
+                let r = raw.rooms.get(&d.room).unwrap_or_else(|| panic!("a door of an unknown room {}", d.room));
+                let half = WALL_T / 2.0;
                 let (a, b) = match d.side.as_str() {
-                    "üst" => (Point { x: d.a, y: r.y }, Point { x: d.b, y: r.y }),
-                    "alt" => (Point { x: d.a, y: r.y + r.h }, Point { x: d.b, y: r.y + r.h }),
-                    "sol" => (Point { x: r.x, y: d.a }, Point { x: r.x, y: d.b }),
-                    "sağ" => (Point { x: r.x + r.w, y: d.a }, Point { x: r.x + r.w, y: d.b }),
-                    _ => return None,
+                    "üst" => (Point { x: d.a, y: r.y - half }, Point { x: d.b, y: r.y - half }),
+                    "alt" => (Point { x: d.a, y: r.y + r.h + half }, Point { x: d.b, y: r.y + r.h + half }),
+                    "sol" => (Point { x: r.x - half, y: d.a }, Point { x: r.x - half, y: d.b }),
+                    "sağ" => (Point { x: r.x + r.w + half, y: d.a }, Point { x: r.x + r.w + half, y: d.b }),
+                    other => panic!("a door of {} on an unknown side {other}", d.room),
                 };
-                Some(Head { a, b, head })
+                Head {
+                    room: d.room.as_str(),
+                    side: d.side.as_str(),
+                    a,
+                    b,
+                    head,
+                }
             })
             .collect()
     })
 }
 
-pub fn cap_at(p: Point, base: f64) -> f64 {
-    door_heads().iter().fold(base, |z, h| {
-        let limit = h.head - R::HALF_H - R::HEAD_MARGIN_M;
-        let d = to_segment(p, h.a, h.b);
-        let cap = if d <= R::DIP_M { limit } else { limit + (d - R::DIP_M) * R::DIP_SLOPE };
-        z.min(cap)
+/// How far `p` is from the lintel of `h` (zero under it).
+pub fn to_lintel(p: Point, h: &Head) -> f64 {
+    (to_segment(p, h.a, h.b) - WALL_T / 2.0).max(0.0)
+}
+
+/// The rooms whose ceiling hangs under the lanes (`R::ROOM_CEILINGS`): each room's floor and the lowest it hangs.
+pub fn low_ceilings() -> &'static [(&'static str, Rect, f64)] {
+    static ALL: OnceLock<Vec<(&'static str, Rect, f64)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        R::ROOM_CEILINGS
+            .iter()
+            .filter_map(|(room, low)| {
+                let r = house().raw.rooms.get(*room)?;
+                Some((*room, [r.x, r.y, r.x + r.w, r.y + r.h], *low))
+            })
+            .collect()
     })
+}
+
+/// The highest a drone's centre may fly at `p`: under every door head and low ceiling it is near, by `HEAD_MARGIN_M`
+/// (and `KEEP_M`, so the smoothed flight between its samples stays under too), within `DIP_M` of the lintel or the
+/// room, climbing back at `DIP_SLOPE` past that.
+pub fn cap_at(p: Point, base: f64) -> f64 {
+    let under = |z: f64, head: f64, d: f64| {
+        let limit = head - R::HALF_H - R::HEAD_MARGIN_M - R::KEEP_M;
+        z.min(if d <= R::DIP_M { limit } else { limit + (d - R::DIP_M) * R::DIP_SLOPE })
+    };
+    let z = door_heads().iter().fold(base, |z, h| under(z, h.head, to_lintel(p, h)));
+    low_ceilings().iter().fold(z, |z, (_, r, low)| under(z, *low, to_rect(p, *r)))
 }
 
 fn fillet(route: &[Point]) -> Vec<Point> {
@@ -1010,6 +1044,7 @@ pub fn warm() {
     let _ = docks();
     let _ = missions();
     let _ = door_heads();
+    let _ = low_ceilings();
 }
 
 pub fn docked_view() -> DronesView {
@@ -1375,8 +1410,11 @@ pub fn catalog() -> serde_json::Value {
         "half_h": R::HALF_H,
         "radius": R::RADIUS_M,
         "tilt_max": R::TILT_MAX,
+        "head_margin": R::HEAD_MARGIN_M,
+        "room_ceilings": R::ROOM_CEILINGS.iter().map(|(room, low)| serde_json::json!({ "room": room, "low": low })).collect::<Vec<_>>(),
+        "clear": R::CLEAR_M,
         "charge_ms": R::CHARGE_MS,
-        "door_heads": R::DOOR_HEADS.iter().map(|(room, head)| serde_json::json!({ "room": room, "head": head })).collect::<Vec<_>>(),
+        "door_heads": house().raw.doors.iter().zip(door_heads()).map(|(d, h)| serde_json::json!({ "room": h.room, "side": h.side, "a": d.a, "b": d.b, "head": h.head })).collect::<Vec<_>>(),
         "stops": missions().iter().flat_map(|m| m.stops.iter().map(move |s| serde_json::json!({
             "item": s.item,
             "room": m.room,

@@ -21,8 +21,14 @@ export const DRONES = data as unknown as {
   half_h: number;
   radius: number;
   tilt_max: number;
+  // How far under a door head a drone's top stays, and how far its centre keeps from every wall and piece of furniture.
+  head_margin: number;
+  // The rooms whose ceiling hangs under the lanes over open floor, and the lowest it hangs: the drones fly under it.
+  room_ceilings: { room: string; low: number }[];
+  clear: number;
   charge_ms: number;
-  door_heads: { room: string; head: number }[];
+  // Every door's head (the first-person lintel, or the greenhouse's and the terrace's own), which flights pass under.
+  door_heads: { room: string; side: string; a: number; b: number; head: number }[];
   stops: { item: string; room: string; work: DroneWorkKind; at: P3; aim: P3 }[];
 };
 
