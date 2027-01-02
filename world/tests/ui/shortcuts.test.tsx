@@ -6,6 +6,7 @@ import { keysOf, matchShortcut } from "../../src/panel/shortcuts";
 import { COACH_KEY } from "../../src/panel/status";
 import { seriousViolations } from "./axe";
 import { msg, rig, settle, snapshot } from "./rig";
+import { optionLabels, pick } from "./pick";
 
 const press = (key: string, init: KeyboardEventInit = {}, target: Element = document.body) => fireEvent.keyDown(target, { key, ...init });
 
@@ -115,13 +116,13 @@ describe("the activity window by keyboard", () => {
     expect(win.closest("#panel")).toBeNull();
     expect(win.querySelector('[data-record="1"] [data-title]')!.textContent).toBe("Web'de aradı: “bir”");
     fireEvent.click(within(win).getByRole("button", { name: /Filtreler/ }));
-    fireEvent.change(within(win).getByRole("combobox", { name: "Ne yaptı" }), { target: { value: "web_search" } });
+    await pick(within(win).getByRole("combobox", { name: "Ne yaptı" }), "web_search");
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith(expect.objectContaining({ names: ["web_search"] }));
-    fireEvent.change(within(win).getByRole("combobox", { name: "Eşya" }), { target: { value: "hacker_station" } });
+    await pick(within(win).getByRole("combobox", { name: "Eşya" }), "hacker_station");
     await settle();
     expect(r.api.activity).toHaveBeenLastCalledWith(expect.objectContaining({ names: ["web_search"], items: ["hacker_station"] }));
-    expect([...within(win).getByRole("combobox", { name: "Ne yaptı" }).querySelectorAll("option")].map((o) => o.textContent)).not.toContain("web_search");
+    expect(await optionLabels(within(win).getByRole("combobox", { name: "Ne yaptı" }))).not.toContain("web_search");
     expect(await seriousViolations(win)).toEqual([]);
   });
 

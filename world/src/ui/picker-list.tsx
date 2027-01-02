@@ -5,7 +5,7 @@ import { Check, Search } from "lucide-react";
 import { cn } from "./utils";
 import { useFloatingContainer } from "./floating-layer";
 import { useLang } from "./i18n";
-import type { Opening, PickerOption } from "./picker";
+import type { Opening, PickerOption, PickerProps } from "./picker";
 
 // The open list of the kit's Picker (picker.tsx), loaded the first time a picker opens so the screen's first load stays
 // small. Its words live here with it, in both languages, for the same reason.
@@ -26,21 +26,16 @@ const TYPEAHEAD_MS = 600;
 
 type Place = { top: number; left: number; width: number; maxHeight: number; above: boolean };
 
+// Lists this long or longer show the search field; shorter ones open as a plain list.
+export const SEARCH_FROM = 7;
+
 export interface PickerListProps<T extends string> {
+  picker: PickerProps<T>;
   id: string;
   trigger: RefObject<HTMLButtonElement | null>;
   keys: MutableRefObject<((e: KeyboardEvent) => void) | null>;
   opening: Opening;
-  value: T | "";
-  options: PickerOption<T>[];
-  onChange: (value: T) => void;
   onClose: () => void;
-  searchable: boolean;
-  searchPlaceholder?: string;
-  label?: string;
-  labelledBy?: string;
-  disabled?: boolean;
-  className?: string;
 }
 
 function firstEnabled<T extends string>(list: PickerOption<T>[], from: number, step: 1 | -1): number {
@@ -48,7 +43,9 @@ function firstEnabled<T extends string>(list: PickerOption<T>[], from: number, s
   return -1;
 }
 
-export default function PickerList<T extends string>({ id, trigger, keys, opening, value, options, onChange, onClose, searchable, searchPlaceholder, label, labelledBy, disabled, className }: PickerListProps<T>) {
+export default function PickerList<T extends string>({ picker, id, trigger, keys, opening, onClose }: PickerListProps<T>) {
+  const { value, options, onChange, searchPlaceholder, disabled, listClassName: className, "aria-label": label, "aria-labelledby": labelledBy } = picker;
+  const searchable = picker.search ?? options.length >= SEARCH_FROM;
   const w = WORDS[useLang()];
   const floating = useFloatingContainer();
   const popRef = useRef<HTMLDivElement>(null);
@@ -69,7 +66,7 @@ export default function PickerList<T extends string>({ id, trigger, keys, openin
   const [active, setActive] = useState(() => {
     if (searchable && opening.text) return 0;
     const chosen = options.findIndex((o) => o.value === value);
-    const start = opening.at === "first" ? firstEnabled(options, 0, 1) : opening.at === "last" ? firstEnabled(options, options.length - 1, -1) : chosen >= 0 ? chosen : firstEnabled(options, 0, 1);
+    const start = opening.at === "Home" ? firstEnabled(options, 0, 1) : opening.at === "End" ? firstEnabled(options, options.length - 1, -1) : chosen >= 0 ? chosen : firstEnabled(options, 0, 1);
     return Math.max(0, start);
   });
 
@@ -153,8 +150,7 @@ export default function PickerList<T extends string>({ id, trigger, keys, openin
 
   useEffect(() => {
     const button = trigger.current;
-    if (searchable) inputRef.current?.focus({ preventScroll: true });
-    else if (opening.text) typeAhead(opening.text, -1);
+    if (!searchable && opening.text) typeAhead(opening.text, -1);
     function onPointer(e: MouseEvent) {
       const target = e.target as Node;
       if (button?.contains(target) || popRef.current?.contains(target)) return;
@@ -202,6 +198,12 @@ export default function PickerList<T extends string>({ id, trigger, keys, openin
     if (activeId) trigger.current?.setAttribute("aria-activedescendant", activeId);
     else trigger.current?.removeAttribute("aria-activedescendant");
   }, [searchable, activeId, trigger]);
+
+  // Focus moves to the search once the list is placed and shown; a hidden field cannot take it.
+  const shownOnce = place !== null;
+  useEffect(() => {
+    if (shownOnce && searchable) inputRef.current?.focus({ preventScroll: true });
+  }, [shownOnce, searchable]);
 
   useEffect(() => {
     if (place) listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
@@ -271,8 +273,8 @@ export default function PickerList<T extends string>({ id, trigger, keys, openin
               >
                 {o.icon}
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block truncate", picked && "font-medium text-foreground")}>{o.label}</span>
-                  {o.hint && <span className="block truncate text-[11.5px] text-muted-foreground">{o.hint}</span>}
+                  <span data-label="" className={cn("block truncate", picked && "font-medium text-foreground")}>{o.label}</span>
+                  {o.hint && <span data-hint="" className="block truncate text-[11.5px] text-muted-foreground">{o.hint}</span>}
                 </span>
                 <span className="grid size-4 shrink-0 place-items-center">{picked && <Check className="size-4 text-brand-lavender" aria-hidden="true" />}</span>
               </li>

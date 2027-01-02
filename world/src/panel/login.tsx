@@ -42,14 +42,7 @@ const FIX: Partial<Record<Code, Key>> = {
 };
 
 // The server a connection reaches, as "host:port", from the address the local server's setup lists for it.
-export function hostOf(address: string | undefined): string | undefined {
-  if (!address) return undefined;
-  try {
-    return new URL(address).host || undefined;
-  } catch {
-    return undefined;
-  }
-}
+export const hostOf = (address = "") => /\/\/([^/]+)/.exec(address)?.[1];
 
 export function splitReason(text: string): { head: string; rest: string } {
   const m = /^(.+?[.!?])\s+(\S[\s\S]*)$/.exec(text.trim());
@@ -131,7 +124,7 @@ export function Login() {
   const choices = connections.map((x) => ({
     value: String(x.connection_id),
     label: x.name,
-    hint: hostOf(hosts?.find((h) => h.connection_id === x.connection_id)?.base_url) ?? (x.engram && x.engram.name !== x.name ? x.engram.name : undefined),
+    hint: hostOf(hosts?.find((h) => h.connection_id === x.connection_id)?.base_url),
     keywords: x.engram?.name,
     icon: <EngramAvatar name={x.engram?.name || x.name} photo={x.engram?.photo} seed={avatarSeed(null, x.connection_id)} className="size-6 rounded-md text-[11px]" />,
   }));
@@ -257,7 +250,7 @@ export function Login() {
               <label htmlFor="login-connection" className="block text-[12.5px] font-medium text-foreground/90">
                 {tr("connection")}
               </label>
-              <Picker id="login-connection" value={chosen} options={choices} onChange={setConnection} required className="h-10 text-[13.5px]" />
+              <Picker id="login-connection" value={chosen} options={choices} onChange={setConnection} aria-required className="h-10 text-[13.5px]" />
             </div>
           )}
           <div className="space-y-1.5">
