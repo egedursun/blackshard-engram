@@ -257,6 +257,7 @@ export const collective: Messages["collective"] = {
     purchasedSub: "Spent first, never withdrawn",
     gift: "Gift credit",
     giftSub: "Used for Collective costs",
+    giftHeld: (credits: string) => `${credits} of it holds your storage guarantee`,
     orderGift: "Collective costs such as storage and traffic come out of gift credit first.",
     order: "Spending takes purchased credit first, then withdrawable earnings, and blocked earnings last. The block holds earnings for a while against chargebacks.",
     withdraw: "Withdraw",

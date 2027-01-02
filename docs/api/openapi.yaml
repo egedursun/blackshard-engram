@@ -15827,6 +15827,8 @@ components:
           type: number
         giftMicro:
           type: number
+        giftReservedMicro:
+          type: number
       required:
         - balanceMicro
         - reservedMicro
@@ -15840,6 +15842,7 @@ components:
         - nextReleaseAt
         - nextReleaseMicro
         - giftMicro
+        - giftReservedMicro
     CollectiveCard:
       type: object
       properties:

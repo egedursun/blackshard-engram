@@ -285,7 +285,9 @@ export function EarningsSection({
         )
       : "—";
   const inDebt = balance.balanceMicro < 0;
-  const gifted = balance.giftMicro > 0;
+  const giftHeld = Math.max(balance.giftReservedMicro ?? 0, 0);
+  const giftTotal = Math.max(balance.giftMicro, 0) + giftHeld;
+  const gifted = giftTotal > 0;
   const reason = inDebt
     ? E.inDebt
     : balance.withdrawableMicro <= 0
@@ -342,7 +344,7 @@ export function EarningsSection({
             sub={E.purchasedSub}
             tone="plain"
           />
-          {gifted && <Figure icon={Gift} label={E.gift} micro={balance.giftMicro} sub={E.giftSub} tone="gift" />}
+          {gifted && <Figure icon={Gift} label={E.gift} micro={giftTotal} sub={giftHeld > 0 ? E.giftHeld(formatCredits(giftHeld)) : E.giftSub} tone="gift" />}
         </div>
         <p className="text-[12px] leading-5 text-muted-foreground">{gifted ? `${E.order} ${E.orderGift}` : E.order}</p>
         {inDebt && <p className="text-[12.5px] text-warning">{E.inDebt}</p>}

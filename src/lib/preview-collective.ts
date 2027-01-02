@@ -80,12 +80,12 @@ function earningsSplit() {
   return { purchasedMicro: purchased, withdrawableMicro: withdrawable, blockedMicro, nextReleaseAt: next, nextReleaseMicro: next === null ? 0 : blocked.filter((b) => b.opens === next).reduce((sum, b) => sum + b.micro, 0) };
 }
 
-const bare = (micro: number): CollectiveBalance => ({ balanceMicro: micro, reservedMicro: 0, availableMicro: micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: 0 });
+const bare = (micro: number): CollectiveBalance => ({ balanceMicro: micro, reservedMicro: 0, availableMicro: micro, copies: 0, bytes: 0, indexBytes: 0, purchasedMicro: micro, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: 0, giftReservedMicro: 0 });
 
 const balance = (): CollectiveBalance => {
   const others = ledger.some((e) => e.copy === OTHER_COPY) ? 1 : 0;
   const own = status.started ? 1 : 0;
-  return { balanceMicro: balanceMicro + giftMicro, reservedMicro, availableMicro: balanceMicro + giftMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000, ...earningsSplit(), giftMicro };
+  return { balanceMicro: balanceMicro + giftMicro, reservedMicro, availableMicro: balanceMicro + giftMicro - reservedMicro, copies: own + others, bytes: own * status.bytes + others * 2_400_000_000, indexBytes: own * 12_000_000, ...earningsSplit(), giftMicro, giftReservedMicro: 0 };
 };
 
 async function payoutMessage(key: string): Promise<{ code: string; message: string }> {

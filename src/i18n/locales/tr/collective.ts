@@ -255,6 +255,7 @@ export const collective = {
     purchasedSub: "Önce harcanır, hiçbir zaman çekilemez",
     gift: "Hediye kredi",
     giftSub: "Collective masraflarında kullanılır",
+    giftHeld: (credits: string) => `${credits} kredisi depolama güvenceni tutuyor`,
     orderGift: "Depolama ve trafik gibi Collective masrafları önce hediye krediden düşer.",
     order: "Harcamalar önce satın alınmış krediden, sonra çekilebilir kazançtan, en son blokajdaki kazançtan düşer. Blokaj, kazancı ters ibraza karşı bir süre tutar.",
     withdraw: "Çek",

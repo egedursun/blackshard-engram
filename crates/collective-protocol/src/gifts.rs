@@ -264,8 +264,9 @@ mod tests {
         assert_eq!(paths::copy_redeem("ab"), "/v1/copies/ab/gift-codes/redeem");
         let redeemed: GiftRedeemed = serde_json::from_str(r#"{"credits_micro":5000000,"balance":{"balance_micro":5000000,"reserved_micro":0,"available_micro":5000000}}"#).unwrap();
         assert_eq!((redeemed.credits_micro, redeemed.balance.available_micro, redeemed.balance.gift_micro), (5_000_000, 5_000_000, 0), "a server that doesn't split out gift credit reads as none");
-        let split: Balance = serde_json::from_str(r#"{"balance_micro":9000000,"reserved_micro":0,"available_micro":9000000,"purchased_micro":4000000,"gift_micro":5000000}"#).unwrap();
-        assert_eq!((split.purchased_micro, split.gift_micro), (4_000_000, 5_000_000));
+        let split: Balance = serde_json::from_str(r#"{"balance_micro":9000000,"reserved_micro":3000000,"available_micro":6000000,"purchased_micro":4000000,"gift_micro":2000000,"gift_reserved_micro":3000000}"#).unwrap();
+        assert_eq!((split.purchased_micro, split.gift_micro, split.gift_reserved_micro), (4_000_000, 2_000_000, 3_000_000), "free gift and the gift holding a storage guarantee come apart");
+        assert_eq!(redeemed.balance.gift_reserved_micro, 0, "an older server reads as none held");
     }
 
     #[cfg(feature = "vectors")]

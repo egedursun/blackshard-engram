@@ -164,6 +164,7 @@ pub struct BalanceView {
     pub next_release_at: Option<i64>,
     pub next_release_micro: i64,
     pub gift_micro: i64,
+    pub gift_reserved_micro: i64,
 }
 
 #[derive(Serialize, Clone, Copy, Debug)]
@@ -194,6 +195,7 @@ impl From<collective_protocol::api::Balance> for BalanceView {
             next_release_at: b.next_release_at,
             next_release_micro: b.next_release_micro,
             gift_micro: b.gift_micro,
+            gift_reserved_micro: b.gift_reserved_micro,
         }
     }
 }

@@ -12,7 +12,7 @@ import { SyncSteps } from "./setup-wizard";
 const C = 1_000_000;
 
 function balance(over: Partial<CollectiveBalance>): CollectiveBalance {
-  return { balanceMicro: 0, reservedMicro: 0, availableMicro: 0, copies: 1, bytes: 0, indexBytes: 0, purchasedMicro: 0, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: 0, ...over };
+  return { balanceMicro: 0, reservedMicro: 0, availableMicro: 0, copies: 1, bytes: 0, indexBytes: 0, purchasedMicro: 0, withdrawableMicro: 0, blockedMicro: 0, nextReleaseAt: null, nextReleaseMicro: 0, giftMicro: 0, giftReservedMicro: 0, ...over };
 }
 
 function shown(b: CollectiveBalance): string {
@@ -31,6 +31,14 @@ describe.each(["tr", "en"] as const)("gift credit on the Collective page (%s)", 
     expect(markup).toContain(figure(E.gift, 25 * C));
     expect(markup).toContain(E.giftSub);
     expect(markup).toContain(E.orderGift);
+  });
+
+  test("a gift partly holding the storage guarantee still shows in full, with how much of it holds storage", () => {
+    const E = t.collective.earnings;
+    const markup = shown(balance({ purchasedMicro: 0, giftMicro: 5 * C, giftReservedMicro: 20 * C, reservedMicro: 20 * C, availableMicro: 5 * C, balanceMicro: 25 * C }));
+    expect(markup).toContain(figure(E.gift, 25 * C));
+    expect(markup).toContain(E.giftHeld(formatCredits(20 * C)));
+    expect(markup).not.toContain(E.giftSub);
   });
 
   test("without a gift there is no gift figure and nothing new to read", () => {
