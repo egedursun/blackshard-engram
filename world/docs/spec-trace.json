@@ -18,7 +18,7 @@
      "has": "pub fn body_tool"
     },
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:945",
      "has": "if (live && world) {"
     },
     {
@@ -575,7 +575,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:945",
      "has": "if (live && world) {"
     },
     {
@@ -1857,7 +1857,7 @@
      "has": "private known(q: Extract<Timed, { type:"
     },
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:945",
      "has": "if (live && world) {"
     }
    ],
@@ -2899,7 +2899,7 @@
      "has": "export class Feed"
     },
     {
-     "at": "src/main.ts:1065",
+     "at": "src/main.ts:1078",
      "has": "const state"
     },
     {
@@ -2907,7 +2907,7 @@
      "has": "private shifted(q: Timed, lag: number):"
     },
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:945",
      "has": "if (live && world) {"
     }
    ],
@@ -3856,7 +3856,7 @@
      "has": "lights("
     },
     {
-     "at": "src/main.ts:936",
+     "at": "src/main.ts:949",
      "has": "board?.update(live.lights());"
     }
    ],
@@ -13232,7 +13232,7 @@
    "text": "The camera follows the character.",
    "impl": [
     {
-     "at": "src/main.ts:1098",
+     "at": "src/main.ts:1111",
      "has": "if (controls.follow) {"
     },
     {
@@ -13240,7 +13240,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:975",
+     "at": "src/main.ts:988",
      "has": "if (controls.follow && lead)"
     },
     {
@@ -13310,7 +13310,7 @@
      "has": "export const FOLLOW_WIDTH"
     },
     {
-     "at": "src/main.ts:671",
+     "at": "src/main.ts:677",
      "has": "const houseView"
     }
    ],
@@ -13568,7 +13568,7 @@
    "text": "Target is 60 fps on a mid-range laptop.",
    "impl": [
     {
-     "at": "src/main.ts:1141",
+     "at": "src/main.ts:1154",
      "has": "const hook"
     }
    ],
@@ -13602,7 +13602,7 @@
    "text": "With the OS 'reduce motion' setting on, teleport mode is used.",
    "impl": [
     {
-     "at": "src/main.ts:124",
+     "at": "src/main.ts:125",
      "has": "const media"
     },
     {
@@ -13618,7 +13618,7 @@
      "has": "export async function honourMotion"
     },
     {
-     "at": "src/main.ts:619",
+     "at": "src/main.ts:625",
      "has": "const motion"
     }
    ],
@@ -13951,7 +13951,7 @@
    "text": "Corridors run between the room rows; with the five-row plan of 2026-12-27 there are four, each 2.84 m clear, and a 2.84 m corridor also runs between every two rooms of a row.",
    "impl": [
     {
-     "at": "src/scene/building.ts:262",
+     "at": "src/scene/building.ts:264",
      "has": "export function corridorBoxes"
     }
    ],
@@ -14070,7 +14070,7 @@
    "text": "Rugs, chairs and small wall pictures are not in the file; they are drawn from the plan.",
    "impl": [
     {
-     "at": "src/scene/building.ts:130",
+     "at": "src/scene/building.ts:132",
      "has": "export const RUGS"
     }
    ],
@@ -14375,11 +14375,11 @@
    "text": "Doors open when a character comes near.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1040",
+     "at": "src/scene/building.ts:1049",
      "has": "update("
     },
     {
-     "at": "src/main.ts:958",
+     "at": "src/main.ts:971",
      "has": "building.update("
     }
    ],
@@ -14435,7 +14435,7 @@
    "text": "Only the farthest outer walls (top and left) are drawn full height.",
    "impl": [
     {
-     "at": "src/scene/building.ts:163",
+     "at": "src/scene/building.ts:165",
      "has": "export function wallPieces"
     }
    ],
@@ -14453,7 +14453,7 @@
    "text": "All interior walls, glass partitions, door frames and the near bottom/right outer walls are always cut.",
    "impl": [
     {
-     "at": "src/scene/building.ts:163",
+     "at": "src/scene/building.ts:165",
      "has": "export function wallPieces"
     }
    ],
@@ -14488,7 +14488,7 @@
    "text": "The character's position never changes the cut; walls never rise or fall.",
    "impl": [
     {
-     "at": "src/scene/building.ts:1040",
+     "at": "src/scene/building.ts:1049",
      "has": "update("
     }
    ],
@@ -14526,7 +14526,7 @@
    "text": "The wall cut never cuts items.",
    "impl": [
     {
-     "at": "src/scene/building.ts:163",
+     "at": "src/scene/building.ts:165",
      "has": "export function wallPieces"
     }
    ],
@@ -14578,7 +14578,7 @@
    "text": "Items between the camera and the character turn translucent.",
    "impl": [
     {
-     "at": "src/main.ts:879",
+     "at": "src/main.ts:890",
      "has": "const live"
     },
     {
@@ -14586,7 +14586,7 @@
      "has": "import * as THREE from \"three\";"
     },
     {
-     "at": "src/main.ts:967",
+     "at": "src/main.ts:980",
      "has": "if (lead) updateGhosts(lead.x, lead.y,"
     }
    ],
@@ -16979,7 +16979,7 @@
    "text": "Every wall except the top and left outer walls is 0.35 m high wherever the character is.",
    "impl": [
     {
-     "at": "src/scene/building.ts:163",
+     "at": "src/scene/building.ts:165",
      "has": "export function wallPieces"
     },
     {
@@ -17547,7 +17547,7 @@
      "has": "export function followStep"
     },
     {
-     "at": "src/main.ts:975",
+     "at": "src/main.ts:988",
      "has": "if (controls.follow && lead)"
     }
    ],
@@ -17938,7 +17938,7 @@
      "has": "pub fn quick"
     },
     {
-     "at": "src/main.ts:932",
+     "at": "src/main.ts:945",
      "has": "if (live && world) {"
     }
    ],
@@ -18218,7 +18218,7 @@
      "has": "grid_mm:"
     },
     {
-     "at": "src/scene/building.ts:253",
+     "at": "src/scene/building.ts:255",
      "has": "export function doorOpenTarget"
     },
     {

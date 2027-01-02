@@ -58,7 +58,7 @@ import { honourMotion, storeOf } from "./live/motion";
 import { LiveState } from "./live/state";
 import { WorldViewModel } from "./live/view";
 import { watchFocus, watchVisibility } from "./live/visibility";
-import { ENTER_WORLD_EVENT, LEAVE_WORLD_EVENT, liveMode, setFirstPerson } from "./live/mode";
+import { ENTER_WORLD_EVENT, LEAVE_WORLD_EVENT, liveMode, onFirstPerson, setFirstPerson } from "./live/mode";
 import { share } from "./live/shared";
 import { boardLayer } from "./fx/board";
 import { ScreenLayer } from "./fx/screen";
@@ -93,6 +93,7 @@ import { desktopBridge } from "./panel/desktop";
 import { roomOf } from "./audio/rooms";
 import { VOICE } from "./audio/rules";
 import { launch as recorder, type Launch } from "./launch";
+import { ceilingView } from "./scene/first-person-view";
 
 declare global {
   interface Window {
@@ -130,6 +131,12 @@ const quality = qualityFrom(window.location.search, detectQuality());
 const stage = launch.span("stage", () => buildStage(canvas, quality));
 const building = launch.span("building", () => buildBuilding({ reducedMotion: opts.reducedMotion, quality }));
 stage.scene.add(building.group);
+// First person's ceilings, raised walls and station dome, built lazily the first time first person starts
+// (scene/first-person-view.ts). INTEGRATION POINT: the first-person mode calls `ceilings.set(isFirstPerson())` whenever
+// it changes, or `ceilings.bind(source)` once with a FirstPersonSource. `?ceilings` turns it on for a dev check.
+const ceilings = ceilingView(stage.scene, { solid: (on) => building.setSolid(on), station: () => outdoor !== null, changed: () => redraw() });
+// The person's own body in first person (owner/first-person.ts) drives it.
+onFirstPerson((on) => ceilings.set(on));
 // Every layer the screen loads after the house is on screen. Once all have arrived (or failed), the probe says so and
 // records the draw calls of the next frame: the steady scene the perf gate holds to ROOM_DRAWS_STEADY, beside the first
 // frame's draw calls it holds to ROOM_DRAWS (e2e/perf.spec.ts).
@@ -241,6 +248,7 @@ const stationDone = lateItems
     layer.setNight(poolLevel);
     layer.sky(daylight.input);
     outdoor = layer;
+    ceilings.stationReady();
     // A venue's late content (the gallery's drawings) asks for a frame when it is ready.
     layer.redraw(redraw);
     if (sfx) layer.listen(audio, sfx.bank);
@@ -656,11 +664,11 @@ const hud = document.getElementById("hud");
 if (hud) hud.hidden = !opts.hud;
 
 // The person's own body in the world, in first person (owner/first-person.ts, loaded on the first "Dünyaya gir"):
-// while `owner.viewing` the camera is their eyes, the house's cut walls stand full (owner/walls.ts) and nothing
-// ghosts; after "Çık" the camera is the map's again and the body fades out where it stood.
+// while `owner.viewing` the camera is their eyes, and the ceilings, full walls and no ghosting of first person follow
+// (`ceilings` above, through onFirstPerson); after "Çık" the camera is the map's again and the body fades out where
+// it stood.
 type Owner = import("./owner/first-person").FirstPerson;
 let owner: Owner | null = null;
-let ownerWalls: THREE.Group | null = null;
 let entering = false;
 const ownerViewing = () => !!owner?.viewing;
 const ownerOthers = (): { x: number; y: number }[] => {
@@ -672,13 +680,9 @@ const ownerOthers = (): { x: number; y: number }[] => {
 function enterWorld(): void {
   if (!live || !world || entering || owner?.viewing) return;
   entering = true;
-  void Promise.all([import("./owner/first-person"), import("./owner/walls")])
-    .then(([{ FirstPerson }, { fpWalls }]) => {
+  void import("./owner/first-person")
+    .then(({ FirstPerson }) => {
       owner?.dispose();
-      if (!ownerWalls) {
-        ownerWalls = fpWalls();
-        stage.scene.add(ownerWalls);
-      }
       owner = new FirstPerson({
         scene: stage.scene,
         canvas,
@@ -688,7 +692,6 @@ function enterWorld(): void {
         others: ownerOthers,
         step: (x, y, gain) => sfx?.director.ownerStep(x, y, gain),
       });
-      ownerWalls.visible = true;
       setFirstPerson(true);
       loop.wake();
     })
@@ -700,7 +703,6 @@ function enterWorld(): void {
 function leaveWorld(): void {
   if (!owner?.viewing) return;
   owner.leave();
-  if (ownerWalls) ownerWalls.visible = false;
   controls.follow = true;
   setFirstPerson(false);
   loop.wake();
@@ -920,6 +922,11 @@ window.addEventListener("keydown", wake);
 window.addEventListener("resize", wake);
 document.addEventListener(SCENE_INSET_EVENT, wake);
 media.addEventListener?.("change", wake);
+// Dev check of first person's ceilings (`?ceilings`): on from the start, and reachable from the console.
+if (new URLSearchParams(window.location.search).has("ceilings")) {
+  ceilings.set(true);
+  (window as unknown as { __ceilings?: unknown }).__ceilings = { view: ceilings, stage, eye: new THREE.PerspectiveCamera(70, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.05, 400) };
+}
 
 const focusOwner = opts.focus?.kind === "item" ? opts.focus.id : null;
 let focusBox = focusOwner ? bounds.get(focusOwner) ?? null : null;
@@ -938,9 +945,11 @@ function updateGhosts(x: number, z: number, time: number, body: ActorFrame | nul
   const live = keepOf(world ? world.lives.values() : [], body);
   const points = body ? framePoints(body) : bodyPoints(x, z);
   // Framing one item ghosts what hides that item; any other view ghosts what hides the engram.
-  const now = new Set(focusOwner ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(points, { x, z }, time, live));
+  // In first person nothing ghosts: the walls and the furniture stay solid (scene/first-person-view.ts).
+  const solid = ceilings.on();
+  const now = new Set(solid ? [] : focusOwner ? focusOccluders().filter((id) => !live.has(id)) : ghosting.update(points, { x, z }, time, live));
   // The station's walls, partitions, frames and kerbs ghost the same way while the engram is on the station floor.
-  outdoor?.walls.update(!focusOwner && outdoor.outside({ x, y: z }) ? points : null, { x, z }, time);
+  outdoor?.walls.update(!solid && !focusOwner && outdoor.outside({ x, y: z }) ? points : null, { x, z }, time);
   for (const [id, g] of ghosts)
     if (!now.has(id)) {
       stage.scene.remove(g);
@@ -969,15 +978,6 @@ function draw(_dt: number): void {
   if (frames === 0) launch.span("first_draw", () => stage.renderer.render(stage.scene, camera));
   else if (outdoor && launch.spans.station_draw === undefined) launch.span("station_draw", () => stage.renderer.render(stage.scene, camera));
   else stage.renderer.render(stage.scene, camera);
-}
-
-function clearGhosts(): void {
-  for (const [id, g] of ghosts) {
-    stage.scene.remove(g);
-    items.setHidden(id, false);
-    ghosts.delete(id);
-  }
-  outdoor?.walls.update(null, { x: 0, z: 0 }, 0);
 }
 
 // A frame for something that changed: the loop wakes, or a still (`?t=`) draws once.
@@ -1040,8 +1040,7 @@ function render(): void {
     items.update(animTime);
     station?.update(animTime);
     spa?.update(animTime);
-    if (viewing) clearGhosts();
-    else if (lead) updateGhosts(lead.x, lead.y, time, lead);
+    if (lead) updateGhosts(lead.x, lead.y, time, lead);
     if (viewing && owner) {
       // The map camera stays on the person's body: the key light and its shadows follow it (the eyes draw the frame).
       stage.frame(new THREE.Vector3(owner.x, 0, owner.y), OWNER_LIGHT_SPAN);

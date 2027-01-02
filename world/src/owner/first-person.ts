@@ -48,8 +48,10 @@ export const FIRST_PERSON = {
   greet: { near: 3.0, rearm: 5.0, hold: 3.6, rate: 3.2, max: 1.05, behind: 2.3, neck: 0.4 },
 };
 
-// The layer the person's own head and hair draw on: the first-person camera leaves it out, a mirror shows it.
-export const OWN_HEAD_LAYER = 1;
+// In first person the head joint (and with it the head, face and hair skinned to it) is shrunk to nothing, so the
+// eyes never see the inside of their own head while the hands and arms still show. The rig stays merged like every
+// other body (one draw call), so first person costs no more than another person in the house.
+export const OWN_HEAD_SCALE = 1e-3;
 
 export type FirstPersonHost = {
   scene: THREE.Scene;
@@ -73,14 +75,6 @@ export function typingIn(target: EventTarget | null): boolean {
 
 function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
-}
-
-function ownHead(rig: Rig): void {
-  const mark = (o: THREE.Object3D) => o.layers.set(OWN_HEAD_LAYER);
-  rig.joints.head.traverse(mark);
-  rig.root.traverse((o) => {
-    if (/^body\.(hair|beard|stubble)/.test(o.name)) o.traverse(mark);
-  });
 }
 
 function eyeHeight(rig: Rig): number {
@@ -123,10 +117,10 @@ export class FirstPerson {
   private sameRoom = false;
 
   constructor(private readonly host: FirstPersonHost) {
-    this.rig = buildRig(lookFor(host.body, OUTFITS[host.body]), { merged: false });
+    const look = lookFor(host.body, OUTFITS[host.body]);
+    this.eye = eyeHeight(buildRig(look, { merged: false }));
+    this.rig = buildRig(look, { merged: true });
     this.rig.root.name = "owner.body";
-    this.eye = eyeHeight(this.rig);
-    ownHead(this.rig);
     this.rig.setOpacity(0);
     host.scene.add(this.rig.root);
     this.camera = new THREE.PerspectiveCamera(FIRST_PERSON.fov, 1, FIRST_PERSON.near, FIRST_PERSON.far);
@@ -313,6 +307,7 @@ export class FirstPerson {
     const still = idlePose(t);
     const pose = amount > 0.01 ? mix(still, walkPose(this.stride, amount), Math.min(1, amount)) : still;
     applyPose(this.rig, pose);
+    this.rig.joints.head.scale.setScalar(this.leaving ? 1 : OWN_HEAD_SCALE);
     this.rig.root.position.set(this.x, this.floor, this.y);
     this.rig.root.rotation.y = this.yaw;
     this.rig.setOpacity(this.opacity);
