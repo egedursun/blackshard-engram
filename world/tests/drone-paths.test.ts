@@ -6,7 +6,7 @@ import { DRONES, poseAt } from "../src/items/drones/flight";
 import type { DroneFlight } from "../src/protocol/DroneFlight";
 import { house } from "../src/house";
 import { buildBuilding, DOOR_RATE, doorInfos, doorOpenTarget } from "../src/scene/building";
-import { Collector, ceilingMaterials, doorCasings, raisedWalls } from "../src/scene/ceilings";
+import { buildHouseCeilings } from "../src/scene/ceilings";
 import { greenhouseShell } from "../src/scene/greenhouse";
 import { gardenLayer } from "../src/garden/layer";
 import { PLANTS, STAGES } from "../src/garden/catalog";
@@ -102,13 +102,18 @@ function turned(t: Tri, c: THREE.Vector3): Tri {
 
 function hits(x: number, y: number, z: number): string[] {
   const drop = DRONES.radius * Math.sin(DRONES.tilt_max);
-  const c = new THREE.Vector3(x, y, z);
-  const h = [DRONES.radius, DRONES.half_h + drop, DRONES.radius];
+  return boxHits(new THREE.Vector3(x, y, z), [DRONES.radius, DRONES.half_h + drop, DRONES.radius]);
+}
+
+// The drawn triangles a box (centre c, half sizes h) touches; a round body's box must also touch them turned by 45°
+// round its centre.
+function boxHits(c: THREE.Vector3, h: number[], round = true): string[] {
+  const { x, z } = c;
   const out = new Set<string>();
   for (let i = Math.floor((x - 0.5) / CELL); i <= Math.floor((x + 0.5) / CELL); i++)
     for (let j = Math.floor((z - 0.5) / CELL); j <= Math.floor((z + 0.5) / CELL); j++)
       for (const t of grid.get(`${i},${j}`) ?? [])
-        if (!out.has(t.name) && triBox(t, c, h) && triBox(turned(t, c), c, h)) {
+        if (!out.has(t.name) && triBox(t, c, h) && (!round || triBox(turned(t, c), c, h))) {
           out.add(t.name);
           if (process.env.DRONE_TRI) console.error("TRI", t.name, [t.a, t.b, t.c].map((v) => v.toArray().map((n) => n.toFixed(2)).join(",")).join(" | "));
         }
@@ -125,16 +130,14 @@ beforeAll(async () => {
     });
   }
   const building = buildBuilding();
+  // Every door open, as it is when a drone comes through it (the doors' timing is the last test's).
+  building.update(0, 10, doorInfos().map((d) => d.center));
   building.group.updateMatrixWorld(true);
   add("building", building.group);
-  // First person's raised walls with the lintel over every door, and the doors' casings: flights are shared by every
-  // view, so a drone passes under each door head there too.
-  const raised = new Collector();
-  raisedWalls(raised);
-  doorCasings(raised);
-  const walls = new THREE.Group();
-  for (const m of raised.meshes("first-person.walls", ceilingMaterials())) walls.add(m);
-  add("first person", walls);
+  // First person's house as the screen builds it (scene/ceilings.ts): every room's ceiling with its baffles, beams,
+  // pendants and lights, the corridors' coffers, the raised walls with the lintel over every door and the doors'
+  // casings. Flights are shared by every view, so a drone clears all of it there too.
+  add("first person", buildHouseCeilings());
   if (house.rooms.sera) {
     const shell = greenhouseShell(house.rooms.sera);
     shell.updateMatrixWorld(true);
@@ -169,6 +172,19 @@ describe("every drone flight the server plans, against the house as it is drawn"
       if (!first.has(k)) first.set(k, f);
     }
     expect([...first.keys()], [...first.values()].join("\n")).toEqual([]);
+  });
+
+  it("hangs every dock and its docked drone from the corridor ceiling clear of the coffer and its light", () => {
+    const found: string[] = [];
+    const P = DRONES.dock_plate / 2;
+    for (const [k, [x, y, z]] of DRONES.docks.entries()) {
+      // The dock's rails, rings and mounts fill its plate from its drop to just under the slab it is fixed to.
+      const top = DRONES.ceiling - 0.002;
+      const bottom = DRONES.ceiling - DRONES.dock_drop;
+      for (const h of boxHits(new THREE.Vector3(x, (top + bottom) / 2, y), [P, (top - bottom) / 2, P], false)) found.push(`dock ${k}: ${h}`);
+      for (const h of hits(x, z, y)) found.push(`docked drone ${k}: ${h}`);
+    }
+    expect(found).toEqual([]);
   });
 
   it("moves continuously, with no jump, no snap of heading and a bounded tilt", () => {

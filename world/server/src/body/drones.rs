@@ -662,16 +662,30 @@ pub fn to_lintel(p: Point, h: &Head) -> f64 {
     (to_segment(p, h.a, h.b) - WALL_T / 2.0).max(0.0)
 }
 
-/// The highest a drone's centre may fly at `p`: under every door head it is near, by `HEAD_MARGIN_M` (and `KEEP_M`, so
-/// the smoothed flight between its samples stays under too), within `DIP_M` of the lintel, climbing back at `DIP_SLOPE`
-/// past that.
-pub fn cap_at(p: Point, base: f64) -> f64 {
-    door_heads().iter().fold(base, |z, h| {
-        let limit = h.head - R::HALF_H - R::HEAD_MARGIN_M - R::KEEP_M;
-        let d = to_lintel(p, h);
-        let cap = if d <= R::DIP_M { limit } else { limit + (d - R::DIP_M) * R::DIP_SLOPE };
-        z.min(cap)
+/// The rooms whose ceiling hangs under the lanes (`R::ROOM_CEILINGS`): each room's floor and the lowest it hangs.
+pub fn low_ceilings() -> &'static [(&'static str, Rect, f64)] {
+    static ALL: OnceLock<Vec<(&'static str, Rect, f64)>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        R::ROOM_CEILINGS
+            .iter()
+            .filter_map(|(room, low)| {
+                let r = house().raw.rooms.get(*room)?;
+                Some((*room, [r.x, r.y, r.x + r.w, r.y + r.h], *low))
+            })
+            .collect()
     })
+}
+
+/// The highest a drone's centre may fly at `p`: under every door head and low ceiling it is near, by `HEAD_MARGIN_M`
+/// (and `KEEP_M`, so the smoothed flight between its samples stays under too), within `DIP_M` of the lintel or the
+/// room, climbing back at `DIP_SLOPE` past that.
+pub fn cap_at(p: Point, base: f64) -> f64 {
+    let under = |z: f64, head: f64, d: f64| {
+        let limit = head - R::HALF_H - R::HEAD_MARGIN_M - R::KEEP_M;
+        z.min(if d <= R::DIP_M { limit } else { limit + (d - R::DIP_M) * R::DIP_SLOPE })
+    };
+    let z = door_heads().iter().fold(base, |z, h| under(z, h.head, to_lintel(p, h)));
+    low_ceilings().iter().fold(z, |z, (_, r, low)| under(z, *low, to_rect(p, *r)))
 }
 
 fn fillet(route: &[Point]) -> Vec<Point> {
@@ -1030,6 +1044,7 @@ pub fn warm() {
     let _ = docks();
     let _ = missions();
     let _ = door_heads();
+    let _ = low_ceilings();
 }
 
 pub fn docked_view() -> DronesView {
@@ -1395,6 +1410,9 @@ pub fn catalog() -> serde_json::Value {
         "half_h": R::HALF_H,
         "radius": R::RADIUS_M,
         "tilt_max": R::TILT_MAX,
+        "head_margin": R::HEAD_MARGIN_M,
+        "room_ceilings": R::ROOM_CEILINGS.iter().map(|(room, low)| serde_json::json!({ "room": room, "low": low })).collect::<Vec<_>>(),
+        "clear": R::CLEAR_M,
         "charge_ms": R::CHARGE_MS,
         "door_heads": house().raw.doors.iter().zip(door_heads()).map(|(d, h)| serde_json::json!({ "room": h.room, "side": h.side, "a": d.a, "b": d.b, "head": h.head })).collect::<Vec<_>>(),
         "stops": missions().iter().flat_map(|m| m.stops.iter().map(move |s| serde_json::json!({
