@@ -130,21 +130,34 @@ export const PONG_SCENE = {
       back: [0.19, 1.56, -0.12],
       follow: [0.05, 1.18, -0.62],
     },
+    // Waiting: the weight shift from foot to foot (rad/s, metres, rad at the hips) and the breath.
+    idle: { shift: 0.9, sway: 0.018, hips: 0.035, breath: 0.025, breathRate: 1.7 },
+    // A reaction's wrist places (metres across from its middle, up from the floor, along toward the owner from its
+    // stand; negative is toward the owner) and the elbows' pull.
+    react: {
+      cheer: { wrist: [0.26, 1.98, -0.02], pole: [0.9, 1.7, 0.1] },
+      shrug: { wrist: [0.38, 1.02, -0.2], pole: [0.7, 1.0, 0.3] },
+      wince: { wrist: [0.07, 1.5, -0.2], pole: [0.6, 1.1, -0.3] },
+    } as Record<"cheer" | "shrug" | "wince", { wrist: [number, number, number]; pole: [number, number, number] }>,
     drink: { marks: [0.2, 0.38, 0.8, 0.94], tip: 1.55, grip: 0.06, lips: [0, 0.06, 0.14] as [number, number, number], aside: [0.25, 0, -0.07], step: 0.22, side: 0.1, bend: [0.46, 0.2, 0.16] as [number, number, number] },
   },
-  owner: { eye: [-0.3, 1.58, -1.55] as [number, number, number], at: [0.03, 1.17, 1.0] as [number, number, number], fov: 29 },
+  // Aiming: close on the engram's rack, the cups large (as the darts and archery panes frame their targets).
+  owner: { eye: [-0.16, 1.5, -1.45] as [number, number, number], at: [0.0, 0.97, 1.02] as [number, number, number], fov: 15 },
+  // The owner's ball down: pulled back to the engram behind its rack, its reaction and its drink.
+  react: { eye: [-0.28, 1.56, -1.5] as [number, number, number], at: [0.02, 1.05, 1.0] as [number, number, number], fov: 34 },
   watch: { eye: [-0.82, 1.78, -2.4] as [number, number, number], at: [0.06, 0.98, 0.25] as [number, number, number], fov: 50 },
   blend: 0.28,
   hand: {
     fov: 52,
-    aim: { pos: [0.15, -0.15, -0.52] as [number, number, number], rot: [0.08, 0.1, 0] as [number, number, number] },
-    cocked: { pos: [0.16, -0.09, -0.42] as [number, number, number], rot: [0.45, 0.1, 0.05] as [number, number, number] },
-    pushed: { pos: [0.19, -0.13, -0.5] as [number, number, number], rot: [0.05, 0.12, 0] as [number, number, number] },
+    // The held ball in the aiming view's lower right corner, clear of the rack; back a little as the throw is cocked.
+    aim: { pos: [0.17, -0.155, -0.5] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
+    cocked: { pos: [0.18, -0.135, -0.43] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
+    pushed: { pos: [0.15, -0.08, -0.65] as [number, number, number], rot: [0, 0, 0] as [number, number, number] },
     ball: [0.004, 0.012, -0.01] as [number, number, number],
   },
   reticle: { size: 0.075, bar: 0.034, line: 0.016, ring: 0.046, band: 0.012 },
   arc: { w: 156, h: 58, steps: 28, top: 2.35, floor: 0.6 },
-  splash: { drops: 10, r: 0.0055, up: 0.95, out: 0.35, life: 0.45 },
+  splash: { drops: 18, r: 0.0065, up: 1.15, out: 0.32, life: 0.6 },
   cups: 24,
   levels: 10,
   light: { hemi: 0.42, spot: 17, key: 0.45, warm: 4 },
@@ -169,7 +182,12 @@ export const PONG_BEATS = {
   routine: { settle: [0.25, 0.4], aim: [0.45, 0.75], pause: [0.1, 0.25], draw: [0.2, 0.26], push: [0.12, 0.14] } as Record<string, [number, number]>,
   follow: 0.45,
   pull: 0.12,
-  wobble: 0.5,
+  // The owner's ball away: the close aiming view pulls back this long after the release.
+  settle: 0.12,
+  // The engram's reactions to its own throw: a cheer for a cup, a shrug for a miss.
+  cheer: 1.5,
+  shrug: 1.1,
+  wobble: 0.8,
   drink: 3.3,
   remove: 1.1,
   rerack: 0.7,

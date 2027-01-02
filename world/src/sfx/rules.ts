@@ -133,6 +133,8 @@ export const GAME_SOUNDS = {
     bounce: play("pingpong-bounce", 0.3),
     floor: play("pingpong-bounce", 0.16),
     splash: play("water-step", 0.24),
+    // The engram's ball pinched out of its rinse cup.
+    dip: play("water-step", 0.1),
     gulp: play("sip", 0.3),
     set: play("cup-set", 0.28),
     lift: play("cup-set", 0.18),

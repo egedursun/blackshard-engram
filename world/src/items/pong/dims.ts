@@ -18,7 +18,7 @@ export type Side = "owner" | "engram";
 export type RackCup = [number, number, number];
 
 export const PONG = {
-  table: { length: data.table.length, width: data.table.width, height: data.table.height, top: 0.028, apron: 0.07, leg: 0.045, inset: 0.07, brace: 0.045, seam: 0.004, border: 0.012, line: 0.006 },
+  table: { length: data.table.length, width: data.table.width, height: data.table.height, top: 0.028, apron: 0.05, leg: 0.036, inset: 0.09, brace: 0.03, seam: 0.004, border: 0.012, line: 0.006, trim: 0.012, lip: 0.002 },
   cup: { rim: mm(data.cup.rim), inner: mm(data.cup.inner), base: mm(data.cup.base), h: mm(data.cup.height), beer: mm(data.cup.beer), floor: 0.004, roll: 0.0021 },
   ball: mm(data.ball),
   back: mm(data.back),
@@ -26,11 +26,14 @@ export const PONG = {
   gravity: data.gravity,
   speed: data.speed,
   clean: mm(data.clean),
+  // How much of a release's speed away from the natural one the owner's throw is worked out at (the rest lands short or long).
+  ownerFeel: data.owner_feel,
   rack: data.rack as RackCup[],
   small: data.small as RackCup[],
   playout: data.playout_ms / 1000,
-  // The rinse cup each end keeps its ball in between throws: beside the rack on the thrower's right, in from the end.
-  rinse: { x: 0.225, z: 0.11, rim: 0.034, base: 0.028, h: 0.085, water: 0.055 },
+  // The rinse cup each end keeps its ball in between throws: on the thrower's right beside the rack's middle row, clear
+  // of its painted triangle; the engram stacks its empties in the same place on its left (anim/kits/terrace/pong.ts).
+  rinse: { x: 0.245, z: 0.18, rim: 0.034, base: 0.028, h: 0.085, water: 0.055 },
 };
 
 const T = PONG.table;

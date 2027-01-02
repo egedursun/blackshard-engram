@@ -142,6 +142,9 @@ export const PONG_TONES = {
   foam: "#f7eed6",
   ball: "#f8f6f0",
   paint: "#efe6d4",
+  // The table: a satin charcoal-navy top in a brushed aluminium frame.
+  top: "#1b2430",
+  steel: "#aab3bc",
   rinse: "#2f6fb8",
   water: "#cfe9f2",
 };

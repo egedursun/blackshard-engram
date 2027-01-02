@@ -41,6 +41,13 @@ export function lathe(points: THREE.Vector2[], seg = 12, start = 0, len = TAU): 
   return flatten(new THREE.LatheGeometry(points, facets(seg, len), start, len));
 }
 
+/// A smooth turned shape (round in plan, shaded smooth): only for the parts src/items/blocky-rules.ts TURNED lists by
+/// file, each with its reason (beer pong's party cups, their beer and the ball, which have to read round up close).
+/// Everything else turns through `lathe`, cut to eight facets.
+export function turned(points: THREE.Vector2[], seg: number): THREE.LatheGeometry {
+  return new THREE.LatheGeometry(points, Math.max(FACET.sides, Math.round(seg)));
+}
+
 export function tube(path: THREE.Curve<THREE.Vector3>, along = 64, r = 1, seg = 8, closed = false): THREE.TubeGeometry {
   return flatten(new THREE.TubeGeometry(path, along, r, Math.min(seg, FACET.tube), closed));
 }
