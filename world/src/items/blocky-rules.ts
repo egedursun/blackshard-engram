@@ -18,8 +18,13 @@ export const FACET_HOME = "src/items/facet.ts";
 export type RoundAllow = { file: string; geometry: string; reason: string };
 
 export const ROUND_ALLOW: RoundAllow[] = [
+  { file: "src/items/pong/models.ts", geometry: "LatheGeometry", reason: "beer pong's red party cups, the beer in them, the rinse cups and the ping-pong ball are game pieces the owner plays with up close in the first-person pane and watches drunk from at the lips: cut to eight facets they read as octagonal tubs and a rock, so they are smooth turns (facet.ts turned), and nothing else on the table is" },
   { file: "src/scene/space.ts", geometry: "SphereGeometry", reason: "the star sky is a backdrop sphere 60 m out that only carries the star texture; the planet, its atmosphere and the moon are celestial bodies seen through the windows, not architecture or decor" },
 ];
+
+// Geometries (by name prefix) built smooth through facet.ts `turned`, past the eight-facet cut, each with its reason;
+// the file that builds them is in ROUND_ALLOW.
+export const TURNED: { prefix: string; reason: string }[] = [{ prefix: "turn:pong.", reason: "beer pong's party cups, beer, rinse cups and ball (src/items/pong/models.ts)" }];
 
 export const ROUND_SMALL_MAX = 0.35;
 
