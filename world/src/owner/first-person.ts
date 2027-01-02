@@ -172,7 +172,9 @@ export class FirstPerson {
     const free = this.spawnAt(at);
     this.x = free.x;
     this.y = free.y;
-    this.yaw = spawn ? Math.atan2(spawn.look[0] - spawn.stand[0], spawn.look[1] - spawn.stand[1]) : 0;
+    // Step out facing into the room (its middle), not the way the capsule's stand looks, which is the wall behind it.
+    const room = spawn ? house.rooms[spawn.room] : undefined;
+    this.yaw = room ? Math.atan2(room.x + room.w / 2 - this.x, room.y + room.h / 2 - this.y) : spawn ? Math.atan2(spawn.look[0] - spawn.stand[0], spawn.look[1] - spawn.stand[1]) : 0;
     this.floor = floorAt(this.x, this.y);
     this.feet = standing(this.x, this.y, this.yaw);
     this.undo.push(passThroughDoors("owner", () => (this.gone ? [] : [{ x: this.x, y: this.y }])));
