@@ -742,12 +742,12 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
             ) : drinking !== null ? (
               <span data-pong-drinking={drinking} className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-pong-cup" />
-                <span className="min-w-0 truncate">{fillIn(w.drinks, { name, n: drinking })}</span>
+                <span className="min-w-0 truncate" title={fillIn(w.drinks, { name, n: drinking })}>{fillIn(w.drinks, { name, n: drinking })}</span>
               </span>
             ) : watching ? (
               <span data-pong-thrower className={cn(CHIP, "max-w-full min-w-0 gap-2 px-2.5 py-1.5")}>
                 <span className="size-2.5 shrink-0 bg-dart-flight-them" />
-                <span className="min-w-0 truncate">{fillIn(w.throwing, { name })}</span>
+                <span className="min-w-0 truncate" title={fillIn(w.throwing, { name })}>{fillIn(w.throwing, { name })}</span>
               </span>
             ) : null
           }
@@ -756,7 +756,7 @@ export function PongPane({ game, view, name }: { game: GameView; view: PongView;
               {shout?.at === "top" && <ShoutCard shout={shout} />}
               {!yourTurn && live && game.thinking && !watching && drinking === null && (
                 <span className={cn(CHIP, "max-w-full min-w-0 text-dart-flight-them")} data-thinking>
-                  <span className="min-w-0 truncate">{fillIn(w.thinking, { name })}</span>
+                  <span className="min-w-0 truncate" title={fillIn(w.thinking, { name })}>{fillIn(w.thinking, { name })}</span>
                 </span>
               )}
               {timing && (
