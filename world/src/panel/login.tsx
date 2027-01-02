@@ -250,7 +250,7 @@ export function Login() {
               <label htmlFor="login-connection" className="block text-[12.5px] font-medium text-foreground/90">
                 {tr("connection")}
               </label>
-              <Picker id="login-connection" value={chosen} options={choices} onChange={setConnection} aria-required className="h-10 text-[13.5px]" />
+              <Picker id="login-connection" value={chosen} options={choices} onChange={setConnection} search aria-required className="h-10 text-[13.5px]" />
             </div>
           )}
           <div className="space-y-1.5">
