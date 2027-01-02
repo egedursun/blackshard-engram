@@ -22,7 +22,8 @@ export const DRONES = data as unknown as {
   radius: number;
   tilt_max: number;
   charge_ms: number;
-  door_heads: { room: string; head: number }[];
+  // Every door's head (the first-person lintel, or the greenhouse's and the terrace's own), which flights pass under.
+  door_heads: { room: string; side: string; a: number; b: number; head: number }[];
   stops: { item: string; room: string; work: DroneWorkKind; at: P3; aim: P3 }[];
 };
 

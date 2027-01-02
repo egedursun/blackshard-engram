@@ -10,7 +10,7 @@ import { DRONE_SOUND, WORK_SOUNDS, droneSounds } from "../src/items/drones/sound
 import { SCENES } from "../src/items/drones/still";
 import { dronesIn } from "../src/live/drones";
 import { house } from "../src/house";
-import { corridorRects, FULL_WALL_HEIGHT, TERRACE } from "../src/scene/building";
+import { corridorRects, FIRST_PERSON_DOOR_HEAD, FULL_WALL_HEIGHT, GREENHOUSE_ROOM, TERRACE } from "../src/scene/building";
 import { SHELL } from "../src/scene/greenhouse";
 import { BODIES, BUILDS, lookFor } from "../src/character/outfit";
 import { buildRig } from "../src/character/rig";
@@ -60,10 +60,12 @@ describe("the maintenance drones' docks", () => {
     }
   });
 
-  it("keeps the door heads the server flies under equal to the greenhouse and terrace doors the screen draws", () => {
-    const head = (room: string) => DRONES.door_heads.find((h) => h.room === room)?.head;
-    expect(head("sera")).toBeCloseTo(SHELL.doorHead, 9);
-    expect(head("teras")).toBeCloseTo(TERRACE.head, 9);
+  it("keeps a head for every door the server flies under, equal to the door the screen draws in first person", () => {
+    expect(DRONES.door_heads.map(({ room, side, a, b }) => ({ room, side, a, b }))).toEqual(house.doors.map(({ room, side, a, b }) => ({ room, side, a, b })));
+    const drawn = (room: string) => (room === GREENHOUSE_ROOM ? SHELL.doorHead : room === TERRACE.room ? TERRACE.head : FIRST_PERSON_DOOR_HEAD);
+    for (const h of DRONES.door_heads) expect(h.head, `the ${h.room} door (${h.side})`).toBeCloseTo(drawn(h.room), 9);
+    expect(FIRST_PERSON_DOOR_HEAD).toBe(house.door_head);
+    for (const h of DRONES.door_heads) expect(h.head - DRONES.half_h, h.room).toBeGreaterThan(DRONES.min_z);
   });
 });
 
