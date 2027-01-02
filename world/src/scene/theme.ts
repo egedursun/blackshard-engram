@@ -1536,6 +1536,11 @@ export const TONES = {
     bowl: "#7a4a2a",
     bowlLid: "#8f5a33",
     rim: "#22d3ee",
+    // The stones: a deep slate black with a low roughness for its highlight, a shell off-white, and the soft contact
+    // shadow each casts on the kaya.
+    slate: "#1d2029",
+    shell: "#f1ebdf",
+    contact: "#3a2410",
   },
 };
 

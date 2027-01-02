@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../../../character/pose";
 import { extrasOf } from "../../../items/catalog";
-import { GO_TABLE, goGrid, goPoint, goStoneGeometry, goStoneRadius, goSurface } from "../../../items/go";
-import { FLUSH, M } from "../../../items/kit";
+import { GO_LID_MAX, GO_STONE_MATS, GO_TABLE, bowlSpot, goGrid, goPoint, goShadowGeometry, goShadowMatrix, goStoneBase, goStoneGeometry, goStoneMatrix, goStoneRadius, goSurface, lidSpots } from "../../../items/go";
 import { forwardOf, type Point } from "../../../layout";
 import { restHands, toRoot, type Frame, type Hand } from "../../frame";
 import { ARM_LOWER, ARM_UPPER, fk, palmPoint } from "../../ik";
@@ -139,7 +138,7 @@ export function goPointAt(s: Spot, p: number, size: number, up = 0): Vec3 {
 export function bowlAt(s: Spot, who: GoSide, up = 0): Vec3 {
   const B = GO_TABLE.bowl;
   const sign = who === "engram" ? 1 : -1;
-  return s.model(sign * B.x, GO_TABLE.top + B.h + B.lid + up, sign * B.z);
+  return s.model(sign * B.x, GO_TABLE.top + B.h + up, sign * B.z);
 }
 
 function center(s: Spot): Vec3 {
@@ -349,7 +348,7 @@ function gameFrame(ctx: Ctx, phase: Phase, t: number, info: Info): Frame {
 
 const ALLOW = [
   { body: /^(hips|thigh\.[LR])$/, part: /^stool\.(cushion|seat)$/ },
-  { body: /^hand\.R$/, part: /^go\.(stone|bowl|bowl\.lid|bowl\.knob|surface|slab|grid\.line|grid\.hoshi|fx\.stone)$/ },
+  { body: /^hand\.R$/, part: /^go\.(stone|stone\.shadow|bowl|bowl\.lid|bowl\.stones|surface|slab|grid\.line|grid\.hoshi|fx\.stone|fx\.shadow|fx\.prisoner)$/ },
 ];
 
 export const goGame: MoveDef = {
@@ -390,15 +389,22 @@ function stoolAt(s: Spot, who: GoSide, st: Pick<FxState, "phase" | "t" | "cut" |
 
 type Pool = { meshes: THREE.InstancedMesh; shown: number };
 
-function stonePool(root: THREE.Object3D, size: number, shade: "b" | "w"): Pool {
-  const cap = size * size;
-  const meshes = new THREE.InstancedMesh(goStoneGeometry(goStoneRadius(size)), shade === "b" ? M.ink() : M.white(), cap);
-  meshes.name = "go.fx.stone";
+function instanced(root: THREE.Object3D, name: string, geo: THREE.BufferGeometry, material: THREE.Material, cap: number, shadow: boolean): Pool {
+  const meshes = new THREE.InstancedMesh(geo, material, cap);
+  meshes.name = name;
   meshes.count = 0;
-  meshes.castShadow = true;
+  meshes.castShadow = shadow;
   meshes.frustumCulled = false;
   root.add(meshes);
   return { meshes, shown: -1 };
+}
+
+// Each side's captured stones (the engram's lid holds the owner's colour, the owner's lid the engram's): the board's
+// `mine` and `theirs` carry, for Go, the stones the engram and the owner have captured.
+function prisoners(st: FxState): { engram: number; owner: number; engramColour: "b" | "w" } | null {
+  const v = st.board?.view;
+  if (!v || v.game !== "go") return null;
+  return { engram: v.mine[0] ?? 0, owner: v.theirs[0] ?? 0, engramColour: v.color === "white" ? "w" : "b" };
 }
 
 export function goFx(live: Live) {
@@ -410,38 +416,65 @@ export function goFx(live: Live) {
   const axis = s.model(1, 0, 0);
   root.position.set(origin3[0], origin3[1], origin3[2]);
   root.rotation.y = Math.atan2(-(axis[2] - origin3[2]), axis[0] - origin3[0]);
+  // The idle stones and their shadows (a prefix: "go.stone" and "go.stone.shadow").
   const idle = live.parts("go.stone");
   const shownGrid = live.parts("go.grid");
+  const inBowls = live.parts("go.bowl.stones");
   const grids = new Map<number, THREE.Group>();
   const pools = new Map<string, Pool>();
+  // A grid for a board size the table does not show when idle takes the shown grid's place (that one hidden), at the
+  // same inlay.
   const gridOf = (size: number) => {
     let g = grids.get(size);
     if (!g) {
       g = goGrid(size, "go.fx.grid");
-      g.position.y += FLUSH * 4;
       root.add(g);
       grids.set(size, g);
     }
     return g;
   };
-  const poolOf = (size: number, shade: "b" | "w") => {
+  // The board's stones of one colour, and the shadows under all of them (`s`), for a board size.
+  const poolOf = (size: number, shade: "b" | "w" | "s") => {
     const key = `${size}${shade}`;
     let p = pools.get(key);
     if (!p) {
-      p = stonePool(root, size, shade);
+      const r = goStoneRadius(size);
+      p = shade === "s" ? instanced(root, "go.fx.shadow", goShadowGeometry(r), GO_STONE_MATS.shadow(), size * size, false) : instanced(root, "go.fx.stone", goStoneGeometry(r), GO_STONE_MATS[shade](), size * size, true);
+      pools.set(key, p);
+    }
+    return p;
+  };
+  const lidOf = (shade: "b" | "w") => {
+    const key = `lid${shade}`;
+    let p = pools.get(key);
+    if (!p) {
+      p = instanced(root, "go.fx.prisoner", goStoneGeometry(goStoneRadius(GO_TABLE.shown)), GO_STONE_MATS[shade](), GO_LID_MAX, true);
       pools.set(key, p);
     }
     return p;
   };
   const m = new THREE.Matrix4();
-  const lay = (p: Pool, points: number[], size: number) => {
-    const tag = points.reduce((a, pt, i) => (a * 31 + pt * 7 + i) % 2147483647, size * 1009 + points.length);
+  const tagOf = (points: number[], salt: number) => points.reduce((a, pt, i) => (a * 31 + pt * 7 + i) % 2147483647, salt * 1009 + points.length);
+  const lay = (p: Pool, points: number[], size: number, shadow: boolean) => {
+    const tag = tagOf(points, size);
     if (p.shown === tag) return;
     p.meshes.count = points.length;
     points.forEach((pt, i) => {
       const [x, z] = goPoint(pt, size);
-      p.meshes.setMatrixAt(i, m.makeTranslation(x, goSurface() + FLUSH * 6, z));
+      p.meshes.setMatrixAt(i, shadow ? goShadowMatrix(m, x, z) : goStoneMatrix(m, x, goStoneBase(), z));
     });
+    p.meshes.instanceMatrix.needsUpdate = true;
+    p.shown = tag;
+  };
+  // Captured stones in the lids: for each [side, n], `n` of them (up to a lidful) in the lid on that side (+1 the
+  // engram's, -1 the owner's).
+  const spill = (p: Pool, lids: [number, number][]) => {
+    const tag = tagOf(lids.flat(), 7);
+    if (p.shown === tag) return;
+    let i = 0;
+    for (const [sign, n] of lids)
+      for (const [x, y, z] of lidSpots(Math.min(n, GO_LID_MAX))) p.meshes.setMatrixAt(i++, goStoneMatrix(m, sign * GO_TABLE.lid.x + x, GO_TABLE.top + y, sign * GO_TABLE.lid.z + z));
+    p.meshes.count = i;
     p.meshes.instanceMatrix.needsUpdate = true;
     p.shown = tag;
   };
@@ -462,6 +495,14 @@ export function goFx(live: Live) {
     for (const o of shownGrid) o.visible = !active || size === GO_TABLE.shown;
     for (const [n, g] of grids) g.visible = active && n === size;
     if (active && size !== GO_TABLE.shown) gridOf(size).visible = true;
+    // The engram's bowl holds the colour it plays: black but in a game where it plays white.
+    const caught = game ? prisoners(st) : null;
+    const swap = caught?.engramColour === "w";
+    inBowls.forEach((o, k) => {
+      const side = (k === 0) !== swap ? 1 : -1;
+      o.position.set(...bowlSpot(side));
+      o.rotation.y = side === 1 ? 0 : Math.PI;
+    });
     const black: number[] = [];
     const white: number[] = [];
     if (game && st.board) {
@@ -484,7 +525,18 @@ export function goFx(live: Live) {
     for (const sh of ["b", "w"] as const) {
       const p = poolOf(size, sh);
       p.meshes.visible = true;
-      lay(p, sh === "b" ? black : white, size);
+      lay(p, sh === "b" ? black : white, size, false);
+    }
+    const shade = poolOf(size, "s");
+    shade.meshes.visible = true;
+    lay(shade, black.concat(white), size, true);
+    if (!caught || caught.engram + caught.owner === 0) return;
+    // The engram's lid (+1) holds the stones it took, the owner's colour; the owner's (-1) the engram's colour.
+    for (const sh of ["b", "w"] as const) {
+      const lids: [number, number][] = sh === caught.engramColour ? [[-1, caught.owner]] : [[1, caught.engram]];
+      const p = lidOf(sh);
+      p.meshes.visible = true;
+      spill(p, lids);
     }
   };
 }

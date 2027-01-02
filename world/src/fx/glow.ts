@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isKitMaterial } from "../items/kit";
 
 export function haloMaterial(color: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -55,11 +56,26 @@ export function fxMat(color: string, glow = 1.2, opacity = 1): THREE.MeshStandar
   });
 }
 
+// Fades `m` and everything under it to `opacity` (of each material's own). A part still on one of the kit's shared
+// materials (items/kit.ts `mat`: one instance for every part of that colour and finish, house-wide) gets its own copy
+// first (one copy for all its parts under `m` that share it): faded in place, the shared one took every other part drawn
+// with it along. An effect built after its live cloned its materials (the foosball ball, the record on the deck) faded
+// the kit's white and ink, and the Go table's stones, on those same two materials, went faint and invisible with them.
 export function fade(m: THREE.Object3D, opacity: number): void {
   m.visible = opacity > 0.01;
+  const own = new Map<THREE.Material, THREE.Material>();
   m.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    if (isKitMaterial(mesh.material)) {
+      const kit = mesh.material;
+      let copy = own.get(kit);
+      if (!copy) {
+        copy = kit.clone();
+        own.set(kit, copy);
+      }
+      mesh.material = copy;
+    }
     const mat = mesh.material as THREE.Material & { userData: { baseOpacity?: number } };
     if (mat.userData.baseOpacity === undefined) mat.userData.baseOpacity = mat.opacity;
     if (mesh.userData.baseShadow === undefined) mesh.userData.baseShadow = mesh.castShadow;

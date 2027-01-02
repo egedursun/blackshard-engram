@@ -423,6 +423,8 @@ pub struct BoardView {
     pub game: String,
     pub color: String,
     pub cells: Vec<String>,
+    // Tavla: the engram's and the owner's checkers on each point. Go: the stones the engram and the owner have
+    // captured (one entry each, capped at 255).
     pub mine: Vec<u8>,
     pub theirs: Vec<u8>,
     pub moved: Option<BoardMove>,
