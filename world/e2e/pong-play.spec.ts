@@ -13,7 +13,8 @@ import { Control, info, softwareGl } from "./world";
 
 const OUT = process.env.ENGRAM_WORLD_PONG_PLAY;
 
-type Perf = { frames: number[]; stats: { at: number; calls: number; geometries: number; textures: number; programs: number }[]; churn: number[] };
+type Loaf = { at: number; d: number; block: number; render: number; scripts: { invoker: string; src: string; fn: string; d: number }[] };
+type Perf = { frames: number[]; loaf: Loaf[]; long: { at: number; d: number; moment: string | null }[]; stats: { at: number; calls: number; geometries: number; textures: number; programs: number }[]; churn: number[] };
 
 declare global {
   interface Window {
@@ -24,9 +25,25 @@ declare global {
 // Frame times (rAF deltas), the pane's renderer stats once a second, and the DOM records under the game pane per second
 // (the per-frame moment attribute left out): a React re-render storm shows as a burst of records.
 const RECORDER = `
-  window.__perf = { frames: [], stats: [], churn: [] };
+  window.__perf = { frames: [], loaf: [], long: [], stats: [], churn: [] };
+  // What a long frame spent its time on (Chromium's long animation frames): the scripts and the rendering.
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.duration < 60) continue;
+        window.__perf.loaf.push({ at: e.startTime, d: e.duration, block: e.blockingDuration, render: e.renderStart ? e.startTime + e.duration - e.renderStart : 0, scripts: (e.scripts || []).map((x) => ({ invoker: x.invoker, src: (x.sourceURL || "").split("/").pop(), fn: x.sourceFunctionName, d: Math.round(x.duration) })) });
+      }
+    }).observe({ type: "long-animation-frame", buffered: true });
+  } catch {}
   let last = 0;
-  const loop = (t) => { if (last) window.__perf.frames.push(t - last); last = t; requestAnimationFrame(loop); };
+  const loop = (t) => {
+    if (last) {
+      window.__perf.frames.push(t - last);
+      if (t - last > 34) window.__perf.long.push({ at: t, d: t - last, moment: document.querySelector("[data-skill]")?.getAttribute("data-pong-moment") ?? null });
+    }
+    last = t;
+    requestAnimationFrame(loop);
+  };
   requestAnimationFrame(loop);
   window.__skill3d = {};
   let count = 0;
@@ -94,6 +111,9 @@ function summary(p: Perf, from: number, to: number, openAt: number) {
     textures: range("textures"),
     programs: range("programs"),
     churnMax: Math.max(0, ...p.churn),
+    loaf: p.loaf.filter((f) => f.at >= from && f.at <= to).map((f) => ({ ...f, at: Math.round(f.at - from), d: Math.round(f.d), render: Math.round(f.render) })),
+    longFrames: p.long.filter((f) => f.at >= from && f.at <= to).map((f) => ({ at: Math.round(f.at - from), d: Math.round(f.d), moment: f.moment })),
+    geometrySteps: stats.filter((s, k) => k > 0 && s.geometries !== stats[k - 1].geometries).map((s) => ({ at: Math.round(s.at - from), geometries: s.geometries })),
   };
 }
 
@@ -174,6 +194,8 @@ test("beer pong plays turn by turn: no throw over another, the owner's controls 
       thrown++;
       await page.waitForTimeout(60);
     }
+    // The game's last throw plays out.
+    await page.waitForTimeout(12_000);
     const to = await page.evaluate(() => performance.now());
     report.pong = summary((await page.evaluate(() => window.__perf!)) as Perf, from, to, openAt);
     const origin = await page.evaluate(() => performance.timeOrigin);

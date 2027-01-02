@@ -112,10 +112,10 @@ describe("beer pong's presentation timeline", () => {
     tl.arrive(1, (i) => made("engram", 4, i));
     tl.step(0);
     const before = tauOf(tl.playing!, 1000);
-    // A tab comes back to five throws more: the oldest beyond `keep` are settled at once, in order.
-    const { dropped } = tl.arrive(6, (i) => made(i % 2 ? "owner" : "engram", 4, i));
+    // A tab comes back to eight throws more: the oldest beyond `keep` are settled at once, in order.
+    const { dropped } = tl.arrive(9, (i) => made(i % 2 ? "owner" : "engram", 4, i));
     expect(dropped.map((p) => p.i)).toEqual([1, 2]);
-    expect(tl.queue.map((p) => p.i)).toEqual([3, 4, 5]);
+    expect(tl.queue.map((p) => p.i)).toEqual([3, 4, 5, 6, 7, 8]);
     tl.step(1000);
     // No jump where it speeds up, then twice as fast.
     expect(tauOf(tl.playing!, 1000)).toBeCloseTo(before);
@@ -124,6 +124,18 @@ describe("beer pong's presentation timeline", () => {
     let now = 1000;
     while (tl.queue.length) now += FRAME, tl.step(now);
     expect(tl.playing!.rate).toBe(1);
+  });
+
+  it("plays every ball of a quick engram's balls-back turn, four arriving at once", () => {
+    const tl = new Timeline<P>(0);
+    const { dropped } = tl.arrive(4, (i) => made("engram", 4, i));
+    expect(dropped).toEqual([]);
+    const played: number[] = [];
+    for (let now = 0; now < 30_000; now += FRAME) {
+      const { started } = tl.step(now);
+      if (started) played.push(started.i);
+    }
+    expect(played).toEqual([0, 1, 2, 3]);
   });
 
   it("calls a missed ball when it gets there and follows it to where it rests", () => {
