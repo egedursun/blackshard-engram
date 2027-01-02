@@ -36,6 +36,7 @@ export const STAGED_RULES: readonly (readonly [activity: string, item: string])[
   ["pool_game", "pool_table"],
   ["bowling_game", "bowling_lane"],
   ["archery_game", "bow_rack"],
+  ["pong_game", "beer_pong_table"],
 ];
 
 export const MEAL_SPOTS: readonly string[] = ["studio_stove"];

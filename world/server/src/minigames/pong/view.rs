@@ -361,6 +361,7 @@ pub fn stage(game: &Game, p: &Pong) -> crate::protocol::PongStage {
         over: p.over() || game.status == GameStatus::Over,
         next_engram: matches!(game.status, GameStatus::Playing | GameStatus::Ready) && game.turn() == Some(Player::Engram),
         first: keep as u32,
+        drunk_before: p.throws[..keep].iter().filter(|t| t.by == owner && t.landing.hit()).count() as u32,
         owner_before: before[owner].iter().map(staged_cup).collect(),
         engram_before: before[engram].iter().map(staged_cup).collect(),
         owner: p.racks[owner].cups.iter().map(staged_cup).collect(),

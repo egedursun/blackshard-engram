@@ -469,6 +469,8 @@ pub struct PongStage {
     pub next_engram: bool,
     /// The game's index of the first throw sent.
     pub first: u32,
+    /// The cups the engram had drunk before the first throw sent (they stand on its stack of empties).
+    pub drunk_before: u32,
     pub owner_before: Vec<[i32; 3]>,
     pub engram_before: Vec<[i32; 3]>,
     pub owner: Vec<[i32; 3]>,

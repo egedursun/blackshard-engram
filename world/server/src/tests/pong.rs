@@ -240,3 +240,32 @@ async fn the_engram_throws_two_a_turn_from_facts_only_a_named_cup_must_be_on_the
     assert_eq!(status, if want == "owner" { 200 } else { 409 });
     tokio::time::sleep(SETTLE).await;
 }
+
+/// The terrace's walks with the beer pong table placed, against the same terrace without it: from inside the terrace's
+/// door to every other activity's stand (and its other stand), none is cut off and none grows by more than a short
+/// step round the table's end.
+#[test]
+fn the_table_leaves_every_terrace_walk_open_and_about_as_short_as_before() {
+    use crate::layout::{build, parse, parse_outdoor, point, OUTDOOR_SOURCE, SOURCE};
+    use crate::path::length;
+    let with = build(parse(SOURCE).unwrap(), parse_outdoor(OUTDOOR_SOURCE).unwrap());
+    let mut raw = parse(SOURCE).unwrap();
+    raw.items.retain(|i| i.item != crate::life::PONG_ITEM);
+    let without = build(raw, parse_outdoor(OUTDOOR_SOURCE).unwrap());
+    let room = &with.raw.rooms["teras"];
+    let door = with.raw.doors.iter().find(|d| d.room == "teras").unwrap();
+    let inside = point([(door.a + door.b) / 2.0, room.y + 0.45]);
+    let mut longest = 0.0f64;
+    for item in with.raw.items.iter().filter(|i| i.room == "teras" && i.item != crate::life::PONG_ITEM) {
+        let stands = std::iter::once(item.stand).chain(item.alt.as_ref().map(|a| a.stand));
+        for s in stands {
+            let to = point(s);
+            let a = length(&without.grid.route(inside, to).unwrap_or_else(|| panic!("{} reachable before", item.id)));
+            let b = length(&with.grid.route(inside, to).unwrap_or_else(|| panic!("{} cut off by the table", item.id)));
+            eprintln!("walk to {} {:?}: {:.2} m before, {:.2} m with the table", item.id, s, a, b);
+            longest = longest.max(b - a);
+            assert!(b - a <= 0.6, "{}: {a:.2} m → {b:.2} m", item.id);
+        }
+    }
+    eprintln!("the longest added walk: {longest:.2} m");
+}

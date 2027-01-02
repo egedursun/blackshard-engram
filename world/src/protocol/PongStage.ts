@@ -10,4 +10,8 @@ export type PongStage = { game: number, from: number, over: boolean, next_engram
 /**
  * The game's index of the first throw sent.
  */
-first: number, owner_before: Array<[number, number, number]>, engram_before: Array<[number, number, number]>, owner: Array<[number, number, number]>, engram: Array<[number, number, number]>, throws: Array<PongShotStage>, };
+first: number, 
+/**
+ * The cups the engram had drunk before the first throw sent (they stand on its stack of empties).
+ */
+drunk_before: number, owner_before: Array<[number, number, number]>, engram_before: Array<[number, number, number]>, owner: Array<[number, number, number]>, engram: Array<[number, number, number]>, throws: Array<PongShotStage>, };

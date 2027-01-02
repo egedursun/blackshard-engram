@@ -42,8 +42,9 @@ export function beerIn(o: THREE.Object3D, level: number, name = "prop.fill"): vo
   }
   pts.push([0, surface]);
   put(o, G.lathe(`pong.beer.${Math.round(level * 100)}`, pts, CUP_SEGMENTS), beer(), [0, 0, 0], { name, shadow: false });
-  const r = innerAt(surface) - 0.0016;
-  put(o, G.cyl(r, r, 0.0024, CUP_SEGMENTS), foam(), [0, surface + 0.0002, 0], { name: `${name}.foam`, shadow: false });
+  // The head: a thin ring of foam round the wall, the gold showing in the middle.
+  const r = innerAt(surface) - 0.0014;
+  put(o, G.facetRing(r - 0.0045, 0.009, 0.0022, CUP_SEGMENTS), foam(), [0, surface + 0.0011, 0], { rot: [Math.PI / 2, 0, 0], name: `${name}.foam`, shadow: false });
 }
 
 /// A party cup into `o`, its base at `at`: the red outer wall (`<name>.cup`, the vessel's wall for the gates), the

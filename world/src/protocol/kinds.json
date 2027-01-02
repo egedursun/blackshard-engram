@@ -2125,7 +2125,9 @@
       "name": "pong_game",
       "table": "staged",
       "item": "beer_pong_table",
-      "moves": []
+      "moves": [
+        "pong_game"
+      ]
     },
     {
       "name": "dishes",

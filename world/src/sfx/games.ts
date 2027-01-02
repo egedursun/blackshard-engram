@@ -7,6 +7,7 @@ import { scriptOf } from "../anim/kits/gameroom/pool";
 import { ballAt as tennisBall, hitsOf, tennisGame } from "../anim/kits/gameroom/tennis";
 import { GO_MOVES, goTimes } from "../anim/kits/gameroom/go";
 import { NEVER_MOVE, neverHits } from "../anim/kits/bar/never";
+import { PONG_MOVE, pongHits } from "../anim/kits/terrace/pong";
 import type { FxState, Spot } from "../anim/kits/types";
 import { GAME_SOUNDS } from "./rules";
 
@@ -93,6 +94,11 @@ function never(_s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
   return neverHits(fx?.board ?? null, fx?.started, cycle).map((h) => hit(h.t, G.never[h.cue]));
 }
 
+function pong(_s: Spot, move: string, cycle: number, fx?: Board): Hit[] {
+  if (move !== PONG_MOVE.id) return [];
+  return pongHits(fx?.board ?? null, fx?.started, cycle).map((h) => hit(h.t, G.pong[h.cue]));
+}
+
 function arcade(_s: Spot, _move: string, cycle: number): Hit[] {
   return arcadePlan(cycle).buttons.map(([t]) => hit(t, G.button));
 }
@@ -106,6 +112,7 @@ const BY_ITEM: Record<string, Timing> = {
   arcade_cabinet: arcade,
   go_table: go,
   bar_counter: never,
+  beer_pong_table: pong,
 };
 
 export function timedItems(): string[] {
@@ -117,6 +124,7 @@ export function timedFor(item: string, move: string): boolean {
   if (item === "pool_table") return POOL_MOVES.includes(move);
   if (item === "go_table") return (Object.values(GO_MOVES) as string[]).includes(move);
   if (item === "bar_counter") return move === NEVER_MOVE;
+  if (item === "beer_pong_table") return move === PONG_MOVE.id;
   return item in BY_ITEM;
 }
 
@@ -126,7 +134,8 @@ export function hitsFor(s: Spot, move: string, cycle: number, fx?: Board): Hit[]
   const timing = BY_ITEM[s.kind];
   if (!timing) return [];
   const shots = fx?.board?.view.never;
-  const key = `${s.id}|${move}|${cycle}|${fx?.board?.view.cells.length ?? 0}|${fx?.board?.at ?? ""}|${fx?.started ?? ""}|${shots ? `${shots.engram.join(",")}/${shots.owner.join(",")}/${fx?.board?.shift ?? 0}` : ""}`;
+  const pong = fx?.board?.view.skill?.pong;
+  const key = `${s.id}|${move}|${cycle}|${fx?.board?.view.cells.length ?? 0}|${fx?.board?.at ?? ""}|${fx?.started ?? ""}|${shots ? `${shots.engram.join(",")}/${shots.owner.join(",")}/${fx?.board?.shift ?? 0}` : ""}|${pong ? `${pong.game}/${pong.first}/${pong.throws.length}/${fx?.board?.shift ?? 0}` : ""}`;
   let found = cache.get(key);
   if (!found) {
     found = timing(s, move, cycle, fx).sort((a, b) => a.t - b.t);
