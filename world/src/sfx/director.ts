@@ -665,6 +665,13 @@ export class SfxDirector {
     this.player.once(this.pick(STEPS[surfaceAt(p.x, p.y)], t), at, STEPS.gain * this.duck);
   }
 
+  /// One footfall of the person's own body in first person (DUNYAYA-GIRIS.md): the house's step for the floor
+  /// underfoot, at `soft` of its gain.
+  ownerStep(x: number, y: number, soft: number): void {
+    const list = STEPS[surfaceAt(x, y)];
+    this.player.once(list[Math.floor(this.player.random() * list.length) % list.length], { x, z: y }, STEPS.gain * soft * this.duck);
+  }
+
   private lockWas: number[] = [];
   private lockDir: number[] = [];
 

@@ -156,8 +156,14 @@ impl Stage {
         Some(here).filter(|r| *r != crate::text::here::CORRIDOR)
     }
 
+    /// The room the person's own body is in, while they are in the world (presence.rs).
+    fn owner_room(&self) -> Option<&'static str> {
+        let here = crate::here::region(self.owner?);
+        Some(here).filter(|r| *r != crate::text::here::CORRIDOR)
+    }
+
     fn engram_rooms(&self, now: i64) -> Vec<&'static str> {
-        let mut rooms: Vec<&'static str> = self.engram_room(now).into_iter().collect();
+        let mut rooms: Vec<&'static str> = self.engram_room(now).into_iter().chain(self.owner_room()).collect();
         if let Some(end) = self
             .actors
             .get(AGENT)
@@ -334,6 +340,10 @@ impl Stage {
         let mut t = now;
         while t <= now + YIELD_AHEAD_MS {
             let mine = self.mop_at(n, t);
+            // The person's body moves as they walk it; it is met where it stands now.
+            if let Some(p) = self.owner.filter(|p| distance(mine, *p) < near) {
+                return Some((vec![p], now + YIELD_STEP_MS * 4));
+            }
             for a in self.actors.values() {
                 let Some(w) = a.walk.as_ref().filter(|w| !w.jump && t >= w.start && t < w.start + w.duration) else {
                     continue;
@@ -470,12 +480,19 @@ impl Stage {
     }
 
     fn mop_skip_room(&mut self, n: usize, now: i64) -> bool {
-        let Some(room) = self.engram_room(now) else { return false };
+        let busy: Vec<&'static str> = self.engram_room(now).into_iter().chain(self.owner_room()).collect();
+        if busy.is_empty() {
+            return false;
+        }
         let legs = &self.mops.robots[n].legs;
         let Some(k) = legs.iter().position(|l| now >= l.start && now < l.end()) else {
             return false;
         };
-        let gone: Vec<usize> = legs[k..].iter().filter(|l| l.room == Some(room)).filter_map(|l| l.task).collect();
+        let gone: Vec<usize> = legs[k..]
+            .iter()
+            .filter(|l| l.room.is_some_and(|r| busy.contains(&r)))
+            .filter_map(|l| l.task)
+            .collect();
         if gone.is_empty() {
             return false;
         }

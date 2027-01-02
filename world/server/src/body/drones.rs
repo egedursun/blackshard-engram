@@ -1154,7 +1154,7 @@ impl Stage {
         let rest = self.engram_rest_room();
         m.stops
             .iter()
-            .all(|s| rest.is_none_or(|r| room_of(s.at) != r) && engram.is_none_or(|e| distance(e, s.at) >= R::AWAY_M))
+            .all(|s| rest.is_none_or(|r| room_of(s.at) != r) && engram.into_iter().chain(self.owner).all(|e| distance(e, s.at) >= R::AWAY_M))
     }
 
     fn launch(&mut self, k: usize, now: i64) -> Option<Flight> {

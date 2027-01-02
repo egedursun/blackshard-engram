@@ -263,6 +263,8 @@ pub struct App {
     pub mirror: crate::mirror::Mirror,
     pub asking: crate::asking::Asking,
     pub games: crate::minigames::Games,
+    /// The person's own body in the world, per world (presence.rs).
+    pub presence: crate::presence::Presence,
     /// The wake turns running without the body yet (`mapping::defers_body`): a wake leaves the pastime going and
     /// takes the body only when it calls something that needs it (`claim_body`), so a wake that stays silent cuts
     /// nothing.
@@ -430,6 +432,7 @@ impl App {
             mirror: crate::mirror::Mirror::default(),
             asking: crate::asking::Asking::default(),
             games: crate::minigames::Games::default(),
+            presence: crate::presence::Presence::default(),
             deferred: Mutex::new(HashSet::new()),
         }))
     }

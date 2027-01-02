@@ -1097,7 +1097,16 @@ impl App {
         seen.chores = crate::chores::due(&chores, self.chores_now());
         let told_from = now - crate::rules::chores::AUTO_TOLD_MS as i64;
         seen.taken = crate::chores::taken(&self.db(), world, told_from).unwrap_or_default();
-        crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules)
+        let mut lines = crate::here::lines(&seen, &self.look_of(world), &self.calendar_from(world, &chores), &self.rules);
+        // The person's own body in the world: one fact line after where the engram is (presence.rs).
+        if let Some(owner) = self.presence_of(world) {
+            for (all, lang) in [(&mut lines.tr, Lang::Tr), (&mut lines.en, Lang::En)] {
+                let name = self.person_label(world, lang).0;
+                let line = crate::here::owner_line(&owner, &name, Some(seen.at), now, lang, &self.rules);
+                all.insert(all.len().min(2), line);
+            }
+        }
+        lines
     }
 
     fn stored_drunk(&self, world: i64, now: i64) -> u64 {

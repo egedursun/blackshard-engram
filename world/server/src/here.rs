@@ -834,6 +834,105 @@ fn robots_line(seen: &Seen, lang: Lang) -> String {
     }
 }
 
+/// Where a place's own "I am in …" sentence (the room list) puts one, without the "I am": "salonda", "istasyonda,
+/// kafe sokakta" / "in the living room", "in the station, on the café street". The same names as every other line.
+pub fn place_words(place: &str, lang: Lang) -> String {
+    let here = lang.pick(room(place).here).trim_end_matches('.');
+    match lang {
+        Lang::Tr => {
+            let parts: Vec<&str> = here
+                .split(", ")
+                .map(|p| {
+                    ["yım", "yim", "yum", "yüm", "ım", "im", "um", "üm"]
+                        .iter()
+                        .find_map(|s| p.strip_suffix(s))
+                        .unwrap_or(p)
+                })
+                .collect();
+            let joined = parts.join(", ");
+            let mut chars = joined.chars();
+            match chars.next() {
+                Some('İ') => format!("i{}", chars.as_str()),
+                Some('I') => format!("ı{}", chars.as_str()),
+                Some(c) => format!("{}{}", c.to_lowercase(), chars.as_str()),
+                None => joined,
+            }
+        }
+        Lang::En => here.strip_prefix("I am ").unwrap_or(here).to_string(),
+    }
+}
+
+/// How near the person's body must be to an item for the line to name it.
+pub const OWNER_BESIDE_M: f64 = 0.8;
+
+/// The one fact line about the person's own body in the world (DUNYAYA-GIRIS.md "Engram ne bilir"): where they are,
+/// how far from the engram, since when, and the item beside them when one is close. Facts only.
+pub fn owner_line(owner: &crate::presence::Owner, name: &str, engram: Option<Point>, now: i64, lang: Lang, rules: &Rules) -> String {
+    let mine = region(owner.at);
+    let same = engram.is_some_and(|e| region(e) == mine) && mine != CORRIDOR;
+    let out = outdoors(mine);
+    let place = place_words(mine, lang);
+    let (tr, en) = (lang == Lang::Tr, lang == Lang::En);
+    let mut line = String::from(name);
+    line.push_str(if en { " is " } else { " " });
+    match (out, same) {
+        (false, true) => line.push_str(if tr {
+            "evde, seninle aynı odada"
+        } else {
+            "in the house, in the same room as you"
+        }),
+        (false, false) => {
+            line.push_str(if tr { "evde, " } else { "in the house, " });
+            line.push_str(&place);
+        }
+        (true, same) => {
+            line.push_str(&place);
+            if same {
+                line.push_str(if tr { ", seninle aynı yerde" } else { ", in the same place as you" });
+            }
+        }
+    }
+    if let Some(e) = engram {
+        let d = distance(owner.at, e);
+        line.push_str(", ");
+        if d < 1.0 {
+            line.push_str(if tr { "hemen yanında" } else { "right beside you" });
+        } else {
+            let m = d.round() as i64;
+            line.push_str(&if tr { format!("senden {m} m uzakta") } else { format!("{m} m from you") });
+        }
+    }
+    let minutes = (now - owner.since).max(0) / 60_000;
+    line.push_str("; ");
+    line.push_str(&match (tr, minutes) {
+        (true, 0) => "az önce geldi".to_string(),
+        (true, m) if m < 60 => format!("{m} dakika önce geldi"),
+        (true, m) => format!("{} saat önce geldi", m / 60),
+        (false, 0) => "arrived just now".to_string(),
+        (false, 1) => "arrived 1 minute ago".to_string(),
+        (false, m) if m < 60 => format!("arrived {m} minutes ago"),
+        (false, m) if m < 120 => "arrived 1 hour ago".to_string(),
+        (false, m) => format!("arrived {} hours ago", m / 60),
+    });
+    line.push('.');
+    let held = owner.item.as_deref().and_then(item_kind);
+    let beside = held.or_else(|| {
+        around(owner.at, rules)
+            .first()
+            .filter(|(_, d)| *d <= OWNER_BESIDE_M)
+            .map(|(i, _)| i.item.as_str())
+    });
+    if let Some(kind) = beside {
+        let item = name_of(kind, lang);
+        line.push_str(&if tr {
+            format!(" Yanındaki eşya: {item}.")
+        } else {
+            format!(" The item beside them: {item}.")
+        });
+    }
+    line
+}
+
 pub fn lines_in(seen: &Seen, look: &Look, when: &CalendarView, lang: Lang, rules: &Rules) -> Vec<String> {
     let found = around(seen.at, rules);
     let bearded = has_facial_hair(look);

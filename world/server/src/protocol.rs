@@ -1446,6 +1446,22 @@ pub enum ScreenMessage {
         stalled: bool,
     },
     Snapshot,
+    // The person's own body in the world (DUNYAYA-GIRIS.md): where it stands on the floor, its heading (radians,
+    // the rig's), and later the item it is at and what it does there. Sent on entering, on moving, and as a
+    // heartbeat; the server keeps it in memory only.
+    Presence {
+        x: f64,
+        y: f64,
+        yaw: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        item: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        activity: Option<String>,
+    },
+    // The person left the world ("Çık").
+    PresenceGone,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
