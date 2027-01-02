@@ -20,7 +20,9 @@ import { solids } from "./solids";
 import { standing, stepFeet, type Feet } from "./stride";
 import { ACTION_CODES, MODAL_SELECTOR, actionOf, approach, clear, ease, isShift, near, slide, wheelPixels, type Action, type Solid } from "./motion";
 import { Interact, type InteractWorld, type Lang } from "./interact";
-import { OwnerPlay, type Shift, type Use } from "./play";
+import { OwnerPlay, goalOf, placed, type Place, type Shift, type Use } from "./play";
+import { findPath } from "../anim/planner";
+import type { Point } from "../layout";
 import { Bridge } from "./bridge";
 import type { TvView } from "../protocol/TvView";
 
@@ -77,6 +79,14 @@ export const FIRST_PERSON = {
   // how far Q / E turn the look from the body's way (radians, at `turn`), how long the view eases back to the keys'
   // body afterwards (seconds), how fast a look let go levels again, and how far back from the face the eyes ride
   // (metres: a body leaning over a counter never puts them in it).
+  // The walk to an item (`approach`): a route point counts as passed this near (metres), the end as reached this
+  // near; the turn to a point is steered at `steer` per radian of it, walked straight under `straight` radians off,
+  // at `slow` of the pace up to `wide`, not at all beyond; the last `ease` metres slow down to at least `creep` of
+  // the pace; at the end it turns to the move's way until `faced` radians off (at most `turnMax` seconds). A walk
+  // that gets no nearer by `progress` in `stuck` seconds starts the move when within `near`, else gives up; within
+  // `close` it starts after `wait` (a stand just inside a piece of furniture's clearance: the move's own bridge walks
+  // the rest).
+  way: { close: 0.45, wait: 0.6, pass: 0.3, there: 0.14, steer: 2.2, straight: 0.5, wide: 1.2, slow: 0.35, ease: 0.5, creep: 0.3, faced: 0.2, turnMax: 1.2, progress: 0.04, stuck: 2.5, near: 0.7 },
   ride: { across: 14, up: 6, turn: 5, tilt: 4, pitch: 0.45, lookMax: 1.5, back: 0.45, level: 0.8, behind: 0.06 },
 };
 
@@ -157,7 +167,7 @@ function eyeHeight(body: BodyType, look: ReturnType<typeof lookFor>): number {
   return eye;
 }
 
-export type FirstPersonProbe = { x: number; y: number; yaw: number; pitch: number; speed: number; pace: number; floor: number; phase: number; planted: [boolean, boolean]; keys: string[]; run: boolean; viewing: boolean; dt: number; moved: number; doing: string | null; item: string | null; target: string | null };
+export type FirstPersonProbe = { x: number; y: number; yaw: number; pitch: number; speed: number; pace: number; floor: number; phase: number; planted: [boolean, boolean]; keys: string[]; run: boolean; viewing: boolean; dt: number; moved: number; doing: string | null; item: string | null; target: string | null; walking: boolean; hipsY: number; headY: number; camY: number; props: number; propsSeen: number };
 
 export class FirstPerson {
   readonly camera: THREE.PerspectiveCamera;
@@ -204,8 +214,12 @@ export class FirstPerson {
   private readonly cam = { p: new THREE.Vector3(), yaw: 0, pitch: 0, seen: false };
   private easeBack = 0;
   private lookYaw = 0;
-  // The engram's game the body last walked to (followGame).
+  // The engram's game the body last joined (followGame).
   private game = "";
+  private gameSeen = false;
+  // The walk to an item before its move (or to a game's side): by the keys' own motion along the nav grid's route,
+  // sliding along what it meets and yielding to the other bodies; then the move starts where the body arrived.
+  private way: { path: Point[]; i: number; use: Use; place: Place; heading: number; best: number; since: number; turnFrom: number | null } | null = null;
   private readonly head = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), f: new THREE.Vector3() };
 
   constructor(private readonly host: FirstPersonHost) {
@@ -304,7 +318,7 @@ export class FirstPerson {
             return self.y;
           },
           lang: () => (document.documentElement.lang === "en" ? "en" : "tr") as Lang,
-          doing: () => (self.play && !self.play.stopping && !self.play.walkOnly ? self.play.use : null),
+          doing: () => self.doing(),
           start: (use, shift) => self.start(use, shift),
           stop: () => self.stopUse(),
           retune: (tv, activity) => self.retune(tv, activity),
@@ -341,7 +355,19 @@ export class FirstPerson {
   /// What the probe reads (tests and the scripted drivers): where the body is, how it moves, which keys it holds.
   probe(): FirstPersonProbe {
     const keys = (Object.keys(ACTION_CODES) as string[]).map((c) => ACTION_CODES[c]).filter((a) => this.keys[a] === 1);
-    return { x: this.x, y: this.y, yaw: this.yaw, pitch: this.pitch, speed: Math.hypot(this.vf, this.vs), pace: this.pace, floor: this.floor, phase: this.feet.phase, planted: [this.feet.L.planted, this.feet.R.planted], keys, run: this.keys.run, viewing: this.viewing, dt: this.last.dt, moved: this.last.moved, doing: this.play?.use.move ?? null, item: this.play?.use.item ?? null, target: this.interact?.aimed() ?? null };
+    return { x: this.x, y: this.y, yaw: this.yaw, pitch: this.pitch, speed: Math.hypot(this.vf, this.vs), pace: this.pace, floor: this.floor, phase: this.feet.phase, planted: [this.feet.L.planted, this.feet.R.planted], keys, run: this.keys.run, viewing: this.viewing, dt: this.last.dt, moved: this.last.moved, doing: this.play?.use.move ?? null, item: this.play?.use.item ?? null, target: this.interact?.aimed() ?? null, walking: !!this.way, ...this.heights() };
+  }
+
+  /// How high the body's hips and head and the eyes are, and how many of the props in its hands the eyes see.
+  private heights(): { hipsY: number; headY: number; camY: number; props: number; propsSeen: number } {
+    this.rig.root.updateMatrixWorld(true);
+    const v = new THREE.Vector3();
+    const props = this.world instanceof Bridge ? this.world.props() : [];
+    const seen = props.filter((p) => {
+      const q = p.position.clone().project(this.camera);
+      return Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && q.z > -1 && q.z < 1;
+    }).length;
+    return { hipsY: round(this.rig.joints.hips.getWorldPosition(v).y), headY: round(this.rig.joints.head.getWorldPosition(v).y), camY: round(this.camera.position.y), props: props.length, propsSeen: seen };
   }
 
   private key(e: KeyboardEvent, on: number): void {
@@ -378,7 +404,7 @@ export class FirstPerson {
     // A step away ends what the body does at the item (it gets up, the props go), and a walk closes the menu.
     if (on && (k === "fwd" || k === "back" || k === "left" || k === "right")) {
       this.interact?.menu.close();
-      if (this.play && !this.play.stopping) this.stopUse();
+      if ((this.play && !this.play.stopping) || this.way) this.stopUse();
     }
   }
 
@@ -394,7 +420,7 @@ export class FirstPerson {
     const r = this.reported;
     const t = performance.now();
     // The item the body uses and what it does there (the move, and its channel), while it does (owner/play.ts).
-    const use = this.play && !this.play.stopping && !this.play.walkOnly ? this.play.use : null;
+    const use = this.play && !this.play.stopping ? this.play.use : null;
     const act = use ? `${use.item}|${use.activity}` : "";
     const changed = !(Math.hypot(this.x - r.x, this.y - r.y) < FIRST_PERSON.moved) || Math.abs(wrap(this.yaw - r.yaw)) >= FIRST_PERSON.turned;
     if (!now && act === r.act && !(changed && t - r.at >= FIRST_PERSON.reportMs) && t - r.at < FIRST_PERSON.beatMs - 50) return;
@@ -442,14 +468,16 @@ export class FirstPerson {
     if (!this.play && !this.leaving) this.followGame();
     if (this.play && !this.leaving) this.playing(dt);
     else if (!this.leaving) {
-      const turn = approach(this.spin, (k.turnL - k.turnR) * F.turn, F.turnEase, dt);
-      this.spin = Math.abs(turn.v) < 1e-3 && k.turnL === k.turnR ? 0 : turn.v;
+      // The keys, or the walk to an item steering as the keys would.
+      const drive = this.way ? this.steer() : { fwd: k.fwd - k.back, side: k.left - k.right, turn: k.turnL - k.turnR, gain: k.run ? F.run / F.walk : 1 };
+      const turn = approach(this.spin, drive.turn * F.turn, F.turnEase, dt);
+      this.spin = Math.abs(turn.v) < 1e-3 && drive.turn === 0 ? 0 : turn.v;
       this.yaw = wrap(this.yaw + turn.d);
-      const fwd = k.fwd - k.back;
-      const side = k.left - k.right;
+      const fwd = drive.fwd;
+      const side = drive.side;
       const len = Math.hypot(fwd, side);
       // W with A is as fast as W alone: the keys give a direction, the pace is the walk's or the run's.
-      const pace = len > 0 ? (k.run ? F.run : F.walk) : 0;
+      const pace = len > 0 ? F.walk * drive.gain : 0;
       const rate = len > 0 ? F.accel : F.stop;
       const f = approach(this.vf, len > 0 ? (fwd / len) * pace : 0, rate, dt);
       const s = approach(this.vs, len > 0 ? (side / len) * pace : 0, rate, dt);
@@ -490,6 +518,7 @@ export class FirstPerson {
       if (Math.abs(this.lookGoal) < 1e-3) this.lookGoal = 0;
       this.pitch = approach(this.pitch, this.lookGoal, F.look, dt).v;
       if (Math.abs(this.pitch) < 1e-4 && this.lookGoal === 0) this.pitch = 0;
+      if (this.way) this.arrive();
       this.report(false);
     }
     this.opacity = this.leaving ? Math.max(0, this.opacity - dt / F.fade) : Math.min(1, this.opacity + dt / F.fade);
@@ -540,7 +569,7 @@ export class FirstPerson {
       // Over the head joint, a little back from the face: a body leaning over a counter never puts the eyes in it.
       goal.set(hd.p.x - Math.sin(across) * R.behind, hd.p.y + eyeOverHead(this.host.body, this.look), hd.p.z - Math.cos(across) * R.behind);
       yaw = across + this.lookYaw;
-      pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, Math.asin(Math.max(-1, Math.min(1, hd.f.y))) * R.pitch + this.pitch));
+      pitch = Math.max(-F.pitchMax, Math.min(F.pitchMax, Math.asin(Math.max(-1, Math.min(1, hd.f.y))) * R.pitch + this.pitch + lookDown(this.play.use.move)));
     } else {
       const sin = Math.sin(this.yaw);
       const cos = Math.cos(this.yaw);
@@ -596,44 +625,133 @@ export class FirstPerson {
       this.y = f.y;
       this.yaw = f.heading;
     }
+    // A game the body sat in on ends with the engram's game (once the engram has been seen playing it).
+    if (play.use.game && !play.stopping) {
+      const theirs = world.engram()?.move === play.use.move;
+      if (theirs) this.gameSeen = true;
+      else if (this.gameSeen) this.stopUse();
+    }
     if (play.done(f, world.now())) this.endUse();
     this.report(false);
   }
 
-  /// A game with the engram started from the panel while the body is in (DUNYAYA-GIRIS.md "Oyunlar"): the body walks
-  /// to its side of the table (across from the engram), or beside it at a lane or the dartboard, once per game.
+  /// A game with the engram started from the panel while the body is in (DUNYAYA-GIRIS.md "Oyunlar"): the body goes
+  /// to its side once per game: at a table it sits in the game's other seat in the engram's own seated game pose
+  /// (the board games: across the table; the bar: the next stool), at the lanes, the dartboard and the beer pong and
+  /// pool tables it stands (beside the engram, or across the table).
   private followGame(): void {
     const e = this.world?.engram();
     if (!e?.move || !e.move.endsWith("_game") || (e.phase !== "enter" && e.phase !== "loop")) return;
     const item = e.items.find((i) => i.actor && i.move === e.move)?.id;
-    if (!item) return;
+    if (!item || this.way) return;
     const key = `${e.move}|${item}`;
     if (key === this.game) return;
     this.game = key;
-    const at = gameSpot(item, e);
-    if (!at) return;
-    this.start({ move: "", item, activity: "", to: at.to, face: at.face }, { x: 0, y: 0 });
+    this.joinGame(item, e.move, e);
   }
 
-  /// Starts what the person chose at an item (owner/interact.ts): the engram's move, on this body.
-  private start(use: Use, shift: Shift): void {
+  /// Joins the engram's game `move` at `item`, the engram at `e` (also the scripted drivers').
+  joinGame(item: string, move: string, e: { x: number; y: number; heading: number }): void {
+    const seat = gameSeat(item, move, e);
+    if (!seat) return;
+    if (seat.place) this.start({ move, item, activity: move, game: true }, seat.place);
+    else this.start({ move: "", item, activity: "", to: seat.to, face: seat.face }, { x: 0, y: 0 });
+  }
+
+  /// What the menu's F and the probe see the body doing (on its way there too), or null.
+  doing(): Use | null {
+    if (this.play && !this.play.stopping) return this.play.use;
+    return this.way && this.way.use.move ? this.way.use : null;
+  }
+
+  /// Starts what the person chose at an item (owner/interact.ts): the walk there, then the engram's move.
+  private start(use: Use, place: Shift): void {
     const world = this.world;
     if (!world || this.leaving || this.play) return;
-    this.release();
-    this.vf = this.vs = this.spin = 0;
+    let goal;
     try {
-      this.play = new OwnerPlay(use, { x: this.x, y: this.y, heading: this.yaw }, this.host.body, this.look.build, world.now(), shift);
+      goal = goalOf(use, place);
+    } catch {
+      return;
+    }
+    if (!goal) return;
+    this.release();
+    const path = routeTo({ x: this.x, y: this.y }, goal.at);
+    this.way = { path, i: 1, use, place, heading: goal.heading, best: Infinity, since: this.clock, turnFrom: null };
+    this.report(true);
+  }
+
+  /// The walk's keys: along the route, turning to the next point first, at the walk's pace; at the end, turned to
+  /// the move's way.
+  private steer(): { fwd: number; side: number; turn: number; gain: number } {
+    const w = this.way!;
+    const W = FIRST_PERSON.way;
+    while (w.i < w.path.length - 1 && Math.hypot(w.path[w.i].x - this.x, w.path[w.i].y - this.y) < W.pass) w.i++;
+    const to = w.path[Math.min(w.i, w.path.length - 1)];
+    const d = Math.hypot(to.x - this.x, to.y - this.y);
+    const last = w.i >= w.path.length - 1;
+    if (last && d < W.there) {
+      const diff = wrap(w.heading - this.yaw);
+      return { fwd: 0, side: 0, turn: Math.max(-1, Math.min(1, diff * W.steer)), gain: 1 };
+    }
+    const diff = wrap(Math.atan2(to.x - this.x, to.y - this.y) - this.yaw);
+    const a = Math.abs(diff);
+    const gain = a < W.straight ? 1 : a < W.wide ? W.slow : 0;
+    // The last half metre is walked slower, so the body stops on the point instead of past it.
+    const near = last ? Math.max(W.creep, Math.min(1, d / W.ease)) : 1;
+    return { fwd: gain > 0 ? 1 : 0, side: 0, turn: Math.max(-1, Math.min(1, diff * W.steer)), gain: gain * near };
+  }
+
+  /// After a frame of the walk: arrived (and turned) starts the move; a walk that stopped getting nearer (the engram
+  /// or a robot in the way for long, a route the body cannot pass) starts it from near enough, or gives up.
+  private arrive(): void {
+    const w = this.way!;
+    const W = FIRST_PERSON.way;
+    const goal = w.path[w.path.length - 1];
+    const d = Math.hypot(goal.x - this.x, goal.y - this.y);
+    if (d < w.best - W.progress) {
+      w.best = d;
+      w.since = this.clock;
+    }
+    const there = d < W.there;
+    if (there && w.turnFrom === null) w.turnFrom = this.clock;
+    const turned = there && (Math.abs(wrap(w.heading - this.yaw)) < W.faced || this.clock - (w.turnFrom ?? this.clock) > W.turnMax);
+    const stuck = this.clock - w.since > W.stuck;
+    const close = this.clock - w.since > W.wait && d < W.close;
+    if (!turned && !close && !(stuck && d < W.near)) {
+      if (stuck) {
+        this.way = null;
+        this.report(true);
+      }
+      return;
+    }
+    this.way = null;
+    this.vf = this.vs = this.spin = 0;
+    if (!w.use.move) {
+      this.report(true);
+      return;
+    }
+    const world = this.world;
+    if (!world) return;
+    try {
+      this.play = new OwnerPlay(w.use, { x: this.x, y: this.y, heading: this.yaw }, this.host.body, this.look.build, world.now(), w.place);
     } catch {
       this.play = null;
       return;
     }
     world.join(this.play.actor, this.rig, this.look);
     this.lookYaw = 0;
+    this.gameSeen = false;
     this.report(true);
   }
 
-  /// F or a step: the body gets up (the move's exit), then walks by the keys again.
+  /// F or a step: the body gets up (the move's exit), then walks by the keys again; on the way there, it stops.
   private stopUse(): void {
+    if (this.way) {
+      this.way = null;
+      this.report(true);
+      return;
+    }
     if (!this.play || !this.world) return;
     this.play.stop(this.world.now());
     this.report(true);
@@ -644,12 +762,9 @@ export class FirstPerson {
     this.report(true);
   }
 
-  /// The play is over: the rig is the keys' again, standing where the exit left it (after a walk to a game's table,
-  /// turned to the table).
+  /// The play is over: the rig is the keys' again, standing where the exit left it.
   private endUse(): void {
     if (!this.play) return;
-    const face = this.play.walkOnly ? this.play.use.face : undefined;
-    if (face) this.yaw = Math.atan2(face.x - this.x, face.y - this.y);
     this.play = null;
     this.world?.part();
     this.feet = standing(this.x, this.y, this.yaw);
@@ -735,6 +850,7 @@ export class FirstPerson {
   /// Leaves the world where the body stands: the camera goes back at once and the body fades out on the spot.
   leave(): void {
     if (this.leaving) return;
+    this.way = null;
     if (this.play) {
       this.play = null;
       this.world?.part();
@@ -780,11 +896,13 @@ function round(v: number): number {
   return Math.round(v * 1000) / 1000;
 }
 
-// Where the person stands for a game with the engram at `item`: across the table from the engram, or beside it at a
-// lane (bowling, archery) or the dartboard; a free spot of the nav grid, facing the table (or down the lane).
-export const GAME_SIDE = { lanes: new Set(["bowling_lane", "bow_rack", "archery_target", "dartboard"]), beside: 1.1, free: 0.8, ahead: 3 };
+// Where the person goes for a game with the engram at `item` (DUNYAYA-GIRIS.md "Oyunlar"): at the board games' tables
+// into the game's other seat, the engram's own seated play turned half round the table; at the bar counter onto the
+// next stool, the same play moved along the counter; at the lanes, the dartboard and archery standing beside the
+// engram; at the pool and beer pong tables standing across from it. A standing spot is a free one of the nav grid.
+export const GAME_SIDE = { turns: [Math.PI, Math.PI / 2, -Math.PI / 2], reach: 0.35, seated: new Set(["chess_table", "go_table"]), along: new Set(["bar_counter"]), lanes: new Set(["bowling_lane", "bow_rack", "archery_target", "dartboard"]), stool: 0.75, beside: 1.1, free: 0.8, ahead: 3 };
 
-export function gameSpot(item: string, e: { x: number; y: number; heading: number }): { to: { x: number; y: number }; face: { x: number; y: number } } | null {
+export function gameSeat(item: string, _move: string, e: { x: number; y: number; heading: number }): { place?: Place; to?: Point; face?: Point } | null {
   let s;
   try {
     s = spot(item);
@@ -792,9 +910,59 @@ export function gameSpot(item: string, e: { x: number; y: number; heading: numbe
     return null;
   }
   const c = { x: (s.box[0] + s.box[2]) / 2, y: (s.box[1] + s.box[3]) / 2 };
+  if (GAME_SIDE.seated.has(s.kind)) {
+    // Across the table; where that side is walled in (the corridor's chess table stands in a nook), the side beside.
+    const g = houseGrid();
+    const from = snapToFree(g, s.stand, ROUTE.snap);
+    for (const turn of GAME_SIDE.turns) {
+      const place = { x: 0, y: 0, turn, pivot: c };
+      const to = snapToFree(g, placed(s.stand, place), GAME_SIDE.reach);
+      if (from && to && findPath(g, from, to)) return { place };
+    }
+  }
+  if (GAME_SIDE.along.has(s.kind)) {
+    const g = houseGrid();
+    const r = { x: -Math.cos(s.poseLook), y: Math.sin(s.poseLook) };
+    for (const k of [1, -1]) {
+      const at = { x: s.stand.x + r.x * GAME_SIDE.stool * k, y: s.stand.y + r.y * GAME_SIDE.stool * k };
+      const free = snapToFree(g, at, 0.3);
+      if (free && Math.hypot(free.x - at.x, free.y - at.y) < 0.2) return { place: { x: r.x * GAME_SIDE.stool * k, y: r.y * GAME_SIDE.stool * k } };
+    }
+  }
   const lane = GAME_SIDE.lanes.has(s.kind);
   const want = lane ? { x: e.x - Math.cos(e.heading) * GAME_SIDE.beside, y: e.y + Math.sin(e.heading) * GAME_SIDE.beside } : { x: 2 * c.x - e.x, y: 2 * c.y - e.y };
   const to = snapToFree(houseGrid(), want, GAME_SIDE.free) ?? want;
   const face = lane ? { x: to.x + Math.sin(e.heading) * GAME_SIDE.ahead, y: to.y + Math.cos(e.heading) * GAME_SIDE.ahead } : c;
   return { to, face };
+}
+
+// How far the eyes look down while the body does something (radians): what the hands hold (a cup, a book, a plate,
+// an instrument, the remote, the pieces on a board) sits in the view as it would for a person, who glances down at
+// it. By the move's family; the rest a little.
+export const LOOK_DOWN: Record<string, number> = {
+  read: 0.5, eat: 0.5, drink: 0.38, coffee: 0.38, tea: 0.38, turkish_coffee: 0.38, wine: 0.34, snack: 0.42, fruit: 0.42, ice_cream: 0.38, popcorn: 0.38,
+  handheld: 0.55, video_game: 0.32, guitar: 0.45, violin: 0.3, flute: 0.28, piano: 0.45, harp: 0.3, listen_music: 0.25,
+  knitting: 0.55, sewing: 0.55, jewellery: 0.55, calligraphy: 0.55, origami: 0.55, pottery: 0.5, scale_model: 0.55, wood_carving: 0.55, painting: 0.2, run_model_train: 0.45, jigsaw: 0.6, block_building: 0.6, puzzle: 0.55,
+  board_game: 0.6, go_game: 0.6, chess: 0.55, go: 0.55, never_game: 0.35, water_plants: 0.45, prune: 0.45, sow: 0.5, repot: 0.5, harvest: 0.5, pick_flowers: 0.45, plants: 0.2, planter: 0.4,
+  tv: 0.28, film: 0.08, series: 0.08, documentary: 0.08, lounge: 0.25, nap: 0.1, sleep: 0, shower: 0.15, brush: 0.12, toilet: 0.3,
+  exercise: 0.12, yoga: 0.2, meditation: 0.3, swim: 0, dance: 0.05, karaoke: 0.1, darts: 0.05, pool: 0.3, table_tennis: 0.2, foosball: 0.4, arcade: 0.15, pinball: 0.35, cigarette: 0.2, cigar: 0.2,
+};
+export const LOOK_DOWN_REST = 0.2;
+
+export function lookDown(move: string): number {
+  const dot = move.indexOf(".");
+  return -(LOOK_DOWN[dot < 0 ? move : move.slice(0, dot)] ?? LOOK_DOWN_REST);
+}
+
+// The walk's route on the nav grid (the engram's own map), from and to the nearest free cells within `snap`: a seat's
+// start that lies in a piece of furniture's clearance on the map is still reached (the last steps slide there, as
+// the keys' walk does). Straight on when the map has no way.
+export const ROUTE = { snap: 0.6 };
+
+export function routeTo(from: Point, to: Point): Point[] {
+  const g = houseGrid();
+  const a = snapToFree(g, from, ROUTE.snap);
+  const b = snapToFree(g, to, ROUTE.snap);
+  const found = a && b ? findPath(g, a, b) : null;
+  return found ? [from, ...found.slice(1, -1), to] : [from, to];
 }

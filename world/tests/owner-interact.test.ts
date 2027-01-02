@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { house } from "../src/house";
 import { LEFT_OUT, offersFor } from "../src/owner/offers";
 import { CHANNELS } from "../src/tv/channels";
+import { placed, unplaced } from "../src/owner/play";
+import { gameSeat, lookDown } from "../src/owner/first-person";
+import { spot } from "../src/anim/spots";
 
 // What F offers the person at an item in first person (owner/offers.ts): the engram's own moves there.
 describe("the person's item offers", () => {
@@ -34,5 +37,35 @@ describe("the person's item offers", () => {
     expect(offersFor("kitchen_sink").offers).toEqual([]);
     for (const i of house.items) for (const o of offersFor(i.item).offers) for (const m of [o.move, ...o.choices.map((c) => c.move)]) if (m) expect(LEFT_OUT.test(m)).toBe(false);
     expect(offersFor("pool_table").offers.map((o) => o.move)).toEqual(["pool"]);
+  });
+});
+
+describe("the person's play placed elsewhere, the look and a game's seat", () => {
+  it("places a play rigidly and back (the other side of a table, a seat along a bench)", () => {
+    const place = { x: 0.2, y: -0.1, turn: Math.PI, pivot: { x: 1, y: 2 } };
+    const p = { x: 1.3, y: 1.4 };
+    const q = placed(p, place);
+    expect(q.x).toBeCloseTo(0.9, 6);
+    expect(q.y).toBeCloseTo(2.5, 6);
+    const back = unplaced(q, place);
+    expect(back.x).toBeCloseTo(p.x, 9);
+    expect(back.y).toBeCloseTo(p.y, 9);
+  });
+
+  it("looks down at what the hands hold, never while lying in bed", () => {
+    expect(lookDown("read")).toBeLessThan(-0.3);
+    expect(lookDown("coffee.latte")).toBeLessThan(-0.2);
+    expect(lookDown("sleep")).toBeCloseTo(0, 9);
+  });
+
+  it("seats the person across the Go table, beside the walled-in chess table, and stands it at the lanes", () => {
+    const go = spot("go_table_1");
+    expect(gameSeat("go_table_1", "go_game", { x: go.stand.x, y: go.stand.y, heading: go.look })?.place?.turn).toBeCloseTo(Math.PI, 9);
+    const chess = gameSeat("chess_table_1", "board_game", { x: 1.1, y: 22.08, heading: 0 });
+    expect(chess?.place?.turn).toBeDefined();
+    const lane = house.items.find((i) => i.item === "bowling_lane")!;
+    const at = gameSeat(lane.id, "bowling_game", { x: lane.stand[0], y: lane.stand[1], heading: 0 });
+    expect(at?.place).toBeUndefined();
+    expect(at?.to).toBeDefined();
   });
 });
