@@ -4,10 +4,13 @@ import { pathOf, type Path, type Shot } from "../../../items/pong/path";
 import type { Staged } from "../types";
 
 // Beer pong at the terrace table (the server's pong_game: minigames/pong/view.rs `stage`): the game's last throws, each
-// as the engine played it, turned into the table's timeline on the actor's clock. The engram's own throws are played
-// by its body (it picks its ball out of its rinse cup, then the arc shot), one after the other as its body is free; the
-// owner has no body, so the owner's ball rises out of its rinse cup and is thrown from the owner's end when the owner
-// threw it. Every cup the owner sinks is drunk by the engram as soon as it is free; every cup the engram sinks is taken
+// as the engine played it, turned into the table's timeline on the actor's clock. The throws play one after another in
+// the server's order, never two at once, as the owner's pane plays them: each waits until the one before it is over
+// (its ball at rest, a sunk cup off the table, a re-rack done, the thrower's reaction over; the engram's drink goes
+// on as the owner throws, and the engram's own next throw waits for it). The engram's own
+// throws are played by its body (it picks its ball out of its rinse cup, then the arc shot); the owner has no body, so
+// the owner's ball rises out of its rinse cup and is thrown from the owner's end when the owner threw it, or once the
+// table is free. Every cup the owner sinks is drunk by the engram as soon as it is free; every cup the engram sinks is taken
 // off the owner's end. A side down to three cups is re-racked once its last hit cup is gone, and overtime sets three
 // fresh cups a side.
 
@@ -180,7 +183,9 @@ export function scriptOf(plan: Plan, ls: number): Script {
   const balls: Ball[] = [];
   const fates: CupFate[] = [];
   const changes: RackChange[] = [];
+  // When the table is free for the next throw (the last one over), and the engram's body for its next throw or drink.
   let free = ls;
+  let body = ls;
   let stack = plan.drunk;
   // The rack each side had as the last throw against it left it, and when its last change is done.
   const racks: Record<Side, RackCup[]> = { owner: plan.before.owner, engram: plan.before.engram };
@@ -190,28 +195,35 @@ export function scriptOf(plan: Plan, ls: number): Script {
     // The ball meets the defender's cups as they stand at this throw.
     const path = pathOf(s, racks[defender]);
     let release: number;
+    let over: number;
     if (s.thrower === "engram") {
-      const t0 = Math.max(s.at, free);
+      const t0 = Math.max(s.at, free, body);
       release = t0 + P.pick + P.shot[3];
       const settled = release + P.shot[5] - P.shot[3];
       const hit = path.splash !== null && !!path.into;
       const verdict = release + (path.splash ?? path.down + 0.1);
       const t1 = Math.max(settled, verdict + (hit ? P.cheer : P.miss));
       segs.push({ kind: "throw", t0, pick: true, release, settled, verdict, hit, t1, shot: s, path });
-      free = t1;
-    } else release = s.at + P.lead + P.rise;
+      body = t1;
+      over = t1;
+    } else {
+      release = Math.max(s.at, free) + P.lead + P.rise;
+      over = release;
+    }
     const ball: Ball = { side: s.thrower, start: release, rise: s.thrower === "owner" ? release - P.rise : release, path, shot: s, gone: release + path.end, back: release + path.end + P.back };
     balls.push(ball);
     let done = release + path.end;
     if (path.splash !== null && path.into) {
       const hit = release + path.splash;
       if (defender === "engram") {
-        const t0 = Math.max(hit + P.react, free);
+        const t0 = Math.max(hit + P.react, body);
         const t1 = t0 + drinkMark(P.drink.length - 1);
         segs.push({ kind: "drink", t0, t1, cup: path.into, shot: s, stack });
         fates.push({ side: defender, cup: path.into, hit, away: Infinity, lift: t0 + drinkMark(2), stacked: t0 + drinkMark(7), stack });
         stack++;
-        free = t1;
+        // The engram drinks as the game goes on: the table is free once it has the cup off it; its own next throw
+        // waits for its body.
+        body = t1;
         done = t0 + drinkMark(2);
         ball.gone = done;
         ball.back = done + P.back;
@@ -224,6 +236,8 @@ export function scriptOf(plan: Plan, ls: number): Script {
       }
     }
     const from = racks[defender].filter((c) => !path.into || c[0] !== path.into[0]);
+    // The next throw waits for this one's ball to be back and what followed it to be over.
+    over = Math.max(over, ball.back, done);
     if (s.then === "overtime") {
       const t = Math.max(done, settled.owner, settled.engram) + 0.2;
       for (const side of ["owner", "engram"] as Side[]) {
@@ -231,16 +245,19 @@ export function scriptOf(plan: Plan, ls: number): Script {
         racks[side] = s.left;
         settled[side] = t + P.fresh;
       }
+      free = Math.max(over, t + P.fresh);
       continue;
     }
     if (s.rerack) {
       const t = Math.max(done, settled[defender]) + 0.1;
       changes.push({ side: defender, t, from, to: s.left, fresh: false });
       settled[defender] = t + P.glide;
+      over = Math.max(over, t + P.glide);
     }
     racks[defender] = s.left;
+    free = over;
   }
-  return { segs, balls, fates, changes, end: Math.max(free, ...balls.map((b) => b.back)) };
+  return { segs, balls, fates, changes, end: Math.max(free, body, ...balls.map((b) => b.back)) };
 }
 
 const scripts = new WeakMap<Plan, Map<number, Script>>();

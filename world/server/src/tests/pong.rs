@@ -135,6 +135,13 @@ async fn a_whole_game_plays_to_the_last_cup_each_cup_the_owner_sinks_the_engram_
         throws.iter().any(|t| t["by"] == "engram" && t["drunk"].as_u64().unwrap() > 0),
         "the engram throws with what it has drunk in its hand"
     );
+    let wait = sc.w.app.rules.pong_engram_wait_ms;
+    for pair in throws.windows(2) {
+        if pair[0]["by"] == "owner" && pair[1]["by"] == "engram" {
+            let gap = pair[1]["at"].as_i64().unwrap() - pair[0]["at"].as_i64().unwrap();
+            assert!(gap >= wait, "the engram throws only once the owner's ball has had its {wait} ms: {gap} ms");
+        }
+    }
     let engram_drank = g["pong"]["lost"][1].as_u64().unwrap();
     assert_eq!(engram_drank, owner_hits, "every cup the owner sank came off the engram's side");
     let row =

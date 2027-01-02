@@ -163,13 +163,15 @@ export function sweetOf(x: number, y: number): { lo: number; mid: number; hi: nu
 
 // ---- what the pane has shown: the pinned scoreboard follows the throws as they land in the scene ---------------
 
-type Shown = { game: number; shown: number } | null;
+/// `shown`: the throws whose landing the pane has shown (the racks and tallies follow these); `done`: the throws it has
+/// played out to their end (the turn follows these, as the owner's controls do).
+type Shown = { game: number; shown: number; done?: number } | null;
 
 let shownNow: Shown = null;
 const listeners = new Set<() => void>();
 
 export function publishShown(next: Shown): void {
-  if (next?.game === shownNow?.game && next?.shown === shownNow?.shown) return;
+  if (next?.game === shownNow?.game && next?.shown === shownNow?.shown && next?.done === shownNow?.done) return;
   shownNow = next;
   for (const l of listeners) l();
 }
@@ -183,4 +185,11 @@ function subscribe(l: () => void): () => void {
 export function useShown(game: number, total: number): number {
   const s = useSyncExternalStore(subscribe, () => shownNow, () => shownNow);
   return s && s.game === game ? Math.min(total, s.shown) : total;
+}
+
+/// How many of game `game`'s throws the pane has played out to their end, drinks and follows and all (all of them when
+/// the pane is not showing it): the turn the scoreboard lights goes by these.
+export function useDone(game: number, total: number): number {
+  const s = useSyncExternalStore(subscribe, () => shownNow, () => shownNow);
+  return s && s.game === game ? Math.min(total, s.done ?? s.shown) : total;
 }

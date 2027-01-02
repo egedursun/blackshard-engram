@@ -29,6 +29,7 @@ pub fn quick() -> Rules {
         login_check_ms: 2_000,
         screen_grace_ms: 150,
         pace_permille: 10,
+        pong_engram_wait_ms: 250,
         ..RULES
     }
 }
