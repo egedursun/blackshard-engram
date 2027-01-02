@@ -12,7 +12,7 @@ import { choicesOf, offersFor, titleOf, type Choice, type Offer, type Offers } f
 import { usable, type Shift, type Use } from "./play";
 
 // What the crosshair rests on in first person and what F does there (DUNYAYA-GIRIS.md "Etkileşim"): the nearest
-// item the look meets within reach glows (a soft halo on the floor round it, the engram's lit cue's) and its name shows
+// item the look meets within reach gets a glowing rim round its silhouette (owner/outline.ts) and its name shows
 // under the crosshair;
 // F opens the menu of what the engram does there, and the chosen one plays on the person's body (owner/play.ts).
 // The engram's work stations answer with a hint instead, and a seat the engram holds is never taken: another copy
@@ -49,7 +49,7 @@ export type InteractWorld = {
   engram(): ActorFrame | null;
   holder(id: string): string | null;
   height(id: string): number;
-  glow(g: { id: string; box: [number, number, number, number] } | null): void;
+  glow(g: { id: string } | null): void;
 };
 
 // The body side (owner/first-person.ts).
@@ -146,10 +146,13 @@ export class Interact {
       // A walk-in item (a shower, the sauna) the eyes stand in is met where they are.
       const d = box.containsPoint(o) ? 0 : ray.intersectBox(box, hit) ? hit.distanceTo(o) : Infinity;
       if (d <= reach && (!best || d < best.at)) best = { item: i, offers: offersFor(i.item), at: d };
-      if (best || !down || across < 1e-6) continue;
+      if ((d <= reach && !offersFor(i.item).work) || !down || across < 1e-6) continue;
       const f = slab(o.x, o.z, ux, uz, x0 - INTERACT.side, y0 - INTERACT.side, x1 + INTERACT.side, y1 + INTERACT.side);
       if (f <= INTERACT.reach && (!flat || f < flat.at)) flat = { item: i, offers: offersFor(i.item), at: f };
     }
+    // A look that meets one of the engram's work stations over a low item the person can use (a bench, a planter in
+    // front of a desk) rests on the low item.
+    if (best?.offers.work && flat && !flat.offers.work) return flat;
     return best ?? flat;
   }
 
@@ -171,7 +174,7 @@ export class Interact {
     }
     const t = this.pick(camera);
     this.target = t;
-    this.world.glow(t && !t.offers.work ? { id: t.item.id, box: t.item.box } : null);
+    this.world.glow(t && !t.offers.work ? { id: t.item.id } : null);
     if (!t) this.menu.label(null, null, x, y);
     else if (t.offers.work) this.menu.label(this.say(WORDS.work), null, x, y);
     else this.menu.label(this.say(t.offers.name), "F", x, y);

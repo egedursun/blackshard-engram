@@ -1,7 +1,7 @@
 import { Actor, type ActorFrame } from "../anim/actor";
-import { WALK } from "../anim/kits/kit";
+import type { Held } from "../anim/frame";
 import { hasMove, move } from "../anim/moves";
-import { spot, walkRoute } from "../anim/spots";
+import { spot } from "../anim/spots";
 import type { BodyType, Build } from "../character/outfit";
 import type { Point } from "../layout";
 import type { BookView } from "../protocol/BookView";
@@ -9,12 +9,14 @@ import type { TvView } from "../protocol/TvView";
 
 // The person's own body doing what the engram does at an item (DUNYAYA-GIRIS.md: "Senin animasyonların engramınkilerle
 // aynıdır"): the engram's own move, played by the engram's own player (anim/actor.ts) on the person's rig, with the
-// same props, item effects and sounds (the body joins the world's bodies while it plays: world.ts `own`). It walks
-// there first at the engram's walk (the same gait), plays the move's enter and loops its loop for as long as the
-// person stays, and on `stop` plays the move's exit and hands the body back to the keys where it stands.
+// same props, item effects and sounds (the body joins the world's bodies while it plays: owner/bridge.ts). The body
+// walks there first by the keys' own motion (owner/first-person.ts `approach`: it slides along furniture and yields
+// to the engram and the robots like a walk by the keys), then plays the move's enter from where it arrived, loops its
+// loop for as long as the person stays, and on `stop` plays the move's exit and hands the body back to the keys.
 //
-// A seat the engram already sits on is shared along its bench (the corner sofa): the whole play runs `shift` metres
-// aside, the walk, the move, the props and the body, so the person sits beside the engram instead of in it.
+// The whole play can be placed elsewhere than the engram's own spot, rigidly (`Place`): a seat the engram already
+// sits on is shared along its bench (the corner sofa: moved aside), and a table game's other side is the engram's
+// own side turned half round the table (chess, Go: the same seated pose, facing the engram).
 
 export type Use = {
   move: string;
@@ -23,41 +25,80 @@ export type Use = {
   book?: BookView | null;
   // What the screen reports for it (presence `activity`): the move, and a detail after a colon (`tv:haber`).
   activity: string;
-  // A walk only (no move: `move` is empty), to `to`, turning to face `face` on arrival (a game's table).
+  // A walk only (no move: `move` is empty), to `to`, turning to face `face` on arrival (a game's lane).
   to?: Point;
   face?: Point;
+  // A game with the engram the body sits in on (not reported as the person's own activity).
+  game?: boolean;
 };
 
-export type Shift = { x: number; y: number };
+// Where the play runs: turned `turn` radians round `pivot`, then moved (`x`, `y`).
+export type Place = { x: number; y: number; turn?: number; pivot?: Point };
+export type Shift = Place;
 
 export const PLAY = {
-  // A walk shorter than this (metres) is no walk: the move's own bridge takes the body across.
-  still: 0.15,
-  least: 0.3,
   // After a stop, the longest the exit may take before the body is handed back anyway (seconds).
   exitMax: 20,
 };
 
-function shifted(f: ActorFrame, s: Shift): ActorFrame {
-  if (s.x === 0 && s.y === 0) return f;
-  const held = f.held.map((h) => (h.at ? { ...h, at: [h.at[0] + s.x, h.at[1], h.at[2] + s.y] as [number, number, number] } : h));
-  const items = f.items.map((i) => (i.actor ? { ...i, actor: { ...i.actor, x: i.actor.x + s.x, y: i.actor.y + s.y, held: i.actor.held.map((h) => (h.at ? { ...h, at: [h.at[0] + s.x, h.at[1], h.at[2] + s.y] as [number, number, number] } : h)) } } : i));
-  return { ...f, x: f.x + s.x, y: f.y + s.y, held, items, frame: { ...f.frame, x: f.frame.x + s.x, y: f.frame.y + s.y } };
+const turned = (p: Point, a: number): Point => ({ x: p.x * Math.cos(a) + p.y * Math.sin(a), y: p.y * Math.cos(a) - p.x * Math.sin(a) });
+
+/// A point of the engram's own play where the person's play has it.
+export function placed(p: Point, s: Place): Point {
+  const a = s.turn ?? 0;
+  const c = s.pivot ?? { x: 0, y: 0 };
+  const r = a ? turned({ x: p.x - c.x, y: p.y - c.y }, a) : { x: p.x - c.x, y: p.y - c.y };
+  return { x: r.x + c.x + s.x, y: r.y + c.y + s.y };
 }
 
-/// The engram's player, drawn `shift` aside.
+/// The inverse: where the engram's own play has a point of the person's play.
+export function unplaced(p: Point, s: Place): Point {
+  const a = s.turn ?? 0;
+  const c = s.pivot ?? { x: 0, y: 0 };
+  const r = { x: p.x - s.x - c.x, y: p.y - s.y - c.y };
+  const back = a ? turned(r, -a) : r;
+  return { x: back.x + c.x, y: back.y + c.y };
+}
+
+function still(s: Place): boolean {
+  return s.x === 0 && s.y === 0 && !s.turn;
+}
+
+function heldAt(list: Held[], s: Place): Held[] {
+  return list.map((h) => {
+    if (!h.at) return h;
+    const p = placed({ x: h.at[0], y: h.at[2] }, s);
+    return { ...h, at: [p.x, h.at[1], p.y] as [number, number, number] };
+  });
+}
+
+function moved(f: ActorFrame, s: Place): ActorFrame {
+  if (still(s)) return f;
+  const a = s.turn ?? 0;
+  const p = placed(f, s);
+  const q = placed(f.frame, s);
+  const items = f.items.map((i) => {
+    if (!i.actor) return i;
+    const r = placed(i.actor, s);
+    return { ...i, actor: { ...i.actor, x: r.x, y: r.y, heading: i.actor.heading + a, held: heldAt(i.actor.held, s) } };
+  });
+  return { ...f, x: p.x, y: p.y, heading: f.heading + a, held: heldAt(f.held, s), items, frame: { ...f.frame, x: q.x, y: q.y, heading: f.frame.heading + a } };
+}
+
+/// The engram's player, drawn where `place` puts it.
 export class OwnerActor extends Actor {
   constructor(
     start: { x: number; y: number; heading: number },
     body: BodyType,
     build: Build | undefined,
-    readonly shift: Shift,
+    readonly place: Place,
   ) {
-    super({ start: { x: start.x - shift.x, y: start.y - shift.y, heading: start.heading }, body, build });
+    const p = unplaced(start, place);
+    super({ start: { x: p.x, y: p.y, heading: start.heading - (place.turn ?? 0) }, body, build });
   }
 
   at(t: number): ActorFrame {
-    return shifted(super.at(t), this.shift);
+    return moved(super.at(t), this.place);
   }
 }
 
@@ -65,11 +106,19 @@ export function usable(id: string): boolean {
   return hasMove(id);
 }
 
+/// Where the body walks to before the move (its start, where the person's play has it) and the way it then faces.
+export function goalOf(use: Use, place: Place): { at: Point; heading: number } | null {
+  if (!use.move) return use.to ? { at: use.to, heading: use.face ? Math.atan2(use.face.x - use.to.x, use.face.y - use.to.y) : 0 } : null;
+  const m = move(use.move);
+  const s = spot(use.item);
+  const o = m.startAt ? m.startAt(s) : { x: s.stand.x, y: s.stand.y, heading: s.look };
+  return { at: placed(o, place), heading: o.heading + (place.turn ?? 0) };
+}
+
 export class OwnerPlay {
   readonly actor: OwnerActor;
   readonly begins: number;
   private stopAt: number | null = null;
-  private haltAt: number | null = null;
 
   constructor(
     readonly use: Use,
@@ -77,34 +126,11 @@ export class OwnerPlay {
     body: BodyType,
     build: Build | undefined,
     now: number,
-    readonly shift: Shift = { x: 0, y: 0 },
+    readonly place: Place = { x: 0, y: 0 },
   ) {
-    this.actor = new OwnerActor(from, body, build, shift);
-    const goal = use.move ? this.goalOf(use) : (use.to ?? from);
-    const to: Point = { x: goal.x + shift.x, y: goal.y + shift.y };
-    const gap = Math.hypot(to.x - from.x, to.y - from.y);
-    let begins = now;
-    if (gap > PLAY.still) {
-      const path = walkRoute({ x: from.x, y: from.y }, to);
-      let length = 0;
-      for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
-      const duration = Math.max(PLAY.least, length / WALK);
-      this.actor.push({ type: "actor_move", start: now, duration, path: path.map((p) => ({ x: p.x - shift.x, y: p.y - shift.y })) });
-      begins = now + duration;
-    }
-    this.begins = begins;
-    if (use.move) this.actor.push({ type: "animation_start", start: begins, animation: use.move, item: use.item, tv: use.tv ?? null, book: use.book ?? null });
-  }
-
-  private goalOf(use: Use): Point {
-    const m = move(use.move);
-    const s = spot(use.item);
-    return m.startAt ? m.startAt(s) : { x: s.stand.x, y: s.stand.y };
-  }
-
-  /// Whether it is a walk only (to a game's table).
-  get walkOnly(): boolean {
-    return !this.use.move;
+    this.actor = new OwnerActor(from, body, build, place);
+    this.begins = now;
+    this.actor.push({ type: "animation_start", start: now, animation: use.move, item: use.item, tv: use.tv ?? null, book: use.book ?? null });
   }
 
   /// Whether the person asked it to end.
@@ -112,16 +138,11 @@ export class OwnerPlay {
     return this.stopAt !== null;
   }
 
-  /// Ends it: the move's exit (or, still on the way there, a halt where the body is).
+  /// Ends it: the move's exit.
   stop(now: number): void {
     if (this.stopAt !== null) return;
     this.stopAt = now;
-    if (now < this.begins) {
-      const at = this.actor.frameAt(now);
-      if (this.use.move) this.actor.push({ type: "animation_stop", at: now, animation: this.use.move });
-      this.actor.push({ type: "actor_move", start: now, duration: 0, path: [{ x: at.x, y: at.y }] });
-      this.haltAt = now;
-    } else this.actor.push({ type: "animation_stop", at: now, animation: this.use.move, cut: false });
+    this.actor.push({ type: "animation_stop", at: Math.max(now, this.begins + 1e-3), animation: this.use.move, cut: false });
   }
 
   /// A new TV channel (or cinema show) on the play running: the same play goes on (the person stays seated), its
@@ -132,17 +153,10 @@ export class OwnerPlay {
     this.use.activity = activity;
   }
 
-  /// Whether it is over and the body may go back to the keys: the exit has played out (or the halt has settled).
+  /// Whether it is over and the body may go back to the keys: the exit has played out.
   done(f: ActorFrame | null, now: number): boolean {
-    if (this.walkOnly && now >= this.begins + 0.1) return true;
     if (this.stopAt === null) return false;
-    if (this.haltAt !== null) return now >= this.haltAt + 0.05;
     if (now - this.stopAt > PLAY.exitMax) return true;
-    return !!f && now > this.stopAt && (f.phase === "done" || f.phase === "idle");
-  }
-
-  /// Whether the body has sat down (or otherwise begun the move), not still walking there.
-  arrived(now: number): boolean {
-    return now >= this.begins;
+    return !!f && now > this.stopAt + 0.05 && (f.phase === "done" || f.phase === "idle");
   }
 }

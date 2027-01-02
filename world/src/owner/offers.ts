@@ -23,7 +23,10 @@ export type Offer = { id: string; name: Name; move: string | null; pick: Pick; c
 export type Offers = { kind: string; name: Name; work: boolean; offers: Offer[] };
 
 const LIFE = new Set(["activity", "idle_time"]);
-export const LEFT_OUT = /(^cryo_|^wardrobe|_game$|\.duel$|\.robot$|^sit_brief|^tablet|^kafe_|^restoran_|^barsokak_|^plaj_(eat|drink|snack|ice_cream))/;
+// The games played with the engram from the panel (their moves are the engram's side of the game): never a pastime
+// of the person's own. The console's video game is a pastime (`video_game`), not one of them.
+export const PANEL_GAMES = ["board_game", "go_game", "never_game", "darts_game", "pool_game", "bowling_game", "archery_game", "pong_game"];
+export const LEFT_OUT = new RegExp(`(^cryo_|^wardrobe|^(${PANEL_GAMES.join("|")})$|\\.duel$|\\.robot$|^sit_brief|^tablet|^kafe_|^restoran_|^barsokak_|^plaj_(eat|drink|snack|ice_cream))`);
 const WATCH = new Set(["film", "series", "documentary"]);
 
 type Genre = { id: string; name: Name; books?: { title: Name }[] };
