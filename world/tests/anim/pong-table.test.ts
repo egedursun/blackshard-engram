@@ -6,7 +6,9 @@ import { spot } from "../../src/anim/spots";
 import { PONG, rackLocal, releaseLocal } from "../../src/items/pong/dims";
 import { pathOf, ballAt } from "../../src/items/pong/path";
 import { rackMarkCorners } from "../../src/items/pong/models";
-import { PONG_MOVE, geoOf, pongHits } from "../../src/anim/kits/terrace/pong";
+import { CUP_NAMES, PONG_MOVE, geoOf, pongHits, reactionsOf } from "../../src/anim/kits/terrace/pong";
+import { Actor } from "../../src/anim/actor";
+import { heldLayer } from "../../src/fx/held";
 import { PONG_PLAY, cachedScript, cupsAt, planOf, solveShot } from "../../src/anim/kits/terrace/pong-plan";
 import type { Staged } from "../../src/anim/kits/types";
 import type { PongShotStage } from "../../src/protocol/PongShotStage";
@@ -172,7 +174,73 @@ describe("beer pong's table on the terrace", () => {
     const s = spot(TABLE.id);
     expect(timedFor("beer_pong_table", PONG_MOVE.id)).toBe(true);
     const cues = pongHits(null, 0, 0).map((h) => h.cue);
-    expect(cues).toEqual(expect.arrayContaining(["splash", "gulp", "set", "lift"]));
+    expect(cues).toEqual(expect.arrayContaining(["splash", "gulp", "set", "lift", "dip"]));
     expect(hitsFor(s, PONG_MOVE.id, 0, { board: null, started: 0 }).length).toBe(cues.length);
+  });
+
+  it("reacts to every ball: a fist pump on its own hit, a wince when the owner sinks its cup, each clear of its throws and drinks", () => {
+    // The actor's clock: the script is on it, its loop starting after the enter.
+    const sc = cachedScript(planOf(staged())!, PONG_PLAY.enter);
+    const r = reactionsOf(sc);
+    expect(r.map((x) => x.kind).sort()).toEqual(["cheer", "wince"]);
+    for (const x of r) for (const s of sc.segs) expect(x.b <= s.t0 + 1e-9 || x.a >= (s.kind === "throw" ? s.settled : s.t1) - 1e-9, `${x.kind} clear of the ${s.kind}`).toBe(true);
+    // The cheer lifts the right hand well above its rest by the hip.
+    const m = move(PONG_MOVE.id);
+    const a = new Actor({ start: { x: spot(TABLE.id).stand.x, y: spot(TABLE.id).stand.y, heading: spot(TABLE.id).look } });
+    a.push({ type: "animation_start", start: 0, animation: m.id, item: TABLE.id, board: staged() });
+    const cheer = r.find((x) => x.kind === "cheer")!;
+    const hand = (t: number) => new THREE.Vector3().setFromMatrixPosition(a.at(t).skeleton["hand.R"]).y;
+    expect(hand((cheer.a + cheer.b) / 2) - hand(cheer.b + 0.2)).toBeGreaterThan(0.2);
+  });
+
+  it("sways more the more it has drunk", () => {
+    const m = move(PONG_MOVE.id);
+    const swayOf = (drunk: number) => {
+      const b = staged();
+      b.view.skill!.pong!.drunk_before = drunk;
+      b.view.skill!.pong!.throws = [];
+      const s = spot(TABLE.id);
+      const a = new Actor({ start: { x: s.stand.x, y: s.stand.y, heading: s.look } });
+      a.push({ type: "animation_start", start: 0, animation: m.id, item: TABLE.id, board: b });
+      const xs: number[] = [];
+      for (let t = 4; t < 12; t += 0.05) {
+        const f = a.at(t);
+        xs.push(new THREE.Vector3().setFromMatrixPosition(f.skeleton.head).x);
+      }
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(swayOf(6)).toBeGreaterThan(swayOf(0) * 1.8);
+  });
+
+  it("holds the renderer's geometries flat through a long game: the held cups come back, drink after drink", () => {
+    // Ten cups sunk one after another, each drunk; the held layer (fx/held.ts) builds what it draws on first use, so it
+    // grows over the first CUP_NAMES drinks and never after.
+    const throws: PongShotStage[] = [];
+    let left = full;
+    full.forEach((c, i) => {
+      left = left.filter((x) => x[0] !== c[0]);
+      throws.push(shot({ engram: false, index: i, at: 10_000 + i * 9_000, cup: c, landing: "cup", left }, [c[1], c[2]]));
+    });
+    const b = staged();
+    b.view.skill!.pong!.throws = throws;
+    const s = spot(TABLE.id);
+    const a = new Actor({ start: { x: s.stand.x, y: s.stand.y, heading: s.look } });
+    a.push({ type: "animation_start", start: 0, animation: PONG_MOVE.id, item: TABLE.id, board: b });
+    const layer = heldLayer();
+    const geos = () => {
+      const set = new Set<string>();
+      layer.group.traverse((o) => {
+        const g = (o as THREE.Mesh).geometry;
+        if (g) set.add(g.uuid);
+      });
+      return set.size;
+    };
+    const counts: number[] = [];
+    for (let i = 0; i < throws.length; i++) {
+      const t0 = 10 + i * 9;
+      for (let t = t0; t < t0 + 9; t += 1 / 30) layer.update(a.at(t));
+      counts.push(geos());
+    }
+    expect(counts.slice(CUP_NAMES).every((n) => n === counts[CUP_NAMES - 1]), counts.join(" ")).toBe(true);
   });
 });

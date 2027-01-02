@@ -15,17 +15,24 @@ export const PONG_PLAY = {
   enter: 2.2,
   exit: 1.8,
   loop: 24,
-  // The engram's throw, from picking the ball out of its rinse cup: the pick, then the shot's marks (raise to the aim,
-  // hold, cock, release, follow through, settle), seconds.
-  pick: 1.15,
-  shot: [0, 0.55, 1.0, 1.22, 1.46, 1.95],
+  // The engram's throw, from the step to its rinse cup: the pick (a step to the cup and a reach down, the ball pinched
+  // out of the water at `pinch`, a shake of the wrist, back into the stance with the ball held up at the chest), then
+  // the shot's marks (raised to the aim with the elbow up, a sighting bob, the cock and the flick that lets it go at
+  // the release, the follow-through held at the cups, back to rest), seconds.
+  pick: 1.5,
+  pinch: 0.64,
+  shot: [0, 0.5, 0.92, 1.14, 1.48, 2.2],
+  // After its ball has come down, the engram's reaction: a fist pump on a hit, a slump and a shake of the head on a
+  // miss, seconds; a cup the owner sinks on its side makes it wince for `react` before it steps in to drink.
+  cheer: 1.5,
+  miss: 1.3,
   // The owner's ball: it rises out of the owner's rinse cup to the owner's release point before the throw.
   rise: 0.5,
   lead: 0.15,
-  // A cup the engram drinks, from the ball's splash: a beat to react, then the drink's marks (step in and reach, grip,
-  // lift, to the lips, the chug, down, onto the stack of empties, the hand back, step back), seconds.
-  react: 0.55,
-  drink: [0, 0.75, 1.0, 1.9, 2.2, 3.8, 4.3, 5.0, 5.4, 5.95],
+  // A cup the engram drinks, from the ball's splash: the wince, then the drink's marks (step in and reach, grip, lift,
+  // to the lips, the chug, down, onto the stack of empties, the hand back, step back), seconds.
+  react: 1.0,
+  drink: [0, 0.9, 1.15, 1.95, 2.25, 3.65, 4.15, 5.0, 5.45, 6.1],
   // A cup the owner loses: it wobbles from the splash, then lifts, tips toward the owner's end and is taken away.
   wobble: 0.55,
   away: 0.85,
@@ -37,7 +44,7 @@ export const PONG_PLAY = {
   // A cup or ball taken into the hand stays on the table until the held one has faded in over it (anim FADE.span).
   handover: 0.12,
   // The demo (`?anim=pong_game`): one throw each way every cycle, the owner's sinking a cup the engram drinks.
-  demo: { owner: 2.0, engram: 11.0 },
+  demo: { owner: 2.0, engram: 11.5 },
 };
 
 const P = PONG_PLAY;
@@ -148,7 +155,9 @@ export function demoPlan(started: number, cycle: number): Plan {
 
 // ---- the timeline --------------------------------------------------------------------------------------------------
 
-export type Throwing = { kind: "throw"; t0: number; pick: boolean; release: number; t1: number; shot: PlanShot; path: Path };
+/// The engram's throw: from `t0` (the pick) to its release and its follow-through settled at `settled`; its ball's
+/// fate is plain at `verdict` (a hit or a miss), and it reacts until `t1`.
+export type Throwing = { kind: "throw"; t0: number; pick: boolean; release: number; settled: number; verdict: number; hit: boolean; t1: number; shot: PlanShot; path: Path };
 export type Drinking = { kind: "drink"; t0: number; t1: number; cup: RackCup; shot: PlanShot; stack: number };
 
 export type Ball = { side: Side; start: number; rise: number; path: Path; shot: PlanShot; gone: number; back: number };
@@ -183,8 +192,11 @@ export function scriptOf(plan: Plan, ls: number): Script {
     if (s.thrower === "engram") {
       const t0 = Math.max(s.at, free);
       release = t0 + P.pick + P.shot[3];
-      const t1 = release + Math.max(P.shot[5] - P.shot[3], Math.min(path.end, s.flight + 0.6));
-      segs.push({ kind: "throw", t0, pick: true, release, t1, shot: s, path });
+      const settled = release + P.shot[5] - P.shot[3];
+      const hit = path.splash !== null && !!path.into;
+      const verdict = release + (path.splash ?? path.down + 0.1);
+      const t1 = Math.max(settled, verdict + (hit ? P.cheer : P.miss));
+      segs.push({ kind: "throw", t0, pick: true, release, settled, verdict, hit, t1, shot: s, path });
       free = t1;
     } else release = s.at + P.lead + P.rise;
     const ball: Ball = { side: s.thrower, start: release, rise: s.thrower === "owner" ? release - P.rise : release, path, shot: s, gone: release + path.end, back: release + path.end + P.back };
